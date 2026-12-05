@@ -2,7 +2,7 @@
 
 状态标签：`CONFIRMED`（已锁定） | `PROVISIONAL`（暂定默认，可调整） | `OPEN`（待探测/待定）
 
-> **当前总状态**：本地策划与视觉定调（`D-001 ~ D-005`、`P-001`、`P-002`）已**全部锁定（`CONFIRMED`）**。剩余 `P-003` 交由远程 NVIDIA 显卡 PC 开工第一步自动探测并回写后，即可进入 **Phase 1 MVP**。
+> **当前总状态**：本地策划、视觉定调与环境摸底（`D-001 ~ D-005`、`P-001 ~ P-003`）已**全部锁定（`CONFIRMED`）**。已于 `2026-12-05` 在本地 NVIDIA RTX 4070 Ti PC 完成 Phase 0 环境摸底与 `work/refs/` 公开设定图拉取，待用户确认 **Phase 1 MVP** 执行计划后开工。
 
 ---
 
@@ -103,8 +103,31 @@
 
 ---
 
-## 待远程 PC 开工第一步探测项（OPEN）
+---
 
 ### P-003：远程 N 卡 PC 硬件与软件环境摸底
-- **状态**：`OPEN`（交给远程 PC 开工第一步自动探测并回写本文件后提交推送）
-- **探测项**：GPU 型号与显存、可用磁盘空间、是否已有 ComfyUI / Python / Kohya_ss / ai-toolkit / .NET 9 SDK / Godot 4.5.1（spine-godot）/ 《杀戮尖塔 2》`v0.114.0`。
+- **状态**：`CONFIRMED`（已于 `2026-12-05` 完成实机探测）
+- **硬件与存储**：
+  - **GPU**：`NVIDIA GeForce RTX 4070 Ti`（`12,282 MiB` ≈ 12 GB 显存，Compute Capability `8.9`，驱动 `610.88`，CUDA UMD `13.3`）。
+    - *注意*：探测时有一项本机后台 PyTorch 训练进程占用 `~9,346 MiB` 显存（剩余 `~2,649 MiB`）；启动 ComfyUI 生图或 LoRA 训练前需先暂停/错峰释放显存，完整 12 GB 显存足以流畅运行 **Illustrious-XL (SDXL)** 推理（~6–8 GB）与 LoRA 训练（bf16 + gradient checkpointing + 8-bit AdamW，~8–10 GB），亦支持量化版 Flux（FP8/NF4）。
+  - **CPU / 内存**：`Intel Core i5-13600KF`（14 核 20 线程） / `31.77 GB RAM`。
+  - **可用磁盘空间**：`C:` 剩余 `229.0 GB`（总 549.0 GB）、`E:` 剩余 `187.1 GB`（总 333.0 GB）、`D:` 剩余 `141.8 GB`（总 1024.0 GB）。
+    - *存储分配策略*：仓库当前位于 `C:\Users\13531\.gemini\antigravity\scratch\GeminiSilent`，建议将体积较大的 ComfyUI / 模型权重 / 训练输出缓存统一规划在 `E:\AI\` 或仓库 `work/`（或通过目录联接挂载至 `E:\AI\GeminiSilentWork`），严格处于 `.gitignore` 忽略范围，绝不提交进 Git。
+- **游戏与 Mod 运行环境（已就位）**：
+  - **《杀戮尖塔 2》**：已确认安装 **`v0.114.0`**（commit `a7b9a9c0`，`release_info.json` 校验通过），位于 `D:\SteamLibrary\steamapps\common\Slay the Spire 2\`：
+    - `SlayTheSpire2.pck`（`2,056.94 MB`）
+    - `data_sts2_windows_x86_64\sts2.dll`（`10.20 MB`，同目录含 `GodotSharp.dll` 与 `0Harmony.dll`）
+    - `libspine_godot.windows.template_release.x86_64.dll`（`1.37 MB`，确认游戏通过 GDExtension 加载 `spine-godot 4.2`）
+  - **BaseLib**：已通过 Steam 创意工坊安装 **`BaseLib v3.4.9`**（满足 `>= 3.4.7`），位于 `D:\SteamLibrary\steamapps\workshop\content\2868840\3737335127\BaseLib\`（含 `BaseLib.dll` / `BaseLib.pck` / `BaseLib.json`）。
+- **AI 美术与开发工具链现状（待补装项清晰）**：
+  - **Python / 包管理**：已安装 `uv` 与托管 Python `3.11.15` / `3.12.13` / `3.13.14`（系统 `PATH` 中 `python` 被 Windows Store 别名占用，后续统一使用 `uv` 创建独立 `.venv` 隔离 PyTorch CUDA 环境，推荐 Python `3.12` 适配 ComfyUI 与 LoRA 训练依赖）。
+  - **ComfyUI / 底模 / LoRA 训练器**：**尚未安装**（`E:\AI\Models` 目前仅有 Ollama 镜像，本地尚无 Illustrious-XL / Flux / SDXL `.safetensors` 权重，也未安装 ComfyUI 或 `kohya_ss` / `sd-scripts` / `ai-toolkit`）。
+    - *落地选型*：基于 12 GB 显存与「明快清透日系赛璐璐」锁定画风（`P-002`），主线优先部署 **ComfyUI + Illustrious-XL v1.0/v2.0（或 NoobAI-XL / Illustrious 系高清赛璐璐底模）+ ControlNet（OpenPose/Lineart/Depth）**，并用 **`kohya_ss` / `sd-scripts`**（SDXL LoRA，bf16 + 8-bit AdamW）训练专属 `GeminiSilent_Hakimi` 角色 LoRA（如需高质量单图精修或结构参考，可按需辅以 FP8 量化 Flux）。
+  - **`.NET 9 SDK`**：**尚未安装**（当前仅装有 .NET Runtime 3.1 / 6.0，无 SDK）。可通过 `winget install --id Microsoft.DotNet.SDK.9 -e`（源中已有 `9.0.321`）一键安装。
+  - **FFmpeg**：系统 `PATH` 中未安装独立新版 FFmpeg（仅第三方软件目录内嵌旧版 `4.3.1`）。可通过 `winget install --id Gyan.FFmpeg -e`（源中已有 `9.1`）一键安装（主要供 Phase 4 `.ogv`/`.wav` 转码与素材管线使用）。
+  - **C++ 编译工具链**：已安装 **Visual Studio 2022 Build Tools（含 VC++）**，位于 `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\`。
+  - **Godot `4.5.1` + `spine-godot 4.2`**：**尚未安装**（当前 Steam 目录仅装有 Godot `4.7.2.stable`，严禁用于 STS2 `v0.114.0` 导出，以免 PCK/资源版本不兼容）。
+    - *最稳妥获取与构建方案*：
+      1. 从 GitHub 官方 Release 直接下载 **`Godot_v4.5.1-stable_mono_win64.zip`**（95.8 MB）解压至 `work/tools/godot-4.5.1/`；
+      2. 因 `EsotericSoftware/spine-runtimes` `4.2` 分支官方 CI 产物已过 90 天保留期且矩阵已滚动至 Godot 4.6.1，最稳妥的方案是利用本机已有的 **VS 2022 Build Tools + `uv` 运行 `scons`**，直接编译轻量级 **`spine-godot 4.2` GDExtension DLL**（对齐 `godot-cpp` `godot-4.5.1-stable` 仅需数分钟，无需全量编译 Godot 引擎），放入本地 Godot 4.5.1 工程的 `addons/spine_godot/` 用于 `.skel`/`.atlas` 资源导入与 PCK v3 导出（导出 Mod `.pck` 时排除 DLL，运行时复用游戏自带的 `libspine_godot.windows.template_release.x86_64.dll`）；备选方案为 Fork `EsotericSoftware/spine-runtimes` 并在 GitHub Actions 触发 `spine-godot-extension-v4.yml`（`godot_tag=4.5.1-stable`）云端产出预编译二进制。
+- **视觉参考基线**：已拉取 `shuaizenge/ai-girls`（`characters/gemini/` + `NOTICE.md`）与 `lmy414/ai-chan-sheets`（`参考原图/10_Gemini娘` + `设定图/10_Gemini娘`）共 62 个参考文件至 `.gitignore` 忽略的 `work/refs/`，并已完成与 `docs/approved-previews/` 两张验收图的视觉锚点核对。

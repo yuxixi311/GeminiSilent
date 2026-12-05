@@ -4,8 +4,8 @@
 为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：本地策划、视觉定调与合规边界全部定稿（Gate：`GO`），等待远程 NVIDIA 显卡 PC 接手执行 Phase 0 环境摸底与 Phase 1 MVP。
-- **决策状态**：`D-001 ~ D-005`、`P-001`、`P-002` 全部 `CONFIRMED`；仅 `P-003`（远程 PC 硬件与工具链摸底）为 `OPEN`。
+- **阶段**：Phase 0 环境摸底与公开参考图拉取已完成（Gate：`GO`），`P-003` 已回写并锁定，等待用户确认 Phase 1 MVP 执行计划后开工。
+- **决策状态**：`D-001 ~ D-005`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
 
 ## Architecture / Structure
 - 四包解耦架构：`GeminiSilent`（核心 DLL + PCK）、`GeminiSilentCards`（118+ 张静默卡面 PCK）、`GeminiSilentIcons`（遗物/能量/处决大招 PCK）、`GeminiSilentText`（简体中文「哈基米」二创文本包 PCK）。
@@ -17,17 +17,17 @@
 - **`D-003` / `D-004`（`CONFIRMED`）**：远程 N 卡 PC 本地 ComfyUI + Illustrious-XL/Flux + 专属角色 LoRA 批产；AI 主导 Python 程序化分层拆件 + Spine `4.2.43` 骨骼生成 + 12–16 组动作原型 + Godot `4.5.1` Shader 参数化演出。
 
 ## Recently Completed
-- 核查公开设定库 `shuaizenge/ai-girls` 与 `lmy414/ai-chan-sheets` 中的 ZipZipPipe 原版立绘与非商业授权说明。
-- 生成并验收两张忠实还原版静默皮肤视觉预览图（`docs/approved-previews/standing_preview.jpg`、`blade_dance_card_preview.jpg`）。
-- 完成 `DECISIONS.md`、`docs/feasibility-and-architecture.md`、`AGENTS.md`、`README.md` 与 `REMOTE_PC_PROMPT.md` 全量定稿更新。
+- 在 NVIDIA RTX 4070 Ti（12 GB VRAM）Windows PC 上克隆仓库，拉取 `shuaizenge/ai-girls` 与 `lmy414/ai-chan-sheets` 公开 Gemini 娘设定图共 62 个文件至 `.gitignore` 忽略的 `work/refs/`，并完成原版锚点与两张验收预览图核对。
+- 完成 Phase 0 环境摸底并锁定 `DECISIONS.md` 中的 `P-003`：确认 STS2 `v0.114.0`、`BaseLib v3.4.9`、`uv`（Python 3.11/3.12/3.13）、VS 2022 Build Tools 已就位；明确 ComfyUI + Illustrious-XL + `sd-scripts` / `kohya_ss`、`.NET 9 SDK`、FFmpeg 与 `Godot 4.5.1 + spine-godot 4.2 GDExtension` 的补装/构建路线。
 
 ## Current Problems
-- 无阻塞；待远程 N 卡 PC 探测实际 GPU 显存、磁盘空间、ComfyUI / LoRA 训练工具、.NET 9 SDK、Godot 4.5.1（含 `spine-godot 4.2`）与本地 STS2 `v0.114.0` 安装路径（`P-003`）。
+- **GPU 显存占用提醒**：摸底时本机有后台 PyTorch RL 训练进程占用约 9.3 GB / 12 GB VRAM；启动 ComfyUI 生图与 LoRA 训练前需先暂停或错峰释放显存。
+- **待补装工具链**（将在用户确认 Phase 1 计划后安装）：`.NET 9 SDK`、FFmpeg、`Godot 4.5.1-stable` + 本地编译 `spine-godot 4.2` GDExtension、ComfyUI + Illustrious-XL 底模 + `kohya_ss`/`sd-scripts`。
 
 ## Next Steps
-1. 在远程 N 卡 PC 上复制执行 `REMOTE_PC_PROMPT.md`，拉取公开参考图到 `.gitignore` 忽略的 `work/refs/`。
-2. 完成 Phase 0 环境探测并回写 `DECISIONS.md` 的 `P-003` 后推送。
-3. 执行 Phase 1 MVP：训练 `GeminiSilent_Hakimi` LoRA + 定稿三视图 → 10 张核心卡面与蓝紫幻彩卡框 Shader → Python 程序化 Spine `4.2.43` 基础骨骼（5 组动作）→ 四包骨架进 STS2 `v0.114.0` 实测 0 报错。
+1. 等待用户确认 Phase 1 MVP 执行计划（包括大体积 AI 权重/缓存存放盘位与显存释放时机）。
+2. 并行搭好两套工具链：工程侧（`.NET 9 SDK` + `Godot 4.5.1` + `spine-godot 4.2` GDExtension）与美术侧（ComfyUI + Illustrious-XL + `sd-scripts`）。
+3. 执行 Phase 1 MVP 四大目标：专属 `GeminiSilent_Hakimi` LoRA + 定稿三视图/表情表验收 → 首批 10 张核心卡面 + 蓝紫幻彩卡框 Shader 验收 → Python 程序化 Spine `4.2.43` 基础骨骼（5 组动作）→ 四包骨架进 STS2 `v0.114.0` 实测 0 报错。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。
