@@ -4,7 +4,7 @@
 为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：Phase 0 环境摸底与公开参考图拉取已完成（Gate：`GO`），`P-003` 已回写并锁定，等待用户确认 Phase 1 MVP 执行计划后开工。
+- **阶段**：Phase 0 环境摸底与零显存工程工具链（`.NET 9.0.321`、`FFmpeg 9.1`、`Godot 4.5.1 Mono`、`spine-godot 4.2` GDExtension）均已就绪并统一单盘落位至 `E:\WorkSpace\GeminiSilent`；已确立**「功能优先・四类非居中构图分级规范」**，待用户确认新版功能优先样图与本地 ComfyUI 底模后部署生图与 LoRA 训练。
 - **决策状态**：`D-001 ~ D-005`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
 
 ## Architecture / Structure
@@ -17,17 +17,17 @@
 - **`D-003` / `D-004`（`CONFIRMED`）**：远程 N 卡 PC 本地 ComfyUI + Illustrious-XL/Flux + 专属角色 LoRA 批产；AI 主导 Python 程序化分层拆件 + Spine `4.2.43` 骨骼生成 + 12–16 组动作原型 + Godot `4.5.1` Shader 参数化演出。
 
 ## Recently Completed
-- 在 NVIDIA RTX 4070 Ti（12 GB VRAM）Windows PC 上克隆仓库，拉取 `shuaizenge/ai-girls` 与 `lmy414/ai-chan-sheets` 公开 Gemini 娘设定图共 62 个文件至 `.gitignore` 忽略的 `work/refs/`，并完成原版锚点与两张验收预览图核对。
-- 完成 Phase 0 环境摸底并锁定 `DECISIONS.md` 中的 `P-003`：确认 STS2 `v0.114.0`、`BaseLib v3.4.9`、`uv`（Python 3.11/3.12/3.13）、VS 2022 Build Tools 已就位；明确 ComfyUI + Illustrious-XL + `sd-scripts` / `kohya_ss`、`.NET 9 SDK`、FFmpeg 与 `Godot 4.5.1 + spine-godot 4.2 GDExtension` 的补装/构建路线。
+- 将完整仓库、参考图与工具链单盘迁移至 `E:\WorkSpace\GeminiSilent`（`E:` 剩余 `185.7 GB`），完成便携版 `.NET 9.0.321 SDK`、`FFmpeg 9.1`、`Godot 4.5.1-stable Mono` 与本地编译 `libspine_godot.windows.editor.x86_64.dll`（`spine-godot 4.2` GDExtension）。
+- 根据用户对卡面功能性的关键反馈，在 `DECISIONS.md` 中正式确立「功能优先・四类非居中构图分级规范」（Type 1 纯道具/武器微距 30–35%、Type 2 机制主视觉+局部角色穿插 30–35%、Type 3 表情喜剧特写 20%、Type 4 完整人物高光仅限 15–20% 核心/稀有/能力牌），并生成新版功能优先参考样图。
 
 ## Current Problems
-- **GPU 显存占用提醒**：摸底时本机有后台 PyTorch RL 训练进程占用约 9.3 GB / 12 GB VRAM；启动 ComfyUI 生图与 LoRA 训练前需先暂停或错峰释放显存。
-- **待补装工具链**（将在用户确认 Phase 1 计划后安装）：`.NET 9 SDK`、FFmpeg、`Godot 4.5.1-stable` + 本地编译 `spine-godot 4.2` GDExtension、ComfyUI + Illustrious-XL 底模 + `kohya_ss`/`sd-scripts`。
+- **GPU 显存协调**：与后台 `STS2-AI-Advisor` PPO 训练交替使用 RTX 4070 Ti（12 GB）；零显存工程侧可随时推进，生图与 LoRA 训练在用户选定底模并空出显存时段运行。
+- **待部署美术工具**：`ComfyUI` + 用户选定底模（`WAI-Illustrious-SDXL` 或 `NoobAI-XL v-pred`）+ `sd-scripts`（全部统一装在 `E:\WorkSpace\GeminiSilent\work\`）。
 
 ## Next Steps
-1. 等待用户确认 Phase 1 MVP 执行计划（包括大体积 AI 权重/缓存存放盘位与显存释放时机）。
-2. 并行搭好两套工具链：工程侧（`.NET 9 SDK` + `Godot 4.5.1` + `spine-godot 4.2` GDExtension）与美术侧（ComfyUI + Illustrious-XL + `sd-scripts`）。
-3. 执行 Phase 1 MVP 四大目标：专属 `GeminiSilent_Hakimi` LoRA + 定稿三视图/表情表验收 → 首批 10 张核心卡面 + 蓝紫幻彩卡框 Shader 验收 → Python 程序化 Spine `4.2.43` 基础骨骼（5 组动作）→ 四包骨架进 STS2 `v0.114.0` 实测 0 报错。
+1. 用户验收新版「功能优先・非居中构图」参考样图，并最终拍板本地 ComfyUI 底模。
+2. 在 `E:\WorkSpace\GeminiSilent\work\` 安装 ComfyUI、下载选定底模与 `sd-scripts`，先用选定底模本地实测产出主题样例设计。
+3. 并行推进 Phase 1B（四包骨架、蓝紫幻彩卡框 Shader、Python 程序化 Spine `4.2.43` 生成器）与 Phase 1C/1D（`GeminiSilent_Hakimi` LoRA + 首批 10 张功能优先核心卡面 + 进游戏 0 报错联调）。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。
