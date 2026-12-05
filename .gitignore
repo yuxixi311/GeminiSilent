@@ -1,0 +1,54 @@
+# Build / IDE / OS
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+
+# Godot import & export caches
+.godot/
+*.pck
+*.ctex
+*.scn
+*.res
+export_presets.cfg
+
+# Heavy art / AI model / training / video work artifacts (keep out of Git)
+work/
+staging/
+releases/
+tmp/
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.psd
+*.clip
+*.kra
+*.blend
+*.blend1
+*.mp4
+*.mov
+*.mkv
+*.ogv
+
+# Python / venv
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Copyrighted Mega Crit / third-party mod binaries (NEVER commit)
+sts2.dll
+GodotSharp.dll
+0Harmony.dll
+SlayTheSpire2.pck
+BaseLib.dll
+BaseLib.pck
+BaseLib.json
+ClaudeFool*
