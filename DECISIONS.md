@@ -123,5 +123,5 @@
   - **`.NET 9 SDK`（已就位）**：已通过官方 `dotnet-install.ps1` 安装便携版 **`9.0.321`** 至 `E:\WorkSpace\GeminiSilent\work\tools\dotnet-9\`。
   - **`FFmpeg`（已就位）**：已通过 `winget` 安装 **`Gyan.FFmpeg 9.1`**。
   - **`Godot 4.5.1` + `spine-godot 4.2`（已就位）**：已下载官方 **`Godot_v4.5.1-stable_mono_win64`** 至 `E:\WorkSpace\GeminiSilent\work\tools\godot-4.5.1\`（不影响 Steam 上的 Godot 4.7.2），并利用本机 **VS 2022 Build Tools + `godot-cpp` `4.5`** 成功编出 **`libspine_godot.windows.editor.x86_64.dll`**（`77 MB`，位于 `work/tools/spine-runtimes/spine-godot/bin/windows/`）。
-  - **ComfyUI / 底模 / LoRA 训练器（待用户敲定底模后部署至 `E:\WorkSpace\GeminiSilent\work\`）**：与用户达成按需交替使用 RTX 4070 Ti 显存策略；先确认功能优先样图与目标底模（`WAI-Illustrious-SDXL` vs `NoobAI-XL v-pred`），随后统一安装至 `E:` 盘并实测出图。
+  - **ComfyUI / 主力底模（已实机 A/B 定选）**：已于 `E:\WorkSpace\GeminiSilent\work\ComfyUI` 部署 `ComfyUI` + `PyTorch 2.11.0+cu128`（RTX 4070 Ti 单张 `1152×864` 仅 8.1 秒），经 `WAI-Illustrious v14` (`eps`) vs `NoobAI-XL v-pred 1.0` 实机同题 A/B 对比并经用户确认，正式锁定 **`waiNSFWIllustrious_v140.safetensors`（`eps` 体系，严格 SFW 提示词管线）** 为主力底模；接下来立即基于 `sd-scripts` 训练专属 `GeminiSilent_Hakimi` 角色 LoRA 锁定 100% 原版哈基米造型与配色。
 - **视觉参考基线**：已拉取 `shuaizenge/ai-girls`（`characters/gemini/` + `NOTICE.md`）与 `lmy414/ai-chan-sheets`（`参考原图/10_Gemini娘` + `设定图/10_Gemini娘`）共 62 个参考文件至 `.gitignore` 忽略的 `work/refs/`，并已完成与 `docs/approved-previews/` 两张验收图的视觉锚点核对。
