@@ -4,8 +4,8 @@
 为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：Phase 0 环境摸底与零显存工程工具链（`.NET 9.0.321`、`FFmpeg 9.1`、`Godot 4.5.1 Mono`、`spine-godot 4.2` GDExtension）均已就绪并统一单盘落位至 `E:\WorkSpace\GeminiSilent`；已确立**「功能优先・四类非居中构图分级规范」**，待用户确认新版功能优先样图与本地 ComfyUI 底模后部署生图与 LoRA 训练。
-- **决策状态**：`D-001 ~ D-005`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
+- **阶段**：Phase 1 目标 1（`GeminiSilent_Hakimi_v1` 专属角色 LoRA 与定稿三视图/8 表情表）、目标 3（Python 程序化 Spine `4.2.43` 骨骼生成器）与目标 4（四包 `.NET 9` + Godot `4.5.1` PCK v3 骨架与蓝紫幻彩卡框 Shader）均已就绪；当前停在 **验收闸门 #1**，等待用户审阅 LoRA 三视图与表情表后启动 Phase 1 首批 10 张功能优先核心卡面制作及进游戏实测。
+- **决策状态**：`D-001 ~ D-005`、`P-001 ~ P-003` **全部 `CONFIRMED`**；主力底模锁定 `waiNSFWIllustrious_v140.safetensors`（`eps`），推荐 LoRA 检查点为 `GeminiSilent_Hakimi_v1-000010.safetensors`（ep10）。
 
 ## Architecture / Structure
 - 四包解耦架构：`GeminiSilent`（核心 DLL + PCK）、`GeminiSilentCards`（118+ 张静默卡面 PCK）、`GeminiSilentIcons`（遗物/能量/处决大招 PCK）、`GeminiSilentText`（简体中文「哈基米」二创文本包 PCK）。
@@ -17,17 +17,16 @@
 - **`D-003` / `D-004`（`CONFIRMED`）**：远程 N 卡 PC 本地 ComfyUI + Illustrious-XL/Flux + 专属角色 LoRA 批产；AI 主导 Python 程序化分层拆件 + Spine `4.2.43` 骨骼生成 + 12–16 组动作原型 + Godot `4.5.1` Shader 参数化演出。
 
 ## Recently Completed
-- 将完整仓库、参考图与工具链单盘迁移至 `E:\WorkSpace\GeminiSilent`（`E:` 剩余 `185.7 GB`），完成便携版 `.NET 9.0.321 SDK`、`FFmpeg 9.1`、`Godot 4.5.1-stable Mono` 与本地编译 `libspine_godot.windows.editor.x86_64.dll`（`spine-godot 4.2` GDExtension）。
-- 根据用户对卡面功能性的关键反馈，在 `DECISIONS.md` 中正式确立「功能优先・四类非居中构图分级规范」（Type 1 纯道具/武器微距 30–35%、Type 2 机制主视觉+局部角色穿插 30–35%、Type 3 表情喜剧特写 20%、Type 4 完整人物高光仅限 15–20% 核心/稀有/能力牌），并生成新版功能优先参考样图。
+- 经 RTX 4070 Ti 本地 ComfyUI 同题 A/B 实测（`WAI-Illustrious v14` vs `NoobAI-XL v-pred 1.0`）并经用户确认，锁定 `waiNSFWIllustrious_v140.safetensors` 为主力底模。
+- 独立制作并逐张质检 19 张全视角/多表情/动态哈基米训练集（零第三方原图混入、关闭水平翻转锁死左右不对称），在本地 `sd-scripts` 训练完成 12 轮 `GeminiSilent_Hakimi_v1` SDXL LoRA（`avr_loss=0.0718`），经多轮扫优选定 `ep10`，产出 Gate #1 定稿三视图、8 种核心表情表与色彩编码新构图实测图。
+- 并行完成 Phase 1B 工程闭环（`63612b4`）：`.NET 9` `GeminiSilent.dll`（BaseLib 全开关 + `NCreature._Ready` 联机隔离 + 卡框/卡面/骨骼/文本 Harmony 补丁）、蓝紫幻彩卡框 Shader、`is_instance_valid` 演出脚本、22 骨骼 6 动作 Python 程序化 Spine `4.2.43` 生成器，并通过 Godot `4.5.1` + 自编译 `spine-godot 4.2` 导入及四包 PCK v3 打包校验。
 
 ## Current Problems
-- **GPU 显存协调**：与后台 `STS2-AI-Advisor` PPO 训练交替使用 RTX 4070 Ti（12 GB）；零显存工程侧可随时推进，生图与 LoRA 训练在用户选定底模并空出显存时段运行。
-- **待部署美术工具**：`ComfyUI` + 用户选定底模（`WAI-Illustrious-SDXL` 或 `NoobAI-XL v-pred`）+ `sd-scripts`（全部统一装在 `E:\WorkSpace\GeminiSilent\work\`）。
+- 无阻塞；等待用户审阅验收闸门 #1（LoRA 定稿三视图与 8 种核心表情表）。
 
 ## Next Steps
-1. 用户验收新版「功能优先・非居中构图」参考样图，并最终拍板本地 ComfyUI 底模。
-2. 在 `E:\WorkSpace\GeminiSilent\work\` 安装 ComfyUI、下载选定底模与 `sd-scripts`，先用选定底模本地实测产出主题样例设计。
-3. 并行推进 Phase 1B（四包骨架、蓝紫幻彩卡框 Shader、Python 程序化 Spine `4.2.43` 生成器）与 Phase 1C/1D（`GeminiSilent_Hakimi` LoRA + 首批 10 张功能优先核心卡面 + 进游戏 0 报错联调）。
+1. 用户验收通过 Gate #1 后，使用 `WAI-Illustrious v14 + GeminiSilent_Hakimi_v1 (ep10)` 按「四类色彩编码 × 功能优先」构图规范生产并精修 Phase 1 首批 10 张高频核心卡面（验收闸门 #2）。
+2. 将首批 10 张卡面打入 `GeminiSilentCards.pck`，运行 `tools/build_and_deploy.ps1` 部署四包至本地《杀戮尖塔 2》`v0.114.0` `mods/` 实测选「哈基米」0 报错跑通 MVP 与 BaseLib 开关回退。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。
