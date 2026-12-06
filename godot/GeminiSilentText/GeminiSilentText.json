@@ -1,0 +1,15 @@
+{
+  "id": "GeminiSilentText",
+  "name": "哈基米 / Gemini猫娘 · 文本（简体中文）",
+  "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
+  "pck_name": "GeminiSilentText",
+  "description": "将静默猎手的简体中文角色名替换为「哈基米」，并融入贴合中文互联网二创口碑（元气夸夸、家里有矿甩星刃、猫系傲娇哈气与偶尔健忘破防反差萌）的角色简介与战斗台词。免费非商业同人 Mod，零玩法侵入（affects_gameplay: false），非 Google / 非 Mega Crit 官方。",
+  "version": "0.1.0",
+  "min_game_version": "0.114.0",
+  "has_pck": true,
+  "has_dll": false,
+  "dependencies": [
+    "GeminiSilent"
+  ],
+  "affects_gameplay": false
+}

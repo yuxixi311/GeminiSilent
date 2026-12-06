@@ -16,6 +16,10 @@ Thumbs.db
 *.scn
 *.res
 export_presets.cfg
+godot/*/addons/spine_godot/bin/
+godot/GeminiSilent/gemini_silent/skeleton/hakimi.png
+godot/GeminiSilent/gemini_silent/skeleton/hakimi.atlas
+godot/GeminiSilent/gemini_silent/skeleton/hakimi.spine-json
 
 # Heavy art / AI model / training / video work artifacts (keep out of Git)
 work/

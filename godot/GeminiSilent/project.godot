@@ -1,0 +1,13 @@
+; Engine configuration file.
+; Godot 4.5.1 PCK v3 core resource project for GeminiSilent.
+
+config_version=5
+
+[application]
+
+config/name="GeminiSilent"
+config/features=PackedStringArray("4.5", "C#")
+
+[rendering]
+
+textures/vram_compression/import_s3tc_bptc=true

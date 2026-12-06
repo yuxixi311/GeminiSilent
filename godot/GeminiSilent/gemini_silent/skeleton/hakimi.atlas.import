@@ -1,0 +1,16 @@
+[remap]
+
+importer="spine.atlas"
+type="SpineAtlasResource"
+uid="uid://b4s372dkugp8w"
+path="res://.godot/imported/hakimi.atlas-a0a791f345b07249fbef879223609e9a.spatlas"
+
+[deps]
+
+source_file="res://gemini_silent/skeleton/hakimi.atlas"
+dest_files=["res://.godot/imported/hakimi.atlas-a0a791f345b07249fbef879223609e9a.spatlas"]
+
+[params]
+
+normal_map_prefix="n"
+specular_map_prefix="s"

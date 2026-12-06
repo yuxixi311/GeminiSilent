@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gemini_silent/shaders/hakimi_card_frame.gdshader" id="1_hakimi_shader"]
+
+[resource]
+resource_local_to_scene = false
+shader = ExtResource("1_hakimi_shader")
+shader_parameter/quality_tier = 2
+shader_parameter/shimmer_speed = 1.0
+shader_parameter/deep_indigo = Color(0.11, 0.12, 0.3, 1)
+shader_parameter/sky_azure = Color(0.36, 0.62, 0.98, 1)
+shader_parameter/pastel_lavender = Color(0.66, 0.52, 0.98, 1)
+shader_parameter/prism_pink = Color(0.95, 0.58, 0.88, 1)
+shader_parameter/star_gold = Color(1, 0.89, 0.58, 1)

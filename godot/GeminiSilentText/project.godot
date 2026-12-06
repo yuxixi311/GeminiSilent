@@ -1,0 +1,8 @@
+; Godot 4.5.1 PCK v3 project for GeminiSilentText (Simplified Chinese Hakimi text pack).
+
+config_version=5
+
+[application]
+
+config/name="GeminiSilentText"
+config/features=PackedStringArray("4.5")

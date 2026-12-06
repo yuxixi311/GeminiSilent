@@ -1,0 +1,28 @@
+[gd_resource type="SpineSkeletonDataResource" load_steps=7 format=3]
+
+[ext_resource type="SpineAtlasResource" path="res://gemini_silent/skeleton/hakimi.atlas" id="1_atlas"]
+[ext_resource type="SpineSkeletonFileResource" path="res://gemini_silent/skeleton/hakimi.spine-json" id="2_skel"]
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_1"]
+from = "hurt"
+to = "hurt"
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_2"]
+from = "hurt"
+to = "die"
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_3"]
+from = "idle_loop"
+to = "hurt"
+mix = 0.02
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_4"]
+from = "cast"
+to = "idle_loop"
+mix = 0.02
+
+[resource]
+atlas_res = ExtResource("1_atlas")
+skeleton_file_res = ExtResource("2_skel")
+default_mix = 0.05
+animation_mixes = [SubResource("SpineAnimationMix_1"), SubResource("SpineAnimationMix_2"), SubResource("SpineAnimationMix_3"), SubResource("SpineAnimationMix_4")]
