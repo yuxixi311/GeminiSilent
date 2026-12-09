@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "spec_version": "1.1 (Gate A R02)",
+  "sts2_version": "v0.114.0",
+  "card_count": 92,
+  "aliases": {
+    "after_image": "afterimage",
+    "defend": "defend_silent",
+    "strike": "strike_silent"
+  },
+  "routes": {
+    "abrasive": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "accelerant": {
+      "anim": "cast",
+      "rim": "emerald"
+    },
+    "accuracy": {
+      "anim": "card_blade_dance",
+      "rim": "gold"
+    },
+    "acrobatics": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "adrenaline": {
+      "anim": "card_backflip",
+      "rim": "prismatic"
+    },
+    "afterimage": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "anticipate": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "assassinate": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "backflip": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "backstab": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "blade_dance": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "blade_of_ink": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "blade_symphony": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "blur": {
+      "anim": "card_after_image",
+      "rim": "cyan"
+    },
+    "bouncing_flask": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "bubble_bubble": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "bullet_time": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "burst": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "calculated_gamble": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "cloak_and_dagger": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "concoct": {
+      "anim": "cast",
+      "rim": "emerald"
+    },
+    "corrosive_wave": {
+      "anim": "cast",
+      "rim": "emerald"
+    },
+    "dagger_spray": {
+      "anim": "attack",
+      "rim": "cyan"
+    },
+    "dagger_throw": {
+      "anim": "card_shiv",
+      "rim": "cyan"
+    },
+    "dash": {
+      "anim": "card_strike",
+      "rim": "gold"
+    },
+    "deadly_poison": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "defend_silent": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "deflect": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "dodge_and_roll": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "echoing_slash": {
+      "anim": "attack",
+      "rim": "prismatic"
+    },
+    "envenom": {
+      "anim": "cast",
+      "rim": "emerald"
+    },
+    "escape_plan": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "expertise": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "expose": {
+      "anim": "card_neutralize",
+      "rim": "gold"
+    },
+    "fade": {
+      "anim": "card_after_image",
+      "rim": "cyan"
+    },
+    "fan_of_knives": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "finisher": {
+      "anim": "card_strike",
+      "rim": "prismatic"
+    },
+    "flanking": {
+      "anim": "card_neutralize",
+      "rim": "gold"
+    },
+    "flechettes": {
+      "anim": "card_shiv",
+      "rim": "cyan"
+    },
+    "flick_flack": {
+      "anim": "attack",
+      "rim": "cyan"
+    },
+    "footwork": {
+      "anim": "card_backflip",
+      "rim": "prismatic"
+    },
+    "grand_finale": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "hand_trick": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "haze": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "hidden_daggers": {
+      "anim": "card_blade_dance",
+      "rim": "gold"
+    },
+    "infinite_blades": {
+      "anim": "card_blade_dance",
+      "rim": "cyan"
+    },
+    "knife_trap": {
+      "anim": "card_shiv",
+      "rim": "prismatic"
+    },
+    "leading_strike": {
+      "anim": "attack",
+      "rim": "cyan"
+    },
+    "leg_sweep": {
+      "anim": "card_neutralize",
+      "rim": "gold"
+    },
+    "malaise": {
+      "anim": "card_neutralize",
+      "rim": "emerald"
+    },
+    "master_planner": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "memento_mori": {
+      "anim": "attack",
+      "rim": "cyan"
+    },
+    "mirage": {
+      "anim": "card_defend",
+      "rim": "emerald"
+    },
+    "murder": {
+      "anim": "card_strike",
+      "rim": "prismatic"
+    },
+    "neutralize": {
+      "anim": "card_neutralize",
+      "rim": "cyan"
+    },
+    "nightmare": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "noxious_fumes": {
+      "anim": "cast",
+      "rim": "emerald"
+    },
+    "outbreak": {
+      "anim": "cast",
+      "rim": "prismatic"
+    },
+    "phantom_blades": {
+      "anim": "card_blade_dance",
+      "rim": "cyan"
+    },
+    "piercing_wail": {
+      "anim": "card_neutralize",
+      "rim": "cyan"
+    },
+    "pinpoint": {
+      "anim": "card_shiv",
+      "rim": "gold"
+    },
+    "poisoned_stab": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "pounce": {
+      "anim": "card_strike",
+      "rim": "gold"
+    },
+    "precise_cut": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "predator": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "prepared": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "reflex": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "ricochet": {
+      "anim": "card_shiv",
+      "rim": "cyan"
+    },
+    "serpent_form": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "shadow_step": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "shadowmeld": {
+      "anim": "card_defend",
+      "rim": "prismatic"
+    },
+    "shiv": {
+      "anim": "card_shiv",
+      "rim": "cyan"
+    },
+    "sidestep": {
+      "anim": "card_backflip",
+      "rim": "gold"
+    },
+    "skewer": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "slice": {
+      "anim": "attack",
+      "rim": "cyan"
+    },
+    "snakebite": {
+      "anim": "card_deadly_poison",
+      "rim": "emerald"
+    },
+    "sneaky": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "speedster": {
+      "anim": "card_backflip",
+      "rim": "cyan"
+    },
+    "storm_of_steel": {
+      "anim": "card_blade_dance",
+      "rim": "prismatic"
+    },
+    "strangle": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "strike_silent": {
+      "anim": "card_strike",
+      "rim": "cyan"
+    },
+    "sucker_punch": {
+      "anim": "card_neutralize",
+      "rim": "cyan"
+    },
+    "suppress": {
+      "anim": "card_neutralize",
+      "rim": "prismatic"
+    },
+    "survivor": {
+      "anim": "card_survivor",
+      "rim": "gold"
+    },
+    "tactician": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "the_hunt": {
+      "anim": "card_strike",
+      "rim": "gold"
+    },
+    "tools_of_the_trade": {
+      "anim": "card_acrobatics",
+      "rim": "gold"
+    },
+    "tracking": {
+      "anim": "card_neutralize",
+      "rim": "gold"
+    },
+    "untouchable": {
+      "anim": "card_defend",
+      "rim": "gold"
+    },
+    "up_my_sleeve": {
+      "anim": "card_blade_dance",
+      "rim": "cyan"
+    },
+    "well_laid_plans": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    },
+    "wraith_form": {
+      "anim": "card_after_image",
+      "rim": "prismatic"
+    }
+  }
+}

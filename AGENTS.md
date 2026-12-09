@@ -39,7 +39,10 @@
 2. **审核模型不可降级与总控目视终验**：`ultimate_auditor` 严禁降级为 `flash` / `flash_lite`（始终 `inherit`/`pro`）；Coordinator 向用户展示任何视觉成品前必须亲自 `read_file` 过目，不得盲转文字结论。
 3. **低成本快审门优先**：高成本 4K 精绘、全特效/60fps 渲染或大批量卡面生产前，必须先出低成本 1K 构图拼板或裸动作剪影速览窗，获用户确认后再投入全量算力；未经用户明确确认，严禁启动剩余 108 张卡面批产。
 4. **画质与建模硬红线**：
-   - 永久停用本地 SDXL 主生图、损坏的 `v2` LoRA 与 RealESRGAN（`0%`），唯一主生图管线锁定云端官方 Gemini API（`gemini-3-pro-image` + `gemini-nano-banana-2.1` + 纯 Lanczos 2×）；
+- **唯一主力美术管线升级（`D-009`，2026-12-10 用户成本与背景差异化拍板）**：
+   - 暂时禁用消耗 `GEMINI_API_KEY` API Token 的脚本直连生图调用，全面恢复 **Antigravity 内置云端生图路径（`image-generator`）** 作为默认主力生图管线（仅在遇到内置生图经多次迭代仍无法满足的极特殊精细化手术需求时，经用户明确批准后再调用付费 API）；提示词精度、角色视觉锚点、纯 Lanczos 满血导出（`0%` RealESRGAN）与 Layer 3 `ultimate_auditor` 6 区终审标准保持 100% 不变，不惜通过多轮迭代严保画质；
+   - **逐卡独立场景与反通用背景铁律**：严禁跨卡复用雷同的“通用哥特教堂拱门背景”或近似站姿/悬浮体态（例如 `幽魂形态` 撞车 `刀刃之舞`）；导演层编排每张卡前必须先查看本地 `.gitignore` 隔离的 `work/refs/sts2_vanilla_cards/` 原版 STS2 卡面构图与意象（严禁搬运/抄袭原画），据此量身定制每张卡独一无二的环境、构图机位与哈基米动态体态。
+   - 永久停用本地 SDXL 主生图、损坏的 `v2` LoRA 与 RealESRGAN（`0%`）；
    - 永久禁用任何代码/PIL 手绘五官（严守纯净原画双系统面部架构：System 1 13 件原画微拆仅管待机微动，System 2 原生整脸 `expr_01..06` 管大情绪）；
    - Spine 骨骼严禁开启 `include_shoulder` 与宽带 50/50 膝部 LBS，全动画硬断言 `arm_r_upper ∈ [-28°, +30°]`、`0` 翻转网格三角形、攻击/施毒刃尖 `+X` 朝外、14/14 部位含 4 段式腿部全覆盖与真实重心力学。
 5. **3-Reject 升级与只读锁保护**：单资产连续 3 次被审核 `REJECT` 必须暂停并向用户上报根因与方案；未经用户明确授权，严禁修改已封版资产（Gate #2A 母版、Phase 1 v2 10 卡、Gate #2B+/#2C v3 锁定拆件与图集）以及受保护规范/门禁脚本（`tools/art_qc.py`、`tools/verify_pck.py`、`docs/color-and-style-spec.md` §§2–4）；严禁打印、记录或提交 `GEMINI_API_KEY`。

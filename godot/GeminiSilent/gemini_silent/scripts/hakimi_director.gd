@@ -9,8 +9,10 @@ extends Node
 ##  3) 5 cross-platform `CPUParticles2D` burst emitters (OpenGL 3.3 Compatibility & Forward+ safe)
 ##     responding to Spine event `vfx_particle_burst` (and alias `vfx_gpu_burst`) + subtle
 ##     Tier-2 `idle_loop` starlight motes
-##  4) 10 Phase 1 Card Action triggers (`trigger_card_action(card_id)`) with smooth return
-##     to `idle_loop` and brief protection against generic STS2 TriggerAnim overwrite
+##  4) Data-driven 92-card Silent Action & Rim-Light Routing (`res://gemini_silent/data/card_action_routes.json`)
+##     via `resolve_card_route(card_id)` & `trigger_card_action(card_id)` with active-card rim override
+##     latch (prevents shared Spine animations' baked mid-animation `rim_*` events from clobbering
+##     custom per-card rim presets), smooth return to `idle_loop`, and 0.30s overwrite protection
 ##  5) Optional real-time Live2D eye-tracking (strictly active ONLY while System 1
 ##     `face_micro_base` is attached; hard-clamped relative to setup pose; auto-zeroes on System 2)
 ##
@@ -18,6 +20,8 @@ extends Node
 
 const RIM_MATERIAL_PATH := "res://gemini_silent/shaders/hakimi_rim_light.tres"
 const GHOST_MATERIAL_PATH := "res://gemini_silent/shaders/hakimi_ghost_holo.tres"
+const CARD_ROUTES_PATH := "res://gemini_silent/data/card_action_routes.json"
+const VALID_CARD_RIMS := ["cyan", "emerald", "gold", "prismatic"]
 
 # Archetype lighting presets: [light_dir, rim_color, bounce_color, peak_intensity, flash]
 const RIM_PRESETS := {
@@ -59,6 +63,25 @@ const CARD_ANIM_MAP := {
 	"afterimage": "card_after_image",
 }
 
+# Safe built-in fallback routes for the 10 sealed Phase 1 cards if card_action_routes.json is ever unavailable
+const FALLBACK_PHASE1_ROUTES := {
+	"strike_silent": {"anim": "card_strike", "rim": "cyan"},
+	"defend_silent": {"anim": "card_defend", "rim": "gold"},
+	"neutralize": {"anim": "card_neutralize", "rim": "cyan"},
+	"survivor": {"anim": "card_survivor", "rim": "gold"},
+	"shiv": {"anim": "card_shiv", "rim": "cyan"},
+	"blade_dance": {"anim": "card_blade_dance", "rim": "prismatic"},
+	"deadly_poison": {"anim": "card_deadly_poison", "rim": "emerald"},
+	"acrobatics": {"anim": "card_acrobatics", "rim": "gold"},
+	"backflip": {"anim": "card_backflip", "rim": "gold"},
+	"afterimage": {"anim": "card_after_image", "rim": "prismatic"},
+}
+const FALLBACK_PHASE1_ALIASES := {
+	"strike": "strike_silent",
+	"defend": "defend_silent",
+	"after_image": "afterimage",
+}
+
 const GHOST_POOL_SIZE := 4
 
 var _visuals: Node = null
@@ -85,6 +108,16 @@ var _rim_override_mode: String = "auto"  # "auto" | "neutral" | "cyan" | "emeral
 var _burst_hold_timer: float = 0.0
 var _card_action_lock_until: float = 0.0
 var _last_anim_name: String = "idle_loop"
+
+# Module B-1: Data-driven 92-card route cache + active-card rim override latch
+var _card_routes_loaded: bool = false
+var _card_routes: Dictionary = {}          # canonical & alias keys -> {"anim": String, "rim": String}
+var _card_routes_compact: Dictionary = {}  # underscore-stripped keys -> {"anim": String, "rim": String}
+var _canonical_route_count: int = 0
+var _active_card_rim_override: String = ""
+var _active_card_rim_anim: String = ""
+var _active_card_rim_started: bool = false
+var _active_rim_preset: String = "ambient"
 
 # Real-time Live2D Eye-Tracking state (strictly yields during System 2 full-face emotions!)
 var _eye_tracking_enabled: bool = false
@@ -119,6 +152,7 @@ func setup_director(visuals_node: Node, quality_tier: int = 2) -> void:
 					_spine_sprite = ch
 					break
 
+	_ensure_card_routes_loaded()
 	_attach_rim_material()
 	_setup_vfx_layer()
 	_connect_spine_signals()
@@ -523,6 +557,7 @@ func set_rim_override(mode: String) -> void:
 		if m == "prismatic":
 			_prismatic_timer = 999.0
 			_prismatic_dur = 0.56
+			_active_rim_preset = "prismatic"
 			var p: Array = RIM_PRESETS["prismatic"]
 			_cur_dir = p[0]
 			_cur_rim = p[1]
@@ -531,6 +566,7 @@ func set_rim_override(mode: String) -> void:
 			_cur_flash = 0.0
 		elif m != "auto":
 			_prismatic_timer = 0.0
+			_active_rim_preset = m
 			var p: Array = RIM_PRESETS[m]
 			_cur_dir = p[0]
 			_cur_rim = p[1]
@@ -556,6 +592,8 @@ func trigger_rim_preset(preset_name: String, hold_sec: float = 0.34) -> void:
 		return
 	if not RIM_PRESETS.has(key):
 		return
+	_prismatic_timer = 0.0
+	_active_rim_preset = key
 	var p: Array = RIM_PRESETS[key]
 	_cur_dir = p[0]
 	_cur_rim = p[1]
@@ -575,7 +613,15 @@ func trigger_prismatic_overdrive(duration_sec: float = 0.56) -> void:
 		return
 	_prismatic_dur = maxf(0.15, duration_sec)
 	_prismatic_timer = _prismatic_dur
+	_active_rim_preset = "prismatic"
+	var p: Array = RIM_PRESETS["prismatic"]
+	_cur_dir = p[0]
+	_cur_rim = p[1]
+	_cur_bounce = p[2]
 	_cur_intensity = 1.06 if _quality_tier >= 2 else 0.86
+	_target_dir = p[0]
+	_target_rim = p[1]
+	_target_bounce = p[2]
 	_target_intensity = _cur_intensity
 	_burst_hold_timer = maxf(_burst_hold_timer, _prismatic_dur)
 	_apply_rim_uniforms()
@@ -731,21 +777,167 @@ func is_card_action_locked() -> bool:
 	return now_sec < _card_action_lock_until
 
 
-func resolve_card_animation(card_id: String) -> String:
+func _ensure_card_routes_loaded() -> void:
+	if _card_routes_loaded:
+		return
+	_card_routes_loaded = true
+	_card_routes.clear()
+	_card_routes_compact.clear()
+	_canonical_route_count = 0
+
+	var loaded_ok := false
+	if FileAccess.file_exists(CARD_ROUTES_PATH):
+		var f := FileAccess.open(CARD_ROUTES_PATH, FileAccess.READ)
+		if f != null:
+			var raw := f.get_as_text()
+			f.close()
+			var parsed = JSON.parse_string(raw)
+			if parsed is Dictionary and parsed.has("routes") and parsed["routes"] is Dictionary:
+				var routes_dict: Dictionary = parsed["routes"]
+				for raw_key in routes_dict.keys():
+					var key := str(raw_key).strip_edges().to_lower()
+					var entry = routes_dict[raw_key]
+					if key == "" or not (entry is Dictionary):
+						continue
+					var anim_val := str(entry.get("anim", "")).strip_edges()
+					var rim_val := str(entry.get("rim", "")).strip_edges().to_lower()
+					if anim_val == "":
+						continue
+					if not (rim_val in VALID_CARD_RIMS):
+						rim_val = _default_rim_for_anim_name(anim_val)
+					var route := {"anim": anim_val, "rim": rim_val}
+					_card_routes[key] = route
+					_card_routes_compact[key.replace("_", "")] = route
+					_canonical_route_count += 1
+				if parsed.has("aliases") and parsed["aliases"] is Dictionary:
+					var aliases_dict: Dictionary = parsed["aliases"]
+					for raw_alias in aliases_dict.keys():
+						var alias_key := str(raw_alias).strip_edges().to_lower()
+						var target_key := str(aliases_dict[raw_alias]).strip_edges().to_lower()
+						if alias_key != "" and _card_routes.has(target_key):
+							var target_route: Dictionary = _card_routes[target_key]
+							_card_routes[alias_key] = target_route
+							var compact_alias := alias_key.replace("_", "")
+							if not _card_routes_compact.has(compact_alias):
+								_card_routes_compact[compact_alias] = target_route
+				loaded_ok = (_canonical_route_count > 0)
+
+	if not loaded_ok:
+		for raw_k in FALLBACK_PHASE1_ROUTES.keys():
+			var k := str(raw_k)
+			var route: Dictionary = FALLBACK_PHASE1_ROUTES[raw_k]
+			_card_routes[k] = route
+			_card_routes_compact[k.replace("_", "")] = route
+			_canonical_route_count += 1
+		for raw_a in FALLBACK_PHASE1_ALIASES.keys():
+			var a := str(raw_a)
+			var tk := str(FALLBACK_PHASE1_ALIASES[raw_a])
+			if _card_routes.has(tk):
+				_card_routes[a] = _card_routes[tk]
+				var ca: String = a.replace("_", "")
+				if not _card_routes_compact.has(ca):
+					_card_routes_compact[ca] = _card_routes[tk]
+
+
+func get_card_route_count() -> int:
+	_ensure_card_routes_loaded()
+	return _canonical_route_count
+
+
+func get_active_card_rim_override() -> String:
+	return _active_card_rim_override
+
+
+func get_active_rim_preset() -> String:
+	return _active_rim_preset
+
+
+func resolve_card_route(card_id: String) -> Dictionary:
+	_ensure_card_routes_loaded()
 	var norm := card_id.strip_edges().to_lower()
+	if norm == "":
+		return {}
 	if norm.begins_with("card."):
 		norm = norm.substr(5)
+	if _card_routes.has(norm):
+		return (_card_routes[norm] as Dictionary).duplicate()
 	if norm.begins_with("card_"):
 		var stripped := norm.substr(5)
-		if CARD_ANIM_MAP.has(stripped):
-			return CARD_ANIM_MAP[stripped]
-	return CARD_ANIM_MAP.get(norm, "")
+		if _card_routes.has(stripped):
+			return (_card_routes[stripped] as Dictionary).duplicate()
+		var stripped_compact := stripped.replace("_", "")
+		if _card_routes_compact.has(stripped_compact):
+			return (_card_routes_compact[stripped_compact] as Dictionary).duplicate()
+	var compact := norm.replace("_", "")
+	if _card_routes_compact.has(compact):
+		return (_card_routes_compact[compact] as Dictionary).duplicate()
+	return {}
+
+
+func resolve_card_animation(card_id: String) -> String:
+	var route := resolve_card_route(card_id)
+	return str(route.get("anim", ""))
+
+
+func _default_rim_for_anim_name(anim_name: String) -> String:
+	match anim_name:
+		"attack", "card_strike", "card_neutralize", "card_shiv":
+			return "cyan"
+		"card_blade_dance", "card_after_image":
+			return "prismatic"
+		"cast", "card_deadly_poison":
+			return "emerald"
+		"card_defend", "card_survivor", "card_acrobatics", "card_backflip":
+			return "gold"
+		"hurt", "die":
+			return "impact"
+		_:
+			return ""
+
+
+func _start_hold_for_rim(rim_preset: String) -> float:
+	match rim_preset:
+		"cyan":
+			return 0.40
+		"prismatic":
+			return 0.62
+		"emerald":
+			return 0.48
+		"gold":
+			return 0.45
+		"impact":
+			return 0.24
+		_:
+			return 0.42
+
+
+func _event_hold_for_rim(rim_preset: String) -> float:
+	match rim_preset:
+		"cyan":
+			return 0.38
+		"prismatic":
+			return 0.56
+		"emerald":
+			return 0.46
+		"gold":
+			return 0.44
+		"impact":
+			return 0.22
+		_:
+			return 0.40
+
+
+func _clear_active_card_rim_latch() -> void:
+	_active_card_rim_override = ""
+	_active_card_rim_anim = ""
+	_active_card_rim_started = false
 
 
 func trigger_card_action(card_id: String) -> bool:
 	if not is_instance_valid(_spine_sprite):
 		return false
-	var anim_name := resolve_card_animation(card_id)
+	var route := resolve_card_route(card_id)
+	var anim_name := str(route.get("anim", ""))
 	if anim_name == "":
 		return false
 	if not _spine_sprite.has_method("get_animation_state"):
@@ -761,11 +953,26 @@ func trigger_card_action(card_id: String) -> bool:
 			if data.call("find_animation", anim_name) == null:
 				return false
 
+	var routed_rim := str(route.get("rim", "")).strip_edges().to_lower()
+	var default_rim := _default_rim_for_anim_name(anim_name)
+	if routed_rim in VALID_CARD_RIMS and routed_rim != default_rim:
+		_active_card_rim_override = routed_rim
+		_active_card_rim_anim = anim_name
+		_active_card_rim_started = false
+	else:
+		_clear_active_card_rim_latch()
+
 	_last_anim_name = anim_name
 	state.call("set_animation", anim_name, false, 0)
 	state.call("add_animation", "idle_loop", 0.0, true, 0)
 	_card_action_lock_until = float(Time.get_ticks_msec()) * 0.001 + 0.30
-	_trigger_rim_for_anim_name(anim_name)
+
+	if _active_card_rim_override != "":
+		if is_instance_valid(_ambient_emitter):
+			_ambient_emitter.emitting = false
+		trigger_rim_preset(_active_card_rim_override, _start_hold_for_rim(_active_card_rim_override))
+	else:
+		_trigger_rim_for_anim_name(anim_name)
 	return true
 
 
@@ -796,9 +1003,22 @@ func _on_animation_started(_sprite, _state, track_entry) -> void:
 	if anim == null:
 		return
 	var aname := str(anim.call("get_name")) if anim.has_method("get_name") else ""
-	if aname != "":
-		_last_anim_name = aname
-		_trigger_rim_for_anim_name(aname)
+	if aname == "":
+		return
+	_last_anim_name = aname
+
+	# Preserve active-card rim override for the exact animation started by trigger_card_action;
+	# cleanly clear latch whenever transitioning to idle/relaxed/low_health/hurt/die or another anim.
+	if _active_card_rim_override != "":
+		if aname == _active_card_rim_anim and not _active_card_rim_started and not (aname in ["idle_loop", "relaxed_loop", "low_health_loop", "hurt", "die"]):
+			_active_card_rim_started = true
+			if is_instance_valid(_ambient_emitter):
+				_ambient_emitter.emitting = false
+			trigger_rim_preset(_active_card_rim_override, _start_hold_for_rim(_active_card_rim_override))
+			return
+		_clear_active_card_rim_latch()
+
+	_trigger_rim_for_anim_name(aname)
 
 
 func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
@@ -814,17 +1034,26 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 	if payload == "" and edata.has_method("get_string_value"):
 		payload = str(edata.call("get_string_value"))
 
+	# Active-card rim override latch: keep custom per-card b1_rim_preset intact when shared
+	# sealed Spine animations emit hardcoded mid-animation rim_* events (never overrides impact).
+	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
+
 	match ename:
-		"rim_cyan_slash":
-			trigger_rim_preset("cyan", 0.38)
-		"rim_emerald_cast":
-			trigger_rim_preset("emerald", 0.46)
-		"rim_gold_ward":
-			trigger_rim_preset("gold", 0.44)
+		"rim_cyan_slash", "rim_emerald_cast", "rim_gold_ward", "rim_gold_guard", "rim_prismatic_overdrive", "rim_prismatic_burst":
+			if has_rim_latch:
+				trigger_rim_preset(_active_card_rim_override, _event_hold_for_rim(_active_card_rim_override))
+			else:
+				match ename:
+					"rim_cyan_slash":
+						trigger_rim_preset("cyan", 0.38)
+					"rim_emerald_cast":
+						trigger_rim_preset("emerald", 0.46)
+					"rim_gold_ward", "rim_gold_guard":
+						trigger_rim_preset("gold", 0.44)
+					"rim_prismatic_overdrive", "rim_prismatic_burst":
+						trigger_prismatic_overdrive(0.56)
 		"rim_impact_flash":
 			trigger_rim_preset("impact", 0.22)
-		"rim_prismatic_overdrive":
-			trigger_prismatic_overdrive(0.56)
 		"vfx_ghost_snapshot":
 			spawn_ghost_snapshot(payload if payload != "" else "cyan|0.78|0.52")
 		"vfx_particle_burst", "vfx_gpu_burst":
@@ -886,6 +1115,8 @@ func _reset_ambient_target() -> void:
 	_target_rim = amb[1]
 	_target_bounce = amb[2]
 	_target_intensity = 0.0 if _quality_tier <= 0 else (0.16 if _quality_tier == 1 else float(amb[3]))
+	if _rim_override_mode == "auto":
+		_active_rim_preset = "ambient"
 
 
 func _sample_prismatic_color(t: float) -> Color:
@@ -995,6 +1226,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_clear_active_card_rim_latch()
 	if is_instance_valid(_ghost_layer):
 		_ghost_layer.queue_free()
 	if is_instance_valid(_vfx_layer):

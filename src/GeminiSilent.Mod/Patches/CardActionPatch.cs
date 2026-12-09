@@ -1,10 +1,12 @@
 using System;
-using System.Collections.Generic;
+using System.Text;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -12,55 +14,84 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// 零玩法侵入的卡牌专属视觉演出 Hook（"affects_gameplay": false）：
-/// - 仅在本地玩家打出已实现的 10 张 Phase 1 静默卡牌时，通过只读 Postfix 通知
-///   HakimiDirector.trigger_card_action(card_id) 播放对应 Spine 4.2 动作与 360° 边缘光；
-/// - 严守 EnableMod &amp;&amp; EnableCardDirector &amp;&amp; LocalPlayerOnly 联机隔离、try/catch 与
+/// 零玩法侵入的全量 92 张静默卡牌视觉演出 Hook（"affects_gameplay": false，Module B-1）：
+/// - 仅在本地静默猎手打出 SilentCardPool 卡牌或衍生小刀（Shiv）时，通过只读 Postfix 将规范化
+///   cardKey（优先 card.Id.Entry，兜底 CLR 类型名 snake_case）传给 HakimiDirector.trigger_card_action(cardKey)，
+///   由数据驱动路由表 res://gemini_silent/data/card_action_routes.json 零改骨路由到已封版 17 组动画与流派边缘光；
+/// - 非静默/无色/诅咒/状态卡自动跳过或由 Director 安全返回 false，保持原版 Attack/Cast 演出不受干扰；
+/// - 严守 EnableMod &amp;&amp; EnableSkeleton &amp;&amp; EnableCardDirector &amp;&amp; LocalPlayerOnly 联机隔离、try/catch 与
 ///   GodotObject.IsInstanceValid 铁律，绝不触碰任何数值、费用、效果、抽牌或随机数。
 /// </summary>
 public static class CardActionPatch
 {
-    private static readonly Dictionary<string, string> Phase1CardMap = new(StringComparer.OrdinalIgnoreCase)
+    private static string ToSnakeCase(string name)
     {
-        ["STRIKE_SILENT"] = "strike",
-        ["STRIKESILENT"] = "strike",
-        ["STRIKE"] = "strike",
-        ["DEFEND_SILENT"] = "defend",
-        ["DEFENDSILENT"] = "defend",
-        ["DEFEND"] = "defend",
-        ["NEUTRALIZE"] = "neutralize",
-        ["SURVIVOR"] = "survivor",
-        ["SHIV"] = "shiv",
-        ["BLADE_DANCE"] = "blade_dance",
-        ["BLADEDANCE"] = "blade_dance",
-        ["DEADLY_POISON"] = "deadly_poison",
-        ["DEADLYPOISON"] = "deadly_poison",
-        ["ACROBATICS"] = "acrobatics",
-        ["BACKFLIP"] = "backflip",
-        ["AFTER_IMAGE"] = "after_image",
-        ["AFTERIMAGE"] = "after_image",
-    };
+        if (string.IsNullOrEmpty(name)) return string.Empty;
 
-    private static string? ResolvePhase1CardKey(CardPlay cardPlay)
+        var sb = new StringBuilder(name.Length + 8);
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (char.IsUpper(c))
+            {
+                if (i > 0 && name[i - 1] != '_' &&
+                    (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1]))))
+                {
+                    sb.Append('_');
+                }
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            else
+            {
+                sb.Append(c);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static bool IsSilentOrShivCard(CardModel card, string? idEntry)
+    {
+        try
+        {
+            if (card.VisualCardPool is SilentCardPool) return true;
+        }
+        catch
+        {
+            // Fall through to ID / CLR class checks
+        }
+
+        if (!string.IsNullOrEmpty(idEntry) && idEntry.Equals("SHIV", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return card.GetType().Name.Equals("Shiv", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ResolveCardKey(CardPlay cardPlay)
     {
         var card = cardPlay.Card;
         if (card == null) return null;
 
+        string? entry = null;
         try
         {
-            string? entry = card.Id?.Entry;
-            if (!string.IsNullOrEmpty(entry) && Phase1CardMap.TryGetValue(entry, out var mapped))
-            {
-                return mapped;
-            }
+            entry = card.Id?.Entry;
         }
         catch
         {
-            // Fallback to CLR card class name
+            // Fallback to CLR card class name below
         }
 
-        string typeName = card.GetType().Name;
-        return Phase1CardMap.TryGetValue(typeName, out var byType) ? byType : null;
+        if (!IsSilentOrShivCard(card, entry)) return null;
+
+        if (!string.IsNullOrWhiteSpace(entry))
+        {
+            return entry.Trim().ToLowerInvariant();
+        }
+
+        string snake = ToSnakeCase(card.GetType().Name);
+        return string.IsNullOrEmpty(snake) ? null : snake;
     }
 
     private static Node? TryFindDirector(NCreature? creatureNode)
@@ -84,7 +115,7 @@ public static class CardActionPatch
             if (cardPlay.Player.Character is not Silent) return;
             if (cfg.LocalPlayerOnly && !LocalContext.IsMe(cardPlay.Player)) return;
 
-            string? cardKey = ResolvePhase1CardKey(cardPlay);
+            string? cardKey = ResolveCardKey(cardPlay);
             if (cardKey == null) return;
 
             var combatRoom = NCombatRoom.Instance;

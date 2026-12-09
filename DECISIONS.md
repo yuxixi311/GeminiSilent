@@ -78,6 +78,18 @@
      - 骨架与图集：`hakimi.png` = `108444f05dca543e`、`hakimi_normal.png` = `cc6774d3bab8c1df`、`hakimi_parts_atlas.webp` = `5b54a73f5173f62a`、`hakimi_vfx.png` = `e7fff513df67fd80`（`110` 骨骼 / `96` 槽 / `16` 零翻转网格 / `26/26` 原生 Page-2 炫彩精灵 / `17` 动画）；
      - 实装包与演示成品：`GeminiSilent.pck` = `df7a9201d7486faa`（`11.93 MB`，`verify_pck.py` 4/4 PASS）、`GeminiSilent.dll` = `119a2243dcaae8cf`（`.NET 9 Release` 0 Error/0 Warning）、Steam `mods/` 9/9 文件 SHA-256 1:1 匹配、Godot `4.5.1` 无头全栈冒烟 `EXIT=0`、`hakimi_gate2c_60fps_showcase.mp4` = `e83977e316814ee5`（`1440×860 @ 60fps`, `37.033s`, CPU `0.16ms/f` / GPU `0.11ms/f`）。
 
+### D-009：Teamwork 2 方案三确认、STS2 `v0.114.0` 真实 92 卡真值、内置云端生图回归（暂禁 API Token 消耗）与逐卡独立场景铁律
+- **状态**：`CONFIRMED`（`2026-12-10` 用户在 Batch 01 Step 3 审阅后明确拍板）
+- **核心决策**：
+  1. **人设蓝本永久落盘**：完整《GeminiSilent Character Bible v1.0》固化于 [docs/character-bible.md](docs/character-bible.md)，作为全量卡面与文案的统一叙事与 OOC 防呆红线。
+  2. **STS2 `v0.114.0` 真实活跃卡池校准**：实测 `sts2.dll`（`SilentCardPool` 91 张 + `SHIV` 衍生 1 张）与 `SlayTheSpire2.pck`，确认静默猎手真实活跃卡总量为 **92 张**（扣除 Phase 1 已封版 10 张，实际待绘 **82 张**，分 7 批；排除 24 张重复 `beta/` 变体、2 张已砍废案与 1 张已移入无色池的 `孤注一掷`）。
+  3. **方案三（主 A + 轻量 B-1 协同）**：Module A（82 卡分批制图）为主线，同步完成 Module B-1（零改骨 92 卡数据驱动动作路由 + Active-Card Rim Override Latch，已通过 Gate B）。
+  4. **暂时禁用消耗付费 API Token 的直连生图调用，恢复内置云端生图路径**：为避免 `GEMINI_API_KEY` 高额消耗，常规卡面生产与迭代统一改由 **Antigravity 内置云端生图子代理（`image-generator`）** 执行；仅在遇到极其特殊的精细化修补需求且获用户明确授权时才允许调用付费 API。**提示词要求、视觉锚点、纯 Lanczos 满血导出（`0%` RealESRGAN）与 Layer 3 `ultimate_auditor` 6 区 QA 标准 100% 不降级**（宁可多轮修改也不降低验收门槛）。
+  5. **逐卡参考原卡意象定制独立场景与体态（严禁通用背景撞车）**：严禁大量卡牌复用雷同的“通用暗夜哥特教堂拱门背景”或近似构图体态（如 Batch 01 初稿中 `幽魂形态` 与 `刀刃之舞` 过分雷同）。导演层编排每张卡前必须先查阅本地 `.gitignore` 隔离的 `work/refs/sts2_vanilla_cards/` 原版卡面意象（严禁搬运/复制原画或提交进 Git），在保持整体暗星夜色调协调的同时，为每张卡单独设计独特背景环境、镜头角度与角色动态。
+- **已封版实装指纹（`2026-12-10` Batch 01 v2.0 12 卡 + Module B-1 获 Layer 3 Gate B `✅ APPROVE` 与用户「确认」终签，4-Pack 1:1 部署至 Steam `mods/`）**：
+  - **Module B-1（92 卡零改骨路由）**：`card_action_routes.json` = `89268a0a25f63bca`、`GeminiSilent.dll` = `6b6c59673e984703`（`.NET 9 Release` 0 Error/0 Warning）、`GeminiSilent.pck` = `859c46aa957ec4bb`（封版 Spine 5 件套 SHA-256 100% 未动）；
+  - **Batch 01 v2.0 封版 12 卡（全部内置云端 `image-generator` 0 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`）**：`GeminiSilentCards.pck` = `73556224c561a1b6`（累计 22/92 活跃卡 = 44 无损贴图，Godot `4.5.1` 无头 `smoke_cards_batch01_22cards.gd` + `smoke_module_b1_92cards.gd` + `smoke_gate2c_v2.gd` 3/3 `EXIT=0`）；12 张 HD (`1000×760`) SHA-256：`accuracy`=`db65a57b9f9d9671`、`adrenaline`=`2d001def700e3acd`、`bouncing_flask`=`f50e747fa600db02`、`calculated_gamble`=`9626c2eecc05f166`、`cloak_and_dagger`=`e9a7c3e957adac96`、`dagger_spray`=`6053073954ef3cd1`、`dagger_throw`=`4beddb9935802112`、`leg_sweep`=`dd34b615e3a7a5c8`、`noxious_fumes`=`3e456817dcd57d79`、`poisoned_stab`=`b1d1130b13a5b326`、`prepared`=`d532413ffc0977b8`、`wraith_form`=`b214f201126a508e`（Phase 1 封版 10 卡 20/20 PNG 逐字节零变化）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
