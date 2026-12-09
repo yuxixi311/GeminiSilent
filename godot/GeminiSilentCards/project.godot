@@ -10,3 +10,10 @@ config/features=PackedStringArray("4.5")
 [rendering]
 
 textures/vram_compression/import_s3tc_bptc=true
+
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"mipmaps/generate": false
+}

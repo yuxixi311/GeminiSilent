@@ -26,15 +26,34 @@ public static class ModEntry
 
         try
         {
-            var config = new GeminiSilentConfig();
+            // Reuse singleton config (ModConfig..ctor invokes Init() -> Load() if persisted file exists)
+            var config = GeminiSilentConfig.Instance;
             ModConfigRegistry.Register(ModId, config);
-            config.ConfigChanged += (_, _) =>
+            try
+            {
+                // Explicit reload guard after Register since ModConfigRegistry.Register does not invoke Load()
+                config.Load();
+            }
+            catch (Exception loadEx)
+            {
+                GD.PushWarning($"[{ModId}] Non-fatal config reload skipped: {loadEx.Message}");
+            }
+
+            void RefreshLiveModules()
             {
                 Patches.CardFramePatch.RefreshShaderParameters();
-            };
+                Patches.CreatureVisualsPatch.RefreshQualityTier();
+                Patches.LocalizationPatch.RefreshActiveTable();
+            }
+
+            config.ConfigChanged += (_, _) => RefreshLiveModules();
+            config.OnConfigReloaded += RefreshLiveModules;
 
             _harmony = new Harmony("com.yuxixi311.geminisilent");
             _harmony.PatchAll(Assembly.GetExecutingAssembly());
+
+            // Immediately apply localization to active table in case LocManager initialized prior to ModEntry
+            Patches.LocalizationPatch.RefreshActiveTable();
 
             GD.Print($"[{ModId}] Initialized cleanly (v0.1.0, affects_gameplay=false).");
         }

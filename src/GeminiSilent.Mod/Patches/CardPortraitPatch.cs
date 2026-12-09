@@ -8,50 +8,63 @@ using MegaCrit.Sts2.Core.Models.CardPools;
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// 按需路由静默猎手及衍生小刀（Shiv）卡面至 GeminiSilentCards.pck。
-/// 关闭 EnableCardArt 即可瞬时回退原版卡面，且未绘制完成的卡牌自动保留原版卡面不出错。
+/// 按需双清晰度无损路由静默猎手及衍生小刀（Shiv）卡面至 GeminiSilentCards.pck：
+/// - CardModel.Portrait（手牌/卡组缩略图）优先加载 atlas/（500×380 2× 无损 VP8L，抗锯齿闪烁），缺失时回退 hd/；
+/// - CardModel.BigPortrait（右键放大检视）加载 hd/（1000×760 官方满血无损 VP8L），缺失时回退 atlas/；
+/// 关闭 EnableMod 或 EnableCardArt 即可瞬时回退原版卡面，未绘制卡牌自动保留原版不出错。
 /// </summary>
 [HarmonyPatch(typeof(CardModel))]
 public static class CardPortraitPatch
 {
-    private const string CardsRoot = "res://gemini_silent/cards/";
+    private const string AtlasRoot = "res://gemini_silent/cards/atlas/";
+    private const string HdRoot = "res://gemini_silent/cards/hd/";
+
     private static readonly Dictionary<string, Texture2D?> TextureCache = new(StringComparer.OrdinalIgnoreCase);
 
-    private static bool IsTargetCard(CardModel card, out string relKey)
+    private static bool TryGetCandidateKeys(CardModel card, out string primaryKey, out string? fallbackKey)
     {
-        relKey = string.Empty;
+        primaryKey = string.Empty;
+        fallbackKey = null;
+
         var idEntry = card.Id?.Entry;
         if (string.IsNullOrEmpty(idEntry)) return false;
 
         var normalized = idEntry.ToLowerInvariant();
         if (normalized == "shiv")
         {
-            relKey = "token/shiv.png";
+            primaryKey = "token/shiv.png";
             return true;
         }
 
         if (card.VisualCardPool is SilentCardPool)
         {
             // Match STS2 v0.114.0 portrait naming (e.g., strike_silent, defend_silent, afterimage, blade_dance)
-            relKey = $"silent/{normalized}.png";
+            primaryKey = $"silent/{normalized}.png";
+            if (normalized.Contains('_'))
+            {
+                var compact = normalized.Replace("_", string.Empty);
+                if (!string.IsNullOrEmpty(compact) && compact != normalized)
+                {
+                    fallbackKey = $"silent/{compact}.png";
+                }
+            }
             return true;
         }
 
         return false;
     }
 
-    private static Texture2D? TryLoadCustomPortrait(string relKey)
+    private static Texture2D? TryLoadTextureAtPath(string fullPath)
     {
-        if (TextureCache.TryGetValue(relKey, out var cached))
+        if (TextureCache.TryGetValue(fullPath, out var cached))
         {
             if (cached == null || GodotObject.IsInstanceValid(cached))
             {
                 return cached;
             }
-            TextureCache.Remove(relKey);
+            TextureCache.Remove(fullPath);
         }
 
-        var fullPath = CardsRoot + relKey;
         Texture2D? loaded = null;
         try
         {
@@ -65,8 +78,33 @@ public static class CardPortraitPatch
             GD.PushWarning($"[{ModEntry.ModId}] Failed loading custom portrait {fullPath}: {ex.Message}");
         }
 
-        TextureCache[relKey] = loaded;
+        TextureCache[fullPath] = loaded;
         return loaded;
+    }
+
+    private static Texture2D? TryLoadForTier(string primaryRoot, string secondaryRoot, string primaryKey, string? fallbackKey)
+    {
+        // Primary resolution tier (exact key, then underscore-stripped compatibility key)
+        var tex = TryLoadTextureAtPath(primaryRoot + primaryKey);
+        if (tex != null && GodotObject.IsInstanceValid(tex)) return tex;
+
+        if (fallbackKey != null)
+        {
+            tex = TryLoadTextureAtPath(primaryRoot + fallbackKey);
+            if (tex != null && GodotObject.IsInstanceValid(tex)) return tex;
+        }
+
+        // Secondary resolution tier fallback
+        tex = TryLoadTextureAtPath(secondaryRoot + primaryKey);
+        if (tex != null && GodotObject.IsInstanceValid(tex)) return tex;
+
+        if (fallbackKey != null)
+        {
+            tex = TryLoadTextureAtPath(secondaryRoot + fallbackKey);
+            if (tex != null && GodotObject.IsInstanceValid(tex)) return tex;
+        }
+
+        return null;
     }
 
     [HarmonyPatch(nameof(CardModel.Portrait), MethodType.Getter)]
@@ -75,9 +113,9 @@ public static class CardPortraitPatch
     {
         var cfg = GeminiSilentConfig.Instance;
         if (!cfg.EnableMod || !cfg.EnableCardArt) return;
-        if (!IsTargetCard(__instance, out var relKey)) return;
+        if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
-        var custom = TryLoadCustomPortrait(relKey);
+        var custom = TryLoadForTier(AtlasRoot, HdRoot, primaryKey, fallbackKey);
         if (custom != null && GodotObject.IsInstanceValid(custom))
         {
             __result = custom;
@@ -90,9 +128,9 @@ public static class CardPortraitPatch
     {
         var cfg = GeminiSilentConfig.Instance;
         if (!cfg.EnableMod || !cfg.EnableCardArt) return;
-        if (!IsTargetCard(__instance, out var relKey)) return;
+        if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
-        var custom = TryLoadCustomPortrait(relKey);
+        var custom = TryLoadForTier(HdRoot, AtlasRoot, primaryKey, fallbackKey);
         if (custom != null && GodotObject.IsInstanceValid(custom))
         {
             __result = custom;

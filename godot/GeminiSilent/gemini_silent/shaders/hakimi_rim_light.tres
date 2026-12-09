@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://gemini_silent/shaders/hakimi_rim_light.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://gemini_silent/skeleton/hakimi_normal.png" id="2_normal"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/normal_atlas = ExtResource("2_normal")
+shader_parameter/quality_tier = 2
+shader_parameter/light_dir = Vector3(0.92, -0.15, 0.36)
+shader_parameter/rim_color = Color(0.24, 0.92, 1.0, 1.0)
+shader_parameter/bounce_color = Color(0.66, 0.38, 1.0, 1.0)
+shader_parameter/rim_intensity = 0.24
+shader_parameter/rim_sharpness = 1.45
+shader_parameter/cel_step_low = 0.24
+shader_parameter/cel_step_high = 0.54
+shader_parameter/bounce_intensity = 0.3
+shader_parameter/impact_flash = 0.0
+shader_parameter/flash_color = Color(1.0, 0.94, 1.0, 1.0)

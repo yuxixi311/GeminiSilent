@@ -15,6 +15,12 @@ uniform vec3 pastel_lavender : source_color = vec3(0.66, 0.52, 0.98);
 uniform vec3 prism_pink : source_color = vec3(0.95, 0.58, 0.88);
 uniform vec3 star_gold : source_color = vec3(1.00, 0.89, 0.58);
 
+varying vec4 modulate_color;
+
+void vertex() {
+	modulate_color = COLOR;
+}
+
 float star_spark(vec2 uv, vec2 center, float size) {
 	vec2 d = abs(uv - center);
 	float cross_h = exp(-d.y * (18.0 / size)) * exp(-d.x * (3.2 / size));
@@ -52,5 +58,5 @@ void fragment() {
 		mapped += star_gold * (s1 + s2 + s3) * 0.35 * smoothstep(0.15, 0.65, lum);
 	}
 
-	COLOR = vec4(mapped, src.a) * COLOR;
+	COLOR = vec4(mapped, src.a) * modulate_color;
 }

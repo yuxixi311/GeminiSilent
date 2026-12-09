@@ -2,7 +2,7 @@
 
 状态标签：`CONFIRMED`（已锁定） | `PROVISIONAL`（暂定默认，可调整） | `OPEN`（待探测/待定）
 
-> **当前总状态**：本地策划、视觉定调与环境摸底（`D-001 ~ D-005`、`P-001 ~ P-003`）已**全部锁定（`CONFIRMED`）**。已于 `2026-12-05` 在本地 NVIDIA RTX 4070 Ti PC 完成 Phase 0 环境摸底与 `work/refs/` 公开设定图拉取，待用户确认 **Phase 1 MVP** 执行计划后开工。
+> **当前总状态**：Teamwork 1 全部里程碑与核心决策（`D-001 ~ D-008`、`P-001 ~ P-003`）已**全部正式封版锁定（`CONFIRMED / SEALED`）**。已于 `2026-12-06` 锁定 Gate #1 与 Phase 1 v2 首批 10 张满血卡面，于 `2026-12-08` Gate #2A v10 Round 40 锁定唯一战斗母版，于 `2026-12-09` Gate #2B+ Round 50 锁定 75 件纯净原画双系统解剖拆件、无损 `4096×2048` 图集与 1:1 法线贴图，并于 **`2026-12-10` 完成 Gate #2C v3 全炫彩终版（110 骨/96 槽/16 零翻转网格/26 枚 Page-2 原生特效/17 动画/4 重幻彩分身/5 组炫彩粒子）、4-Pack Steam 1:1 部署、60fps 旗舰录片、终极审核层 Gate B R65 `✅ APPROVE` 与用户正式「确认封版」**。Teamwork 1 全量踩坑总结与 Teamwork 2 治理规范见 [docs/teamwork2-optimization-and-governance-plan.md](docs/teamwork2-optimization-and-governance-plan.md) 与 [HANDOFF.md](HANDOFF.md)。
 
 ---
 
@@ -21,10 +21,13 @@
   - **剧毒（Poison）** → 蓝紫粉星云蚀雾 / 量子毒瓶（保留微弱青绿高光以保证战局辨识度，配合猫系恶作剧小得意或反差演出）
   - **弃牌 / 残影 / 幽魂形态（Discard / After Image / Wraith Form）** → 双子星全息分身 / 幻彩星光猫影 / 丢错牌健忘委屈与反杀破防反差演出
 
-### D-003：118 张卡面与立绘的绘画路线
-- **状态**：`CONFIRMED`
-- **内容**：走**远程 NVIDIA 显卡 PC 本地 AI 绘图路线**（ComfyUI + Flux / Illustrious-XL + 专属角色 LoRA 训练 + ControlNet 构图引导 + Python 批量后处理与色温统一 + 关键卡面/立绘精修）。
-- **理由**：当前笔记本无独显且 `C:` 空间紧张；远程 N 卡 PC 可低成本反复迭代角色 LoRA，彻底解决 118 张卡面“换脸”问题。
+### D-003：118 张卡面与立绘的绘画路线（正式锁定路线 A）
+- **状态**：`CONFIRMED`（`2026-12-06` Gate #1 Round 01 实测后锁定 **Route A**）
+- **内容**：正式确立 **路线 A（Route A）：直连 [docs/approved-previews/standing_preview.jpg](docs/approved-previews/standing_preview.jpg) 高保真视觉参考管线 + 局部手术精修（Masked Inpaint / HSV·像素级局部修补）** 为 Phase 1 首批 10 张高频核心卡面、Type 4 核心大牌及全量卡面/立绘的**主生产管线**；同时正式**停用并退役（DISABLED / RETIRED）**在 Gate #1 Round 01 四色对比实测中全面不达标的本地 `GeminiSilent_Hakimi_v2.safetensors` LoRA。
+- **理由**：Gate #1 Round 01 同等四色命题对比铁证显示，直连 `standing_preview.jpg` 视觉参考管线在**线条锐度、100% 深星夜藏蓝原版胸衣锁定、三层蓝-紫-粉发色（冠发 `H ∈ [228°, 258°]`）、双星晶直刃共线精度与四色背景解耦**上全面胜出；而 `GeminiSilent_Hakimi_v2.safetensors` 存在 3/4 冠发偏天蓝（`H = 215°–221°` FAIL）、2/4 白抹胸污染、武器崩坏、悬浮毒瓶与异色瞳串色等结构性缺陷，禁止继续用于任何资产生成（ComfyUI 本地仅作为辅助局部修补 / 质检后处理工具，严禁再挂载 `v2` LoRA 出图）。
+- **Phase 1 v2 升级拍板（`2026-12-06` 用户复验锁定）**：
+  1. **游戏实装满血分辨率升级**：详情卡面（`card_portraits/`）全面升级至官方 STS2 满血规格 **`1000×760`**（Godot 无损 WebP `VP8L`，无 Mipmap 模糊），战斗手牌图集（`card_atlas`）同步对齐 2× 清晰度 **`500×380`**（无损 `VP8L`），全面超越 `668×508` 常规规格；
+  2. **QA 一票否决硬门禁增补**：在 `docs/color-and-style-spec.md` 新增 §5 人体比例（~5–5.5 头身）、宽袖手臂解剖连续性与 0.5 秒动作语义可读性硬审查红线。
 
 ### D-004：Spine 4.2 骨骼与动作方案（由 AI 决策并主导跑通）
 - **状态**：`CONFIRMED`
@@ -37,6 +40,43 @@
 ### D-005：模块化四包结构与四阶段垂直切片
 - **状态**：`CONFIRMED`
 - **内容**：拆分为 `GeminiSilent`（核心 DLL+PCK）、`GeminiSilentCards`、`GeminiSilentIcons`、`GeminiSilentText` 四个独立 Mod 包；先做 **Phase 1 MVP（定稿三视图与 LoRA + 工程与 DLL 骨架 + 蓝紫幻彩卡框 + 10 张高频核心卡面 + 程序化基础骨骼）** 跑通进游戏闭环，再按阶段扩充。
+
+### D-006：Gate #2A 唯一战斗母版锁定与主生产绘画管线升级（淘汰本地 SDXL，锁定云端官方 Gemini API 原生 4K/2K + 纯 Lanczos 超采样）
+- **状态**：`CONFIRMED`（`2026-12-08` Gate #2A v10 Round 40 经独立 QA 复验与用户正式回复「确认」终签锁定）
+- **锁定资产与校验指纹**：
+  - **2304×2304 战斗母版**：`work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（SHA-256 `ba0e9d6582db8471574140795a84a2b5e901a2a192c52e52c110d683cedc8306`，由 `pose_A_draft2_v10_final.png` 逐字节晋升）
+  - **4096×4096 原始母档**：`work/previews/gate2a_combat_master/hakimi_combat_3q_right_master_4k.png`（SHA-256 `13e70b327456f88a0424e141694f1cb2896a603df276ef3db43355dc0908fa92`，由 `pose_A_draft2_v10_raw4k.png` 逐字节晋升）
+  - **Git 留存参考预览**：[docs/approved-previews/combat_master_3q_preview.jpg](docs/approved-previews/combat_master_3q_preview.jpg)（`1200×1200` JPG Q95，SHA-256 `4506877614899f54e9ec84b933815536e3b5098d77f2927c0bd07811f1a6c845`）
+  - **关键指标存档**：黄金 `+13.83°` 微前倾 3/4 实战站姿、激光笔直双冰晶星刃、3D 双浮空星辰（`CC4=CC8=(3,3,3)`）、1:1 还原 `standing_preview.jpg` 服饰与冷丁香渐变发色（PIL `H_p50=279.53° / H_p90=295.06° / S_p50=41.18% / S_p90=45.10% / HOT=0.55% / OV=1.03%`，Float `H_p90=292.39° / OV=1.19%`）、清透无重腮红双颊（`R-G=26/28, S=13.4%`）、`2304px` 人工接缝 `= 0`、24/24 核心保护区 `0 px` 偏移、`Sobel/4=114.16 / Lap=105.59`、`tools/art_qc.py` 冠发 PASS。
+- **管线架构正式更替**：
+  - **正式淘汰本地 SDXL 核心制图管线**（`ComfyUI` + `WAI-Illustrious v14` 不再作为核心立绘/母版/旗舰卡/部件补全的主力生图管线）；
+  - **正式锁定云端官方 Gemini API 原生 4K/2K + 纯 Lanczos 2× 光学超采样为主生产管线**：主力母版、旗舰卡面与高精度遮挡补全/表情差分统一使用 **`gemini-3-pro-image`**（原生 4K/2K），快速草稿与大批量辅助生成使用 **`gemini-nano-banana-2.1`**，**`0% RealESRGAN`**（全面禁用 AI 锐化放大伪影，保持赛璐璐线条原生锐度）。
+
+### D-007：Gate #2B+ 75 件纯净原画双系统拆件、无损图集与 1:1 法线边缘光方案锁定
+- **状态**：`CONFIRMED`（`2026-12-09` 独立 QA Round 50 `✅ APPROVE` + 用户正式回复「确认」终签锁定）
+- **锁定资产与校验指纹（全部位于 `work/gate2b_parts/`，只读不可修改）**：
+  - **总清单**：`work/gate2b_parts/parts_manifest.json`（SHA-256 `83b22dda1e8a6944`，`total_parts == part_count == packed_parts == 75`：43 枚基础解剖件 + 6 枚 Gemini 原生整脸表情 + 7 枚内置赛璐璐战斗 VFX + 6 枚动态替换手型 + 11 枚 Live2D 眼眉微拆件 + 2 枚原画直扣嘴型）；
+  - **单张 `4096×2048` 真无损图集**：`atlas/hakimi_parts_atlas.png`（SHA-256 `2baf3200c3f6ce61`）、`atlas/hakimi_parts_atlas.webp`（SHA-256 `d8c5a55219b2e0af`，真无损 `VP8L` `max_diff=0`）、`atlas/hakimi_parts_atlas.atlas`（SHA-256 `918d9df964d46114`）；空间利用率 **`79.00%`**，最小精灵间距 **`min_gap = 12 px`**（`padding_per_side = 6 px`）；
+  - **Godot `4.5.1` 原地拼装零误差验证**：RTX 4070 Ti GPU 实机拼装全图 `MAE = 0.0062` / 前景 `MAE = 0.0034` / **`PSNR = 62.35 dB`**；
+  - **1:1 切线空间表面法线图与 360° 实时边缘光方案**：`atlas/hakimi_parts_atlas_normal.png`（`4096×2048` `RGB888`, `X_right_Y_down_Z_out`, SHA-256 `3176324e00a014f3`，全部 19 枚面部区域严守平坦中性法线 `(128,128,255)`，杜绝面部发光脏片），配合 Godot `4.5.1` 实时 360° 流派边缘光着色器实现冰青（小刀）、翠紫（剧毒）、紫金（防御/星轨）及受击瞬闪三系立体受光，透明背景零污染（`strict_bg_max == 0`）。
+- **纯净原画双系统面部架构（用户最终裁决方案 A1）**：
+  - **彻底清除代码手绘嘴型（`0` 枚 PIL 手绘假嘴）**：仅保留 100% 来自 Gemini 原画直扣的 `mouth_01_smirk_fang` 与 `mouth_02_grin_fierce`；
+  - **System 1（Live2D 13 件原画微拆）**：`face_micro_base`（刘海下方零双眉残影纯净肤底）+ 独立双眉（`brow_r`/`brow_l`）+ 双眼白/独立粉金异瞳虹膜/开闭睫毛 + 原画微笑/双虎牙嘴型，专职负责待机/轻互动阶段的**实时眼球追踪、自然眨眼/Wink、微微挑眉与原画微笑切换**；
+  - **System 2（6 套 Gemini 原生整脸表情 `expr_01..06`）**：100% 承接全部戏剧化战斗大情绪（攻击锐笑 `expr_03`、施法狡黠 `expr_04`、受击 `>_<` `expr_05`、低血倔强 `expr_06`、柔美闭眼 `expr_02`），切入大情绪时自动隐藏 System 1 并归零眼动，零重叠、零违和。
+- **6 枚动态替换手型**：左右手各扩展 `open_palm`、`point`、`grasp_bottle`（共 4 种姿态：默认双匕握姿 + 3 替换手型），解锁掷飞刀、甩牌、施法举倾星云毒瓶与星盾施放演出。
+
+### D-008：Gate #2C v3「灵动反差派 + 三层治理架构 + 裸动作剪影门 + 保体积球铰双膝 / 零切裂双耳 / 无翻转裸肩 & 7.7:1 极锋锐冰晶飞刀」定案
+- **状态**：`CONFIRMED / SEALED`（`2026-12-10` 经终极审核层 Gate A 批准 + 裸动作剪影门 R63 经用户拍板 A1/A2 签字 + 阶段二全炫彩终版获终极审核层 **Gate B R65 `✅ APPROVE`** + 用户正式回复 **「确认封版」** 锁定）
+- **创作定调与三层治理架构**：
+  1. **创作定调「灵动反差派」**：攻击/能力牌保持极致华丽酷飒（武术弓步双刃外指 `+X`、真 `+360°` 抱膝后空翻、4 重持续护体幻彩分身），技能/过牌/弃牌/放松大方展现哈基米猫系灵动反差萌（`Survivor` 失衡慌抓唯一 1 张星尘弃牌、`relaxed_loop` 踮脚轻点 Wink、`cast`/`Deadly Poison` 念力悬倾发光星云毒瓶），且 100% 精准对齐 STS2 游戏机制张数（`Survivor`=弃 1、`Shiv`=单发 1 刃、`Blade Dance`=前景 4 刃环身悬停不发射、`Acrobatics`=抽 3 弃 1、`Backflip`=真 `+360°` 后空翻 + 盾 + 抽 2、`After Image`=能力牌 4 分身领域）；
+  2. **三层独立治理与低成本裸动作速览门**：确立「导演层（`choreography_director`）→ 终极审核层（`ultimate_auditor`，Gate A 前置剧本审 + Gate B 6 区零盲区成品全栈终审，严禁降级模型）→ 制作层（`action_vfx_producer`）」三层制衡，并强制实行「先关重光效做 X 光裸动作与 4× 关节法证验收 → 用户签字确认动作与建模后再合成全炫彩特效与 60fps 长片」；全套治理与 14 大类防回归红线已固化至 [docs/teamwork2-optimization-and-governance-plan.md](docs/teamwork2-optimization-and-governance-plan.md) 与 [AGENTS.md](AGENTS.md) §4；
+- **用户明确授权的定点建模根治与封版资产指纹**：
+  1. **100% 保体积内切圆球铰双膝（消除 LBS `cos(Δθ/2)` 塌陷变薄 + 左腿饱满度 100% 追平右腿）**：取消宽带 50/50 膝部 LBS 混合，构建真实全宽球铰接（`leg_l`: `O_L=(1394.0,1602.0), R_L=50.0px`；`leg_r`: `O_R=(1056.5,1622.0), R_R=52.5px`），左髋窝 `wl_hip` 复位 `(1192,1245)`，仅对授权的 `leg_l_thigh.png`（`6398544b2f7eb1d5`）与 `leg_l_shin_sock.png`（`81fd69e92531ac06`）抹平后缘内凹、磨圆膝前尖角、暖化统一肤色并保留脚踝 2-Bone 柔顺网格；
+  2. **深埋发冠零切裂双猫耳 + 头冠/鬓发锁头 + 0 翻转三角裸肩**：仅修洁授权 `ear_cat_r.png`（`9ca561dceccbbee5`）与 `ear_cat_l.png`（`f805d3359aa67bdf`）边缘碎发并改走深埋头骨无切折整体旋转；`hair_back_main` 顶冠锁头 + `hair_side_lock_near/far` 顶部锁 `head` 彻底消除 `hurt`/`die` 脸颊撕裂与颈侧黑竖条；取消 `include_shoulder` 扭曲混合并硬断言全动画 `arm_r_upper ∈ [-28°, +30°]` 与 **17/17 动画全时段 `0` 翻转网格三角形**；
+  3. **用户拍板 A1 + A2 + `7.7:1` 极锋锐冰晶飞刀**：`#06 刀刃之舞` 采用纯锁定原生整脸 `expr_01_default_predator` + 优雅轻盈浮空垂臂意念召 4 刃盖尾（A1）；`cast` 右手保持与白蕾丝宽袖 100% 同轴的 `default` 握匕 + 远侧左手念力悬倾大幅前移药瓶（A2）；云端 `gemini-3-pro-image` 双参考重绘 `vfx2_crystal_shiv_hero`（`520×112`，`7.7:1` 针尖细剑，`strict_bg_max=0`）并打包全量 26/26 原生 Page-2 图集 `hakimi_vfx.png`（`e7fff513df67fd80`）；
+  4. **封版校验 SHA-256（其余 71/75 原件 100% 逐字节未动，19/19 面部法线纯平 `(128,128,255)`，VP8L `max_diff=0`）**：
+     - 骨架与图集：`hakimi.png` = `108444f05dca543e`、`hakimi_normal.png` = `cc6774d3bab8c1df`、`hakimi_parts_atlas.webp` = `5b54a73f5173f62a`、`hakimi_vfx.png` = `e7fff513df67fd80`（`110` 骨骼 / `96` 槽 / `16` 零翻转网格 / `26/26` 原生 Page-2 炫彩精灵 / `17` 动画）；
+     - 实装包与演示成品：`GeminiSilent.pck` = `df7a9201d7486faa`（`11.93 MB`，`verify_pck.py` 4/4 PASS）、`GeminiSilent.dll` = `119a2243dcaae8cf`（`.NET 9 Release` 0 Error/0 Warning）、Steam `mods/` 9/9 文件 SHA-256 1:1 匹配、Godot `4.5.1` 无头全栈冒烟 `EXIT=0`、`hakimi_gate2c_60fps_showcase.mp4` = `e83977e316814ee5`（`1440×860 @ 60fps`, `37.033s`, CPU `0.16ms/f` / GPU `0.11ms/f`）。
 
 ---
 
@@ -76,10 +116,10 @@
 - **瞳色与表情**：**右眼亮玫粉/桃红 + 左眼金琥珀色**（粉金异色瞳）；常态灵动小猫嘴微笑（`:3`），Cut-in 与卡面支持丰富情绪差分（自然微笑、认真、惊讶、害羞、鼓腮飞机耳哈气、闭眼轻笑、委屈、抱头破防“我是耻辱”等）。
 - **招牌服饰 + 静默要素自然融合**：
   - 完整保留原版招牌穿搭：**深蓝紫金边高领露肩露脐上衣（胸口四芒星镂空）** + **白色紫金边分体大宽袖** + **多层白色荷叶边衬裙** + **蓝金燕尾星纹长飘带（尾端挂四芒星）** + **细金星链腰饰** + **右大腿深色星环腿环** + **左右不对称长袜（右腿纯白泡泡袜带星链与深蓝蝴蝶结；左腿露出黑紫短袜配白堆堆袜）** + **幻彩蓝紫厚底鞋** + 周围可点缀**悬浮金边幻彩四芒星**；
-  - 静默猎手武器融合与正面立绘定稿（**已于 2026-12-06 最终锁定**）：**直接沿用 [docs/approved-previews/standing_preview.jpg](docs/approved-previews/standing_preview.jpg) 作为唯一正面立绘定稿母版与 Spine 2D 拆件底图**（不改握姿、不降精细度）——舒展微张实战站姿、**右手抬至胸前反握（刃尖斜指左下外侧）+ 左手垂于身侧正握（刃尖斜指右上外侧）**两把 100% 笔直同模冰蓝星晶短匕，**发光蓝星云圆形毒药瓶固定挂在左腰间金链上**。后续三视图、8 格表情表、v2 角色 LoRA 与全部 118 张卡面均以 `standing_preview.jpg` 与 `blade_dance_card_preview.jpg` 的精细度与内容丰富度为目标基准。
+  - 静默猎手武器融合与正面立绘定稿（**已于 2026-12-06 最终锁定**）：**直接沿用 [docs/approved-previews/standing_preview.jpg](docs/approved-previews/standing_preview.jpg) 作为唯一正面立绘定稿母版与 Spine 2D 拆件底图**（不改握姿、不降精细度）——舒展微张实战站姿、**右手抬至胸前反握（刃尖斜指左下外侧）+ 左手垂于身侧正握（刃尖斜指右上外侧）**两把 100% 笔直同模冰蓝星晶短匕，**发光蓝星云圆形毒药瓶固定挂在左腰间金链上**。后续三视图、8 格表情表及全部卡面统一采用 **路线 A（直连 `standing_preview.jpg` 视觉参考管线 + 局部手术精修）** 生产，对齐 `standing_preview.jpg` 与 `blade_dance_card_preview.jpg` 的精细度与内容丰富度（已停用 `GeminiSilent_Hakimi_v2.safetensors`）。
 
 #### 4. 功能优先・四类非居中构图分级与人格化设计总纲（对标 `Claude大小姐`）
-- **核心理念（2026-12-05 构图纠偏锁定）**：**卡牌功能辨识度优先于“每张牌都画居中全身角色”**。严禁 118 张卡面千篇一律采用“同一深蓝哥特走廊 + 人物居中站桩摆动作”的模板，否则手牌缩略图会严重同质化。全量 118 张卡面按功能属性强制分配到以下 **4 类构图范式**，并强化流派主色调区分（小刀=冰蓝金、剧毒=荧光翠绿+蓝紫星云、防御=金蓝棱镜光盾、弃牌/过牌=粉紫旋风星轨）：
+- **核心理念（2026-12-05 构图纠偏锁定；2026-12-06 Phase 1 v2 视觉复验升级）**：**卡牌功能辨识度优先于“每张牌都画居中全身角色”**，同时全套 118 张卡面严禁整张画满刺眼纯大红或荧光嫩绿纯色墙。正式确立**「统一深星夜/压暗氛围底 × 局部流派高光特效色相编码」**背景铁律（底层锚定深星夜/暗紫蓝/暗墨青/暗酒红统一宇宙基调，仅借武器光弧、护盾、毒雾、星轨速度线与局部聚光承载流派色彩：攻击=暗夜底+炽红金/冰青锐斩、剧毒=暗墨青底+荧光翠绿、防御=深蓝底+冰蓝金盾、过牌杂技=深蓝紫/深青靛星夜底+亮绿金/粉紫卡轨），并叠加 `docs/color-and-style-spec.md` §5 人体头身比（~5–5.5 头身）与 0.5 秒动作语义硬门禁、实装满血 `1000×760` 详情卡 + `500×380` 2× 图集导出。全量 118 张卡面按功能属性强制分配到以下 **4 类构图范式**：
   1. **Type 1 — 纯道具 / 武器 / 特效微距主导（约 30–35%，无人脸或仅露手指/袖口/猫尾边缘）**：适用于小刀、致命毒药、涂毒、淬毒、铁蒺藜、弹跳药瓶等强功能牌——武器/毒瓶/陷阱本身占画面绝对焦点，实现 0.2 秒手牌缩略图秒认。
   2. **Type 2 — 机制 / 场景主视觉 + 角色局部非对称互动（约 30–35%）**：适用于防御（巨型四芒星盾占 70%、盾后探出飞机耳与警惕半脸）、杂技（满屏旋风星纹手牌为主、边缘倒挂猫尾与手指轻弹）、毒雾（迷雾尖塔为主、暗处亮起粉金异瞳）、残影（重重虚幻光影残迹为主）——功能视觉占绝对主导，角色作为标志性萌点巧设穿插。
   3. **Type 3 — 情绪大特写 / 喜剧分镜 / 破防名场面（约 20%，半身大头特写或情景反差）**：围绕中文互联网哈基米二创人格（“家里有矿/香蕉画笔”、夸夸乐天猫猫、飞机耳傲娇哈气、健忘丢错牌/“我是耻辱”瞬间破防反差萌）放大表情包与戏剧张力。

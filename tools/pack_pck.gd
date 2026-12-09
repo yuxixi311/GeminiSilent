@@ -48,6 +48,9 @@ func _should_skip(rel_path: String) -> bool:
 	if low.ends_with(".json") and not low.contains("/"):
 		# Top-level mod manifest JSON sits beside the .pck, not inside it
 		return true
+	if low.ends_with(".png") and FileAccess.file_exists("res://" + rel_path + ".import"):
+		# Imported textures are served via .png.import -> .godot/imported/*.ctex; skip raw PNG to avoid 2x bloat
+		return true
 	return false
 
 

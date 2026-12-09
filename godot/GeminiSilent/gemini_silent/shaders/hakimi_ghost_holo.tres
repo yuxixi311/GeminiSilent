@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gemini_silent/shaders/hakimi_ghost_holo.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/tint_top = Color(0.486, 1.0, 1.0, 1.0)
+shader_parameter/tint_bottom = Color(0.18, 0.659, 1.0, 1.0)
+shader_parameter/ghost_alpha = 0.75
+shader_parameter/rim_boost = 1.35

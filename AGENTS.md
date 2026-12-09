@@ -31,3 +31,15 @@
 - 每次开工前必须先执行 `git pull --ff-only origin main`，禁止在旧提交上盲目覆盖推送。
 - 严禁把大模型权重（`.safetensors`/`.ckpt`）、大体积原始 PSD/视频/中间生图缓存、下载的第三方参考图库、超过 50 MiB 的二进制大文件提交进 Git（一律放入 `.gitignore` 覆盖的 `work/` 或外部 Release/网盘）。
 - 本地决策 `P-001`、`P-002` 已全部 `CONFIRMED`，远程 N 卡 PC 可立即开展 **Phase 0 环境摸底（补写 `P-003`）** 与 **Phase 1 MVP 切片**；但**未经用户验收专属 LoRA 三视图与 Phase 1 首批 10 张核心卡面效果前，不得启动 118 张全量卡面批产**。
+
+## 4. 三层治理架构与双门禁红线（Teamwork 1 沉淀，Teamwork 2 永久生效）
+> 完整 14 大类踩坑经验与多子代理宏观调度细则见 [docs/teamwork2-optimization-and-governance-plan.md](docs/teamwork2-optimization-and-governance-plan.md)。
+
+1. **三层独立制衡（严禁制作自审）**：所有内容生产必须拆分为 **Layer 1 导演层（剧本/提示词/机制语义）**、**Layer 2 制作层（生图/编骨/编码/打包）** 与 **Layer 3 终极审核层（`ultimate_auditor`，双门禁 Gate A 前置剧本审 + Gate B 成品 6 区零盲区终审）**。
+2. **审核模型不可降级与总控目视终验**：`ultimate_auditor` 严禁降级为 `flash` / `flash_lite`（始终 `inherit`/`pro`）；Coordinator 向用户展示任何视觉成品前必须亲自 `read_file` 过目，不得盲转文字结论。
+3. **低成本快审门优先**：高成本 4K 精绘、全特效/60fps 渲染或大批量卡面生产前，必须先出低成本 1K 构图拼板或裸动作剪影速览窗，获用户确认后再投入全量算力；未经用户明确确认，严禁启动剩余 108 张卡面批产。
+4. **画质与建模硬红线**：
+   - 永久停用本地 SDXL 主生图、损坏的 `v2` LoRA 与 RealESRGAN（`0%`），唯一主生图管线锁定云端官方 Gemini API（`gemini-3-pro-image` + `gemini-nano-banana-2.1` + 纯 Lanczos 2×）；
+   - 永久禁用任何代码/PIL 手绘五官（严守纯净原画双系统面部架构：System 1 13 件原画微拆仅管待机微动，System 2 原生整脸 `expr_01..06` 管大情绪）；
+   - Spine 骨骼严禁开启 `include_shoulder` 与宽带 50/50 膝部 LBS，全动画硬断言 `arm_r_upper ∈ [-28°, +30°]`、`0` 翻转网格三角形、攻击/施毒刃尖 `+X` 朝外、14/14 部位含 4 段式腿部全覆盖与真实重心力学。
+5. **3-Reject 升级与只读锁保护**：单资产连续 3 次被审核 `REJECT` 必须暂停并向用户上报根因与方案；未经用户明确授权，严禁修改已封版资产（Gate #2A 母版、Phase 1 v2 10 卡、Gate #2B+/#2C v3 锁定拆件与图集）以及受保护规范/门禁脚本（`tools/art_qc.py`、`tools/verify_pck.py`、`docs/color-and-style-spec.md` §§2–4）；严禁打印、记录或提交 `GEMINI_API_KEY`。

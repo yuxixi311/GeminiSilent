@@ -4,34 +4,53 @@
 为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：Phase 1 目标 1（`GeminiSilent_Hakimi_v1` 专属角色 LoRA 与定稿三视图/8 表情表）、目标 3（Python 程序化 Spine `4.2.43` 骨骼生成器）与目标 4（四包 `.NET 9` + Godot `4.5.1` PCK v3 骨架与蓝紫幻彩卡框 Shader）均已就绪；当前停在 **验收闸门 #1**，等待用户审阅 LoRA 三视图与表情表后启动 Phase 1 首批 10 张功能优先核心卡面制作及进游戏实测。
-- **决策状态**：`D-001 ~ D-005`、`P-001 ~ P-003` **全部 `CONFIRMED`**；主力底模锁定 `waiNSFWIllustrious_v140.safetensors`（`eps`），推荐 LoRA 检查点为 `GeminiSilent_Hakimi_v1-000010.safetensors`（ep10）。
+- **阶段**：**Teamwork 1 里程碑（Gate #1 + Phase 1 v2 10 张满血核心卡 + Gate #2A 战斗母版 + Gate #2B+ 75 件纯净原画双系统拆件 + Gate #2C v3 旗舰战斗骨架与 17 套全炫彩演出）已于 `2026-12-10` 获终极审核层 Gate B R65 `✅ APPROVE` 与用户正式「确认封版」，4-Pack 已 1:1 部署至本地 Steam `mods/`；现正式完成 Context Handoff，交由 `mode 制作的 teamwork 2` 接棒（等待用户确认后启动 Teamwork 2）**。
+  - **视觉基准与 Gate #1**：已正式锁定路线 A 并永久退役受损的 `GeminiSilent_Hakimi_v2.safetensors` LoRA；三视图与 8 格表情表（`work/previews/gate1_submit/`）全部通过 `tools/art_qc.py` v2.0 验收。
+  - **Phase 1 首批 10 张核心卡面（v2，已通过用户正式验收）**：10/10 满血升级至官方 STS2 **`1000×760`** 详情卡 + **`500×380`** 2× 手牌图集（无损 WebP `VP8L`，无 Mipmap）并已打包进 `GeminiSilentCards.pck`。
+  - **Gate #2A 战斗母版（Round 40 用户正式终签锁定，详见 `D-006`）**：已晋升锁定 `work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `hakimi_combat_3q_right_master_4k.png`（`4096×4096`, SHA `13e70b327456f88a`），并留存参考预览 `docs/approved-previews/combat_master_3q_preview.jpg`；正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API 主生产管线（0% RealESRGAN）。
+  - **Gate #2B+ & D-008 75 件纯净原画双系统解剖拆件 + 双页无损图集**：主图集 `hakimi.png`（`4096×2048`, SHA `108444f05dca543e`）、1:1 切线空间法线 `hakimi_normal.png`（`cc6774d3bab8c1df`, 19/19 面部纯平 `(128,128,255)`）、无损 `VP8L` `hakimi_parts_atlas.webp`（`5b54a73f5173f62a`, `max_diff=0`）与 Page-2 26 枚原生炫彩特效图集 `hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`, 含 `7.7:1` 针尖冰晶飞刀、`vfx2_sonic_star_ring` 与 `vfx2_blade_summon_rune`）。
+  - **Gate #2C v3 旗舰战斗骨架与实机演出（详见 `D-008`）**：完成 **`110` 骨骼（82 角色骨 + 28 双层 VFX 骨）/ `96` 槽 / `16` 零翻转加权网格 / 保体积球铰双膝 / 2 眼白遮罩 / `17` 套灵动反差派动画**（7 官方 + 10 Phase 1 专属卡牌，100% 忠实 STS2 机制张数）、`hakimi_rim_light.gdshader`（含 Page-2 零串色护栏与 `rim_prismatic_overdrive`）、`hakimi_director.gd`（4 重实时半透明幻彩分身 + 5 组 `CPUParticles2D` 炫彩粒子 + Steam Deck 三档画质）与 `CardActionPatch.cs` 零玩法侵入 Hook。
+- **决策状态**：`D-001 ~ D-008`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
 
 ## Architecture / Structure
-- 四包解耦架构：`GeminiSilent`（核心 DLL + PCK）、`GeminiSilentCards`（118+ 张静默卡面 PCK）、`GeminiSilentIcons`（遗物/能量/处决大招 PCK）、`GeminiSilentText`（简体中文「哈基米」二创文本包 PCK）。
-- 核心文档：`README.md`、`AGENTS.md`、`DECISIONS.md`、`docs/feasibility-and-architecture.md`、`REMOTE_PC_PROMPT.md`、`docs/approved-previews/`（两张本地定稿视觉预览基准图）。
+- 四包解耦架构：
+  - `GeminiSilent`（核心 `GeminiSilent.dll` + `GeminiSilent.pck`）：BaseLib 全开关配置、Harmony 补丁（卡框/双清晰度卡面/骨骼 Prefix+Postfix 联机隔离/卡牌专属动作 Hook/中文文案）、蓝紫幻彩卡框与 360° 边缘光 Shader、`is_instance_valid` 演出脚本（4 重半透明幻彩分身 + 5 组炫彩粒子）、**`110` 骨骼 / `96` 槽 / `16` 零翻转网格 / 双页图集（26 枚原生 Page-2 炫彩精灵）/ `17` 动画** 2-Bone IK + 保体积球铰双膝 Spine `4.2.43` 旗舰骨骼；
+  - `GeminiSilentCards`（纯 PCK）：Phase 1 首批 10 张高频核心卡面（`hd/` 10×`1000×760` + `atlas/` 10×`500×380` 无损 WebP `VP8L`，后续 Phase 3 扩展至 118+ 张）；
+  - `GeminiSilentIcons`（纯 PCK）：静默遗物/能量/处决大招包骨架（Phase 2/4 填充）；
+  - `GeminiSilentText`（纯 PCK）：简体中文「哈基米」角色名与二创文本包（`SILENT.title = "哈基米"`）。
+- 核心文档：`README.md`、`AGENTS.md`、`DECISIONS.md`、`HANDOFF.md`、`docs/teamwork2-optimization-and-governance-plan.md`、`docs/color-and-style-spec.md`、`docs/card-and-action-design-guide.md`、`docs/feasibility-and-architecture.md`、`docs/approved-previews/`。
 
 ## Important Decisions
 - **`P-001`（`CONFIRMED`）**：Steam 创意工坊免费非商业同人 Mod；忠实还原 ZipZipPipe（胖次狐）公开允许非商业再创作的 Gemini 娘原设，显式署名原作者并声明非 Google / 非 Mega Crit 官方，全部 Mod 资产与代码独立制作。
-- **`P-002`（`CONFIRMED`）**：角色名「哈基米」；明快清透日系萌系赛璐璐画风；保留约 95% 原版猫耳/猫尾/双丸子头/呆毛/粉金异瞳/蓝紫白金露肩宽袖+白荷叶裙+白堆堆袜+幻彩厚底鞋并融入双星匕与星云毒瓶；全部卡面/动作/Cut-in 围绕「中文互联网 Gemini 评价与社区二创人格 × 静默猎手实战打牌体感」自由化设计。
-- **`D-003` / `D-004`（`CONFIRMED`）**：远程 N 卡 PC 本地 ComfyUI + Illustrious-XL/Flux + 专属角色 LoRA 批产；AI 主导 Python 程序化分层拆件 + Spine `4.2.43` 骨骼生成 + 12–16 组动作原型 + Godot `4.5.1` Shader 参数化演出。
+- **`P-002`（`CONFIRMED`）**：角色名「哈基米」；明快清透日系萌系赛璐璐画风；保留约 95% 原版造型锚点（三层蓝-紫-粉渐变长卷发、右粉左金异色瞳、左耳单四芒星饰、深藏蓝星扣露肩上衣、白荷叶宽袖与衬裙、左腰金链星云毒瓶、左右不对称长袜）并融合双直星晶短匕；Phase 1 v2 锁定「统一深星夜氛围底 × 局部流派高光特效编码」与 §5 头身比/解剖/0.5 秒动作语义硬门禁。
+- **`D-003`（`CONFIRMED`）**：正式锁定**路线 A（直连 `standing_preview.jpg` 视觉参考管线 + 局部手术精修）**，永久停用退役受损的 `GeminiSilent_Hakimi_v2.safetensors` LoRA；游戏实装详情卡升级为官方满血 **`1000×760`** + 2× 图集 **`500×380`**（无损 WebP `VP8L`，无 Mipmap）。
+- **`D-004`（`CONFIRMED`）**：Python 程序化 Spine `4.2.43` 真解剖多部件 + 2-Bone IK + 柔性 Mesh 骨骼 + Godot `4.5.1` Shader / GDScript 参数化演出架构。
+- **`D-006`（`CONFIRMED`）**：正式锁定 Gate #2A 唯一战斗母版（`hakimi_combat_3q_right_master.png` SHA `ba0e9d6582db8471` / `4K` SHA `13e70b327456f88a`），正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API（`gemini-3-pro-image` 主力 + `gemini-nano-banana-2.1` 批产辅助）原生 4K/2K + 纯 Lanczos 2× 光学超采样为主生产管线（0% RealESRGAN）。
+- **`D-007`（`CONFIRMED`）**：正式锁定 Gate #2B+ 75 件纯净原画双系统解剖拆件（`parts_manifest.json` SHA `83b22dda1e8a6944`，0 枚代码手绘假嘴，13 件 Live2D 眼眉嘴微拆 + 6 套 Gemini 原生整脸表情 + 6 替换手型 + 7 赛璐璐 VFX）、单张 `4096×2048` 真无损 `VP8L` 图集（`min_gap=12px`, `Util=79.00%`, Godot `4.5.1` Rest-Pose `PSNR=62.35 dB`）与 1:1 切线空间法线图（`3176324e00a014f3`）。
+
+- **`D-008`（`CONFIRMED / SEALED`）**：确立 Gate #2C v3「灵动反差派 + 三层治理架构 + 裸动作剪影速览门」，完成保体积球铰双膝（左膝饱满度 100% 追平右膝）、深埋零切裂双猫耳、0 翻转三角裸肩、A1 `#06 刀刃之舞` 原生 `expr_01` 浮空垂臂、A2 `cast` 顺袖握匕 + 药瓶前移悬倾、`7.7:1` 针尖冰晶飞刀及 26/26 原生 Page-2 炫彩特效（`110` 骨骼 / `96` 槽 / `16` 网格 / `17` 动画），获 Gate B R65 `✅ APPROVE` 与用户正式「确认封版」（`GeminiSilent.pck` `df7a9201d7486faa`，`GeminiSilent.dll` `119a2243dcaae8cf`，60fps 演示片 `e83977e316814ee5`）。
 
 ## Recently Completed
-- 经 RTX 4070 Ti 本地 ComfyUI 同题 A/B 实测（`WAI-Illustrious v14` vs `NoobAI-XL v-pred 1.0`）并经用户确认，锁定 `waiNSFWIllustrious_v140.safetensors` 为主力底模。
-- 独立制作并逐张质检 19 张全视角/多表情/动态哈基米训练集（零第三方原图混入、关闭水平翻转锁死左右不对称），在本地 `sd-scripts` 训练完成 12 轮 `GeminiSilent_Hakimi_v1` SDXL LoRA（`avr_loss=0.0718`），经多轮扫优选定 `ep10`，产出 Gate #1 定稿三视图、8 种核心表情表与色彩编码新构图实测图。
-- 并行完成 Phase 1B 工程闭环（`63612b4`）：`.NET 9` `GeminiSilent.dll`（BaseLib 全开关 + `NCreature._Ready` 联机隔离 + 卡框/卡面/骨骼/文本 Harmony 补丁）、蓝紫幻彩卡框 Shader、`is_instance_valid` 演出脚本、22 骨骼 6 动作 Python 程序化 Spine `4.2.43` 生成器，并通过 Godot `4.5.1` + 自编译 `spine-godot 4.2` 导入及四包 PCK v3 打包校验。
+- **Teamwork 1 正式封版、经验沉淀与 Teamwork 2 交接（`2026-12-10`）**：终极审核层 `ultimate_auditor` Gate B R65 6 区零盲区全扫 + 全栈工程/Godot 无头冒烟通过（`✅ APPROVE`），用户回复「确认封版」；已沉淀 14 大类踩坑与三层治理宪法至 `docs/teamwork2-optimization-and-governance-plan.md`、更新 `AGENTS.md` §4 与 `HANDOFF.md`，完成 GitHub 里程碑同步并创建宏观多子代理交接会话 `mode 制作的 teamwork 2`。
+- **Gate #2C v3 阶段二全炫彩成品落地（`D-008`）**：在用户正式签字确认 R63 裸动作/双膝/双耳/A1+A2 与 `7.7:1` 极锋锐冰晶飞刀后，全量激活 26/26 原生 Page-2 炫彩特效 + 4 重实时半透明幻彩分身 + 5 组 `CPUParticles2D` 粒子爆发 + `rim_prismatic_overdrive`，全 17 动画实现 `0` 翻转网格三角形，完成 `tools/build_and_deploy.ps1` 4-Pack 终版编译校验与 Steam `mods/` 9/9 SHA-256 1:1 部署，升级桌面审阅器并录制全新 60fps 旗舰演示片与两张 `3600px` 成品审验大盘。
+- **Gate #2B+ Round 50 正式锁定**：完成 75 件纯净原画解剖拆分、双系统面部架构定型（删除代码手绘假嘴、保留原画直扣 `mouth_01/02` + 独立双眉 + 眼睑随动 + 6 套原生整脸）、`4096×2048` 真无损 `VP8L` 图集打包与 1:1 切线空间法线图 360° 边缘光实机验证，获独立 QA Round 50 `✅ APPROVE` 及用户正式终签（详见 `D-007`）。
+- **Gate #2A v10 Round 40 正式锁定**：完成零接缝保色相凸组合校色与精准去腮红（2304px 接缝 `= 0`、24/24 核心保护区 `0 px`、PIL/Float HSV 全绿），获用户正式回复「确认」签字，已逐字节晋升为 `hakimi_combat_3q_right_master.png` / `_4k.png` 并导出 `docs/approved-previews/combat_master_3q_preview.jpg`。
+- 完成 Phase 1 v2 规范升级与 4 卡定向返工（`#01 打击` / `#03 中和`彻底重绘 / `#05 小刀` / `#08 杂技`），全套 10 卡升级至 `1000×760` + `500×380` 并通过 QA Round 16 与用户正式验收。
+- 修复 `hakimi_card_frame.gdshader` `COLOR` 双乘 Bug（改为 `varying vec4 modulate_color`），升级 `CardPortraitPatch.cs` 双清晰度路由（手牌 `atlas/ 500×380`、放大 `hd/ 1000×760`、兼容 `afterimage` / `after_image`），加固 `CreatureVisualsPatch.cs`（`NCreature._Ready` `[HarmonyPrefix]` 提前替换骨骼 + `[HarmonyPostfix]` 兜底与 `SpineBody` 刷新 `idle_loop`）。
+- 升级 `tools/spine_builder/build_hakimi_spine.py` 为色度抠图零白边 + 24 骨骼平滑加权 Spine `4.2.43` 三角蒙皮网格（零重影、脚底防滑步）+ 7 组官方静默动画（新增 `relaxed_loop`）+ 真实前向蒙皮 QC 预览图 `work/previews/phase1_spine/hakimi_spine_preview.jpg`。
+- 装入 20 张无损 `VP8L` 卡面至 `godot/GeminiSilentCards/`，完成 `tools/build_and_deploy.ps1` 全链路编译、Godot `4.5.1` 导入、PCK v3 校验、无头 Godot 冒烟验证并部署四包至本地 `Slay the Spire 2\mods\`。
 
 ## Current Problems
-- 无阻塞；等待用户审阅验收闸门 #1（LoRA 定稿三视图与 8 种核心表情表）。
+- 无工程阻塞；Teamwork 1 已 100% 封版并部署至 Steam `mods/`。Teamwork 2（`mode 制作的 teamwork 2`）等待用户确认模块优先级后正式开工。
 
 ## Next Steps
-1. 用户验收通过 Gate #1 后，使用 `WAI-Illustrious v14 + GeminiSilent_Hakimi_v1 (ep10)` 按「四类色彩编码 × 功能优先」构图规范生产并精修 Phase 1 首批 10 张高频核心卡面（验收闸门 #2）。
-2. 将首批 10 张卡面打入 `GeminiSilentCards.pck`，运行 `tools/build_and_deploy.ps1` 部署四包至本地《杀戮尖塔 2》`v0.114.0` `mods/` 实测选「哈基米」0 报错跑通 MVP 与 BaseLib 开关回退。
+1. 由 **`mode 制作的 teamwork 2`**（多子代理宏观总控对话）读取 `AGENTS.md`、`HANDOFF.md`、`DECISIONS.md`、`PROJECT_STATE.md` 与 `docs/teamwork2-optimization-and-governance-plan.md`，汇报对账基线并**等待用户确认 Teamwork 2 优先模块**（模块 A 剩余 108 张卡面分批制作 / 模块 B 118+ 全卡动作原型与 SFX / 模块 C 遗物·能量·选人·Cut-in·处决大招 / 模块 D 文本精修·实机回归·Steam 创意工坊发布）。
+2. 在用户确认后，按三层治理架构（导演层 → 终极审核层 Gate A → 低成本快审门 → 制作层 → 终极审核层 Gate B 6 区全扫 → Coordinator 亲自目视复检）推进 Teamwork 2 生产。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。
 - Godot 4 Release 防闪退 `is_instance_valid` 铁律；联机本地玩家归属隔离；BaseLib 全开关回退；Steam Deck 3 档画质预设。
-- 未经用户验收专属 LoRA 三视图与 Phase 1 首批 10 张核心卡面效果前，不得启动 118 张全量卡面批产。
+- 未经用户实机验收 Phase 1 MVP 前，不得擅自启动剩余 108 张卡面全量批产。
 
 ## Development Notes
-- 公开视觉参考归档：`https://github.com/shuaizenge/ai-girls`（`characters/gemini/`）、`https://github.com/lmy414/ai-chan-sheets`（`参考原图/10_Gemini娘` 与 `设定图/10_Gemini娘`），仅本地下载至 `work/refs/` 对齐使用。
+- 公开视觉参考归档：`https://github.com/shuaizenge/ai-girls`（`characters/gemini/`）、`https://github.com/lmy414/ai-chan-sheets`（`参考原图/10_Gemini娘` 与 `设定图/10_Gemini娘`），仅本地下载至 `.gitignore` 忽略的 `work/refs/` 对齐使用。
