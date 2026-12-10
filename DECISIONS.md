@@ -90,6 +90,17 @@
   - **Module B-1（92 卡零改骨路由）**：`card_action_routes.json` = `89268a0a25f63bca`、`GeminiSilent.dll` = `6b6c59673e984703`（`.NET 9 Release` 0 Error/0 Warning）、`GeminiSilent.pck` = `859c46aa957ec4bb`（封版 Spine 5 件套 SHA-256 100% 未动）；
   - **Batch 01 v2.0 封版 12 卡（全部内置云端 `image-generator` 0 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`）**：`GeminiSilentCards.pck` = `73556224c561a1b6`（累计 22/92 活跃卡 = 44 无损贴图，Godot `4.5.1` 无头 `smoke_cards_batch01_22cards.gd` + `smoke_module_b1_92cards.gd` + `smoke_gate2c_v2.gd` 3/3 `EXIT=0`）；12 张 HD (`1000×760`) SHA-256：`accuracy`=`db65a57b9f9d9671`、`adrenaline`=`2d001def700e3acd`、`bouncing_flask`=`f50e747fa600db02`、`calculated_gamble`=`9626c2eecc05f166`、`cloak_and_dagger`=`e9a7c3e957adac96`、`dagger_spray`=`6053073954ef3cd1`、`dagger_throw`=`4beddb9935802112`、`leg_sweep`=`dd34b615e3a7a5c8`、`noxious_fumes`=`3e456817dcd57d79`、`poisoned_stab`=`b1d1130b13a5b326`、`prepared`=`d532413ffc0977b8`、`wraith_form`=`b214f201126a508e`（Phase 1 封版 10 卡 20/20 PNG 逐字节零变化）。
 
+### D-010：生图前方案确认制、Zone ② 1:1 华丽服饰铁律、统一日系敌方画风与 Batch 02 `v2.2` 封版（累计 34 / 92 活跃卡）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-10` 永久治理条款已固化于 `AGENTS.md` §4 及 `docs/teamwork2-optimization-and-governance-plan.md`；Batch 02 `v2.2` 经 Layer 3 Gate B `✅ APPROVE` 与用户正式回复「确认」终签封版）
+- **新增永久治理铁律（适用于后续 Batch 03–07 及全部新美术资产）**：
+  1. **批次生图前文字概念方案前置确认（Pre-Generation Concept Sign-Off）**：每批卡牌在 Gate A 审核后、启动任何 `image-generator` 生图前，必须先向用户呈交精炼的 12 卡文字概念/场景/体态/特效方案表并取得明确确认，彻底消除意图偏差返工；
+  2. **Zone ② 1:1 华丽服饰与饰品完整度硬核校验（严禁简化）**：严禁将 `standing_preview.jpg` 简化为普通黑背心/无扣紫腰带/露肤胸口；所有出镜角色卡须按视角 1:1 锁定立领金边+领口星扣、**纯白菱形胸布+中央四角星（严禁裸肤乳沟）**、宽紫腰带+中央星扣、双层细金腰链、金边星空百褶裙+白色荷叶衬裙、上臂白蕾丝环、金边星扣蕾丝宽袖、燕尾星坠飘带、左腰星云毒瓶与右腿星环/不对称长袜；
+  3. **统一日系动画赛璐璐敌方画风**：所有敌方/尖塔怪物均须采用与主角同系的锐利日系动画赛璐璐暗影/黑曜石/赤甲风格（严禁美式卡通滑稽虫怪混入）。
+- **Batch 02 `v2.2` 封版实装指纹（12 卡全部内置云端 `image-generator` 0 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `cfa222320e1bbd0e`（`38.4 MiB`，137 文件 = 累计 **34 / 92** 活跃卡 = 68 张无损贴图，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`、`GeminiSilent.dll` = `53ed87aa36fc50fb`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch02_34cards.gd` (`EXIT=0`, 34/34 卡 68 张纹理全量解码验签 PASS)；既有封版 22 卡（44/44 PNG）与 Gate #2C 骨架 5 件套 SHA-256 100% 字节零变化；
+  - **12 张 HD (`1000×760`) SHA-256**：`slice`=`600258544e800ab7`、`deflect`=`ca0b4f2b24559b4a`、`backstab`=`6ee84cf00e947f73`、`infinite_blades`=`50aa8470c5dad086`、`dodge_and_roll`=`80f4ba2b9c79877d`、`dash`=`0e06063251c9fb2a`、`blur`=`ac413fa8707b5b4f`、`piercing_wail`=`d822ce70b736d449`、`sucker_punch`=`85a23b7fcd08e304`、`anticipate`=`123bbe575e533c3d`、`footwork`=`f0e20c6a18c99079`、`finisher`=`a2899068fb1349a1`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
