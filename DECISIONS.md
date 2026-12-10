@@ -101,6 +101,17 @@
   - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch02_34cards.gd` (`EXIT=0`, 34/34 卡 68 张纹理全量解码验签 PASS)；既有封版 22 卡（44/44 PNG）与 Gate #2C 骨架 5 件套 SHA-256 100% 字节零变化；
   - **12 张 HD (`1000×760`) SHA-256**：`slice`=`600258544e800ab7`、`deflect`=`ca0b4f2b24559b4a`、`backstab`=`6ee84cf00e947f73`、`infinite_blades`=`50aa8470c5dad086`、`dodge_and_roll`=`80f4ba2b9c79877d`、`dash`=`0e06063251c9fb2a`、`blur`=`ac413fa8707b5b4f`、`piercing_wail`=`d822ce70b736d449`、`sucker_punch`=`85a23b7fcd08e304`、`anticipate`=`123bbe575e533c3d`、`footwork`=`f0e20c6a18c99079`、`finisher`=`a2899068fb1349a1`。
 
+### D-011：Module A Batch 03 `v1.2 R2` 封版（跨越全卡池 50% 里程碑：累计 46 / 92 活跃卡）与动态构图/背景/两件式服饰硬化规范
+- **状态**：`CONFIRMED / SEALED`（`2026-12-10` 经生图前 12 卡文字方案确认、Gate A R02、Gate B R01→R02 全 12/12 `✅ APPROVE` 与用户正式回复「确认」终签封版）
+- **创作与质检经验固化（自 Batch 04 起全面前置应用）**：
+  1. **严禁僵硬正面站桩与平行并列构图**：所有飞刃/卡牌/道具群组均采用 3D 螺旋、S 形纵深或前扇散射错位构图（彻底消除平行叉状排布与背后对称翅膀剪影）；
+  2. **杜绝纯色空白底**：每张卡无论极简或华丽风格，均须具备精致的尖塔建筑/剧场/自然光影纵深背景设计（零通用哥特拱门、零空白纯黑/平面放射底）；
+  3. **两件式高定胸衣防白胸衣漂移硬锁**：所有角色卡显式锁死深星夜蓝贴身胸杯紧框小巧纯白菱形胸布（严禁白胸衣污染）、薰衣草紫腰封+星扣、**干净三角露脐**、分体 V 尖星空裙腰星扣+双金链，以及全身卡左腿深炭紫内袜口不对称长袜。
+- **Batch 03 `v1.2 R2` 封版实装指纹（12 卡全部内置云端 `image-generator` 0 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `21a37100d265f0e6`（`51.9 MiB`，185 文件 = 累计 **46 / 92** 活跃卡 = 92 张无损贴图，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`、`GeminiSilent.dll` = `ae682c60addb31ef`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch03_46cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，46/46 卡 92 张纹理全量解码验签 PASS)；既有封版 34 卡（68/68 PNG）与 Gate #2C 骨架 6 件套 SHA-256 100% 字节零变化；
+  - **12 张 HD (`1000×760`) SHA-256**：`blade_symphony`=`989cb19d8a3636ab`、`echoing_slash`=`ea4bc74213caf535`、`envenom`=`ccafaa580d15d9f4`、`fan_of_knives`=`c13bdecf1c4dc563`、`flechettes`=`653a6ae64ca40117`、`hidden_daggers`=`33d04745b2b2d1d7`、`leading_strike`=`e98807f811d08511`、`pinpoint`=`76c49e8ebc3c1594`、`precise_cut`=`7a919b7e7484fe4e`、`skewer`=`fe1cf7d1f56f8d80`、`storm_of_steel`=`aac42c2edcf2c395`、`up_my_sleeve`=`daeea66033ca31a4`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

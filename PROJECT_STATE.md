@@ -4,18 +4,18 @@
 为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：**Teamwork 2 方案三（主 A + 轻量 B-1）持续推进中**：已完成 **STS2 `v0.114.0` 真实 92 张活跃静默卡全量摸底**、**Module B-1（全 92 卡零改骨动作与流派边缘光路由 + Active-Card Rim Override Latch）**、**Module A Batch 01 v2.0（12 张满血卡面）** 及 **Module A Batch 02 v2.2（12 张满血卡面，`D-009` 零 API 消耗 + `D-010` Zone ② 1:1 华丽服饰铁律 & 统一日系敌方画风）** 的封版验收与本地 Steam `mods/` 9/9 1:1 部署（累计已实装 **`34 / 92`** 活跃卡面，剩余 58 张分 Batch 03–07 推进；当前已同步启动 **Batch 03** 导演剧本与生图前概念方案筹备）。
+- **阶段**：**Teamwork 2 方案三（主 A + 轻量 B-1）正式跨越全卡池 50% 里程碑**：已完成 **STS2 `v0.114.0` 真实 92 张活跃静默卡全量摸底**、**Module B-1（全 92 卡零改骨动作与流派边缘光路由 + Active-Card Rim Override Latch）** 及 **Module A Batch 01–03（共 36 张新卡 + Phase 1 10 张 = 累计 `46 / 92` 张满血活跃卡实装，零 API 消耗 + `D-010`/`D-011` 两件式 1:1 华丽服饰与动态背景铁律）** 的封版验收与本地 Steam `mods/` 9/9 1:1 部署（剩余 46 张分 Batch 04–07 推进；当前已同步启动 **Batch 04** 导演剧本与生图前概念方案筹备）。
   - **视觉基准与 Gate #1**：已正式锁定路线 A 并永久退役受损的 `GeminiSilent_Hakimi_v2.safetensors` LoRA；三视图与 8 格表情表（`work/previews/gate1_submit/`）全部通过 `tools/art_qc.py` v2.0 验收。
   - **Phase 1 首批 10 张核心卡面（v2，已通过用户正式验收）**：10/10 满血升级至官方 STS2 **`1000×760`** 详情卡 + **`500×380`** 2× 手牌图集（无损 WebP `VP8L`，无 Mipmap）并已打包进 `GeminiSilentCards.pck`。
   - **Gate #2A 战斗母版（Round 40 用户正式终签锁定，详见 `D-006`）**：已晋升锁定 `work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `hakimi_combat_3q_right_master_4k.png`（`4096×4096`, SHA `13e70b327456f88a`），并留存参考预览 `docs/approved-previews/combat_master_3q_preview.jpg`；正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API 主生产管线（0% RealESRGAN）。
   - **Gate #2B+ & D-008 75 件纯净原画双系统解剖拆件 + 双页无损图集**：主图集 `hakimi.png`（`4096×2048`, SHA `108444f05dca543e`）、1:1 切线空间法线 `hakimi_normal.png`（`cc6774d3bab8c1df`, 19/19 面部纯平 `(128,128,255)`）、无损 `VP8L` `hakimi_parts_atlas.webp`（`5b54a73f5173f62a`, `max_diff=0`）与 Page-2 26 枚原生炫彩特效图集 `hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`, 含 `7.7:1` 针尖冰晶飞刀、`vfx2_sonic_star_ring` 与 `vfx2_blade_summon_rune`）。
   - **Gate #2C v3 旗舰战斗骨架与实机演出（详见 `D-008`）**：完成 **`110` 骨骼（82 角色骨 + 28 双层 VFX 骨）/ `96` 槽 / `16` 零翻转加权网格 / 保体积球铰双膝 / 2 眼白遮罩 / `17` 套灵动反差派动画**（7 官方 + 10 Phase 1 专属卡牌，100% 忠实 STS2 机制张数）、`hakimi_rim_light.gdshader`（含 Page-2 零串色护栏与 `rim_prismatic_overdrive`）、`hakimi_director.gd`（4 重实时半透明幻彩分身 + 5 组 `CPUParticles2D` 炫彩粒子 + Steam Deck 三档画质）与 `CardActionPatch.cs` 零玩法侵入 Hook。
-- **决策状态**：`D-001 ~ D-010`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
+- **决策状态**：`D-001 ~ D-011`、`P-001 ~ P-003` **全部 `CONFIRMED`**。
 
 ## Architecture / Structure
 - 四包解耦架构：
   - `GeminiSilent`（核心 `GeminiSilent.dll` + `GeminiSilent.pck`）：BaseLib 全开关配置、Harmony 补丁（卡框/双清晰度卡面/骨骼 Prefix+Postfix 联机隔离/卡牌专属动作 Hook/中文文案）、蓝紫幻彩卡框与 360° 边缘光 Shader、`is_instance_valid` 演出脚本（4 重半透明幻彩分身 + 5 组炫彩粒子）、**`110` 骨骼 / `96` 槽 / `16` 零翻转网格 / 双页图集（26 枚原生 Page-2 炫彩精灵）/ `17` 动画** 2-Bone IK + 保体积球铰双膝 Spine `4.2.43` 旗舰骨骼；
-  - `GeminiSilentCards`（纯 PCK）：已封版实装 **34 / 92 张** 活跃静默卡面（Phase 1 首批 10 张 + Batch 01 v2.0 12 张 + Batch 02 v2.2 12 张，均为 `hd/` `1000×760` + `atlas/` `500×380` 无损 `VP8L`，剩余 58 张分 Batch 03–07 推进）；
+  - `GeminiSilentCards`（纯 PCK）：已封版实装 **46 / 92 张（50.0%）** 活跃静默卡面（Phase 1 10 张 + Batch 01–03 共 36 张，均为 `hd/` `1000×760` + `atlas/` `500×380` 无损 `VP8L`，剩余 46 张分 Batch 04–07 推进）；
   - `GeminiSilentIcons`（纯 PCK）：静默遗物/能量/处决大招包骨架（Phase 2/4 填充）；
   - `GeminiSilentText`（纯 PCK）：简体中文「哈基米」角色名与二创文本包（`SILENT.title = "哈基米"`）。
 - 核心文档：`README.md`、`AGENTS.md`、`DECISIONS.md`、`HANDOFF.md`、`docs/teamwork2-optimization-and-governance-plan.md`、`docs/color-and-style-spec.md`、`docs/card-and-action-design-guide.md`、`docs/feasibility-and-architecture.md`、`docs/approved-previews/`。
@@ -34,7 +34,10 @@
 
 - **`D-010`（`CONFIRMED / SEALED`）**：新增三项永久治理铁律（批次生图前文字方案确认制、Zone ② 1:1 华丽服饰/饰品完整度硬核校验、统一日系动画赛璐璐敌方画风）；完成 Batch 02 `v2.2` 12 张满血卡面封版与 Steam 1:1 部署（累计 **`34 / 92`** 活跃卡，`GeminiSilentCards.pck` `cfa222320e1bbd0e`，3/3 Godot 无头冒烟 `EXIT=0`）。
 
+- **`D-011`（`CONFIRMED / SEALED`）**：固化动态非并列构图、全卡精致纵深背景与两件式高定胸衣防白胸漂移规范；完成 Batch 03 `v1.2 R2` 12 张飞刀科技专场满血卡面封版与 Steam 1:1 部署（累计 **`46 / 92`** 活跃卡跨越 **50%** 里程碑，`GeminiSilentCards.pck` `21a37100d265f0e6`，3/3 Godot 无头冒烟 `EXIT=0`）。
+
 ## Recently Completed
+- **Teamwork 2 里程碑 #3 — Module A Batch 03 `v1.2 R2`（12 张飞刀科技专场，累计 `46/92` 跨越 50% 里程碑）封版与 Steam 1:1 部署（`2026-12-10`）**：严格执行生图前 12 卡方案确认制、12 组完全独立色相、两件式 1:1 高定胸衣锁死与 5 卡动态非并列/背景深度升级，全程零付费 API 消耗 + 纯 Lanczos 导出，经 Layer 3 Gate B R02 12/12 `✅ APPROVE` 与用户签字封版；完成 4-Pack 全量编译（0 Warning/0 Error）、`verify_pck.py` 4/4 OK、3 套 Godot `4.5.1` 无头冒烟（`smoke_cards_batch03_46cards.gd` 双模式 `EXIT=0`）与 Steam `mods/` 9/9 SHA-256 1:1 部署。
 - **Teamwork 2 里程碑 #2 — Module A Batch 02 `v2.2`（12 张满血卡面，累计 `34/92` 活跃卡）封版与永久治理升级（`2026-12-10`）**：永久固化生图前概念方案确认制、Zone ② 1:1 华丽服饰锁死与统一日系敌方画风至 `AGENTS.md` §4 与治理计划文档；全程采用内置云端 `image-generator`（0 API Token 消耗）+ 纯 Lanczos 导出完成 Batch 02 12 卡（含 `#03 背刺` 侧背身半脸修罗阴森特写、`#08 尖啸` 飞机耳暗影竖瞳面部特写、`#04 无尽刀刃` 方案 4A 星穹莫比乌斯星门等精细迭代），通过 Layer 3 Gate B 12/12 `✅ APPROVE` 与用户签字封版；完成 4-Pack 全量编译（0 Warning/0 Error）、3 套 Godot `4.5.1` 无头冒烟（`GATE2C_EXIT=0`, `MODULE_B1_EXIT=0`, `CARDS_34_EXIT=0`）与 Steam `mods/` 9/9 SHA-256 1:1 部署。
 - **Teamwork 2 里程碑 #1 — Module B-1（92 卡零改骨路由）+ Module A Batch 01 v2.0（12 张满血卡面）封版与 Steam 1:1 部署（`2026-12-10`）**：升级 `CardActionPatch.cs` 与 `hakimi_director.gd` + `card_action_routes.json` 实现 92/92 活跃静默卡零改骨动作路由及 Active-Card Rim Override Latch；按 `D-009`（内置云端 `image-generator` 0 API 消耗 + 逐卡原版意象独立场景）完成 Batch 01 v2.0 12 张满血卡面并通过 Layer 3 Gate B 14/14 6 区终审与用户签字封版；完成 4-Pack 全量编译、3 套 Godot `4.5.1` 无头冒烟（`GATE2C_EXIT=0`, `MODULE_B1_EXIT=0`, `CARDS_22_EXIT=0`）与 Steam `mods/` 9/9 SHA-256 1:1 部署（累计实装 `22/92` 卡）。
 - **Teamwork 1 正式封版、经验沉淀与 Teamwork 2 交接（`2026-12-10`）**：终极审核层 `ultimate_auditor` Gate B R65 6 区零盲区全扫 + 全栈工程/Godot 无头冒烟通过（`✅ APPROVE`），用户回复「确认封版」；已沉淀 14 大类踩坑与三层治理宪法至 `docs/teamwork2-optimization-and-governance-plan.md`、更新 `AGENTS.md` §4 与 `HANDOFF.md`，完成 GitHub 里程碑同步并创建宏观多子代理交接会话 `mode 制作的 teamwork 2`。
@@ -47,11 +50,11 @@
 - 装入 20 张无损 `VP8L` 卡面至 `godot/GeminiSilentCards/`，完成 `tools/build_and_deploy.ps1` 全链路编译、Godot `4.5.1` 导入、PCK v3 校验、无头 Godot 冒烟验证并部署四包至本地 `Slay the Spire 2\mods\`。
 
 ## Current Problems
-- 无工程阻塞；Module B-1、Batch 01 v2.0 与 Batch 02 v2.2（累计 **34 / 92** 活跃卡）已部署至本地 Steam `mods/`，Batch 03（12 卡）导演剧本与生图前概念方案表正在编制中。
+- 无工程阻塞；Module B-1 与 Batch 01–03（累计 **46 / 92 = 50.0%** 活跃卡）已部署至本地 Steam `mods/`，Batch 04（12 卡）导演剧本与生图前概念方案表正在编制中。
 
 ## Next Steps
-1. 推进 **Batch 03（12 张核心静默卡）**：`art_card_director` 对照 `batch03_vanilla_grid.jpg` 完成 `D-009 + D-010` 剧本 → Layer 3 `ultimate_auditor` Gate A → **呈交 12 卡文字概念/场景/动作方案表请用户前置确认** → 内置云端 `image-generator`（0 API 消耗，并发 ≤ 4）+ 纯 Lanczos 导出 → Layer 3 Gate B 6 区 + Zone ② 1:1 华丽服饰全扫 → 总控亲自目视核验 → 用户签字封版装包。
-2. 按相同三层治理与前置方案确认闭环依次推进 Batch 04–07（剩余 46 张活跃卡），完成全量 `92/92` 卡面后再进入 Module B-2 / C / D。
+1. 推进 **Batch 04（12 张核心静默卡）**：`art_card_director` 对照 `batch04_vanilla_grid.jpg` 完成 `D-009 ~ D-011` 剧本 → Layer 3 `ultimate_auditor` Gate A → **呈交 12 卡文字概念/场景/动作方案表请用户前置确认** → 内置云端 `image-generator`（0 API 消耗，并发 ≤ 4）+ 纯 Lanczos 导出 → Layer 3 Gate B 6 区 + Zone ② 1:1 两件式高定服饰全扫 → 总控亲自目视核验 → 用户签字封版装包。
+2. 按相同三层治理与前置方案确认闭环依次推进 Batch 05–07（剩余 34 张活跃卡），完成全量 `92/92` 卡面后再进入 Module B-2 / C / D。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。
