@@ -112,6 +112,17 @@
   - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch03_46cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，46/46 卡 92 张纹理全量解码验签 PASS)；既有封版 34 卡（68/68 PNG）与 Gate #2C 骨架 6 件套 SHA-256 100% 字节零变化；
   - **12 张 HD (`1000×760`) SHA-256**：`blade_symphony`=`989cb19d8a3636ab`、`echoing_slash`=`ea4bc74213caf535`、`envenom`=`ccafaa580d15d9f4`、`fan_of_knives`=`c13bdecf1c4dc563`、`flechettes`=`653a6ae64ca40117`、`hidden_daggers`=`33d04745b2b2d1d7`、`leading_strike`=`e98807f811d08511`、`pinpoint`=`76c49e8ebc3c1594`、`precise_cut`=`7a919b7e7484fe4e`、`skewer`=`fe1cf7d1f56f8d80`、`storm_of_steel`=`aac42c2edcf2c395`、`up_my_sleeve`=`daeea66033ca31a4`。
 
+### D-012：Module A Batch 04 `v1.2` 封版（剧毒炼金与减益专场 · 累计 58 / 92 = 63.0% 活跃卡实装）与机制纯度/虚幻特效规范
+- **状态**：`CONFIRMED / SEALED`（`2026-12-10` 经生图前 12 卡文字方案确认、Gate A R01 → 首次 R2 12/12 PASS → 用户 7 卡深度艺术升级 `v1.1`（`#02`/`#04`/`#06`/`#07`/`#09`/`#10`/`#11`）→ 用户单卡精准纠偏 `#02 咕嘟冒泡 v1.2` 纯毒零武器重构 → Layer 3 Gate B `12/12` 首次全票 `✅ APPROVE` 与用户正式回复「确认通过」终签封版）
+- **创作与质检经验固化（自 Batch 05 起全面前置应用）**：
+  1. **机制即视觉第一法则（零错置武器与卡牌抢镜）**：纯剧毒/过牌/防御/能力技能卡严禁将无关大匕首放在画面中心喧宾夺主（如 `#02 咕嘟冒泡 v1.2` 彻底清零刀具、把沸腾翡翠毒釜+溢泡药水瓶+裸指戳爆大毒泡推成绝对 C 位）；纯元素特效卡绝不强插突兀卡牌（如 `#04 腐蚀波 v1.1` 清零浪尖竖插卡牌）；
+  2. **大场面爆破、三层雾深与形态张力基准**：破防牌强化盾片/符文环炸裂与弱点核暴露（`#06 暴露`）；迷雾类构建三层景深厚雾与丁达尔雾柱（`#07 迷雾`）；爆破类优先采用 360° 球形/圆形同心冲击波（`#10 毒性爆发`）而非单调垂直光束；3 费形态大牌采用强斜角透视+极限前景纵深压迫（`#11 群蛇形态`）；
+  3. **虚幻半透明幻影特效双体分离范式**：`#09 蜃景 v1.1` 成功验证「左中 65% 半透明极光棱镜虚幻星影哈基米攻防特效 + 右侧 35% 100% 实绘两件式高定真身哈基米」的空间与材质干净隔离方案（无双头/连体畸形、HSV 精准达标），可复用于 `爆发 (Burst)` 等双子分身卡。
+- **Batch 04 `v1.2` 封版实装指纹（12 卡全部内置云端 `image-generator` 0 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `54e5a598577fc107`（`64.39 MiB` / `67,513,632 B`，233 文件 = 累计 **58 / 92** 活跃卡 = 116 张无损贴图，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`、`GeminiSilent.dll` = `5670ed1b434c61d0`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch04_58cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，58/58 卡 116 张纹理全量解码验签 PASS)；既有封版 46 卡（92/92 PNG）与 Gate #2C 骨架 6 件套 SHA-256 98/98 字节零变化；
+  - **12 张 HD (`1000×760`) SHA-256**：`accelerant`=`9bacde46e4de8a51`、`bubble_bubble`=`c9f3b0bab349830d`、`concoct`=`f4773f6816c012a0`、`corrosive_wave`=`faefc366829b3f2b`、`escape_plan`=`3851a3c4db99e5a4`、`expose`=`0c8093cc2699bd01`、`haze`=`8b70d5b43c803d01`、`malaise`=`51f38da21c39e199`、`mirage`=`02f7b110ca009cef`、`outbreak`=`2e0344259fa28e03`、`serpent_form`=`81a24fbb26aab362`、`snakebite`=`42f7ec852269c132`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
