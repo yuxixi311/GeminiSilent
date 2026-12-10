@@ -123,6 +123,16 @@
   - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch04_58cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，58/58 卡 116 张纹理全量解码验签 PASS)；既有封版 46 卡（92/92 PNG）与 Gate #2C 骨架 6 件套 SHA-256 98/98 字节零变化；
   - **12 张 HD (`1000×760`) SHA-256**：`accelerant`=`9bacde46e4de8a51`、`bubble_bubble`=`c9f3b0bab349830d`、`concoct`=`f4773f6816c012a0`、`corrosive_wave`=`faefc366829b3f2b`、`escape_plan`=`3851a3c4db99e5a4`、`expose`=`0c8093cc2699bd01`、`haze`=`8b70d5b43c803d01`、`malaise`=`51f38da21c39e199`、`mirage`=`02f7b110ca009cef`、`outbreak`=`2e0344259fa28e03`、`serpent_form`=`81a24fbb26aab362`、`snakebite`=`42f7ec852269c132`。
 
+### D-013：永久确立「表情 × 动作视线 × 大幅度动态姿态」红线与 Module A Batch 05 `v2.1 R2` 封版（累计 70 / 92 = 76.1% 活跃卡实装）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-11` 新永久制作红线已固化于 `AGENTS.md` §4 及 `docs/teamwork2-optimization-and-governance-plan.md`；Batch 05 `v2.1 R2` 经 10 卡深度重绘 + 2 卡 `KEEP_R02` 保留 + 2 处 0-API 局部精修、Layer 3 Gate B R02 `12/12 ✅ APPROVE` 与用户正式审批「通过」终签封版）
+- **新增永久创作与质检红线（自 Batch 05 `v2.1` 及 Batch 06–07 起一票否决）**：
+  1. **严禁千篇一律「看镜头礼貌微笑 + 正面站桩」模板**：所有角色出镜卡必须逐卡定制贴合牌面语义的独立微表情（同批次 0 重复表情），角色视线必须严格锁定在画面内动作对象上（盯沙盘、盯笔尖蓝图、盯擦颊金箭、盯偷袭闪电、偷瞄苦战队友、盯被踢敌群等，绝不直视镜头礼貌微笑）；
+  2. **大幅度动态姿态与主角占比保障**：彻底释放跑酷撑跃、极限下腰闪避、猫贼矮身潜行、俯身推演、3/4 侧身执笔与狂热战吼裂牌等高幅度动态构图（行动主体卡确保主角占画面 55%–60% 明确 C 位），同时严守因果直觉（`磨蚀` 必须明确呈现敌方拳甲反震自碎，`爆发` 必须呈现 1→2 技能牌裂变且严禁混淆为残影分身）。
+- **Batch 05 `v2.1 R2` 封版实装指纹（12 卡全部内置云端 `image-generator` 0 付费 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `49e07bdc8b4dd12b`（`78.30 MiB` / `82,101,632 B`，281 文件 = 累计 **70 / 92 = 76.1%** 活跃卡 = 140 张无损贴图，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`、`GeminiSilent.dll` = `0a45ddb4512eaaf9`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch05_70cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，70/70 卡 140 张纹理全量解码验签 PASS)；既有封版 58 卡（116/116 PNG）与 Gate #2C 骨架 6 件套 SHA-256 `122/122` 字节零变化；
+  - **12 张 HD (`1000×760`) SHA-256**：`abrasive`=`1adb08bbfbcbeecf`、`burst`=`e95a9ccf0e24bc84`、`expertise`=`538d39c77b249a18`、`flick_flack`=`c4ddd571d9585d8c`、`hand_trick`=`f1eab16ce446d5ac`、`reflex`=`21c988cee641a805`、`ricochet`=`e4245fc329dfd1cf`、`sneaky`=`07f20da0556adcb6`、`tactician`=`1bb488803bb14955`、`tools_of_the_trade`=`a76627ac748da6c3`、`untouchable`=`faac5cb21e5f0597`、`well_laid_plans`=`305c24262a2c3437`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
