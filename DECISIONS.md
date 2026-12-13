@@ -184,6 +184,18 @@
   - **三套 Godot `4.5.1` 无头冒烟全绿（`3/3 EXIT=0`）**：`smoke_cards_batch07_92cards.gd`（PCK-only + 工程挂载双重验证 `92/92` 卡 = `184/184` 纹理均 `EXIT=0`）与 `smoke_b2_55anims_pck.gd`（真 PCK-only 验证 `55/55` 动画 + `92/92` 路由 + `0` VFX 槽泄漏 `EXIT=0`）；
   - **Wave EX-3 9 张 HD (`1000×760`) SHA-256**：`fan_of_knives`=`ee31fde03efbe762`、`storm_of_steel`=`99fdefbd33fbdb6c`、`corrosive_wave`=`c10707d6ef77f81c`、`burst`=`4627f064060f7dd2`、`sneaky`=`faf599eccb6fec5d`、`grand_finale`=`10dc612ad68c69a5`、`knife_trap`=`dafee8ee8639c90d`、`nightmare`=`8c31f6ea7d31a5b0`、`shadowmeld`=`ca555fd7c721ee35`。
 
+### D-018：里程碑 #10 大收官部署 — Wave EX-4A（8 卡）+ Wave EX-4B（7 卡）压轴 15 卡上线（**Module A-EX 全 `44 / 44 = 100%` 封版 + 全池 `92 / 92 = 100%` 卡面 + Module B-2 全 `38 / 38` 专属 / `55` Spine 动画全栈实装收官！**）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-13` 经 Layer 3 `ultimate_auditor` Gate B `EX-4A r3 8/8 ✅ APPROVE`、`EX-4B r2 7/7 ✅ APPROVE` 与用户正式签收「终审签收包 #2B」后完成终极打包、1:1 Steam `mods/` 实装与 GitHub 同步）
+- **大收官里程碑总览**：
+  1. **Module A & Module A-EX 100% 封版收官**：压轴替换最后 15 张 Tier-S/A 极高频卡（Wave EX-4A `ex4a_v2_r3` 8 卡 + Wave EX-4B `ex4b_v2_r2` 7 卡，共 30 枚纯 Lanczos 无损 RGB PNG：`1000×760` HD + `500×380` Atlas，`0` Alpha，全部落位 `silent/`，零触碰 `token/`），正式达成 **Module A-EX `44 / 44（100.0%）` AAA `v2.0` 顶格张力全量上线**（覆盖全池 `29 / 29` 金卡/古遗物 + `10 / 10` Phase 1 经典卡 + `15 / 15` 极高频核心卡）与 **STS2 `v0.114.0` 静默全活跃池 `92 / 92（100.0%）` = `184 / 184` 无损贴图满编上线**；
+  2. **Module B-1 & Module B-2 100% 封版收官**：统一 `55` 动画 Spine 4.2.43 骨骼（`17` 封版 + `38` 专属 B-2 = `48` 张专属卡覆盖 `100%` 金卡与 `84.51%` 出牌、`44` 张通用原型、`92 / 92` 全路由、`0` 图集重排、`0` 翻转三角、`0` VFX 槽泄漏）稳定运行；
+  3. **100% 零漂移校验**：其余 **77 张未动卡（`154 / 154` PNG）**、全部 **`184 / 184` `.png.import`**（`compress/mode=0`、`mipmaps/generate=false`、`184` 唯一 UID）与全部 **`12 / 12` 受保护文件**（`hakimi.spine-json`=`130d86b6df972ae6`、`card_action_routes.json`=`092c67002bf55f5d`、4 枚封版图集、`hakimi_skel_data.tres`、`tools/art_qc.py`、`tools/verify_pck.py`、`docs/color-and-style-spec.md`、`build_hakimi_spine.py`、`hakimi_animations.py`）均 **`0` 字节漂移**，且重打包后的 **`GeminiSilent.pck`（`e662cbb4cdee40fb`）与 M8/M9 保持比特级完全一致**！
+- **里程碑 #10 大收官生产实装指纹（`.NET 9 Release` `0` Warning / `0` Error，`verify_pck.py staging` `4/4 OK`，Steam `mods/` `9/9` 文件 SHA-256 1:1 匹配）**：
+  - **运行期四包与 DLL**：`GeminiSilentCards.pck` = `b2ef31064394d590`（`105.95 MiB` / `111,098,852 B`，369 文件 = 92 卡 184 张无损贴图）、`GeminiSilent.pck` = `e662cbb4cdee40fb`（`13.66 MiB` / `14,325,776 B`，比特级不变）、`GeminiSilent.dll` = `6fb1aa45e8b5da23`（`24,064 B`）、`GeminiSilentIcons.pck` = `961bc600219d7b9c`（`336 B`）、`GeminiSilentText.pck` = `f1ff074894c8e4a6`（`1,440 B`）；
+  - **三套 Godot `4.5.1` 无头冒烟全绿（`3/3 EXIT=0`）**：`smoke_cards_batch07_92cards.gd`（PCK-only + 工程挂载双重验证 `92/92` 卡 = `184/184` 纹理均 `EXIT=0`）与 `smoke_b2_55anims_pck.gd`（真 PCK-only 验证 `55/55` 动画 + `92/92` 路由 + `0` VFX 槽泄漏 `EXIT=0`）；
+  - **Wave EX-4A (`ex4a_v2_r3`, 8 张) HD (`1000×760`) SHA-256**：`cloak_and_dagger`=`2db5de6e3fdce6bf`、`leading_strike`=`9fe4b4b94ec1f491`、`deflect`=`e71f7abfd6c10900`、`hidden_daggers`=`0ede1430c816a7be`、`infinite_blades`=`82bde67fadea51bd`、`footwork`=`53b9a8d6e4305e4d`、`dodge_and_roll`=`82cfee62ecc27dcd`、`prepared`=`57450f945b12884b`；
+  - **Wave EX-4B (`ex4b_v2_r2`, 7 张) HD (`1000×760`) SHA-256**：`noxious_fumes`=`6e691dfd87ef239f`、`leg_sweep`=`748b8df0e40638af`、`expose`=`9a87463d941852f0`、`accuracy`=`753b036e6e9732d4`、`dash`=`9b31749f3d3c4b59`、`blur`=`0194546447a9b278`、`calculated_gamble`=`54645060eb5dc722`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
