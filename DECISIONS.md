@@ -174,6 +174,16 @@
   - **Wave EX-1 10 张 HD (`1000×760`) SHA-256**：`shiv`=`54088e867ce9d8a1`、`strike_silent`=`30640028c00b5924`、`defend_silent`=`c2628a7077afd2c8`、`neutralize`=`eb1495160a01889d`、`survivor`=`e1271c0539cbca96`、`backflip`=`c4b679507120909b`、`blade_dance`=`f546bb396f755ea9`、`deadly_poison`=`b14460ffbc2b72c0`、`acrobatics`=`a7ba5f94e994c2fa`、`afterimage`=`f52e22f9e0fd146b`；
   - **Wave EX-2 10 张 HD (`1000×760`) SHA-256**：`adrenaline`=`5d666a3bbf947789`、`wraith_form`=`76152039713cb616`、`serpent_form`=`cddea9b1f3d41cfb`、`malaise`=`c9e83cb4287ebe3f`、`tools_of_the_trade`=`3be8184648d90c29`、`well_laid_plans`=`18678809a884b2f8`、`envenom`=`afbda8ba50bc58f3`、`abrasive`=`30f85eaaa2a7a2da`、`outbreak`=`13c820219cae9721`、`blade_of_ink`=`17a65e19b9a05cfd`。
 
+### D-017：里程碑 #9 热更部署 — Wave EX-3 压轴 9 张稀有金卡 AAA `v2.0 R2` 上线（**静默全池 `29 / 29 = 100.0%` 金卡/古遗物全部 AAA `v2.0` 满血上线！** Module A-EX `29 / 44` 实装）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-13` 经 Layer 3 `ultimate_auditor` Gate B R02 `9/9 ✅ APPROVE` 与用户正式签收「终审签收包 #2A」后完成热更打包与 Steam `mods/` 1:1 实装）
+- **核心成果与零漂移校验**：
+  1. **全池 `29 / 29`（`27` 稀有金卡 + `2` 古遗物金卡）`100%` 统一至 AAA `v2.0` 顶格张力**：本次替换压轴 9 张稀有金卡（18 枚纯 Lanczos 无损 RGB PNG：`1000×760` HD + `500×380` Atlas，`0` Alpha，全部落位 `silent/`，零触碰 `token/`），至此静默猎手全部 29 张金卡/古遗物卡与全部 10 张 Phase 1 经典卡（累计 **`29 / 44` Module A-EX**）均已完成 AAA `v2.0` 实装上线；
+  2. **100% 零漂移校验**：其余 **83 张未动卡（`166 / 166` PNG）**、全部 **`184 / 184` `.png.import`**（`compress/mode=0`、`mipmaps/generate=false`、`184` 唯一 UID）、`hakimi.spine-json`（`130d86b6df972ae6`，55 动画）、`card_action_routes.json`（`092c67002bf55f5d`）、4 枚封版图集（`hakimi.png` / `hakimi_normal.png` / `hakimi_vfx.png` / `hakimi.atlas`）、`hakimi_skel_data.tres`、`tools/art_qc.py`、`tools/verify_pck.py` 与 `docs/color-and-style-spec.md` 均 **`0` 字节漂移**，且重打包后的 **`GeminiSilent.pck`（`e662cbb4cdee40fb`）与里程碑 #8 保持逐字节完全一致**！
+- **里程碑 #9 生产实装指纹（`.NET 9 Release` `0` Warning / `0` Error，`verify_pck.py staging` `4/4 OK`，Steam `mods/` `9/9` 文件 SHA-256 1:1 匹配）**：
+  - **运行期四包与 DLL**：`GeminiSilentCards.pck` = `d12f0d764748c3ec`（`105.48 MiB` / `110,606,692 B`，369 文件 = 92 卡 184 张无损贴图）、`GeminiSilent.pck` = `e662cbb4cdee40fb`（`13.66 MiB` / `14,325,776 B`，逐字节不变）、`GeminiSilent.dll` = `929ac137ad8b9e27`（`24,064 B`）、`GeminiSilentIcons.pck` = `961bc600219d7b9c`（`336 B`）、`GeminiSilentText.pck` = `f1ff074894c8e4a6`（`1,440 B`）；
+  - **三套 Godot `4.5.1` 无头冒烟全绿（`3/3 EXIT=0`）**：`smoke_cards_batch07_92cards.gd`（PCK-only + 工程挂载双重验证 `92/92` 卡 = `184/184` 纹理均 `EXIT=0`）与 `smoke_b2_55anims_pck.gd`（真 PCK-only 验证 `55/55` 动画 + `92/92` 路由 + `0` VFX 槽泄漏 `EXIT=0`）；
+  - **Wave EX-3 9 张 HD (`1000×760`) SHA-256**：`fan_of_knives`=`ee31fde03efbe762`、`storm_of_steel`=`99fdefbd33fbdb6c`、`corrosive_wave`=`c10707d6ef77f81c`、`burst`=`4627f064060f7dd2`、`sneaky`=`faf599eccb6fec5d`、`grand_finale`=`10dc612ad68c69a5`、`knife_trap`=`dafee8ee8639c90d`、`nightmare`=`8c31f6ea7d31a5b0`、`shadowmeld`=`ca555fd7c721ee35`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
