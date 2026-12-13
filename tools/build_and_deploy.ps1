@@ -1,5 +1,6 @@
 ﻿param(
     [switch]$SkipDeploy,
+    [switch]$RebuildBaseSpine,
     [string]$Sts2ModsDir = "D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods"
 )
 
@@ -18,9 +19,19 @@ Write-Host "=== [1/4] Build GeminiSilent.dll (.NET 9 Release) ==="
 & $dotnet build (Join-Path $repo "src\GeminiSilent.Mod\GeminiSilent.Mod.csproj") -c Release
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
-Write-Host "`n=== [2/4] Build Procedural Spine 4.2.43 Skeleton ==="
-uv run --python 3.12 --with pillow --with numpy (Join-Path $repo "tools\spine_builder\build_hakimi_spine.py")
-if ($LASTEXITCODE -ne 0) { throw "build_hakimi_spine.py failed" }
+Write-Host "`n=== [2/4] Verify Sealed/Promoted Spine 4.2.43 Skeleton ==="
+if ($RebuildBaseSpine) {
+    Write-Host "  (-RebuildBaseSpine set — rebuilding 17-anim base via build_hakimi_spine.py)"
+    uv run --python 3.12 --with pillow --with numpy (Join-Path $repo "tools\spine_builder\build_hakimi_spine.py")
+    if ($LASTEXITCODE -ne 0) { throw "build_hakimi_spine.py failed" }
+} else {
+    $skelDir = Join-Path $repo "godot\GeminiSilent\gemini_silent\skeleton"
+    foreach ($req in @("hakimi.png", "hakimi_normal.png", "hakimi_vfx.png", "hakimi.atlas", "hakimi.spine-json", "hakimi_skel_data.tres")) {
+        $reqPath = Join-Path $skelDir $req
+        if (-not (Test-Path $reqPath)) { throw "Missing required Spine skeleton asset: $reqPath" }
+    }
+    Write-Host "  Preserving promoted Spine 4.2.43 skeleton under $skelDir (pass -RebuildBaseSpine to regenerate 17-anim base)"
+}
 
 Write-Host "`n=== [3/4] Import & Export 4 Godot 4.5.1 PCK v3 Packages ==="
 $packages = @("GeminiSilent", "GeminiSilentCards", "GeminiSilentIcons", "GeminiSilentText")
