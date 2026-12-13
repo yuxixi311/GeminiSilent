@@ -133,6 +133,16 @@
   - **三套 Godot `4.5.1` 无头冒烟与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch05_70cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，70/70 卡 140 张纹理全量解码验签 PASS)；既有封版 58 卡（116/116 PNG）与 Gate #2C 骨架 6 件套 SHA-256 `122/122` 字节零变化；
   - **12 张 HD (`1000×760`) SHA-256**：`abrasive`=`1adb08bbfbcbeecf`、`burst`=`e95a9ccf0e24bc84`、`expertise`=`538d39c77b249a18`、`flick_flack`=`c4ddd571d9585d8c`、`hand_trick`=`f1eab16ce446d5ac`、`reflex`=`21c988cee641a805`、`ricochet`=`e4245fc329dfd1cf`、`sneaky`=`07f20da0556adcb6`、`tactician`=`1bb488803bb14955`、`tools_of_the_trade`=`a76627ac748da6c3`、`untouchable`=`faac5cb21e5f0597`、`well_laid_plans`=`305c24262a2c3437`。
 
+### D-014：落地 `P-004` 宪法级头身视角×情绪重构与 Module A Batch 06 `v2.0 R2` 封版（累计 82 / 92 = 89.1% 活跃卡实装）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-13` 首轮落地用户新增永久宪法 **`P-004`**；Batch 06 历经 `v1.2 R2` 四卡特效重构【`#03/#04/#07/#12`】与 `v2.0 R2` 七卡 `P-004` 立体头身机位×全情绪谱系重构【`#02/#06/#07/#08/#09/#10/#11`】+ 四处 0-API 像素锁死精修，通过 Layer 3 Gate B R02 `12/12 ✅ APPROVE` 与用户正式审批封版）
+- **`P-004` 宪法级首战验收实绩**：
+  1. **正面朝屏严格达标**：全批 9 张人物卡中传统正面/微侧 `0°–35°` 姿态仅占 **`2 / 9 = 22.2%`（≤ 25% PASS**，仅保留 `#03 华丽收场` 与 `#12 紧勒`），彻底打破立绘正面统一化；
+  2. **8 种立体机位 × 3D 真单侧手性零失真**：覆盖 `+75°` 纯右侧颜蹲伏吹雾（`#02`）、`+28°` 斜倾高视角卧月（`#06`）、72% 巨刃+`~68°` 冷酷左侧颜指挥（`#07`）、`45°` 陡峭高机位俯冲扑杀（`#08`）、`135°` 低蹲侧背越右肩雪豹斩（`#09`，1:1 对齐 `03_back_view.png`）、`~78°` 极深左侧颜步入双盾（`#10`）、`125°` 侧背滑步越左肩吐舌挑衅 `:P`（`#11`，1:1 对齐 `03_back_view.png`），双档 `tools/art_qc.py` 冠发 HSV `9/9 PASS`（HD `H_std=3.27°`, `V_std=1.36%`）。
+- **Batch 06 `v2.0 R2` 封版实装指纹（12 卡全部内置云端 `image-generator` 0 付费 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `51462445df3ae2d8`（`92.09 MiB` / `96,561,108 B`，329 文件 = 累计 **82 / 92 = 89.1%** 活跃卡 = 164 张无损贴图，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`（100% 逐字节不变）、`GeminiSilent.dll` = `3528f34ce99aa888`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟（4 次运行）与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch06_82cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，82/82 卡 164 张无损纹理全量解码验签 PASS)；既有封版 70 卡（140/140 PNG）与 Gate #2C 骨架 6 件套 SHA-256 `146/146` 字节零变化；
+  - **12 张 HD (`1000×760`) SHA-256**：`blade_of_ink`=`edee8f27f81673b2`、`fade`=`a1e5f5d1b3542b41`、`grand_finale`=`bfd6e153f37d6005`、`knife_trap`=`a9c8a61a03b7af16`、`memento_mori`=`ed4b173a74a797d4`、`nightmare`=`8ed816238421acd2`、`phantom_blades`=`bb0daf61dd6458e8`、`pounce`=`f2d0996f25b6b39c`、`predator`=`327c6d043e367835`、`shadowmeld`=`4dd26fc7ebc2fea0`、`sidestep`=`3d4b0e9bfa4ac646`、`strangle`=`a2e0838a3011eeea`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
@@ -220,3 +230,15 @@
   - **`Godot 4.5.1` + `spine-godot 4.2`（已就位）**：已下载官方 **`Godot_v4.5.1-stable_mono_win64`** 至 `E:\WorkSpace\GeminiSilent\work\tools\godot-4.5.1\`（不影响 Steam 上的 Godot 4.7.2），并利用本机 **VS 2022 Build Tools + `godot-cpp` `4.5`** 成功编出 **`libspine_godot.windows.editor.x86_64.dll`**（`77 MB`，位于 `work/tools/spine-runtimes/spine-godot/bin/windows/`）。
   - **ComfyUI / 主力底模（已实机 A/B 定选）**：已于 `E:\WorkSpace\GeminiSilent\work\ComfyUI` 部署 `ComfyUI` + `PyTorch 2.11.0+cu128`（RTX 4070 Ti 单张 `1152×864` 仅 8.1 秒），经 `WAI-Illustrious v14` (`eps`) vs `NoobAI-XL v-pred 1.0` 实机同题 A/B 对比并经用户确认，正式锁定 **`waiNSFWIllustrious_v140.safetensors`（`eps` 体系，严格 SFW 提示词管线）** 为主力底模；接下来立即基于 `sd-scripts` 训练专属 `GeminiSilent_Hakimi` 角色 LoRA 锁定 100% 原版哈基米造型与配色。
 - **视觉参考基线**：已拉取 `shuaizenge/ai-girls`（`characters/gemini/` + `NOTICE.md`）与 `lmy414/ai-chan-sheets`（`参考原图/10_Gemini娘` + `设定图/10_Gemini娘`）共 62 个参考文件至 `.gitignore` 忽略的 `work/refs/`，并已完成与 `docs/approved-previews/` 两张验收图的视觉锚点核对。
+
+---
+
+### P-004：永久强制新规 — 头部偏向视角 × 身体转向姿态 × 情绪微表情强制丰富化宪法（2026-12-13 用户追加）
+- **状态**：`CONFIRMED / PERMANENT CONSTITUTION`（同步固化于 `AGENTS.md` §4，自 Batch 07 及此后所有模块卡面/插画/Cut-in 全面强制执行；Batch 06 处置方式待用户明确拍板）
+- **用户核心问题定位**：
+  - 即便已禁止“看镜头微笑”，既有多批次人物卡仍普遍受制于“为了同时露齐双眼与正面胸衣，机械套用 20°–35° 正面朝屏幕立绘角”的惯性，导致**头部偏向视角过于单一、身体朝向过于集中于面向屏幕前方、微表情仍偏窄**。
+- **4 条永久强制约束（Layer 1 导演层 + Layer 3 Gate A / Gate B 双门禁一票否决）**：
+  1. **正面朝屏硬性上限 `≤ 25%`**：单批全部出镜人物卡中，传统正面/微侧（`0°–35°` 朝屏）姿态至多占 `≤ 25%`（1–2 张），强制打散为 **≥ 4 种截然不同的头身视角原型**：深侧颜/侧冲（`60°–90°`）、背身/侧背越肩回眸（`back-3/4`，对齐封版背面图）、高机位斜俯拍/压身低头、昂首俯睨/大幅后仰失衡、大幅歪头侧倾（`15°–35° roll`）、极近景半脸/情绪压迫特写。
+  2. **3D 真实解剖手性解禁**：彻底废除“一律禁止 `90°` 纯侧脸/背身”的旧机械样板；允许深侧脸与侧背回眸仅自然露出单侧眼睛或耳朵，但可见侧必须严格锁死解剖手性（仅露右脸 = 玫粉红眼 `#D84EA8` + 右耳零发卡零耳坠；仅露左脸 = 暖金琥珀眼 `#E8B242` + 左耳单枚四角星发卡与小星耳坠；背面/侧背严格还原三层渐变卷发背流、大猫尾、燕尾星纹飘带与零走光安全短裤）。
+  3. **情绪光谱跨区强制扩容**：严禁全批缩在“微笑/坏笑/微皱眉”窄区间，强制按牌面语义全面拉开情绪张力（冷血缩瞳空洞死寂、狂喜星星眼大欢呼、热血怒喊嘶吼、咬牙暴走哈气、阴险腹黑算计、极度专注咬唇、惊愕冷汗、破防泪目、鼓腮飞机耳、威严冷傲俯睨等），同批 0 重复。
+  4. **四维量化矩阵审验**：Layer 1 必须在每批 Spec 顶部给出《头角偏向 × 躯干转向 × 机位 × 情绪四维分布表》；Layer 3 Gate A 审剧本分布、Gate B 横向复核全批成图是否被生图模型“偷偷拉回正面朝屏”，凡拉回趋同即直接 `❌ REJECT`。
