@@ -143,6 +143,23 @@
   - **三套 Godot `4.5.1` 无头冒烟（4 次运行）与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch06_82cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，82/82 卡 164 张无损纹理全量解码验签 PASS)；既有封版 70 卡（140/140 PNG）与 Gate #2C 骨架 6 件套 SHA-256 `146/146` 字节零变化；
   - **12 张 HD (`1000×760`) SHA-256**：`blade_of_ink`=`edee8f27f81673b2`、`fade`=`a1e5f5d1b3542b41`、`grand_finale`=`bfd6e153f37d6005`、`knife_trap`=`a9c8a61a03b7af16`、`memento_mori`=`ed4b173a74a797d4`、`nightmare`=`8ed816238421acd2`、`phantom_blades`=`bb0daf61dd6458e8`、`pounce`=`f2d0996f25b6b39c`、`predator`=`327c6d043e367835`、`shadowmeld`=`4dd26fc7ebc2fea0`、`sidestep`=`3d4b0e9bfa4ac646`、`strangle`=`a2e0838a3011eeea`。
 
+### D-015：Module A 终局 Batch 07 `v2.0 R2` AAA 广角爆裂标杆封版（**全池 `92 / 92 = 100.0%` 活跃静默卡满编实装！**）及用户拍板的 `STS2-AI-Advisor` 数据驱动 Module A-EX 44 卡重绘 & Module B-2 精简专属动作范围
+- **状态**：`CONFIRMED / SEALED`（`2026-12-13` 在用户否决 `v1.1` 站桩/张力不足后，成功以 3 卡旗舰打样确立 **AAA *Shadowverse / Arknights E2* 18–20mm 极限广角 + 4 层爆裂复合特效 + 鲜活动漫演技** 新标杆；Batch 07 `v2.0 R2` 经 5 卡首抽锁定 + 5 处 0-API 像素锁死光学精修【`dx=0.0, dy=0.0`、非补丁区 `MAE=0.000000/255`】、Layer 3 `ultimate_auditor` Gate B R02 `10/10 ✅ APPROVE` 与用户正式审批封版，实现 `v0.114.0` 静默猎手 92 张活跃卡 **100.0% 满编实装**！）
+- **AAA 广角爆裂提示词与质检突破（永久写入后续全波次基线）**：
+  1. **告别衣架子清单僵化**：精简 Reference 1 锚点为 ~50 词，将 **~80% 提示词权重释放给 18–20mm 极限鱼眼透视破框、S 曲线脊柱扭转、4 层复合光影特效与鲜活情绪演技**；
+  2. **零伪符文纯几何锁死**：一切魔法阵、星环、盾面与漩涡刻度强制为纯几何同心双环、径向刻度与四角星点（`0` 弯曲书法伪符文）；
+  3. **创历史最高发色一致性与 `P-004` 满分实绩**：未修改 `tools/art_qc.py` 双档 `7/7 PASS`（HD **`H_std = 1.99°`**、**`V_std = 1.33%`**，历史首次跌破 `2.0°`；Atlas `H_std = 2.35° / V_std = 1.33%`），正面朝屏比例 **`≤ 1 / 7 = 14.3%`（≤ 25% PASS）**。
+- **用户拍板的下一阶段数据驱动战略（基于 `E:\WorkSpace\STS2-AI-Advisor` 中 `silent_v0114.e2ew` 200 局 / 112,431 次实测出牌）**：
+  1. **Module A-EX 44 卡 AAA `v2.0` 升级重绘（已获用户显式授权定向替换以下 44 张既有封版卡）**：
+     - **Wave EX-1（10 张）**：Phase 1 经典 10 卡全量升级（占全职业出牌 `63.76%`，含金卡 `AFTERIMAGE` + 9 张核心基础/招牌卡；已获 Layer 3 Gate A `✅ APPROVE`）；
+     - **Wave EX-2（10 张）+ EX-3（9 张）**：除 Batch 07 之外的全部 19 张剩余金卡（含 Batch 06 的 5 张与 Batch 01–05 的 14 张，使全池 **29 / 29 金卡 100% 统一至 AAA `v2.0` 顶格张力**）；
+     - **Wave EX-4A（8 张）+ EX-4B（7 张）**：实测 Tier-S 极高频 10 张 + Tier-A 精选 5 张（`EXPOSE / ACCURACY / DASH / BLUR / CALCULATED_GAMBLE`，保留已达标/专修的 `PHANTOM_BLADES / BACKSTAB / PIERCING_WAIL`）。
+  2. **Module B-2 专属 Spine 动作精简方案（方案 2）**：不追求 92 张全卡独立动作，仅针对 **全部 29 张金卡 + 10 张 Tier-S 极高频卡** 新增 **`+38` 个专属骨骼动作**（连同 Phase 1 既有 10 张共 `48` 张专属，覆盖 **`100%` 金卡 + `84.51%` 全职业出牌**）；其余 44 张卡全部干净沿用 Module B-1 六大通用动作原型！
+- **Batch 07 `v2.0 R2` 满编 `92 / 92` 封版实装指纹（10 卡全部内置云端 `image-generator` 0 付费 API 消耗 + 纯 Lanczos 无损 `compress/mode=0, mipmaps=false`，Steam `mods/` 9/9 1:1 SHA-256 实装）**：
+  - **运行期包体**：`GeminiSilentCards.pck` = `4376b9d19a383b77`（`104.53 MiB` / `109,605,188 B`，369 文件 = **92 / 92 = 100.0% 满编活跃卡 = 184 张无损贴图**，`verify_pck.py staging` 4/4 PASS）、`GeminiSilent.pck` = `859c46aa957ec4bb`（100% 逐字节不变）、`GeminiSilent.dll` = `ecbb97008525d1dd`（`.NET 9 Release` 0 Warning / 0 Error）；
+  - **三套 Godot `4.5.1` 无头冒烟（4 次运行）与零漂移校验**：`smoke_gate2c_v2.gd` (`EXIT=0`)、`smoke_module_b1_92cards.gd` (`EXIT=0`)、`smoke_cards_batch07_92cards.gd` (`EXIT=0`, PCK 独载与工程挂载双通过，92/92 卡 184 张无损纹理全量解码验签 PASS)；既有封版 82 卡（164/164 PNG）与 Gate #2C 骨架 6 件套 SHA-256 `170/170` 字节零变化；
+  - **10 张 HD (`1000×760`) SHA-256**：`assassinate`=`d61ea3e9fd6be230`、`bullet_time`=`33d5b020f5fac74d`、`flanking`=`aa7c87f9f83ed96c`、`master_planner`=`30ed670fb70b7cf6`、`murder`=`0da58a569510be37`、`shadow_step`=`dc5d9ec0e04e797f`、`speedster`=`ed39e8059d4a900b`、`suppress`=`3c42f851a91ee9a9`、`the_hunt`=`14a82af1ee102c7f`、`tracking`=`da2930d762cc2f3c`。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
