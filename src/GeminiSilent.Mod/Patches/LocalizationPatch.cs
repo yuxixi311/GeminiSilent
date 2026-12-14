@@ -99,8 +99,7 @@ public static class LocalizationPatch
             if (locManager == null) return;
             if (!string.Equals(locManager.Language, "zhs", StringComparison.OrdinalIgnoreCase)) return;
 
-            var cfg = GeminiSilentConfig.Instance;
-            var applyCustom = cfg.EnableMod && cfg.EnableTextOverride;
+            var applyCustom = GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableTextOverride;
             var totalUpdated = 0;
             var totalRestored = 0;
             var touchedTables = 0;
@@ -216,8 +215,7 @@ public static class LocalizationPatch
                 }
             }
 
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableTextOverride) return;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableTextOverride) return;
 
             foreach (var kv in overrides)
             {
@@ -246,15 +244,14 @@ public static class YummyCookieFlavorPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableTextOverride) return;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableTextOverride) return;
             if (__instance is not YummyCookie) return;
             // CRITICAL: RelicModel.Owner calls AssertMutable() which throws on canonical library instances!
             if (__instance.IsCanonical) return;
 
             var owner = __instance.Owner;
             if (owner?.Character is not Silent) return;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(owner)) return;
+            if (GeminiSilentConfig.LocalPlayerOnly && LocalContext.NetId.HasValue && !LocalContext.IsMe(owner)) return;
 
             var locManager = LocManager.Instance;
             if (locManager == null) return;

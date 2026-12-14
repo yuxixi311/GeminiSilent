@@ -15,7 +15,8 @@ public enum QualityPreset
 /// </summary>
 public sealed class GeminiSilentConfig : SimpleModConfig
 {
-    public static GeminiSilentConfig Instance { get; private set; } = new();
+    [ConfigIgnore]
+    public static GeminiSilentConfig? Instance { get; private set; }
 
     public GeminiSilentConfig()
     {
@@ -23,42 +24,42 @@ public sealed class GeminiSilentConfig : SimpleModConfig
     }
 
     [ConfigSection("CoreModules")]
-    public bool EnableMod { get; set; } = true;
+    public static bool EnableMod { get; set; } = true;
 
-    public bool EnableSkeleton { get; set; } = true;
+    public static bool EnableSkeleton { get; set; } = true;
 
-    public bool EnableCardFrame { get; set; } = true;
+    public static bool EnableCardFrame { get; set; } = true;
 
-    public bool EnableCardArt { get; set; } = true;
+    public static bool EnableCardArt { get; set; } = true;
 
-    public bool EnableIcons { get; set; } = true;
+    public static bool EnableIcons { get; set; } = true;
 
-    public bool EnableTextOverride { get; set; } = true;
+    public static bool EnableTextOverride { get; set; } = true;
 
     [ConfigSection("PerformanceAndPresentation")]
-    public bool EnableCardDirector { get; set; } = true;
+    public static bool EnableCardDirector { get; set; } = true;
 
-    public bool EnableFullScreenFinisherEffects { get; set; } = true;
+    public static bool EnableFullScreenFinisherEffects { get; set; } = true;
 
-    public bool EnablePersistentStatusAuras { get; set; } = true;
+    public static bool EnablePersistentStatusAuras { get; set; } = true;
 
-    public bool EnableExtendedCombatVfx { get; set; } = true;
+    public static bool EnableExtendedCombatVfx { get; set; } = true;
 
-    public bool EnableCutIn { get; set; } = true;
+    public static bool EnableCutIn { get; set; } = true;
 
-    public bool EnableKillShow { get; set; } = true;
+    public static bool EnableKillShow { get; set; } = true;
 
     [ConfigSlider(2, 8, 1, Format = "{0:0}")]
-    public int ShivKillChainThreshold { get; set; } = 4;
+    public static int ShivKillChainThreshold { get; set; } = 4;
 
     [ConfigSlider(10, 80, 5, Format = "{0:0}")]
-    public int PoisonLethalDamageThreshold { get; set; } = 25;
+    public static int PoisonLethalDamageThreshold { get; set; } = 25;
 
-    public QualityPreset EffectQuality { get; set; } = QualityPreset.High;
+    public static QualityPreset EffectQuality { get; set; } = QualityPreset.High;
 
     [ConfigSlider(0.0, 2.0, 0.1, Format = "{0:0.0}x")]
-    public double CardFrameShimmerSpeed { get; set; } = 1.0;
+    public static double CardFrameShimmerSpeed { get; set; } = 1.0;
 
     [ConfigSection("Multiplayer")]
-    public bool LocalPlayerOnly { get; set; } = true;
+    public static bool LocalPlayerOnly { get; set; } = true;
 }

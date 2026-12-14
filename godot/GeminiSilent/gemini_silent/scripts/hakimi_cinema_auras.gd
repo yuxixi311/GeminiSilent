@@ -765,18 +765,37 @@ func setup_auras(zone_a_layer: Node2D, zone_b_layer: Node2D, zone_c_layer: Node2
 			_envenom_mist_r.material = _envenom_mat_r
 			zone_b_layer.add_child(_envenom_mist_r)
 
-		# #10 Infinite Blades: 2 petite ice-crystal Shivs bobbing serenely on wide flanks (|x| >= 215)
+		# #10 Infinite Blades: 2 radiant star-crystal Shivs revolving continuously in a 3D tilted orbit around Hakimi!
+		# Front pass renders in zone_b_layer (z=2, sweeping across waist below face) and back pass in zone_c_layer (z=0, behind her back)!
 		_inf_blades_shivs.clear()
 		if tex_shiv != null and shd_prism != null:
 			for si in range(2):
-				var sv := Sprite2D.new()
-				sv.name = "InfiniteBladesFlankShiv_%d" % (si + 1)
-				sv.texture = tex_shiv
-				sv.visible = false
-				var sm := _make_prism_mat(shd_prism, Color(0.84, 0.98, 1.0, 1.0), 1.1 if si == 0 else -1.1)
-				sv.material = sm
-				zone_b_layer.add_child(sv)
-				_inf_blades_shivs.append({"sprite": sv, "mat": sm, "side": -1.0 if si == 0 else 1.0})
+				var sv_front := Sprite2D.new()
+				sv_front.name = "InfiniteBladesOrbitFront_%d" % (si + 1)
+				sv_front.texture = tex_shiv
+				sv_front.visible = false
+				var sm_front := _make_prism_mat(shd_prism, Color(0.84, 0.98, 1.0, 1.0), 1.2 if si == 0 else -1.2)
+				sv_front.material = sm_front
+				zone_b_layer.add_child(sv_front)
+
+				var sv_back: Sprite2D = null
+				var sm_back: ShaderMaterial = null
+				if is_instance_valid(zone_c_layer):
+					sv_back = Sprite2D.new()
+					sv_back.name = "InfiniteBladesOrbitBack_%d" % (si + 1)
+					sv_back.texture = tex_shiv
+					sv_back.visible = false
+					sm_back = _make_prism_mat(shd_prism, Color(0.68, 0.78, 1.0, 1.0), 1.2 if si == 0 else -1.2)
+					sv_back.material = sm_back
+					zone_c_layer.add_child(sv_back)
+
+				_inf_blades_shivs.append({
+					"front": sv_front,
+					"mat_front": sm_front,
+					"back": sv_back,
+					"mat_back": sm_back,
+					"phase_offset": float(si) * PI,
+				})
 
 		# #11 Accuracy: 2 petite champagne-gold pinpoint cross-glints on outer flanks
 		_accuracy_glints.clear()
@@ -1261,16 +1280,46 @@ func update_auras(dt: float) -> void:
 
 	var a_ib := _a("infinite_blades")
 	for sd in _inf_blades_shivs:
-		var sv: Sprite2D = sd["sprite"]
-		var sm: ShaderMaterial = sd["mat"]
-		var side := float(sd["side"])
-		sv.visible = (a_ib > 0.005)
-		if sv.visible:
-			sv.position = Vector2(side * 318.0, -430.0 + sin(_phase_sec * 2.8 + side) * 16.0)
-			sv.rotation = side * 0.28 + sin(_phase_sec * 2.1 + side) * 0.05
-			sv.scale = Vector2(0.32, 0.32)
-			sm.set_shader_parameter("u_time", _phase_sec)
-			sm.set_shader_parameter("u_alpha_scale", a_ib * 0.88)
+		var sv_f: Sprite2D = sd["front"]
+		var sm_f: ShaderMaterial = sd["mat_front"]
+		var sv_b: Sprite2D = sd["back"]
+		var sm_b: ShaderMaterial = sd["mat_back"]
+		var ph_off := float(sd["phase_offset"])
+		var active_ib := (a_ib > 0.005)
+		if not active_ib:
+			if is_instance_valid(sv_f):
+				sv_f.visible = false
+			if is_instance_valid(sv_b):
+				sv_b.visible = false
+		else:
+			# Tilted 3D elliptical orbit revolving smoothly around Hakimi's torso/waist (0% face occlusion!)
+			var ang := _phase_sec * 2.15 + ph_off
+			var rx := 335.0
+			var ry := 84.0
+			var ox := cos(ang) * rx
+			var oy := -355.0 + sin(ang) * ry + cos(ang) * 46.0
+			var vx := -sin(ang) * rx
+			var vy := cos(ang) * ry - sin(ang) * 46.0
+			var depth := sin(ang) # -1.0 behind back -> +1.0 in front of waist
+			var in_front := (depth >= 0.0)
+			var sc := lerpf(0.24, 0.42, (depth + 1.0) * 0.5)
+			var rot := atan2(vy, vx) + PI * 0.5
+			if is_instance_valid(sv_f):
+				sv_f.visible = in_front
+				if in_front:
+					sv_f.position = Vector2(ox, oy)
+					sv_f.rotation = rot
+					sv_f.scale = Vector2(sc, sc)
+					sm_f.set_shader_parameter("u_time", _phase_sec)
+					sm_f.set_shader_parameter("u_alpha_scale", a_ib * lerpf(0.76, 0.96, depth))
+			if is_instance_valid(sv_b):
+				sv_b.visible = not in_front
+				if not in_front:
+					sv_b.position = Vector2(ox, oy)
+					sv_b.rotation = rot
+					sv_b.scale = Vector2(sc, sc)
+					sm_b.set_shader_parameter("u_time", _phase_sec)
+					sm_b.set_shader_parameter("u_alpha_scale", a_ib * lerpf(0.56, 0.76, depth + 1.0))
 
 	var a_acc := _a("accuracy")
 	for ai in range(_accuracy_glints.size()):
@@ -1645,6 +1694,25 @@ func _draw_aura_particles(c: CinemaAuraCanvas, zone_id: String) -> void:
 				var tw := 0.62 + 0.38 * sin(t * 3.8 - float(i) * 1.0)
 				c.draw_polyline(pts, Color(1.0, 0.64, 0.40, a_tr * tw * 0.88), 6.0, true)
 				c.draw_polyline(pts, Color(1.0, 0.96, 0.80, a_tr * tw * 0.96), 2.6, true)
+		# Infinite Blades front-arc glowing orbital comet trails (only where sin(ang) >= 0)
+		var a_ib_f := _a("infinite_blades")
+		if a_ib_f > 0.005:
+			for bi in range(2):
+				var ph_off := float(bi) * PI
+				var col_t := Color(0.24, 0.96, 1.0) if bi == 0 else Color(0.86, 0.56, 1.0)
+				for s_idx in range(10):
+					var u := float(s_idx) / 9.0
+					var a0 := t * 2.15 + ph_off - u * 1.15
+					var a1 := t * 2.15 + ph_off - (u + 0.12) * 1.15
+					if sin(a0) >= -0.05 or sin(a1) >= -0.05:
+						var p0 := Vector2(cos(a0) * 335.0, -355.0 + sin(a0) * 84.0 + cos(a0) * 46.0)
+						var p1 := Vector2(cos(a1) * 335.0, -355.0 + sin(a1) * 84.0 + cos(a1) * 46.0)
+						var fade := (1.0 - u) * a_ib_f
+						c.draw_line(p0, p1, Color(col_t.r, col_t.g, col_t.b, fade * 0.72), lerpf(7.5, 1.8, u), true)
+				var head_a := t * 2.15 + ph_off
+				if sin(head_a) >= 0.0:
+					var hp := Vector2(cos(head_a) * 335.0, -355.0 + sin(head_a) * 84.0 + cos(head_a) * 46.0)
+					_draw_star4(c, hp, 15.0, 3.6, Color(1.0, 0.98, 1.0, a_ib_f * 0.88))
 		# Envenom rising luminous emerald-jade droplets strictly at wide outer flanks (|x| >= 305)
 		var a_ev := _a("envenom")
 		if a_ev > 0.005:
@@ -1656,6 +1724,21 @@ func _draw_aura_particles(c: CinemaAuraCanvas, zone_id: String) -> void:
 				c.draw_circle(p, 14.0, Color(0.18, 0.98, 0.64, ea * 0.32))
 				c.draw_circle(p, 7.5, Color(0.55, 1.0, 0.84, ea * 0.88))
 	elif zone_id == "C_EX":
+		# Infinite Blades back-arc glowing orbital comet trails (behind Hakimi where sin(ang) < 0)
+		var a_ib_b := _a("infinite_blades")
+		if a_ib_b > 0.005:
+			for bi in range(2):
+				var ph_off := float(bi) * PI
+				var col_t := Color(0.24, 0.96, 1.0) if bi == 0 else Color(0.86, 0.56, 1.0)
+				for s_idx in range(10):
+					var u := float(s_idx) / 9.0
+					var a0 := t * 2.15 + ph_off - u * 1.15
+					var a1 := t * 2.15 + ph_off - (u + 0.12) * 1.15
+					if sin(a0) < 0.05 and sin(a1) < 0.05:
+						var p0 := Vector2(cos(a0) * 335.0, -355.0 + sin(a0) * 84.0 + cos(a0) * 46.0)
+						var p1 := Vector2(cos(a1) * 335.0, -355.0 + sin(a1) * 84.0 + cos(a1) * 46.0)
+						var fade := (1.0 - u) * a_ib_b
+						c.draw_line(p0, p1, Color(col_t.r, col_t.g, col_t.b, fade * 0.48), lerpf(5.5, 1.4, u), true)
 		# Well-Laid Plans: 3 hovering gold retention sparks behind upper back
 		var a_wl := _a("well_laid_plans")
 		if a_wl > 0.005:

@@ -24,6 +24,10 @@ public static class CreatureVisualsPatch
     public const string SkelDataResPath = "res://gemini_silent/skeleton/hakimi_skel_data.tres";
     public const string DirectorScriptPath = "res://gemini_silent/scripts/hakimi_director.gd";
 
+    // Vanilla silent.skel height=980.38 * 0.29 = 284.3px; Hakimi height=840.0 * (0.29 * 1.16) = 282.6px (~0.6% match).
+    public const float CombatVisualScaleMultiplier = 1.16f;
+    private static readonly StringName OriginalVisualScaleMeta = new("_gemini_silent_orig_scale");
+
     private static readonly List<WeakReference<Node>> ActiveDirectors = new();
 
     private static readonly FieldInfo? RemotePlayerField =
@@ -49,8 +53,7 @@ public static class CreatureVisualsPatch
         {
             if (creature?.Player == null) return false;
             if (creature.Player.Character is not Silent) return false;
-            var cfg = GeminiSilentConfig.Instance;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(creature.Player)) return false;
+            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(creature.Player)) return false;
             return true;
         }
         catch
@@ -96,14 +99,13 @@ public static class CreatureVisualsPatch
         if (!GodotObject.IsInstanceValid(director)) return;
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
             if (director.HasMethod("set_cinema_options"))
             {
                 director.Call(
                     "set_cinema_options",
-                    cfg.EnableFullScreenFinisherEffects,
-                    cfg.EnablePersistentStatusAuras,
-                    cfg.EnableExtendedCombatVfx);
+                    GeminiSilentConfig.EnableFullScreenFinisherEffects,
+                    GeminiSilentConfig.EnablePersistentStatusAuras,
+                    GeminiSilentConfig.EnableExtendedCombatVfx);
             }
         }
         catch (Exception ex)
@@ -114,7 +116,7 @@ public static class CreatureVisualsPatch
 
     public static void RefreshQualityTier()
     {
-        int tier = (int)GeminiSilentConfig.Instance.EffectQuality;
+        int tier = (int)GeminiSilentConfig.EffectQuality;
         PruneDirectors();
         foreach (var wr in ActiveDirectors)
         {
@@ -220,11 +222,27 @@ public static class CreatureVisualsPatch
         }
     }
 
+    private static void ApplyCombatScaleCalibration(Node spineNode)
+    {
+        if (spineNode is not Node2D spine2D || !GodotObject.IsInstanceValid(spine2D)) return;
+
+        // Snapshot original vanilla Visuals scale once so repeated Prefix/Postfix calls NEVER double-multiply!
+        if (!spine2D.HasMeta(OriginalVisualScaleMeta))
+        {
+            spine2D.SetMeta(OriginalVisualScaleMeta, spine2D.Scale);
+        }
+
+        var origScale = spine2D.GetMeta(OriginalVisualScaleMeta).AsVector2();
+        if (origScale != Vector2.Zero)
+        {
+            spine2D.Scale = origScale * CombatVisualScaleMultiplier;
+        }
+    }
+
     private static bool TryApplyHakimiSkeleton(NCreature creature, bool isRemote, string stage, out bool alreadyApplied)
     {
         alreadyApplied = false;
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableSkeleton) return false;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return false;
         if (!ResourceLoader.Exists(SkelDataResPath)) return false;
 
         NCreatureVisuals? visuals = null;
@@ -250,11 +268,13 @@ public static class CreatureVisualsPatch
             var current = spineNode.Get("skeleton_data_res").AsGodotObject();
             if (current != null && GodotObject.IsInstanceValid(current) && ReferenceEquals(current, skelData))
             {
+                ApplyCombatScaleCalibration(spineNode);
                 alreadyApplied = true;
                 return true;
             }
 
             spineNode.Set("skeleton_data_res", skelData);
+            ApplyCombatScaleCalibration(spineNode);
             GD.Print($"[{ModEntry.ModId}] Applied Hakimi Spine 4.2.43 skeleton to Silent creature ({stage}, remote={isRemote}).");
             return true;
         }
@@ -290,13 +310,12 @@ public static class CreatureVisualsPatch
     public static void ReadyPrefix(NCreature __instance, out bool __state)
     {
         __state = false;
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableSkeleton) return;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
         if (!GodotObject.IsInstanceValid(__instance)) return;
         if (!IsSilentCreature(__instance)) return;
 
         bool isRemote = IsRemoteTeammate(__instance);
-        if (cfg.LocalPlayerOnly && isRemote) return;
+        if (GeminiSilentConfig.LocalPlayerOnly && isRemote) return;
 
         __state = TryApplyHakimiSkeleton(__instance, isRemote, "Prefix", out _);
     }
@@ -304,19 +323,18 @@ public static class CreatureVisualsPatch
     [HarmonyPostfix]
     public static void ReadyPostfix(NCreature __instance, bool __state)
     {
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod) return;
+        if (!GeminiSilentConfig.EnableMod) return;
         if (!GodotObject.IsInstanceValid(__instance)) return;
         if (!IsSilentCreature(__instance)) return;
 
         bool isRemote = IsRemoteTeammate(__instance);
-        if (cfg.LocalPlayerOnly && isRemote) return;
+        if (GeminiSilentConfig.LocalPlayerOnly && isRemote) return;
 
         var visuals = __instance.Visuals;
         if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return;
 
         // Postfix fallback if Visuals was not yet ready during Prefix
-        if (cfg.EnableSkeleton && !__state)
+        if (GeminiSilentConfig.EnableSkeleton && !__state)
         {
             bool appliedInPostfix = TryApplyHakimiSkeleton(__instance, isRemote, "PostfixFallback", out bool alreadyApplied);
             if (appliedInPostfix && !alreadyApplied)
@@ -326,7 +344,7 @@ public static class CreatureVisualsPatch
         }
 
         // Attach GDScript director only for local player (drives 360-deg rim shader, card actions & persistent auras safely)
-        if (cfg.EnableSkeleton && !isRemote && ResourceLoader.Exists(DirectorScriptPath))
+        if (GeminiSilentConfig.EnableSkeleton && !isRemote && ResourceLoader.Exists(DirectorScriptPath))
         {
             try
             {
@@ -339,7 +357,7 @@ public static class CreatureVisualsPatch
                         director = new Node { Name = "HakimiDirector" };
                         director.SetScript(script);
                         visuals.AddChild(director);
-                        director.Call("setup_director", visuals, (int)cfg.EffectQuality);
+                        director.Call("setup_director", visuals, (int)GeminiSilentConfig.EffectQuality);
                         ApplyCinemaOptions(director);
                         RegisterDirector(director);
                     }

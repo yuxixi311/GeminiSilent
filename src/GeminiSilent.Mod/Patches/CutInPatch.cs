@@ -75,8 +75,7 @@ public static class CutInPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableCutIn) return;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCutIn) return;
             if (!ResourceLoader.Exists(OverlayScriptPath)) return;
 
             var nowMs = Time.GetTicksMsec();
@@ -330,8 +329,7 @@ public static class CutInPatch
     internal static void OnAfterRestSiteHeal(Player? player)
     {
         if (player == null || player.Character is not Silent) return;
-        var cfg = GeminiSilentConfig.Instance;
-        if (cfg.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
+        if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
 
         // cutin_14_campfire_nap (P2)
         TryShowCutIn("cutin_14_campfire_nap", "呼……复盘完毕，先充个电，明天继续登顶喵……", 2);

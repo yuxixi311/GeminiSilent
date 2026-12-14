@@ -1,100 +1,145 @@
-# Handoff: GeminiSilent Teamwork 1 封版交接 → `mode 制作的 teamwork 2`
+# Handoff: GeminiSilent `mode 制作的 teamwork 2` → `mode 制作的 teamwork 3`（`v0.9.1` 即刻发布 + 斩杀动画 `v4.2/v4.3` 精修收口 + `v1.0.0` 正式版/创意工坊发布 + 后续动画迭代）
 
 **Project root:** `E:\WorkSpace\GeminiSilent`  
-**Checkpointed:** `2026-12-10 00:58 +08:00`  
-**Git state:** branch `main` (pre-sync HEAD `767f9185a3ead86a4eec8a077e1bd9df7b1ef432`, synced immediately in Teamwork 1 Milestone Commit — verify live commit via `git log -n 3` & `git status`; `git ls-files work/` == `0`; note `.gitignore` intentionally ignores generated `godot/GeminiSilent/gemini_silent/skeleton/hakimi.{png,atlas,spine-json}`, `work/`, `staging/`, and `.godot/`).
+**Checkpointed:** `2026-12-14 17:38 +08:00`  
+**Git state:** branch `main`, HEAD `2c8632c` (*Milestone #13 `D-025`*, pushed to public `https://github.com/yuxixi311/GeminiSilent.git`); working tree **dirty** with **27 modified tracked files** (all Layer 3 Gate B `✅ APPROVE` `v0.9.1` hotfix changes + Kill-Show `v4.1` baseline) and **1 untracked directory** `release/` (Steam Workshop staging kit; **WARNING:** `release/steam_workshop/content/` contains built `.pck` binaries up to `111 MB` — exclude `release/steam_workshop/content/` before `git add`!). `git ls-files work/` == `0`.
 
 ## Objective and acceptance criteria
 
-- **Teamwork 1（已完成并正式封版）**：为 *Slay the Spire 2*（`v0.114.0`, Godot `4.5.1` + .NET 9 + Spine `4.2.43` + `BaseLib v3.4.9`）的静默猎手完成「哈基米 / Gemini猫娘」视觉与战斗演出核心垂直切片：Gate #1 + Phase 1 v2 首批 10 张满血卡面 + Gate #2A 战斗母版 + Gate #2B+ 75 件纯净原画双系统解剖拆件 + Gate #2C v3 旗舰骨架（110 骨/96 槽/16 零翻转网格/26 枚 Page-2 原生炫彩特效/17 套灵动反差派动画/4 重幻彩分身/5 组炫彩粒子）+ 4-Pack Steam 1:1 部署 + 终极审核层 Gate B R65 `✅ APPROVE` + 用户正式 **「确认封版」**。
-- **Teamwork 2（待用户确认后启动）**：以 **Macro Multi-Subagent Teamwork Coordinator（多子代理宏观调控模式）** 承接全部已封版资产与治理宪法，在获得用户明确确认选定模块优先级后，按三层独立治理架构推进后续模块（模块 A 剩余 108 张卡面分批制图 / 模块 B 118+ 全卡动作路由与 SFX / 模块 C 遗物·能量·选人·Cut-in·处决大招 / 模块 D 文本精修·实机回归·Steam 创意工坊发布）。
-- **接手首要门禁**：新对话 `mode 制作的 teamwork 2` 必须先读取文档并核对 Git 状态，向用户汇报已对账的 Teamwork 1 封版基线、确认已吸收全部 14 大类踩坑与监管要求、提出 Teamwork 2 多子代理协作方案与候选工作模块，**然后停止并等待用户明确确认后，方可修改任何文件或启动生产**。
+User explicitly paused `teamwork 2` (`eed8b375-a0da-4256-83f3-ac0a53bc2f2a`) to split cleanly into **`mode 制作的 teamwork 3`** with four prioritized objectives:
+
+1. **Priority 1 — Immediately Deploy & Publish `v0.9.1` Hotfix Patch (already built & Layer 3 Gate B `✅ APPROVE`)**:
+   - Copy already-verified `staging/` `9/9` files 1:1 (SHA-256 verified) to local Steam `D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods\`.
+   - Commit the `v0.9.1` changes cleanly to `main` (excluding `release/steam_workshop/content/` heavy binaries and `work/`) and push to `origin/main`.
+   - Package `GeminiSilent-v0.9.1-STS2-v0.114.0.zip` and publish a public **GitHub Release `v0.9.1`** (`gh release create`), then **immediately notify the user** with the release link and SHA-256.
+   - **HARD HOLD:** Do **NOT** upload to Steam Workshop for `v0.9.1`.
+2. **Priority 2 — Kill-Show `v4.2 / v4.3` Maxed-VFX Animation Pipeline & User Sign-Off**:
+   - Transcode the 3 **already-generated & visually inspected** `10s 1080p 24fps` Omni 1.2 Flash raw masters (`kill_shiv_v4_2_raw.mp4`, `kill_poison_v4_3_raw.mp4`, `kill_grand_finale_v4_3_raw.mp4`) into piecewise **`1.25×` combat / `1.00×` victory landing** (`1280×720 30fps` `action.ogv` + pixel-locked seamless `loop.ogv` + pitch-preserved `-14 LUFS` `.wav` + updated `hero_splash.png` / `eye_slice.png` from the 3 slender maxed-VFX ending poses).
+   - Update `hakimi_killshow_overlay.gd` timing (~`8.0s` action duration) and optionally layer subtle live 60fps Godot ambient drifting fireflies (`流萤`) / prism ripples on the Victory Pose loop; rebuild PCKs, run `5/5` True PCK-Only Godot `4.5.1` smokes, record a **60fps full showcase MP4**, pass Layer 3 `ultimate_auditor` Gate B (`inherit`/`pro`), inspect via `read_file`, and present to the user for sign-off (iterating if the user requests further tweaks).
+3. **Priority 3 — Ship `v1.0.0` Official Release (Milestone #14) + Steam Workshop (`AppID 2868840`)**:
+   - Once the user approves the Kill-Show animations, deploy `v1.0.0` 1:1 to Steam `mods/`, commit & push `main`, publish **GitHub Release `v1.0.0`**, refresh `release/steam_workshop/` via `prepare_workshop_bundle.ps1`, and — **ONLY upon explicit user go-ahead** — assist/execute Steam Workshop upload via `publish_workshop_draft.ps1 -ConfirmUpload` (`steamcmd +workshop_build_item`, Private Draft `visibility=2` first).
+4. **Priority 4 — All Subsequent Animation Updates & Polish**:
+   - Handle any follow-up combat Spine/VFX animation polish, Kill-Show iterations, or optional redraw of any of the 11 conservative-zoom cards logged during `v1.1-zero-loss` (`D-025`).
 
 ## Current state
 
-**Implemented（已验证、已封版）**
+**Implemented & Verified**
 
-- **Gate #1 & Phase 1 v2 首批 10 张核心卡面**：`godot/GeminiSilentCards/gemini_silent/cards/`（10× `1000×760` HD + 10× `500×380` Atlas，无损 WebP `VP8L`，0 Mipmap，Type 1–4 构图 + 深星夜底局部流派高光），已打入 `GeminiSilentCards.pck`。
-- **Gate #2A 战斗母版（`D-006`）**：`work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `_4k.png`（SHA `13e70b327456f88a`），Git 预览 `docs/approved-previews/combat_master_3q_preview.jpg`（SHA `4506877614899f54`）。
-- **Gate #2B+ & D-008 75 件纯净原画双系统拆件与双页图集**：
-  - `godot/GeminiSilent/gemini_silent/skeleton/hakimi.png`（`4096×2048`, SHA `108444f05dca543e`，`.gitignore` 忽略，源件锁定在 `work/gate2b_parts/`）
-  - `godot/GeminiSilent/gemini_silent/skeleton/hakimi_normal.png`（`4096×2048`, SHA `cc6774d3bab8c1df`，19/19 面部纯平 `(128,128,255)`，已入 Git）
-  - `godot/GeminiSilent/gemini_silent/skeleton/hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`，26/26 原生 Page-2 精灵含 `7.7:1` 针尖冰晶飞刀，已入 Git）
-  - `work/gate2b_parts/atlas/hakimi_parts_atlas.webp`（SHA `5b54a73f5173f62a`，真无损 `VP8L` `max_diff=0`）
-- **Gate #2C v3 旗舰战斗骨架、着色器、演出脚本与 C# 补丁（`D-008`）**：
-  - `tools/spine_builder/build_hakimi_spine.py` + `tools/spine_builder/hakimi_animations.py`：生成 Spine `4.2.43`（`110` 骨骼 / `96` 槽 / `16` 零翻转网格 / 100% 保体积球铰双膝 / 深埋零切裂双耳 / `arm_r_upper ∈ [-28°, +30°]` / `17` 套灵动反差派动画）。
-  - `godot/GeminiSilent/gemini_silent/scripts/hakimi_director.gd`：`is_instance_valid` 铁律护栏、4 重实时半透明幻彩分身、5 组 `CPUParticles2D`、Steam Deck 3 档画质、R51-D5 眼动限幅。
-  - `godot/GeminiSilent/gemini_silent/shaders/hakimi_rim_light.gdshader`（Page-2 `< 3000.0` 法线旁路 + `rim_prismatic_overdrive`）、`hakimi_ghost_holo.gdshader`（`cel_tone >= 0.72` + 宽阶梯错位）、`hakimi_card_frame.gdshader`（无 `COLOR` 双乘 Bug）。
-  - `src/GeminiSilent.Mod/`：`ModEntry.cs`、`CardPortraitPatch.cs`、`CreatureVisualsPatch.cs`、`CardActionPatch.cs`、`LocalizationPatch.cs`（`.NET 9 Release` `GeminiSilent.dll` SHA `119a2243dcaae8cf`, `"affects_gameplay": false`）。
-- **4-Pack 构建部署与终极展示产物**：
-  - `staging/` vs `D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods\`：**9/9 文件 SHA-256 1:1 匹配**（`GeminiSilent.pck` `df7a9201d7486faa` `11.93 MB`）。
-  - 60fps 旗舰演示片 `work/previews/gate2c_spine/hakimi_gate2c_60fps_showcase.mp4`（SHA `e83977e316814ee5`, `1440×860 @ 60fps`, `37.033s`, CPU `0.16ms/f` / GPU `0.11ms/f`）、审验大盘 `gate2c_01_official_7anims_keyframes.jpg`（`ef6ddf92077418a7`）与 `gate2c_02_10cards_rimlight_and_rig_audit.jpg`（`cd041fd6d9cbb542`）、升级桌面审阅器 `work/previews/launch_hakimi_reviewer.bat`。
-- **治理与交接文档**：`docs/teamwork2-optimization-and-governance-plan.md`（14 大类踩坑经验 + 三层治理宪法 + Teamwork 2 调度蓝图）、`AGENTS.md`（新增 §4）、`DECISIONS.md`（`D-008` 封版）、`PROJECT_STATE.md`、`HANDOFF.md`。
+- **Milestone #13 (`D-025`, Commit `2c8632c`) LIVE on Local Steam `mods/` & Public GitHub Release `v0.9.0-preview`**:
+  - Public repo `https://github.com/yuxixi311/GeminiSilent` (`private: false`), release `v0.9.0-preview` (`188.94 MB` ZIP).
+  - Full `92/92` active Silent cards (`184/184` lossless PNGs, `v1.1-zero-loss` subject-scale rebalance + native `5:7` vertical `Suppress` & `Wraith Form`), `55` Spine `4.2.43` animations (`110` bones / `96` slots / `16` zero-flip meshes / `23` persistent status auras covering `26` `*_POWER` IDs / `92` mechanism-boundary routes / `2.35s` fullscreen `Grand Finale`), Module C-1 `47/47` UI/co-op 4-hands/5-layer orb/10 relics, Module D `107`-key 6-table zhs localization, Map Marker Totem D, 14 Combat Cut-ins, Starlit Observatory Char Select + red-channel transition, 50/50 Campfire Dual Sleep Poses (`sleep2` purged), and 3/4 Crouching Merchant with twin orbiting stars.
+- **`v0.9.1` Live Playtest Hotfix Patch — 100% Built in `staging/` & Layer 3 Gate B `✅ APPROVE`** (`work/qa/audit_v0_9_1_hotfix_gate_b_r01.md`):
+  - **Issue #5 (Silent Exclusive Relic Icons):** Patched `RelicModel` `virtual` path getters (`PackedIconPath`, `PackedIconOutlinePath`, `BigIconPath`, `ResolvedBigIconPath`) defeating `.NET 9 RyuJIT` cross-mod inlining after BaseLib's `NRelic.Reload` patch + `LocalContext.NetId.HasValue` Run History guard + `RefreshRelicIconCache()` live toggle + removed null negative-caching (`RelicIconPatch.cs`, `CharacterUiPatch.cs`, `ModEntry.cs`).
+  - **Issue #4 (Card Library Top-Left Silent Filter Icon):** Added `CardLibrarySilentFilterPatch` (`NCardLibrary._Ready` Postfix swapping ONLY `%SilentPool/Image` & `Image/Shadow`, never touching `SelectionReticle`, preserving originals for live toggle) + hardened 5 `CharacterModel` getters (`CharacterUiPatch.cs`).
+  - **Issue #1 (Combat Hakimi Scale):** Idempotent `CombatVisualScaleMultiplier = 1.16f` (`282.6 px` vs vanilla `284.3 px`, within `0.6%`) via `_gemini_silent_orig_scale` meta (`CreatureVisualsPatch.cs`); `NCreatureVisuals` stays `(1, 1)` so `Bounds`/`VfxSpawnPosition`/`IntentPos` stay intact and `HakimiDirector` auto-scales all 6 VFX layers & 4 clones.
+  - **Issue #2 (`Infinite Blades` 3D Orbiting Twin Shivs):** Upgraded `infinite_blades` persistent aura to tilted 3D elliptical waist orbit (`y=-355`, `0%` face occlusion) splitting front (`zone_b_layer`) & behind (`zone_c_layer`) depth passes with cyan/orchid orbital comet trails (`hakimi_cinema_auras.gd`).
+  - **Issue #3 (Calibrated Campfire Dual Sleep Poses):** Calibrated Pose #1 to `0.45` at `(-32, 52)` and Pose #3 to `0.46` at `(-30, 64)` matching vanilla `154 px` hitbox & campfire logs, scaling rings/twin stars/Zzz/bubbles/particles proportionally (`hakimi_rest_site_sprite.gd`); RTX 4070 Ti GPU verified (`overall_pass=true`, `0` errors, luma `1.0143×`/`1.0165×`/`1.0145×`).
+  - **Issue #6 (Cut-In Expression Label Removed):** Changed `_tag_lbl.text` to `"★ 哈基米"` (`hakimi_cutin_overlay.gd:L157`, zero expression descriptions, zero `✦` tofu risk).
+  - **Bonus 1 (`BaseLib 3.4.7` Static Config):** Converted all `17/17` properties in `GeminiSilentConfig.cs` to `public static` + `[ConfigIgnore]` on `Instance` (updated all 12 patch callers).
+  - **Bonus 2 (Kill-Show Overkill/Damage/Shiv-Tier Telemetry + `v4.1` Baseline):** `KillShowPatch.cs` computes `FullHitDamage = Blocked + Unblocked + Overkill` (fixing low-HP Poison undercounting since `sts2.dll` `TotalDamage` excludes `OverkillDamage`) and passes `(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage)` to `hakimi_killshow_overlay.gd` (currently wired to `v4.1` `6.933s` OGV/WAV).
+- **Steam Workshop Staging Kit — 100% Built & Deserialization-Verified (ZERO Upload Performed):**
+  - `release/steam_workshop/`: `preview_cover.jpg` (`1280×720`, `250.4 KB < 1 MB`), `mod_image.png` (`512×512`), `gallery/01..06` (`1920×1080`), `workshop_item.vdf` (`appid "2868840"`, `"visibility" "2"` Private Draft, full bilingual BBCode + ZipZipPipe credit + BaseLib Workshop ID `3737335127`), `manifest_template.json` (UTF-8 clean `"extra_pcks"` = 3 PCKs, `"affects_gameplay": false`, live-verified against `sts2.dll` `ModManifest` deserializer), pure-ASCII `prepare_workshop_bundle.ps1`, safe dry-run `publish_workshop_draft.ps1` (requires explicit `-ConfirmUpload`), and `STEAM_WORKSHOP_READY_GUIDE.md`.
+- **Kill-Show `v4.2 / v4.3` Maxed-VFX 10s 1080p Raw Masters & Victory Poses — Generated & Visually Inspected:**
+  - All 3 ending poses upgraded to sleek 5.8–6.0 head mature teen-idol proportions WITH holographic phantoms (`幻影`) + dense fireflies (`流萤`) + underfoot prism ripples (`足底星芒光波`):
+    - Shiv: `C:\Users\13531\.gemini\antigravity\brain\eed8b375-a0da-4256-83f3-ac0a53bc2f2a\kill_shiv_victory_pose_v4_2_vfx_1797237562272.jpg`
+    - Poison: `C:\Users\13531\.gemini\antigravity\brain\eed8b375-a0da-4256-83f3-ac0a53bc2f2a\kill_poison_victory_pose_v4_2_vfx_1797238148275.jpg`
+    - Grand Finale: `C:\Users\13531\.gemini\antigravity\brain\eed8b375-a0da-4256-83f3-ac0a53bc2f2a\kill_grand_finale_victory_pose_v4_2_vfx_1797238831460.jpg`
+  - All 3 `10s 1080p 24fps` + native AAC raw Omni 1.2 Flash videos verified on 10-frame strips (roaming off-center Rule-of-Thirds camera, sleek proportions, visible blurred glowing-eyed dark-smoke enemy visibly shattering/dissolving, full-body phantoms/fireflies/ripples throughout all 10s, ornate ringed galaxy bubbles on Poison, 4-stage combo + clear shattering payoff on Grand Finale, 0 manga text):
+    - `work/module_cd/omni_killshows/v4_2/kill_shiv_v4_2_raw.mp4` (`22,852,776 B`, SHA `e8a7b08479da3980`)
+    - `work/module_cd/omni_killshows/v4_2/kill_poison_v4_3_raw.mp4` (`21,617,455 B`, SHA `8ec60722fb90894e`)
+    - `work/module_cd/omni_killshows/v4_2/kill_grand_finale_v4_3_raw.mp4` (`25,675,135 B`, SHA `7f7eeb03d315c3fa`)
 
-**In progress / unfinished（留待 Teamwork 2 经用户确认后开展）**
+**In progress / unfinished**
 
-- `GeminiSilentCards` 剩余 **108 张** 静默卡面尚未开始生产（受用户硬门禁约束：未经用户确认不得启动批产）。
-- `GeminiSilent` 剩余 108+ 卡牌的数据驱动动作原型路由与自制/CC0 战斗 SFX 尚未接入。
-- `GeminiSilentIcons`（静默专属遗物图标+描边、能量图标、选人立绘、悬停 Cut-in、处决大招 `.ogv`/`.wav`）目前仅为骨架。
-- `GeminiSilentText` 仅完成角色名「哈基米」与核心基础项，完整选人台词/时间线/事件二创文案待扩展。
-- Steam Deck 实机真机压测与 Steam 创意工坊正式发布说明/预览包装待 Teamwork 2 后期完成。
+- **`v0.9.1` Release Deployment (`Not run`):** 1:1 copy from `staging/` to Steam `mods/`, Git commit & push on `main`, ZIP packaging, and `gh release create v0.9.1`.
+- **Kill-Show `v4.2 / v4.3` Transcode, Promotion & Verification (`Not run`):** Piecewise `1.25×` combat / `1.00×` victory transcode to `action.ogv` + pixel-locked `loop.ogv` + `-14 LUFS` `.wav`, promotion to `godot/GeminiSilentIcons/gemini_silent_icons/kill_show/`, `hakimi_killshow_overlay.gd` timing & optional live ambient VFX update, PCK rebuild, `5/5` smokes, 60fps showcase MP4, Layer 3 Gate B, and user sign-off.
+- **`v1.0.0` Official Release & Steam Workshop Upload (`Not run`):** Blocked on user sign-off of Kill-Show `v4.3` and explicit user authorization to upload to Steam Workshop.
 
 **Known issues and uncertainties**
 
-- **Git 忽略的本地骨架生成件**：`.gitignore` lines 20–22 故意忽略 `godot/GeminiSilent/gemini_silent/skeleton/hakimi.{png,atlas,spine-json}`，而本机 `E:\WorkSpace\GeminiSilent` 已完整保留封版原件及 `work/gate2b_parts/` 源资产；若未来在另一台机器克隆仓库，需同步 `work/gate2b_parts/` 后重跑 `build_hakimi_spine.py`（不可从空目录直接打包）。
-- **云端 Gemini API 偶发 `503`**：高并发时段调用 `gemini-3-pro-image` 可能返回 503；调用脚本需保留指数退避重试，且**严禁打印或日志输出 `GEMINI_API_KEY`**。
-- **尚未由用户在游戏内长时间实战压测**：Gate #2C v3 已通过 Godot `4.5.1` 无头全栈冒烟与 60fps 真实 GPU 录片，仍建议提醒用户在 *Slay the Spire 2* 实机体验 1–2 局确认手感后反馈微调需求。
+- **Untracked heavy binaries inside `release/steam_workshop/content/`:** Holds copied `v0.9.0-preview` binaries (including `111 MB` `GeminiSilentCards.pck`). Do **NOT** `git add release/` blindly — add `release/steam_workshop/content/` to `.gitignore` (or stage only scripts/templates/docs/preview images) before committing `v0.9.1`. Note that `release/steam_workshop/content/` is also stale relative to `v0.9.1` and must be refreshed via `prepare_workshop_bundle.ps1` only when preparing `v1.0.0`.
+- **Cross-conversation artifact references:** The 3 `v4.2` Victory Pose JPGs and `empty_godot_pck_only` smoke host live under the previous conversation's artifact folder `C:\Users\13531\.gemini\antigravity\brain\eed8b375-a0da-4256-83f3-ac0a53bc2f2a\` (readable on local disk; copy the 3 Victory Pose JPGs into `work/module_cd/omni_killshows/v4_2/poses/` when running the `v4.3` transcode for self-contained durability).
+- **11 conservative-zoom `REDRAW` card candidates (`D-025`):** User has not yet requested redrawing them; keep tracked as optional post-`v1.0.0` polish unless user asks.
 
 ## Key files
 
 | Path | Role | Current relevance |
 | --- | --- | --- |
-| `AGENTS.md` | 项目工程与三层治理宪法（含新增 §4） | **Teamwork 2 必读第一文件**；不可违反的硬红线 |
-| `docs/teamwork2-optimization-and-governance-plan.md` | Teamwork 1 14 大类踩坑经验 + 治理细则 + Teamwork 2 调度蓝图 | **Teamwork 2 必读核心方案**；所有子代理 prompt 须继承 |
-| `DECISIONS.md` | 持久化架构与资产指纹台账（`D-001 ~ D-008`, `P-001 ~ P-003`） | 核查所有已封版 SHA-256、视觉真理与退役管线 |
-| `PROJECT_STATE.md` | 项目当前总状态快照 | 对齐阶段里程碑与后续工作流 |
-| `docs/color-and-style-spec.md` | 配色、HSV 与 §5 头身比/解剖/0.5s 语义红线 | **§§2–4 受保护严禁擅改** |
-| `docs/card-and-action-design-guide.md` | 118 张卡面 Type 1–4 构图与动作设计指南 | 模块 A / B 导演层核心参考 |
-| `tools/spine_builder/build_hakimi_spine.py` & `hakimi_animations.py` | Spine `4.2.43` 110 骨/16 网格/17 动画生成器 | 已封版基线；扩展新动作时严守球铰膝/零翻转/刃尖 `+X` 断言 |
-| `godot/GeminiSilent/gemini_silent/scripts/hakimi_director.gd` | 演出导演脚本（4 分身/5 粒子/Steam Deck 三档） | 模块 B 扩展 118 卡路由与状态联动的核心脚本 |
-| `src/GeminiSilent.Mod/Patches/*.cs` | Harmony 零侵入补丁（卡面/骨骼/动作/本地化） | 模块 B/C/D 新增 Hook 须遵守联机隔离与 BaseLib 开关 |
-| `tools/build_and_deploy.ps1`、`tools/art_qc.py`、`tools/verify_pck.py` | 4-Pack 一键构建部署与自动化质检门禁 | **`art_qc.py` 与 `verify_pck.py` 受保护严禁篡改** |
-| `work/qa/audit_gate_b_r65.md` | Gate #2C v3 终极审核层 Gate B R65 通过报告 | Teamwork 1 封版终审完整法证证据（仅本地 `work/`） |
+| `AGENTS.md` | Project engineering & 3-layer governance constitution (`P-001`–`P-006`) | Mandatory read; defines non-negotiable invariants & protected files |
+| `DECISIONS.md` | Durable decision & asset-hash ledger (`D-001`–`D-026`, `P-001`–`P-006`) | Authoritative history of sealed hashes & rejected approaches |
+| `PROJECT_STATE.md` | Project milestone snapshot | Keep synced on `v0.9.1` & `v1.0.0` ship |
+| `work/qa/audit_v0_9_1_hotfix_gate_b_r01.md` | Layer 3 Gate B `✅ APPROVE` report for `v0.9.1` | Full independent forensic proof clearing `v0.9.1` for immediate deploy |
+| `staging/{GeminiSilent,GeminiSilentCards,GeminiSilentIcons,GeminiSilentText}/*` | Built & Gate-B-approved `v0.9.1` 4-Pack output (`9` files) | Ready for immediate 1:1 SHA-256 copy to Steam `mods/` & `v0.9.1` ZIP |
+| `src/GeminiSilent.Mod/{GeminiSilentConfig.cs,ModEntry.cs,Patches/*.cs}` | C# Harmony 2.4.2 `.NET 9` mod source (`72/72` verified) | Contains all `v0.9.1` fixes, static BaseLib config & Overkill Kill-Show telemetry |
+| `godot/GeminiSilent/gemini_silent/scripts/hakimi_cinema_auras.gd` | 23 persistent status auras (including `v0.9.1` 3D orbiting `infinite_blades`) | Entry point for any future combat aura/animation polish |
+| `godot/GeminiSilentIcons/gemini_silent_icons/scripts/{hakimi_rest_site_sprite.gd,hakimi_cutin_overlay.gd,hakimi_killshow_overlay.gd}` | Campfire (`0.45/0.46`), Cut-in (`★ 哈基米`), and Kill-Show overlay scripts | Update `hakimi_killshow_overlay.gd` timing (~`8.0s`) + optional loop fireflies for `v4.3` |
+| `work/module_cd/omni_killshows/v4_2/{kill_shiv_v4_2_raw.mp4,kill_poison_v4_3_raw.mp4,kill_grand_finale_v4_3_raw.mp4}` | Visually inspected `10s 1080p` maxed-VFX Omni raw masters | Direct inputs for Priority 2 `v4.3` piecewise transcode |
+| `work/module_cd/omni_killshows/v4_1/transcoded/build_v4_1_transcode.py` & `v4_1/showcase_host/{record_v4_1_showcase.gd,run_v4_1_showcase.py}` | Reference `v4.1` piecewise transcode + 60fps showcase recorder | Clone/adapt into `v4_3/` for `1.25×` combat / `1.00×` victory transcode & showcase |
+| `release/steam_workshop/{prepare_workshop_bundle.ps1,publish_workshop_draft.ps1,workshop_item.vdf,manifest_template.json,STEAM_WORKSHOP_READY_GUIDE.md}` | Verified Steam Workshop `AppID 2868840` staging kit | Refresh & use ONLY at `v1.0.0` after explicit user approval |
+| `tools/build_and_deploy.ps1`, `tools/verify_pck.py`, `tools/art_qc.py` | Official 4-Pack build/deploy pipeline & protected QC gates | **NEVER edit `verify_pck.py`, `art_qc.py`, `skeleton/*`, or `color-and-style-spec.md` §§2–4** |
 
 ## Constraints and important implementation details
 
-- **三层独立治理 + 双门禁 + 低成本快审门**：导演（Layer 1）→ 终极审核层（Layer 3 `ultimate_auditor`，**严禁降级模型**，Gate A 前置审 + Gate B 6 区零盲区全扫）→ 制作（Layer 2）；先出低成本 1K 小样/裸动作速览经用户确认，再投高成本精绘/全特效。
-- **Coordinator 必须亲自 `read_file` 过目视觉成品**，严禁盲转子代理文字结果；单资产连续 3 次 `REJECT` 必须暂停并向用户上报方案。
-- **唯一主力美术管线**：云端官方 Gemini API（`gemini-3-pro-image` 主力 + `gemini-nano-banana-2.1` 快草稿）+ 纯 Lanczos 2× 超采样（`0%` RealESRGAN）；**本地 SDXL 主生图与 `v2` LoRA 已永久退役**。
-- **面部与骨骼铁律**：`0` 枚代码/PIL 手绘嘴型（严守纯净原画双系统面部架构）；严禁开启 `include_shoulder` 与宽带 50/50 膝部 LBS；全动画强制 `arm_r_upper ∈ [-28°, +30°]`、`0` 翻转网格三角形、攻击/施毒刃尖 `+X` 外指、真实重心力学与 STS2 机制精准对齐。
-- **零玩法侵入与合规**：`"affects_gameplay": false`；免费非商业同人署名 **ZipZipPipe（胖次狐）**，声明非 Google/Mega Crit 官方，0 抄袭 `ClaudeFool`；Godot 4 `is_instance_valid` 铁律；本地玩家联机隔离；BaseLib 全模块开关；Steam Deck 3 档预设；`work/`、大模型权重、版权文件严禁入 Git；严禁输出 `GEMINI_API_KEY`。
-- **只读封版保护**：未经用户明确授权，禁止修改已封版 Gate #2A 母版、Phase 1 v2 10 卡、Gate #2B+/#2C v3 锁定拆件/图集，以及 `tools/art_qc.py`、`tools/verify_pck.py`、`docs/color-and-style-spec.md` §§2–4。
+- **Mandatory `.NET 9` Toolchain Env (EVERY Godot / `dotnet` command):**
+  ```powershell
+  $env:DOTNET_ROOT="E:\WorkSpace\GeminiSilent\work\tools\dotnet-9"
+  $env:DOTNET_ROLL_FORWARD="Major"
+  $env:PATH="$env:DOTNET_ROOT;$env:PATH"
+  ```
+  - Godot `4.5.1` Console: `E:\WorkSpace\GeminiSilent\work\tools\godot-4.5.1\Godot_v4.5.1-stable_mono_win64\Godot_v4.5.1-stable_mono_win64_console.exe`
+  - Python venv: `E:\WorkSpace\GeminiSilent\work\ComfyUI\.venv\Scripts\python.exe`
+  - FFmpeg: `C:\Users\13531\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.1-full_build\bin\ffmpeg.exe`
+  - Steam `mods/`: `D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods\`
+  - GitHub CLI: `gh 2.97.0` logged in as `yuxixi311` (`repo` scope); Steam account `yuxixi31` at `e:/steam`.
+- **Hard Governance & Quality Rules (`AGENTS.md`, `P-001`–`P-006`, `D-009`):**
+  - `"affects_gameplay": false`; 100% free non-commercial fan mod crediting **ZipZipPipe（胖次狐）** + non-Google / non-Mega Crit disclaimer; ZERO plagiarism of `ClaudeFool` or Mega Crit assets/code; NEVER commit `work/`, `staging/`, `release/steam_workshop/content/`, or files > 50 MiB.
+  - **Three-Layer Governance:** Fresh conversation should define/spawn fresh subagents as needed; **NEVER downgrade Layer 3 `ultimate_auditor` below `inherit`/`pro`**; Coordinator MUST personally `read_file` inspect visual outputs before showing user.
+  - **API Budget Rule (`D-009`):** Paid `GEMINI_API_KEY` is **STRICTLY DISABLED** for static images/cards (use built-in `image-generator` max 2 concurrent + pure Pillow Lanczos, `0%` RealESRGAN). ONLY the 3 Kill-Show videos have explicit authorization for `gemini-omni-1.2-flash` (`v1beta`, never print `GEMINI_API_KEY`).
+  - **Godot 4 Shader / Runtime Invariants:** NEVER multiply `* COLOR` in `canvas_item` `fragment()` — always pass `varying vec4 v_modulate; void vertex() { v_modulate = COLOR; }` and multiply `* v_modulate`; always guard cross-frame nodes with `is_instance_valid()`; zero negative `z_index`; zero `draw_rect(`; zero GLSL `TIME` in frame-rate-independent VFX (use `u_time`).
+  - **Windows PowerShell 5.1 & Font Traps:** Keep `.ps1` scripts pure ASCII (load UTF-8 JSON via `[System.IO.File]::ReadAllText(..., UTF8Encoding($false))`); Windows `msyhbd.ttc` lacks `✦` (`U+2726`) and renders tofu `[]` — use vector star polygons or `★` (`U+2605`).
 
 ## Decisions and rejected approaches
 
-- **退役本地 SDXL 主管线、`v2` LoRA 与 RealESRGAN**：因发色偏天蓝、胸衣串白、武器崩坏与 AI 锐化伪影永久停用，全面切换云端官方 Gemini API + 纯 Lanczos 2×（`DECISIONS.md` `D-003`、`D-006`）。
-- **淘汰代码/PIL 手绘嘴型与微拆硬拧大表情**：因用户判定“与眼睛不在同一图层、毫无情绪”及 `#06` 脸崩，锁定纯净原画双系统面部架构，大情绪一律切 System 2 原生整脸（`D-007`、`D-008` A1）。
-- **淘汰宽带 50/50 膝部 LBS 与 `include_shoulder` 混合**：因 `cos(Δθ/2)` 膝部吸管塌陷与 8–12 个裸肩翻转三角背面剔除，改用 100% 保体积内切圆球铰双膝 + 禁用 `include_shoulder` + `arm_r_upper ∈ [-28°, +30°]`（`D-008`）。
-- **淘汰高成本盲画/盲合成重特效模式**：改用「两段式低成本快审门 + 三层独立治理 + 6 区零盲区审计」（`D-008`、`docs/teamwork2-optimization-and-governance-plan.md`）。
+- **`.NET 9 RyuJIT` cross-mod inlining vs BaseLib (`DECISIONS.md` `D-026`):** Patching non-virtual `RelicModel.get_Icon/IconOutline/BigIcon` alone gets bypassed when BaseLib patches `NRelic.Reload()`. Always patch the `virtual` path getters (`PackedIconPath`, `PackedIconOutlinePath`, `BigIconPath`, `ResolvedBigIconPath`).
+- **`BaseLib 3.4.7` `SimpleModConfig` (`D-026`):** Non-static config properties are silently ignored by BaseLib UI. Keep all 17 properties `public static` with `[ConfigIgnore]` on `Instance`.
+- **`sts2.dll` `DamageResult.TotalDamage` excludes `OverkillDamage` (`D-026`):** Using `TotalDamage` directly undercounts lethal Poison on low-HP enemies; always compute `FullHitDamage = Blocked + Unblocked + Overkill`.
+- **Kill-Show `v4.2 / v4.3` visual direction (`D-026`):** Rejected solid horned/armored enemies (unowned monsters), GoPro dead-center locked camera on Hakimi, squashed high-top-down chibi proportions, plain soap bubbles, and static endings. Standardized on blurred glowing-eyed dark-smoke mist enemy, roaming Rule-of-Thirds camera, 5.8–6.0 head slender teen-idol proportions, ornate galaxy bubbles, 4-stage Grand Finale combo with clear shattering payoff, and full-body phantoms (`幻影`) + fireflies (`流萤`) + underfoot ripples (`足底星芒光波`) throughout both combat and ending pose.
+- **Abandoned `sleep2` campfire pose (`D-025`):** Permanently deleted including `.godot/imported/*sleep2*` orphans; never reintroduce.
 
 ## Evidence: commands and results
 
 | Command / check | Result | Scope or caveat |
 | --- | --- | --- |
-| `dotnet build src/GeminiSilent.Mod/GeminiSilent.Mod.csproj -c Release` | Passed (`0 Error / 0 Warning`) | `GeminiSilent.dll` SHA `119a2243dcaae8cf` |
-| `python tools/verify_pck.py staging` | Passed (`4/4 PASS`) | `GeminiSilent.pck` `df7a9201d7486faa` (`11.93 MB`), 0 raw PNG bloat |
-| Steam `mods/` vs `staging/` SHA-256 核验 | Passed (`9/9 1:1 MATCH`) | 已部署至 `D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods\` |
-| Godot `4.5.1` 无头冒烟 `work/gate2c_vfx_kit/smoke_gate2c_v2.gd` | Passed (`EXIT=0`) | 4/4 PCK / 110 骨 / 96 槽 / 17 动画 / 10 卡 / 4 分身 / 5 粒子 / Tier 0–2 |
-| `hakimi_gate2c_60fps_showcase.mp4` 实机 GPU 录制 | Passed (`e83977e316814ee5`) | `1440×860 @ 60fps`, `37.033s`, CPU `0.16ms/f` / GPU `0.11ms/f` |
-| Ultimate Auditor Gate B R65 (`work/qa/audit_gate_b_r65.md`) + 用户签字 | Passed (`✅ APPROVE` + 「确认封版」) | 6 区零盲区全扫通过，17/17 动画 0 翻转三角 |
-| `git ls-files work/` | Passed (`0` files) | 工作区大文件与第三方参考图 100% 隔离于 Git |
+| `dotnet build src/GeminiSilent.Mod/GeminiSilent.Mod.csproj -c Release` | Passed (`0W / 0E`) | `staging/GeminiSilent/GeminiSilent.dll` `86,528 B`, SHA-256 `73c10d4d8258c1aaece0a6615141bced678d130dafd4f85d89edbb333f7f3145` |
+| `work/module_cd/VerifyWave2Harmony/bin/Release/net9.0/VerifyWave2Harmony.exe` | Passed (`72 / 72`) | Includes all 5 `PROOF_V091_*` live Harmony proofs against `sts2.dll v0.114.0` |
+| `python tools/verify_pck.py staging` | Passed (`4 / 4 OK`) | `GeminiSilent.pck` (`f20bc30af7c1589b`, `22,358,708 B`), `GeminiSilentCards.pck` (`74495a7dd76683eb`, `111,133,828 B`), `GeminiSilentIcons.pck` (`3c41c1e9fae10cc2`, `71,222,248 B`, `184` files, `0` `sleep2`), `GeminiSilentText.pck` (`21f38070657e5ea9`, `15,428 B`) |
+| `5 / 5` True PCK-Only Godot `4.5.1` Smokes (`smoke_module_c2_wave2_pck`, `smoke_module_cd_wave1_pck`, `smoke_cards_batch07_92cards`, `smoke_b2_55anims_pck`, `smoke_b3_full_rollout_pck`) | Passed (`5 / 5 EXIT=0`) | Run against isolated PCK hosts (`work/qa/pck_only_spine_host` & `.../scratch/empty_godot_pck_only`) |
+| `work/module_cd/c2_qa/live_gpu_proof_host/run_live_gpu_proof.py` (RTX 4070 Ti Vulkan) | Passed (`overall_pass=true`) | Campfire `0.45/0.46` + Merchant live shader proof (`0` errors, luma `1.0143×`/`1.0165×`/`1.0145×`, `pck_sha256` exact match) |
+| Layer 3 Gate B `work/qa/audit_v0_9_1_hotfix_gate_b_r01.md` | Passed (`✅ APPROVE`) | `7/7` delta checkpoints pass; `0` edits to protected skeleton/QC/spec files |
+| `git ls-files work/` | Passed (`0` files) | Zero `work/` assets tracked in Git |
+| `v0.9.1` 1:1 copy to Steam `mods/` + Git commit/push + `gh release create v0.9.1` | **Not run** | Immediate Step 1 in `teamwork 3` |
+| Kill-Show `v4.2 / v4.3` piecewise transcode + PCK promotion + 60fps showcase + Gate B | **Not run** | Immediate Step 2 (parallel with Step 1) in `teamwork 3` |
+| `v1.0.0` Release & Steam Workshop `AppID 2868840` upload | **Not run** | Blocked on user approval of Kill-Show `v4.3` + explicit upload command |
 
 ## Recommended next steps
 
-1. **接手对账（只读）**：在 `E:\WorkSpace\GeminiSilent` 读取 `AGENTS.md`、`HANDOFF.md`、`DECISIONS.md`、`PROJECT_STATE.md` 与 `docs/teamwork2-optimization-and-governance-plan.md`，执行 `git status` 与 `git log -n 3` 确认远程同步基线。
-2. **向用户汇报并等待拍板（硬停靠点 — 严禁跳过）**：简要确认已承接的 Teamwork 1 封版基线与全部 14 项经验/治理要求，展示 Teamwork 2 的多子代理架构（`art_card_director` / `card_art_producer` / `spine_vfx_producer` / `runtime_csharp_engineer` / `ultimate_auditor`）及候选模块（A 剩余 108 卡 / B 118 卡动作路由与 SFX / C 遗物·能量·选人·Cut-in·处决 / D 文本·回归·创意工坊发布），**明确询问并等待用户确认启动范围与优先级后，再开启 Teamwork 2 实质开发**。
-3. **获得用户确认后按标准 6 步闭环推进**：按选定模块组建对应三层子代理，严守 Gate A → 低成本快审门（用户签字）→ 制作与自动化校验 → Gate B 6 区全扫 → Coordinator `read_file` 目视复检 → 用户验收 → GitHub 阶段提交。
+1. **Reconcile Repo & Immediately Ship `v0.9.1` (Priority 1 — ALREADY GATE-B-APPROVED):**
+   - Inspect `git status` and `staging/` SHA-256 hashes against the Evidence table above.
+   - Add `release/steam_workshop/content/` to `.gitignore` (or keep `release/` staged cleanly without `content/*.pck` / `*.dll`), then copy `staging/` `9/9` files 1:1 to `D:\SteamLibrary\steamapps\common\Slay the Spire 2\mods\` and verify `9/9` SHA-256 parity.
+   - Commit the `v0.9.1` fixes cleanly on `main` and `git push origin main`.
+   - Build `GeminiSilent-v0.9.1-STS2-v0.114.0.zip` (same 4-folder layout as `v0.9.0-preview`), publish public **GitHub Release `v0.9.1`** (`gh release create v0.9.1 ...`), and **immediately reply/notify the user** with the live `v0.9.1` link, changelog of all 6 live playtest fixes + BaseLib config fix, and ZIP SHA-256 (ZERO Steam Workshop upload!).
+2. **Transcode, Promote & Showcase Kill-Show `v4.2 / v4.3` (Priority 2 — Dual-Track):**
+   - Copy the 3 `v4.2` Victory Pose JPGs into `work/module_cd/omni_killshows/v4_2/poses/` for durability.
+   - Clone/adapt `work/module_cd/omni_killshows/v4_1/transcoded/build_v4_1_transcode.py` → `v4_3/build_v4_3_transcode.py` to transcode `kill_shiv_v4_2_raw.mp4`, `kill_poison_v4_3_raw.mp4`, and `kill_grand_finale_v4_3_raw.mp4` (`10s 24fps` → piecewise **`1.25×` combat / `1.00×` victory landing**, `1280×720 30fps` `action.ogv` + pixel-locked seamless `loop.ogv` + pitch-preserved `-14 LUFS` `.wav` + refreshed `hero_splash.png` / `eye_slice.png`).
+   - Promote outputs into `godot/GeminiSilentIcons/gemini_silent_icons/kill_show/{kill_shiv,kill_poison,kill_grand_finale}/`, update `hakimi_killshow_overlay.gd` action timing (~`8.0s`) + optional live 60fps ambient fireflies/prism ripples on the Victory Pose loop, rebuild PCKs (with `DOTNET_ROOT` set!), run `tools/verify_pck.py staging` (`4/4 OK`) + all `5/5` True PCK-Only smokes (`EXIT=0`).
+   - Record a fresh **60fps Kill-Show `v4.3` showcase MP4** (adapting `work/module_cd/omni_killshows/v4_1/showcase_host/run_v4_1_showcase.py`), inspect keyframe strips via `read_file`, run Layer 3 `ultimate_auditor` (`inherit`/`pro`) Gate B, and present the showcase to the user for sign-off.
+3. **Ship `v1.0.0` (Milestone #14) & Steam Workshop Upload (Priority 3):**
+   - After user approves Kill-Show `v4.3`, deploy `v1.0.0` 1:1 to Steam `mods/`, commit & push `main`, publish **GitHub Release `v1.0.0`**, refresh `release/steam_workshop/` with `prepare_workshop_bundle.ps1` (including updated `gallery/04_killshow_v4_trio.jpg`), verify `workshop_item.vdf`, and **only after user explicitly authorizes** execute `publish_workshop_draft.ps1 -ConfirmUpload`.
+4. **Subsequent Animation Iterations (Priority 4):**
+   - Continue any post-`v1.0.0` combat Spine/VFX or Kill-Show polish requested by the user under the same 3-layer governance & `P-005`/`P-006` constitution.
 
 ## Completion check
 
-- Teamwork 2 每一阶段交付前必须同时满足：`ultimate_auditor` Gate B 6 区零盲区全扫 `✅ APPROVE`、Coordinator 亲自 `read_file` 目视确认、`tools/verify_pck.py staging` 4/4 PASS、Godot `4.5.1` 无头冒烟 `EXIT=0`、`git ls-files work/` == `0`，以及用户明确签字确认。
+- **`v0.9.1` Done:** Steam `mods/` `9/9` SHA-256 match `staging/` + `origin/main` pushed (`git ls-files work/` == `0`, zero >50 MiB blobs) + public GitHub Release `v0.9.1` live + user notified.
+- **Kill-Show `v4.3` Done:** `4/4` `verify_pck.py OK`, `5/5` True PCK-Only Godot `4.5.1` smokes `EXIT=0`, `72/72` Harmony PASS, 60fps showcase MP4 visually verified by Coordinator & Layer 3 `ultimate_auditor` Gate B `✅ APPROVE`, and user explicitly approves.
+- **`v1.0.0` Done:** Steam `mods/` `9/9` SHA-256 1:1 + GitHub Release `v1.0.0` + `PROJECT_STATE.md` / `DECISIONS.md` synced + Steam Workshop `AppID 2868840` uploaded only upon explicit user sign-off.

@@ -1,66 +1,57 @@
 extends CanvasLayer
-## Module C-2 (Wave 2 v3.0) — Gemini Omni 1080p Anime Sakuga + Three Distinct Atlus-Style Settlements (CanvasLayer 90)
+## Module C-2 (Wave 2 v4.1) — Fast-Tempo 6.93s Piecewise 1.22x Combat Omni Sakuga + Right-Third Atlus Telemetry Settlements (CanvasLayer 90)
 ## Choreography:
-##   t = 0.00s .. 4.25s : 100% UNOBSTRUCTED 1920x1080 Gemini Omni Japanese anime sakuga (`action.ogv`) + synced native Stereo WAV!
-##   t = 4.25s .. 5.00s : Live Vector Atlus Settlement slams cleanly onto RIGHT HALF (`x = 49%..100%`) while Hakimi poses on LEFT HALF:
-##                        - kill_shiv         : Persona 5 Sharp Comic Speed-Cut (jagged cyan/magenta/gold shards + starburst crest)
-##                        - kill_poison       : Persona 3 Reload Liquid Aurora Frosted Glass (sinusoidal liquid ribbons + frosted teal glass)
-##                        - kill_grand_finale : Metaphor: ReFantazio Baroque Gold-Leaf Astrolabe (filigree frames + rotating astrolabe + star wax seals)
-##   t = 5.00s .. 6.80s : Zero-flicker dual-player seamless handoff to pixel-locked ambient `loop.ogv`!
+##   t = 0.00s .. settlement_t : 100% UNOBSTRUCTED 30fps piecewise 1.22x fast-tempo anime combat (`action.ogv`) + synced -14 LUFS Stereo WAV!
+##   t = settlement_t .. 6.93s : Live Vector Atlus Telemetry Settlement slams cleanly onto RIGHT THIRD (`x = 57%..97%`, 0 overlap on Hakimi!):
+##                               - kill_shiv         (t=5.25s) : Persona 5 Speed-Cut Red-Indigo-Gold + Tiered Shiv/Damage/Combo/Overkill Chips
+##                               - kill_poison       (t=5.25s) : Persona 3 Reload Liquid-Glass Cyan-Cobalt + Tiered Meltdown/Overkill Chips
+##                               - kill_grand_finale (t=5.45s) : Metaphor: ReFantazio Golden Astrolabe Royal Plaque + Encore/Overkill Plaques
+##   t = 6.93s .. 10.50s       : Zero-black-frame dual-player pre-warmed seamless handoff to pixel-locked ambient ping-pong `loop.ogv`!
 ## Strict Invariants:
-##   ZERO draw-box primitives | ZERO negative `z_index` | ZERO built-in GLSL `TIME` | 0.000% 30/60/144fps drift | Instant click/Esc/Space skip | 0 leaked nodes!
+##   ZERO box-primitive draws | ZERO negative `z_index` | ZERO built-in GLSL `TIME` | 0.000% 30/60/144fps drift
+##   Strict GDScript 4 typing | Click/Space/ESC instant skip after 0.50s grace | 0 leaked nodes on `_exit_tree()`!
 
 signal kill_show_finished(kill_show_id: String)
 
 const BASE_RES_DIR := "res://gemini_silent_icons/kill_show"
 const LIVING_PORTRAIT_SHADER := "res://gemini_silent_icons/shaders/hakimi_living_portrait.gdshader"
-const AUTO_DISMISS_DEFAULT_SEC := 6.80
-const CLICK_GUARD_SEC := 0.14
-const SETTLEMENT_START_SEC := 4.25
-const ACTION_DUR_SEC := 5.00
-const LOOP_PRECUE_SEC := 4.90
+const AUTO_DISMISS_DEFAULT_SEC := 10.50
+const CLICK_GUARD_SEC := 0.50
+const ACTION_DUR_SEC := 6.933
+const LOOP_PRECUE_LEAD_SEC := 0.12
 
 const KILL_CONFIGS := {
 	"kill_shiv": {
 		"style": "atlus_p5_speedcut",
-		"en_title": "STARLIT BLADE BARRAGE",
-		"header_tpl": "%d 连星刃终结！",
-		"header_fallback": "万刃星雨·极速处决",
-		"subtitle_zh": "“家里有矿，管够哦♪”",
-		"footer_tag": "✦  STARLIT FINISHER · SHIV BARRAGE  ✦",
-		"accent_a": Color(0.208, 0.969, 1.000, 1.0),  # #35F7FF Electric Cyan
-		"accent_b": Color(1.000, 0.220, 0.596, 1.0),  # #FF3898 Neon Magenta-Rose
-		"gold":     Color(0.949, 0.812, 0.420, 1.0),  # #F2CF6B Star-Gold
-		"panel_bg": Color(0.051, 0.067, 0.188, 0.94), # #0D1130 Deep Midnight
-		"card_start": SETTLEMENT_START_SEC,
+		"headline": "ALL-OUT SHIV FINISHER // 飞刀绝杀",
+		"footer_tag": "✦  GEMINI SILENT · STARLIT BLADE FINISHER  ✦",
+		"accent_a": Color(0.902, 0.118, 0.302, 1.0),  # #E61E4D Persona 5 Crimson-Red
+		"accent_b": Color(0.208, 0.969, 1.000, 1.0),  # #35F7FF Electric Star-Cyan
+		"gold":     Color(0.961, 0.816, 0.380, 1.0),  # #F5D061 Star-Gold
+		"panel_bg": Color(0.051, 0.067, 0.188, 0.95), # #0D1130 Deep Midnight-Indigo
+		"card_start": 5.25,
 		"action_dur": ACTION_DUR_SEC,
 	},
 	"kill_poison": {
 		"style": "atlus_p3r_liquid_glass",
-		"en_title": "NEBULA VENOM RECKONING",
-		"header_tpl": "%d 毒爆坏账清算！",
-		"header_fallback": "星云毒爆·坏账清算",
-		"subtitle_zh": "“翻倍利息，结清啦♪”",
-		"footer_tag": "◆  CATALYST SETTLED · GEMINI SILENT  ◆",
-		"accent_a": Color(0.220, 0.941, 0.706, 1.0),  # #38F0B4 Luminous Emerald-Aqua
-		"accent_b": Color(0.361, 0.882, 1.000, 1.0),  # #5CE1FF Liquid Cyan Glass
-		"gold":     Color(0.710, 0.643, 0.941, 1.0),  # #B5A4F0 Starlit Lavender
-		"panel_bg": Color(0.024, 0.102, 0.149, 0.86), # #061A26 Frosted Midnight-Teal
-		"card_start": SETTLEMENT_START_SEC,
+		"headline": "NEBULA VENOM MELTDOWN // 星云剧毒终结",
+		"footer_tag": "◆  NEBULA ALCHEMY RECKONING · GEMINI SILENT  ◆",
+		"accent_a": Color(0.235, 0.933, 1.000, 1.0),  # #3CEEFF P3R Liquid Cyan
+		"accent_b": Color(0.169, 0.498, 1.000, 1.0),  # #2B7FFF Deep Cobalt Glow
+		"gold":     Color(0.220, 0.941, 0.706, 1.0),  # #38F0B4 Luminous Venom-Mint
+		"panel_bg": Color(0.024, 0.094, 0.165, 0.87), # #06182A Frosted Cobalt-Teal Glass
+		"card_start": 5.25,
 		"action_dur": ACTION_DUR_SEC,
 	},
 	"kill_grand_finale": {
 		"style": "atlus_metaphor_astrolabe",
-		"en_title": "月下星幕 · 终章谢幕",
-		"header_tpl": "THE GRAND FINALE",
-		"header_fallback": "THE GRAND FINALE",
-		"subtitle_zh": "“演出落幕，满分收官！”",
-		"footer_tag": "✦  PERFECT CURTAIN CALL  ✦",
+		"headline": "GRAND FINALE ENCORE // 极光终幕谢幕",
+		"footer_tag": "✦  THE GRAND FINALE · PERFECT CURTAIN CALL  ✦",
 		"accent_a": Color(0.839, 0.816, 1.000, 1.0),  # #D6D0FF Moonlight Silver-Violet
-		"accent_b": Color(0.910, 0.231, 0.392, 1.0),  # #E83B64 Crimson-Rose Velvet
+		"accent_b": Color(0.910, 0.231, 0.392, 1.0),  # #E83B64 Royal Crimson-Rose
 		"gold":     Color(1.000, 0.910, 0.588, 1.0),  # #FFE896 Antique Gold-Leaf
-		"panel_bg": Color(0.043, 0.039, 0.122, 0.92), # #0B0A1F Velvet-Indigo
-		"card_start": SETTLEMENT_START_SEC,
+		"panel_bg": Color(0.043, 0.039, 0.122, 0.93), # #0B0A1F Velvet-Indigo
+		"card_start": 5.45,
 		"action_dur": ACTION_DUR_SEC,
 	},
 }
@@ -70,6 +61,13 @@ var _auto_dismiss_sec: float = AUTO_DISMISS_DEFAULT_SEC
 var _active: bool = false
 var _kill_id: String = ""
 var _metric_value: int = 0
+var _lethal_damage: int = 0
+var _overkill_damage: int = 0
+var _combo_damage: int = 0
+var _tier_rank: String = "S"
+var _has_combo_sub: bool = false
+var _is_overkill: bool = false
+var _chip_count: int = 2
 var _elapsed: float = 0.0
 var _has_video: bool = false
 var _loop_precued: bool = false
@@ -90,10 +88,13 @@ var _vector_canvas: Control = null
 var _motes_canvas: Control = null
 var _card_root: Control = null
 var _lbl_en: Label = null
+var _lbl_tier: Label = null
 var _lbl_header: Label = null
-var _lbl_sub: Label = null
-var _lbl_metric_extra: Label = null
+var _lbl_combo_sub: Label = null
+var _lbl_footer: Label = null
 var _lbl_skip: Label = null
+var _chip_keys: Array[Label] = []
+var _chip_vals: Array[Label] = []
 var _sfx_player: AudioStreamPlayer = null
 var _voice_player: AudioStreamPlayer = null
 var _font_bold: Font = null
@@ -134,9 +135,21 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_stop_media()
 	_active = false
+	_chip_keys.clear()
+	_chip_vals.clear()
 	for ch in get_children():
 		if is_instance_valid(ch):
 			ch.queue_free()
+
+
+func _make_label(font: Font, size_px: int, outline_px: int, outline_col: Color) -> Label:
+	var lbl := Label.new()
+	lbl.add_theme_font_override("font", font)
+	lbl.add_theme_font_size_override("font_size", size_px)
+	lbl.add_theme_color_override("font_outline_color", outline_col)
+	lbl.add_theme_constant_override("outline_size", outline_px)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lbl
 
 
 func _build_ui() -> void:
@@ -146,7 +159,7 @@ func _build_ui() -> void:
 	_root_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root_ctrl)
 
-	# 1A) Pre-cued seamless ambient loop player underneath (0-frame black gap on handoff!)
+	# 1A) Pre-warmed seamless ambient loop player underneath (0-frame black gap on handoff!)
 	_loop_video_player = VideoStreamPlayer.new()
 	_loop_video_player.name = "OmniAmbientLoopBackdrop"
 	_loop_video_player.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -155,7 +168,7 @@ func _build_ui() -> void:
 	_loop_video_player.visible = false
 	_root_ctrl.add_child(_loop_video_player)
 
-	# 1B) Primary 1920x1080 Gemini Omni 1.2 Flash anime sakuga player (100% unobstructed t=0..4.25s!)
+	# 1B) Primary 10.0s Gemini Omni 1.2 Flash anime combat player (100% unobstructed until settlement_t!)
 	_video_player = VideoStreamPlayer.new()
 	_video_player.name = "OmniAnimeActionBackdrop"
 	_video_player.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -181,7 +194,7 @@ func _build_ui() -> void:
 			_hero_tex_rect.material = _hero_shader_mat
 	_root_ctrl.add_child(_hero_tex_rect)
 
-	# 3) Live Vector Atlus Settlement Backdrop (P5 / P3R / Metaphor, strictly right half x>=49%, pure polygon vectors!)
+	# 3) Live Vector Atlus Settlement Backdrop (Right-Third x=57%..97%, pure polygon/polyline vectors!)
 	_vector_canvas = KillShowVectorCanvas.new()
 	_vector_canvas.name = "AtlusSettlementVectorArt"
 	_vector_canvas.owner_ov = self
@@ -190,7 +203,7 @@ func _build_ui() -> void:
 	_vector_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_ctrl.add_child(_vector_canvas)
 
-	# 4) Settlement Card Typography Overlay
+	# 4) Settlement Card Typography & Telemetry Chips
 	_card_root = Control.new()
 	_card_root.name = "SettlementCardTextRoot"
 	_card_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -198,39 +211,37 @@ func _build_ui() -> void:
 	_card_root.visible = false
 	_root_ctrl.add_child(_card_root)
 
-	_lbl_en = Label.new()
-	_lbl_en.add_theme_font_override("font", _font_bold)
-	_lbl_en.add_theme_font_size_override("font_size", 22)
-	_lbl_en.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.09, 0.92))
-	_lbl_en.add_theme_constant_override("outline_size", 4)
-	_lbl_en.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var dark_out := Color(0.02, 0.03, 0.09, 0.96)
+	_lbl_en = _make_label(_font_bold, 18, 4, dark_out)
 	_card_root.add_child(_lbl_en)
 
-	_lbl_header = Label.new()
-	_lbl_header.add_theme_font_override("font", _font_bold)
-	_lbl_header.add_theme_font_size_override("font_size", 56)
-	_lbl_header.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.10, 0.98))
-	_lbl_header.add_theme_constant_override("outline_size", 9)
-	_lbl_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lbl_tier = _make_label(_font_bold, 26, 5, dark_out)
+	_lbl_tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_root.add_child(_lbl_tier)
+
+	_lbl_header = _make_label(_font_bold, 36, 8, dark_out)
 	_card_root.add_child(_lbl_header)
 
-	_lbl_sub = Label.new()
-	_lbl_sub.add_theme_font_override("font", _font_bold)
-	_lbl_sub.add_theme_font_size_override("font_size", 30)
-	_lbl_sub.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.10, 0.94))
-	_lbl_sub.add_theme_constant_override("outline_size", 6)
-	_lbl_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_root.add_child(_lbl_sub)
+	_chip_keys.clear()
+	_chip_vals.clear()
+	for _i in range(3):
+		var lk := _make_label(_font_bold, 20, 4, dark_out)
+		var lv := _make_label(_font_bold, 34, 6, dark_out)
+		lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_card_root.add_child(lk)
+		_card_root.add_child(lv)
+		_chip_keys.append(lk)
+		_chip_vals.append(lv)
 
-	_lbl_metric_extra = Label.new()
-	_lbl_metric_extra.add_theme_font_override("font", _font_bold)
-	_lbl_metric_extra.add_theme_font_size_override("font_size", 20)
-	_lbl_metric_extra.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.09, 0.90))
-	_lbl_metric_extra.add_theme_constant_override("outline_size", 4)
-	_lbl_metric_extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card_root.add_child(_lbl_metric_extra)
+	_lbl_combo_sub = _make_label(_font_bold, 18, 4, dark_out)
+	_lbl_combo_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lbl_combo_sub.visible = false
+	_card_root.add_child(_lbl_combo_sub)
 
-	# 5) Subtle Additive Settlement Edge Sparkles (Strictly right half around the Atlus card!)
+	_lbl_footer = _make_label(_font_bold, 16, 4, dark_out)
+	_card_root.add_child(_lbl_footer)
+
+	# 5) Subtle Additive Settlement Edge Sparkles (Strictly right-third around the Atlus card!)
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_motes_canvas = KillShowVectorCanvas.new()
@@ -242,14 +253,9 @@ func _build_ui() -> void:
 	_motes_canvas.material = add_mat
 	_root_ctrl.add_child(_motes_canvas)
 
-	_lbl_skip = Label.new()
-	_lbl_skip.add_theme_font_override("font", _font_reg)
-	_lbl_skip.add_theme_font_size_override("font_size", 18)
+	_lbl_skip = _make_label(_font_reg, 18, 4, Color(0.02, 0.03, 0.08, 0.85))
 	_lbl_skip.add_theme_color_override("font_color", Color(0.86, 0.93, 1.0, 0.72))
-	_lbl_skip.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.08, 0.85))
-	_lbl_skip.add_theme_constant_override("outline_size", 4)
 	_lbl_skip.text = "[点击 / Space / Esc 立即跳过]"
-	_lbl_skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_ctrl.add_child(_lbl_skip)
 
 	# 6) Native AudioStreamWAV SFX + Optional Voice Players
@@ -295,12 +301,23 @@ func _stop_media() -> void:
 		_voice_player.stream = null
 
 
-func play_kill_show(kill_show_id: String, metric_value: int = 0) -> bool:
+func _format_overkill(overkill_val: int) -> String:
+	if overkill_val > 0:
+		return "+%d OVERKILL" % overkill_val
+	return "EXACT LETHAL 精准零溢"
+
+
+func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: int = 0, overkill_damage: int = 0, combo_damage: int = 0) -> bool:
 	if not KILL_CONFIGS.has(kill_show_id):
 		return false
 	_stop_media()
 	_kill_id = kill_show_id
 	_metric_value = metric_value
+	_lethal_damage = maxi(0, lethal_damage)
+	_overkill_damage = maxi(0, overkill_damage)
+	_combo_damage = maxi(0, combo_damage)
+	_is_overkill = (_overkill_damage > 0)
+	_has_combo_sub = false
 	_elapsed = 0.0
 	_fade_alpha = 0.0
 	_card_spring = 0.0
@@ -313,7 +330,7 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0) -> bool:
 	var cfg: Dictionary = KILL_CONFIGS[kill_show_id]
 	var kdir := "%s/%s" % [BASE_RES_DIR, kill_show_id]
 
-	# Load VideoStreamTheora action.ogv + loop.ogv (dual-player seamless handoff!)
+	# Load VideoStreamTheora action.ogv + loop.ogv (dual-player pre-warmed seamless handoff!)
 	var act_path := "%s/action.ogv" % kdir
 	var loop_path := "%s/loop.ogv" % kdir
 	if ResourceLoader.exists(loop_path):
@@ -351,29 +368,116 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0) -> bool:
 	else:
 		_hero_tex_rect.visible = false
 
-	# Configure typography strictly matching Plan 1 Atlus style!
-	_lbl_en.text = String(cfg["en_title"])
-	_lbl_en.add_theme_color_override("font_color", cfg["accent_a"])
-	if kill_show_id == "kill_grand_finale":
-		_lbl_header.text = String(cfg["header_tpl"])
-		_lbl_metric_extra.text = ("终结伤害 %d  ✦  PERFECT CURTAIN CALL" % metric_value) if metric_value > 0 else String(cfg["footer_tag"])
+	# Configure v4.0 Atlus Tiered Telemetry Copy & Styling!
+	_lbl_en.text = String(cfg["headline"])
+	_lbl_footer.text = String(cfg["footer_tag"])
+	_lbl_combo_sub.visible = false
+	_lbl_combo_sub.text = ""
+
+	var overkill_col := Color(1.0, 0.36, 0.48, 1.0) if _is_overkill else Color(0.28, 0.96, 0.74, 1.0)
+	if kill_show_id == "kill_shiv":
+		var shiv_count := maxi(1, _metric_value)
+		var lethal_show := _lethal_damage if _lethal_damage > 0 else _combo_damage
+		if shiv_count >= 10:
+			_tier_rank = "SSS+"
+			_lbl_header.text = "万刃归宗・哈基米光速屠神！"
+		elif shiv_count >= 6:
+			_tier_rank = "SS"
+			_lbl_header.text = "狂岚刀舞・无双星刃连斩！"
+		else:
+			_tier_rank = "S"
+			_lbl_header.text = "千刃瞬闪・星晶绝杀！"
+
+		_chip_count = 3
+		_lbl_en.add_theme_color_override("font_color", Color(1.0, 0.42, 0.56, 1.0))
+		_lbl_tier.text = _tier_rank
+		_lbl_tier.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84, 1.0))
 		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
-		_lbl_sub.add_theme_color_override("font_color", Color(1.0, 0.973, 0.902, 1.0))
-		_lbl_metric_extra.add_theme_color_override("font_color", Color(1.0, 0.48, 0.62, 1.0))
+		_lbl_footer.add_theme_color_override("font_color", Color(0.76, 0.84, 1.0, 0.86))
+
+		_chip_keys[0].text = "小刀连斩"
+		_chip_vals[0].text = "×%d 刀" % shiv_count
+		_chip_keys[0].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
+		_chip_vals[0].add_theme_color_override("font_color", cfg["accent_b"])
+
+		_chip_keys[1].text = "斩杀伤害"
+		_chip_vals[1].text = str(lethal_show) if lethal_show > 0 else "—"
+		_chip_keys[1].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
+		_chip_vals[1].add_theme_color_override("font_color", cfg["gold"])
+
+		if _combo_damage > lethal_show and lethal_show > 0:
+			_has_combo_sub = true
+			_lbl_combo_sub.visible = true
+			_lbl_combo_sub.text = "本回合飞刀总伤 %d" % _combo_damage
+			_lbl_combo_sub.add_theme_color_override("font_color", Color(1.0, 0.58, 0.72, 1.0))
+
+		_chip_keys[2].text = "伤害溢出"
+		_chip_vals[2].text = _format_overkill(_overkill_damage)
+		_chip_keys[2].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
+		_chip_vals[2].add_theme_color_override("font_color", Color(1.0, 0.82, 0.36, 1.0) if _is_overkill else overkill_col)
+		_chip_keys[2].visible = true
+		_chip_vals[2].visible = true
+
 	elif kill_show_id == "kill_poison":
-		_lbl_header.text = (String(cfg["header_tpl"]) % metric_value) if metric_value > 0 else String(cfg["header_fallback"])
-		_lbl_metric_extra.text = String(cfg["footer_tag"])
-		_lbl_en.add_theme_color_override("font_color", cfg["accent_b"])
-		_lbl_header.add_theme_color_override("font_color", cfg["accent_a"])
-		_lbl_sub.add_theme_color_override("font_color", Color(0.94, 1.0, 0.99, 1.0))
-		_lbl_metric_extra.add_theme_color_override("font_color", cfg["gold"])
-	else:
-		_lbl_header.text = (String(cfg["header_tpl"]) % metric_value) if metric_value > 0 else String(cfg["header_fallback"])
-		_lbl_metric_extra.text = String(cfg["footer_tag"])
+		var poison_dmg := maxi(_metric_value, _lethal_damage)
+		if poison_dmg >= 100:
+			_tier_rank = "SSS+"
+			_lbl_header.text = "银河死域・终极剧毒核爆！"
+		elif poison_dmg >= 50:
+			_tier_rank = "SS"
+			_lbl_header.text = "霓虹炼金・超载星云毒爆！"
+		else:
+			_tier_rank = "S"
+			_lbl_header.text = "星云剧毒・甜蜜融解！"
+
+		_chip_count = 2
+		_lbl_en.add_theme_color_override("font_color", cfg["accent_a"])
+		_lbl_tier.text = "RANK " + _tier_rank
+		_lbl_tier.add_theme_color_override("font_color", Color(0.92, 1.0, 0.99, 1.0))
 		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
-		_lbl_sub.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-		_lbl_metric_extra.add_theme_color_override("font_color", Color(1.0, 0.52, 0.78, 1.0))
-	_lbl_sub.text = String(cfg["subtitle_zh"])
+		_lbl_footer.add_theme_color_override("font_color", Color(0.56, 0.82, 1.0, 0.88))
+
+		_chip_keys[0].text = "单次毒爆结算"
+		_chip_vals[0].text = str(poison_dmg) if poison_dmg > 0 else "—"
+		_chip_keys[0].add_theme_color_override("font_color", Color(0.68, 0.90, 0.98, 0.95))
+		_chip_vals[0].add_theme_color_override("font_color", cfg["accent_a"])
+
+		_chip_keys[1].text = "伤害溢出"
+		_chip_vals[1].text = _format_overkill(_overkill_damage)
+		_chip_keys[1].add_theme_color_override("font_color", Color(0.68, 0.90, 0.98, 0.95))
+		_chip_vals[1].add_theme_color_override("font_color", overkill_col)
+
+		_chip_keys[2].visible = false
+		_chip_vals[2].visible = false
+		_chip_keys[2].text = ""
+		_chip_vals[2].text = ""
+
+	else:
+		var finale_dmg := maxi(_lethal_damage, _metric_value)
+		_tier_rank = "RANK SSS"
+		_lbl_header.text = "零牌库谢幕・星夜极光安可！"
+
+		_chip_count = 2
+		_lbl_en.add_theme_color_override("font_color", cfg["accent_a"])
+		_lbl_tier.text = _tier_rank
+		_lbl_tier.add_theme_color_override("font_color", cfg["gold"])
+		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
+		_lbl_footer.add_theme_color_override("font_color", Color(1.0, 0.50, 0.64, 0.92))
+
+		_chip_keys[0].text = "终幕斩杀伤害"
+		_chip_vals[0].text = str(finale_dmg) if finale_dmg > 0 else "—"
+		_chip_keys[0].add_theme_color_override("font_color", Color(0.86, 0.84, 1.0, 0.95))
+		_chip_vals[0].add_theme_color_override("font_color", cfg["gold"])
+
+		_chip_keys[1].text = "伤害溢出"
+		_chip_vals[1].text = _format_overkill(_overkill_damage)
+		_chip_keys[1].add_theme_color_override("font_color", Color(0.86, 0.84, 1.0, 0.95))
+		_chip_vals[1].add_theme_color_override("font_color", Color(1.0, 0.52, 0.66, 1.0) if _is_overkill else overkill_col)
+
+		_chip_keys[2].visible = false
+		_chip_vals[2].visible = false
+		_chip_keys[2].text = ""
+		_chip_vals[2].text = ""
 
 	# Native synced Gemini Omni Stereo WAV SFX (+ optional voice.wav)
 	var wav_path := "%s/%s.wav" % [kdir, kill_show_id]
@@ -430,7 +534,7 @@ func _on_action_video_finished() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _active:
+	if not _active or _elapsed < CLICK_GUARD_SEC:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -438,10 +542,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _elapsed >= CLICK_GUARD_SEC:
-			dismiss_kill_show()
-			get_viewport().set_input_as_handled()
-			return
+		dismiss_kill_show()
+		get_viewport().set_input_as_handled()
+		return
 
 
 func _process(delta: float) -> void:
@@ -459,8 +562,8 @@ func step_overlay(delta: float) -> void:
 	var card_t0 := float(cfg["card_start"])
 	var act_dur := float(cfg["action_dur"])
 
-	# Pre-cue ambient loop player quietly underneath right before action.ogv finishes -> 0 black frames!
-	if _has_video and not _loop_precued and _elapsed >= LOOP_PRECUE_SEC and _loop_stream != null and is_instance_valid(_loop_video_player):
+	# Pre-warm ambient loop player quietly underneath right before action.ogv finishes -> 0 black frames!
+	if _has_video and not _loop_precued and _elapsed >= (act_dur - LOOP_PRECUE_LEAD_SEC) and _loop_stream != null and is_instance_valid(_loop_video_player):
 		_loop_precued = true
 		_loop_video_player.visible = true
 		_loop_video_player.loop = true
@@ -480,7 +583,6 @@ func step_overlay(delta: float) -> void:
 	else:
 		var tc := _elapsed - card_t0
 		_card_spring = 1.0 - exp(-12.5 * tc)
-		# Crisp Atlus spring slam micro-overshoot (strictly closed-form in tc -> 0.000% fps drift!)
 		_card_overshoot = exp(-9.5 * tc) * sin(15.5 * tc)
 
 	# Keep hero_spring/eye_spring = 0.0 in Omni mode (never cover Omni anime!); fallback only when no video
@@ -518,69 +620,135 @@ func _update_layout(_dt: float) -> void:
 	else:
 		_hero_tex_rect.visible = false
 
-	# Right-Half Atlus Settlement Typography Placement (`x = 50%..98%`, ZERO overlap with Left-Half Hakimi!)
+	# Right-Third Atlus Telemetry Settlement Typography (`x = 57%..97%`, 0 overlap on left-center Hakimi!)
 	var card_vis := (_card_spring > 0.02)
 	_card_root.visible = card_vis
 	if card_vis:
-		var slide_x := (1.0 - _card_spring) * (460.0 * sx) - _card_overshoot * (24.0 * sx)
+		var slide_x := (1.0 - _card_spring) * (440.0 * sx) - _card_overshoot * (20.0 * sx)
 		var style := String(KILL_CONFIGS[_kill_id]["style"])
+		var x0 := vp.x * 0.57 + slide_x
+		var x1 := vp.x * 0.97 + slide_x
+
 		if style == "atlus_p5_speedcut":
-			# Persona 5 Sharp Comic Speed-Cut staggered aggressive alignment!
-			var bx := vp.x * 0.545 + slide_x
-			var by := vp.y * 0.345
-			_lbl_en.position = Vector2(bx + 38.0 * sx, by - 4.0 * sy)
-			_lbl_en.rotation = deg_to_rad(-2.2)
-			_lbl_en.add_theme_font_size_override("font_size", maxi(14, int(round(22.0 * s))))
+			var y0 := vp.y * 0.222
+			var inner_l := x0 + 42.0 * sx
+			var inner_r := x1 - 36.0 * sx
+			var val_w := 430.0 * sx
 
-			_lbl_header.position = Vector2(bx + 8.0 * sx, by + 34.0 * sy)
-			_lbl_header.rotation = deg_to_rad(-2.2)
-			_lbl_header.add_theme_font_size_override("font_size", maxi(26, int(round(58.0 * s))))
+			_lbl_en.position = Vector2(inner_l + 6.0 * sx, y0 + 26.0 * sy)
+			_lbl_en.rotation = deg_to_rad(-1.6)
+			_lbl_en.add_theme_font_size_override("font_size", maxi(13, int(round(17.0 * s))))
 
-			_lbl_sub.position = Vector2(bx + 36.0 * sx, by + 150.0 * sy)
-			_lbl_sub.rotation = deg_to_rad(-1.4)
-			_lbl_sub.add_theme_font_size_override("font_size", maxi(18, int(round(30.0 * s))))
+			_lbl_tier.position = Vector2(inner_r - 122.0 * sx, y0 + 16.0 * sy)
+			_lbl_tier.size = Vector2(118.0 * sx, 46.0 * sy)
+			_lbl_tier.rotation = deg_to_rad(-3.0)
+			_lbl_tier.add_theme_font_size_override("font_size", maxi(18, int(round(28.0 * s))))
 
-			_lbl_metric_extra.position = Vector2(bx + 28.0 * sx, by + 236.0 * sy)
-			_lbl_metric_extra.rotation = deg_to_rad(-1.4)
-			_lbl_metric_extra.add_theme_font_size_override("font_size", maxi(13, int(round(19.0 * s))))
+			_lbl_header.position = Vector2(inner_l - 2.0 * sx, y0 + 68.0 * sy)
+			_lbl_header.rotation = deg_to_rad(-1.6)
+			_lbl_header.add_theme_font_size_override("font_size", maxi(22, int(round(36.0 * s))))
+
+			var chip_ys: Array[float] = [y0 + 158.0 * sy, y0 + 244.0 * sy, y0 + (366.0 if _has_combo_sub else 334.0) * sy]
+			for ci in range(3):
+				var cy := chip_ys[ci]
+				var lk := _chip_keys[ci]
+				var lv := _chip_vals[ci]
+				lk.rotation = deg_to_rad(-1.0)
+				lv.rotation = deg_to_rad(-1.0)
+				lk.position = Vector2(inner_l + 14.0 * sx, cy + 16.0 * sy)
+				lk.add_theme_font_size_override("font_size", maxi(14, int(round(20.0 * s))))
+				lv.position = Vector2(inner_r - val_w - 14.0 * sx, cy + (12.0 if ci == 2 and not _is_overkill else 8.0) * sy)
+				lv.size = Vector2(val_w, 50.0 * sy)
+				var vfs := 26.0 if (ci == 2 and not _is_overkill) else (30.0 if ci == 2 else 34.0)
+				lv.add_theme_font_size_override("font_size", maxi(18, int(round(vfs * s))))
+
+			if _has_combo_sub:
+				_lbl_combo_sub.position = Vector2(inner_r - val_w - 14.0 * sx, y0 + 318.0 * sy)
+				_lbl_combo_sub.size = Vector2(val_w, 30.0 * sy)
+				_lbl_combo_sub.rotation = deg_to_rad(-1.0)
+				_lbl_combo_sub.add_theme_font_size_override("font_size", maxi(13, int(round(18.0 * s))))
+
+			_lbl_footer.position = Vector2(inner_l + 10.0 * sx, y0 + 474.0 * sy)
+			_lbl_footer.rotation = deg_to_rad(-1.0)
+			_lbl_footer.add_theme_font_size_override("font_size", maxi(12, int(round(16.0 * s))))
+
 		elif style == "atlus_p3r_liquid_glass":
-			# Persona 3 Reload ultra-clean geometric liquid-glass alignment!
-			var bx := vp.x * 0.552 + slide_x * 0.85
-			var by := vp.y * 0.348
-			_lbl_en.position = Vector2(bx + 4.0 * sx, by)
+			var gx0 := vp.x * 0.57 + slide_x * 0.86
+			var gx1 := vp.x * 0.97 + slide_x * 0.86
+			var gy0 := vp.y * 0.230
+			var inner_l := gx0 + 62.0 * sx
+			var inner_r := gx1 - 36.0 * sx
+			var val_w := 430.0 * sx
+
+			_lbl_en.position = Vector2(inner_l, gy0 + 28.0 * sy)
 			_lbl_en.rotation = 0.0
-			_lbl_en.add_theme_font_size_override("font_size", maxi(14, int(round(21.0 * s))))
+			_lbl_en.add_theme_font_size_override("font_size", maxi(13, int(round(16.0 * s))))
 
-			_lbl_header.position = Vector2(bx, by + 40.0 * sy)
+			_lbl_tier.position = Vector2(inner_r - 150.0 * sx, gy0 + 18.0 * sy)
+			_lbl_tier.size = Vector2(146.0 * sx, 38.0 * sy)
+			_lbl_tier.rotation = 0.0
+			_lbl_tier.add_theme_font_size_override("font_size", maxi(15, int(round(20.0 * s))))
+
+			_lbl_header.position = Vector2(inner_l - 2.0 * sx, gy0 + 70.0 * sy)
 			_lbl_header.rotation = 0.0
-			_lbl_header.add_theme_font_size_override("font_size", maxi(26, int(round(54.0 * s))))
+			_lbl_header.add_theme_font_size_override("font_size", maxi(22, int(round(36.0 * s))))
 
-			_lbl_sub.position = Vector2(bx + 4.0 * sx, by + 164.0 * sy)
-			_lbl_sub.rotation = 0.0
-			_lbl_sub.add_theme_font_size_override("font_size", maxi(18, int(round(29.0 * s))))
+			var chip_ys: Array[float] = [gy0 + 174.0 * sy, gy0 + 290.0 * sy]
+			for ci in range(2):
+				var cy := chip_ys[ci]
+				var lk := _chip_keys[ci]
+				var lv := _chip_vals[ci]
+				lk.rotation = 0.0
+				lv.rotation = 0.0
+				lk.position = Vector2(inner_l + 18.0 * sx, cy + 28.0 * sy)
+				lk.add_theme_font_size_override("font_size", maxi(15, int(round(21.0 * s))))
+				lv.position = Vector2(inner_r - val_w - 18.0 * sx, cy + (14.0 if ci == 0 else 22.0) * sy)
+				lv.size = Vector2(val_w, 60.0 * sy)
+				var vfs := 44.0 if ci == 0 else (30.0 if _is_overkill else 25.0)
+				lv.add_theme_font_size_override("font_size", maxi(18, int(round(vfs * s))))
 
-			_lbl_metric_extra.position = Vector2(bx + 4.0 * sx, by + 244.0 * sy)
-			_lbl_metric_extra.rotation = 0.0
-			_lbl_metric_extra.add_theme_font_size_override("font_size", maxi(13, int(round(18.0 * s))))
+			_lbl_footer.position = Vector2(inner_l, gy0 + 448.0 * sy)
+			_lbl_footer.rotation = 0.0
+			_lbl_footer.add_theme_font_size_override("font_size", maxi(12, int(round(15.0 * s))))
+
 		else:
-			# Metaphor: ReFantazio baroque gold-leaf theatrical alignment!
-			var bx := vp.x * 0.564 + slide_x * 0.90
-			var by := vp.y * 0.336
-			_lbl_en.position = Vector2(bx + 6.0 * sx, by + 4.0 * sy)
+			var mx0 := vp.x * 0.57 + slide_x * 0.90
+			var mx1 := vp.x * 0.97 + slide_x * 0.90
+			var my0 := vp.y * 0.222
+			var inner_l := mx0 + 68.0 * sx
+			var inner_r := mx1 - 44.0 * sx
+			var val_w := 420.0 * sx
+
+			_lbl_en.position = Vector2(inner_l, my0 + 36.0 * sy)
 			_lbl_en.rotation = 0.0
-			_lbl_en.add_theme_font_size_override("font_size", maxi(15, int(round(25.0 * s))))
+			_lbl_en.add_theme_font_size_override("font_size", maxi(13, int(round(16.0 * s))))
 
-			_lbl_header.position = Vector2(bx, by + 48.0 * sy)
+			_lbl_tier.position = Vector2(inner_r - 140.0 * sx, my0 + 28.0 * sy)
+			_lbl_tier.size = Vector2(138.0 * sx, 38.0 * sy)
+			_lbl_tier.rotation = 0.0
+			_lbl_tier.add_theme_font_size_override("font_size", maxi(15, int(round(20.0 * s))))
+
+			_lbl_header.position = Vector2(inner_l - 2.0 * sx, my0 + 78.0 * sy)
 			_lbl_header.rotation = 0.0
-			_lbl_header.add_theme_font_size_override("font_size", maxi(26, int(round(54.0 * s))))
+			_lbl_header.add_theme_font_size_override("font_size", maxi(22, int(round(36.0 * s))))
 
-			_lbl_sub.position = Vector2(bx + 6.0 * sx, by + 178.0 * sy)
-			_lbl_sub.rotation = 0.0
-			_lbl_sub.add_theme_font_size_override("font_size", maxi(18, int(round(30.0 * s))))
+			var chip_ys: Array[float] = [my0 + 182.0 * sy, my0 + 298.0 * sy]
+			for ci in range(2):
+				var cy := chip_ys[ci]
+				var lk := _chip_keys[ci]
+				var lv := _chip_vals[ci]
+				lk.rotation = 0.0
+				lv.rotation = 0.0
+				lk.position = Vector2(inner_l + 18.0 * sx, cy + 28.0 * sy)
+				lk.add_theme_font_size_override("font_size", maxi(15, int(round(21.0 * s))))
+				lv.position = Vector2(inner_r - val_w - 18.0 * sx, cy + (14.0 if ci == 0 else 22.0) * sy)
+				lv.size = Vector2(val_w, 60.0 * sy)
+				var vfs := 44.0 if ci == 0 else (30.0 if _is_overkill else 25.0)
+				lv.add_theme_font_size_override("font_size", maxi(18, int(round(vfs * s))))
 
-			_lbl_metric_extra.position = Vector2(bx + 6.0 * sx, by + 260.0 * sy)
-			_lbl_metric_extra.rotation = 0.0
-			_lbl_metric_extra.add_theme_font_size_override("font_size", maxi(14, int(round(21.0 * s))))
+			_lbl_footer.position = Vector2(inner_l, my0 + 456.0 * sy)
+			_lbl_footer.rotation = 0.0
+			_lbl_footer.add_theme_font_size_override("font_size", maxi(12, int(round(16.0 * s))))
 
 		_card_root.modulate.a = clampf(_card_spring * 1.18, 0.0, 1.0)
 
@@ -618,6 +786,30 @@ func _draw_diamond(c: Control, center: Vector2, rx: float, ry: float, col: Color
 	]), col)
 
 
+func _draw_chamfer_chip(c: Control, x0: float, y0: float, x1: float, y1: float, ch: float, fill_col: Color, border_col: Color, bw: float) -> void:
+	var poly := PackedVector2Array([
+		Vector2(x0 + ch, y0), Vector2(x1, y0), Vector2(x1, y1 - ch),
+		Vector2(x1 - ch, y1), Vector2(x0, y1), Vector2(x0, y0 + ch),
+	])
+	c.draw_colored_polygon(poly, fill_col)
+	var lp := PackedVector2Array(poly)
+	lp.append(poly[0])
+	c.draw_polyline(lp, border_col, bw, true)
+
+
+func _draw_slanted_chip(c: Control, x0: float, y0: float, x1: float, y1: float, skew_x: float, tilt_y: float, fill_col: Color, border_col: Color, bw: float) -> void:
+	var poly := PackedVector2Array([
+		Vector2(x0 + skew_x, y0),
+		Vector2(x1, y0 - tilt_y),
+		Vector2(x1 - skew_x * 0.5, y1 - tilt_y),
+		Vector2(x0, y1),
+	])
+	c.draw_colored_polygon(poly, fill_col)
+	var lp := PackedVector2Array(poly)
+	lp.append(poly[0])
+	c.draw_polyline(lp, border_col, bw, true)
+
+
 func _draw_wave_ribbon(c: Control, x_start: float, x_end: float, y_base: float, amp: float, thickness: float, phase: float, freq: float, col_fill: Color, col_edge: Color, edge_w: float) -> void:
 	const SEGS := 36
 	var top_pts := PackedVector2Array()
@@ -652,7 +844,7 @@ func _draw_atlus_settlement(c: Control) -> void:
 	var s := minf(sx, sy)
 	var a := clampf(_card_spring, 0.0, 1.0)
 	var style := String(cfg["style"])
-	var slide_x := (1.0 - _card_spring) * (460.0 * sx) - _card_overshoot * (24.0 * sx)
+	var slide_x := (1.0 - _card_spring) * (440.0 * sx) - _card_overshoot * (20.0 * sx)
 	var acc_a: Color = cfg["accent_a"]
 	var acc_b: Color = cfg["accent_b"]
 	var gold: Color  = cfg["gold"]
@@ -660,305 +852,283 @@ func _draw_atlus_settlement(c: Control) -> void:
 
 	if style == "atlus_p5_speedcut":
 		# =========================================================================
-		# STYLE 1: Persona 5 Sharp Comic Speed-Cut (kill_shiv) — pure polygon shards!
+		# STYLE 1: Persona 5 Speed-Cut Red-Indigo-Gold (`kill_shiv`, x = 57%..97%)
 		# =========================================================================
-		var x0 := vp.x * 0.515 + slide_x
-		var y0 := vp.y * 0.325
-		var x1 := vp.x + 50.0 * sx
-		var y1 := y0 + 345.0 * sy
+		var x0 := vp.x * 0.57 + slide_x
+		var x1 := vp.x * 0.97 + slide_x
+		var y0 := vp.y * 0.222
+		var y1 := y0 + 528.0 * sy
 
-		# 1) Dramatic comic speed-cut corner wedges (strictly right side, 0 overlap on left Hakimi!)
+		# 1) Corner P5 red/gold speed-cut wedges strictly on right third
 		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(vp.x * 0.62, 0.0), Vector2(vp.x, 0.0),
-			Vector2(vp.x, 58.0 * sy), Vector2(vp.x * 0.66, 20.0 * sy),
+			Vector2(vp.x * 0.66, 0.0), Vector2(vp.x, 0.0),
+			Vector2(vp.x, 52.0 * sy), Vector2(vp.x * 0.70, 18.0 * sy),
 		]), Color(pbg.r, pbg.g, pbg.b, a * 0.88))
-		c.draw_line(Vector2(vp.x * 0.62, 0.0), Vector2(vp.x * 0.66, 20.0 * sy), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.95), 4.0 * s, true)
-		c.draw_line(Vector2(vp.x * 0.66, 20.0 * sy), Vector2(vp.x, 58.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.92), 3.5 * s, true)
+		c.draw_line(Vector2(vp.x * 0.66, 0.0), Vector2(vp.x * 0.70, 18.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.96), 4.0 * s, true)
+		c.draw_line(Vector2(vp.x * 0.70, 18.0 * sy), Vector2(vp.x, 52.0 * sy), Color(gold.r, gold.g, gold.b, a * 0.92), 3.2 * s, true)
 
+		# 2) Back blazing Persona 5 Crimson-Red (#E61E4D) sharp jagged comic shard!
 		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(vp.x * 0.56, vp.y), Vector2(vp.x, vp.y),
-			Vector2(vp.x, vp.y - 68.0 * sy), Vector2(vp.x * 0.61, vp.y - 22.0 * sy),
-		]), Color(pbg.r, pbg.g, pbg.b, a * 0.88))
-		c.draw_line(Vector2(vp.x * 0.61, vp.y - 22.0 * sy), Vector2(vp.x, vp.y - 68.0 * sy), Color(gold.r, gold.g, gold.b, a * 0.90), 3.5 * s, true)
+			Vector2(x0 + 34.0 * sx, y0 - 22.0 * sy),
+			Vector2(x1 + 26.0 * sx, y0 - 46.0 * sy),
+			Vector2(x1 + 14.0 * sx, y1 - 8.0 * sy),
+			Vector2(x0 - 22.0 * sx, y1 + 26.0 * sy),
+			Vector2(x0 - 4.0 * sx, y0 + 250.0 * sy),
+		]), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.94))
 
-		# 2) Back exploding neon magenta-rose (#FF3898) sharp comic shard!
+		# 3) Mid Star-Gold (#F5D061) razor speed-cut frame!
 		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(x0 + 48.0 * sx, y0 - 30.0 * sy),
-			Vector2(x1, y0 - 74.0 * sy),
-			Vector2(x1, y1 - 24.0 * sy),
-			Vector2(x0 - 24.0 * sx, y1 + 36.0 * sy),
-			Vector2(x0 + 6.0 * sx, y0 + 178.0 * sy),
-		]), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.92))
+			Vector2(x0 + 14.0 * sx, y0 - 8.0 * sy),
+			Vector2(x1 + 10.0 * sx, y0 - 28.0 * sy),
+			Vector2(x1 + 4.0 * sx, y1 - 28.0 * sy),
+			Vector2(x0 - 28.0 * sx, y1 + 6.0 * sy),
+		]), Color(gold.r, gold.g, gold.b, a * 0.96))
 
-		# 3) Mid electric cyan (#35F7FF) razor speed-cut shard!
-		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(x0 + 18.0 * sx, y0 - 12.0 * sy),
-			Vector2(x1, y0 - 48.0 * sy),
-			Vector2(x1, y1 - 52.0 * sy),
-			Vector2(x0 - 38.0 * sx, y1 + 8.0 * sy),
-		]), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.95))
-
-		# 4) Main jagged deep midnight (#0D1130) slanted banner polygon with comic notch!
+		# 4) Main Deep Midnight-Indigo (#0D1130) jagged comic banner polygon!
 		var main_poly := PackedVector2Array([
-			Vector2(x0 + 36.0 * sx, y0 + 4.0 * sy),
-			Vector2(x1, y0 - 32.0 * sy),
-			Vector2(x1, y1 - 68.0 * sy),
-			Vector2(x0 + 310.0 * sx, y1 - 12.0 * sy),
-			Vector2(x0 + 276.0 * sx, y1 - 26.0 * sy),
-			Vector2(x0 - 16.0 * sx, y1 - 2.0 * sy),
+			Vector2(x0 + 24.0 * sx, y0 + 2.0 * sy),
+			Vector2(x1, y0 - 18.0 * sy),
+			Vector2(x1 - 8.0 * sx, y1 - 38.0 * sy),
+			Vector2(x0 + 260.0 * sx, y1 - 6.0 * sy),
+			Vector2(x0 + 232.0 * sx, y1 - 18.0 * sy),
+			Vector2(x0 - 14.0 * sx, y1 - 2.0 * sy),
 		])
 		c.draw_colored_polygon(main_poly, Color(pbg.r, pbg.g, pbg.b, a * 0.96))
 
-		# 5) Crisp gold lightning trim along top & left razor edges!
-		c.draw_polyline(PackedVector2Array([
-			Vector2(x0 - 16.0 * sx, y1 - 2.0 * sy),
-			Vector2(x0 + 36.0 * sx, y0 + 4.0 * sy),
-			Vector2(x1, y0 - 32.0 * sy),
-		]), Color(gold.r, gold.g, gold.b, a * 0.98), 4.2 * s, true)
-		# Accent white flash edge inside cyan rim
-		c.draw_line(Vector2(x0 + 22.0 * sx, y0 - 10.0 * sy), Vector2(x1, y0 - 46.0 * sy), Color(1.0, 1.0, 1.0, a * 0.85), 2.0 * s, true)
+		# Crisp electric cyan & white slash accents along upper razor edge
+		c.draw_line(Vector2(x0 + 24.0 * sx, y0 + 2.0 * sy), Vector2(x1, y0 - 18.0 * sy), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.92), 3.2 * s, true)
+		c.draw_line(Vector2(x0 - 14.0 * sx, y1 - 2.0 * sy), Vector2(x0 + 24.0 * sx, y0 + 2.0 * sy), Color(gold.r, gold.g, gold.b, a * 0.95), 3.6 * s, true)
 
-		# 6) Subtle diagonal comic speedlines across right half of card
-		for i in range(6):
-			var ly := y0 + (26.0 + float(i) * 44.0) * sy
-			var lx0 := x0 + (540.0 + float((i * 73) % 190)) * sx
-			c.draw_line(Vector2(lx0, ly), Vector2(x1, ly - 24.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.16), 2.4 * s, true)
+		# 5) Tier Rank Stamp Polygon (top-right blazing crimson-gold stamp!)
+		var tx0 := x1 - 160.0 * sx
+		var ty0 := y0 + 10.0 * sy
+		_draw_slanted_chip(c, tx0, ty0, x1 - 30.0 * sx, ty0 + 50.0 * sy, 12.0 * sx, 6.0 * sy,
+			Color(acc_a.r, acc_a.g, acc_a.b, a * 0.96), Color(gold.r, gold.g, gold.b, a), 3.0 * s)
 
-		# 7) Counter-skewed Neon Magenta-Violet Subtitle Ribbon!
-		var sy0 := y0 + 166.0 * sy
-		var sy1 := y0 + 228.0 * sy
-		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(x0 + 44.0 * sx, sy0),
-			Vector2(x1, sy0 - 24.0 * sy),
-			Vector2(x1, sy1 - 24.0 * sy),
-			Vector2(x0 + 16.0 * sx, sy1 + 4.0 * sy),
-		]), Color(0.16, 0.05, 0.24, a * 0.94))
-		c.draw_line(Vector2(x0 + 44.0 * sx, sy0), Vector2(x1, sy0 - 24.0 * sy), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.98), 3.6 * s, true)
-		c.draw_line(Vector2(x0 + 16.0 * sx, sy1 + 4.0 * sy), Vector2(x1, sy1 - 24.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.80), 2.2 * s, true)
+		# 6) 3 Crisp Slanted Telemetry Readout Chips!
+		var inner_l := x0 + 36.0 * sx
+		var inner_r := x1 - 34.0 * sx
+		var chip_ys: Array[float] = [y0 + 154.0 * sy, y0 + 240.0 * sy, y0 + (362.0 if _has_combo_sub else 330.0) * sy]
+		var chip_cols: Array[Color] = [
+			Color(0.09, 0.14, 0.30, a * 0.92),
+			Color(0.11, 0.12, 0.28, a * 0.92),
+			Color(0.32, 0.06, 0.16, a * 0.95) if _is_overkill else Color(0.06, 0.22, 0.22, a * 0.92),
+		]
+		var border_cols: Array[Color] = [
+			Color(acc_b.r, acc_b.g, acc_b.b, a * 0.92),
+			Color(gold.r, gold.g, gold.b, a * 0.92),
+			Color(1.0, 0.76, 0.30, a) if _is_overkill else Color(0.28, 0.96, 0.74, a * 0.92),
+		]
+		for ci in range(3):
+			var cy := chip_ys[ci]
+			_draw_slanted_chip(c, inner_l, cy, inner_r, cy + 68.0 * sy, 14.0 * sx, 9.0 * sy, chip_cols[ci], border_cols[ci], 2.8 * s)
 
-		# 8) Dramatic Rotating Left-Apex Spiky Starburst Diamond Crest!
-		var apex := Vector2(x0 + 14.0 * sx, y0 - 4.0 * sy)
+		if _has_combo_sub:
+			_draw_slanted_chip(c, inner_l + 240.0 * sx, y0 + 314.0 * sy, inner_r - 4.0 * sx, y0 + 348.0 * sy, 10.0 * sx, 5.0 * sy,
+				Color(0.24, 0.05, 0.18, a * 0.92), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.85), 2.0 * s)
+
+		# 7) Dramatic Rotating Left-Apex Spiky Crimson-Gold Starburst Crest!
+		var apex := Vector2(x0 + 12.0 * sx, y0 - 2.0 * sy)
 		var pulse := 0.92 + 0.10 * sin(_elapsed * 7.0)
-		_draw_star8_spiky(c, apex, 48.0 * s * pulse, 18.0 * s * pulse, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.95), _elapsed * 0.85)
-		_draw_star8_spiky(c, apex, 35.0 * s * pulse, 14.0 * s * pulse, Color(gold.r, gold.g, gold.b, a), -_elapsed * 0.65)
-		_draw_diamond(c, apex, 14.0 * s * pulse, 14.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
-		# Small electric cyan secondary diamond at bottom-left blade tip
-		_draw_star4(c, Vector2(x0 - 12.0 * sx, y1 - 4.0 * sy), 24.0 * s, Color(acc_a.r, acc_a.g, acc_a.b, a), _elapsed * 0.4)
+		_draw_star8_spiky(c, apex, 44.0 * s * pulse, 16.0 * s * pulse, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.96), _elapsed * 0.85)
+		_draw_star8_spiky(c, apex, 31.0 * s * pulse, 12.0 * s * pulse, Color(gold.r, gold.g, gold.b, a), -_elapsed * 0.65)
+		_draw_diamond(c, apex, 12.0 * s * pulse, 12.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
+		_draw_star4(c, Vector2(x0 - 10.0 * sx, y1 - 4.0 * sy), 22.0 * s, Color(acc_b.r, acc_b.g, acc_b.b, a), _elapsed * 0.4)
 
 	elif style == "atlus_p3r_liquid_glass":
 		# =========================================================================
-		# STYLE 2: Persona 3 Reload Liquid Aurora Frosted Glass (kill_poison)
+		# STYLE 2: Persona 3 Reload Liquid-Glass Cyan-Cobalt (`kill_poison`, x=57%..97%)
 		# =========================================================================
-		var gx0 := vp.x * 0.506 + slide_x * 0.85
-		var gx1 := vp.x * 0.978 + slide_x * 0.85
-		var gy0 := vp.y * 0.305
-		var gy1 := vp.y * 0.695
-		var ch := 34.0 * s  # Sleek beveled glass chamfer!
+		var gx0 := vp.x * 0.57 + slide_x * 0.86
+		var gx1 := vp.x * 0.97 + slide_x * 0.86
+		var gy0 := vp.y * 0.230
+		var gy1 := gy0 + 498.0 * sy
+		var ch := 32.0 * s
 
-		# 1) Flowing Sinusoidal Liquid-Glass Aurora Ribbons curling organically around the glass pane!
-		_draw_wave_ribbon(c, gx0 - 55.0 * sx, vp.x + 20.0 * sx, gy0 - 28.0 * sy, 22.0 * sy, 26.0 * sy,
-			_elapsed * 2.1, 6.2, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.24), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.78), 2.4 * s)
-		_draw_wave_ribbon(c, gx0 - 30.0 * sx, vp.x + 20.0 * sx, gy0 - 8.0 * sy, 16.0 * sy, 15.0 * sy,
-			-_elapsed * 1.7 + 1.4, 7.6, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.26), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.86), 2.2 * s)
-		_draw_wave_ribbon(c, gx0 - 40.0 * sx, vp.x + 20.0 * sx, gy1 + 26.0 * sy, 20.0 * sy, 24.0 * sy,
-			_elapsed * 1.9 + 2.8, 5.8, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.22), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.76), 2.4 * s)
-		_draw_wave_ribbon(c, gx0 + 10.0 * sx, vp.x + 20.0 * sx, gy1 + 48.0 * sy, 14.0 * sy, 13.0 * sy,
-			-_elapsed * 2.3 + 0.6, 8.2, Color(gold.r, gold.g, gold.b, a * 0.20), Color(gold.r, gold.g, gold.b, a * 0.65), 1.8 * s)
+		# 1) 4 Flowing Sinusoidal Liquid-Glass Cyan-Cobalt Ribbons!
+		_draw_wave_ribbon(c, gx0 - 38.0 * sx, vp.x + 12.0 * sx, gy0 - 24.0 * sy, 18.0 * sy, 22.0 * sy,
+			_elapsed * 2.1, 6.2, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.28), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.82), 2.4 * s)
+		_draw_wave_ribbon(c, gx0 - 18.0 * sx, vp.x + 12.0 * sx, gy0 - 4.0 * sy, 13.0 * sy, 12.0 * sy,
+			-_elapsed * 1.7 + 1.4, 7.6, Color(gold.r, gold.g, gold.b, a * 0.24), Color(gold.r, gold.g, gold.b, a * 0.84), 2.0 * s)
+		_draw_wave_ribbon(c, gx0 - 26.0 * sx, vp.x + 12.0 * sx, gy1 + 22.0 * sy, 18.0 * sy, 20.0 * sy,
+			_elapsed * 1.9 + 2.8, 5.8, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.24), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.78), 2.2 * s)
+		_draw_wave_ribbon(c, gx0 + 10.0 * sx, vp.x + 12.0 * sx, gy1 + 42.0 * sy, 12.0 * sy, 11.0 * sy,
+			-_elapsed * 2.3 + 0.6, 8.2, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.22), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.68), 1.8 * s)
 
-		# 2) Sleek P3R Translucent Frosted Midnight-Teal Glass Pane (chamfered polygon!)
+		# 2) Frosted Cobalt-Teal Glass Pane (chamfered polygon!)
 		var glass_poly := PackedVector2Array([
-			Vector2(gx0 + ch, gy0),
-			Vector2(gx1, gy0),
-			Vector2(gx1, gy1 - ch),
-			Vector2(gx1 - ch, gy1),
-			Vector2(gx0, gy1),
-			Vector2(gx0, gy0 + ch),
+			Vector2(gx0 + ch, gy0), Vector2(gx1, gy0), Vector2(gx1, gy1 - ch),
+			Vector2(gx1 - ch, gy1), Vector2(gx0, gy1), Vector2(gx0, gy0 + ch),
 		])
-		c.draw_colored_polygon(glass_poly, Color(pbg.r, pbg.g, pbg.b, a * 0.86))
+		c.draw_colored_polygon(glass_poly, Color(pbg.r, pbg.g, pbg.b, a * 0.87))
 
-		# Subtle internal frosted glass diagonal specular reflection sheen!
-		var sheen_shift := sin(_elapsed * 1.15) * 42.0 * sx
+		# Specular glass diagonal sheen sweep
+		var sheen_shift := sin(_elapsed * 1.15) * 36.0 * sx
 		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(gx0 + 110.0 * sx + sheen_shift, gy0 + 4.0 * sy),
-			Vector2(gx0 + 235.0 * sx + sheen_shift, gy0 + 4.0 * sy),
-			Vector2(gx0 + 145.0 * sx + sheen_shift, gy1 - 4.0 * sy),
-			Vector2(gx0 + 20.0 * sx + sheen_shift, gy1 - 4.0 * sy),
-		]), Color(0.76, 1.0, 0.96, a * 0.065))
-		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(gx0 + 275.0 * sx + sheen_shift * 0.7, gy0 + 4.0 * sy),
-			Vector2(gx0 + 315.0 * sx + sheen_shift * 0.7, gy0 + 4.0 * sy),
-			Vector2(gx0 + 225.0 * sx + sheen_shift * 0.7, gy1 - 4.0 * sy),
-			Vector2(gx0 + 185.0 * sx + sheen_shift * 0.7, gy1 - 4.0 * sy),
-		]), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.055))
+			Vector2(gx0 + 95.0 * sx + sheen_shift, gy0 + 4.0 * sy),
+			Vector2(gx0 + 205.0 * sx + sheen_shift, gy0 + 4.0 * sy),
+			Vector2(gx0 + 110.0 * sx + sheen_shift, gy1 - 4.0 * sy),
+			Vector2(gx0 + 14.0 * sx + sheen_shift, gy1 - 4.0 * sy),
+		]), Color(0.72, 0.98, 1.0, a * 0.065))
 
-		# Outer luminous glowing refraction border + inner hairline glass rim!
+		# Outer luminous refraction glow + crisp cyan/cobalt double rim
 		var glass_loop := PackedVector2Array(glass_poly)
 		glass_loop.append(glass_poly[0])
-		c.draw_polyline(glass_loop, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.32), 7.5 * s, true)
-		c.draw_polyline(glass_loop, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.94), 2.6 * s, true)
-		var inset := 9.0 * s
-		var inner_loop := PackedVector2Array([
+		c.draw_polyline(glass_loop, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.36), 8.0 * s, true)
+		c.draw_polyline(glass_loop, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.96), 2.6 * s, true)
+		var inset := 8.0 * s
+		c.draw_polyline(PackedVector2Array([
+			Vector2(gx0 + ch + inset * 0.4, gy0 + inset), Vector2(gx1 - inset, gy0 + inset),
+			Vector2(gx1 - inset, gy1 - ch - inset * 0.4), Vector2(gx1 - ch - inset * 0.4, gy1 - inset),
+			Vector2(gx0 + inset, gy1 - inset), Vector2(gx0 + inset, gy0 + ch + inset * 0.4),
 			Vector2(gx0 + ch + inset * 0.4, gy0 + inset),
-			Vector2(gx1 - inset, gy0 + inset),
-			Vector2(gx1 - inset, gy1 - ch - inset * 0.4),
-			Vector2(gx1 - ch - inset * 0.4, gy1 - inset),
-			Vector2(gx0 + inset, gy1 - inset),
-			Vector2(gx0 + inset, gy0 + ch + inset * 0.4),
-			Vector2(gx0 + ch + inset * 0.4, gy0 + inset),
-		])
-		c.draw_polyline(inner_loop, Color(0.90, 1.0, 0.98, a * 0.34), 1.3 * s, true)
+		]), Color(0.90, 1.0, 0.99, a * 0.32), 1.3 * s, true)
 
-		# 3) Minimalist P3R Geometric Coordinate Ruler Ticks & Pulsing Diamond Nodes along left bevel!
-		var rail_x := gx0 + 36.0 * sx
-		c.draw_line(Vector2(rail_x, gy0 + 42.0 * sy), Vector2(rail_x, gy1 - 36.0 * sy), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.50), 1.8 * s, true)
+		# 3) Left P3R Coordinate Ruler Rail + Pulsing Diamond Nodes
+		var rail_x := gx0 + 34.0 * sx
+		c.draw_line(Vector2(rail_x, gy0 + 40.0 * sy), Vector2(rail_x, gy1 - 34.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.52), 1.8 * s, true)
 		for i in range(9):
-			var ty := lerpf(gy0 + 50.0 * sy, gy1 - 44.0 * sy, float(i) / 8.0)
-			var tw := (14.0 if i % 4 == 0 else 7.0) * sx
-			c.draw_line(Vector2(rail_x - tw * 0.5, ty), Vector2(rail_x + tw, ty), Color(acc_a.r, acc_a.g, acc_a.b, a * (0.90 if i % 4 == 0 else 0.45)), 1.8 * s, true)
+			var ty := lerpf(gy0 + 48.0 * sy, gy1 - 42.0 * sy, float(i) / 8.0)
+			var tw := (12.0 if i % 4 == 0 else 6.0) * sx
+			c.draw_line(Vector2(rail_x - tw * 0.5, ty), Vector2(rail_x + tw, ty), Color(gold.r, gold.g, gold.b, a * (0.90 if i % 4 == 0 else 0.45)), 1.8 * s, true)
 			if i % 4 == 0:
-				var dp := 0.82 + 0.18 * sin(_elapsed * 4.5 + float(i))
-				_draw_diamond(c, Vector2(rail_x, ty), 6.5 * s * dp, 6.5 * s * dp, Color(acc_a.r, acc_a.g, acc_a.b, a))
+				var dp := 0.84 + 0.16 * sin(_elapsed * 4.5 + float(i))
+				_draw_diamond(c, Vector2(rail_x, ty), 6.0 * s * dp, 6.0 * s * dp, Color(acc_a.r, acc_a.g, acc_a.b, a))
 
-		# Horizontal sleek refraction divider with diamond end-caps between header & subtitle
-		var div_y := gy0 + 188.0 * sy
-		c.draw_line(Vector2(gx0 + 78.0 * sx, div_y), Vector2(gx1 - 48.0 * sx, div_y), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.78), 2.0 * s, true)
-		_draw_diamond(c, Vector2(gx0 + 78.0 * sx, div_y), 6.5 * s, 6.5 * s, Color(acc_b.r, acc_b.g, acc_b.b, a))
-		_draw_diamond(c, Vector2(gx1 - 48.0 * sx, div_y), 6.5 * s, 6.5 * s, Color(acc_a.r, acc_a.g, acc_a.b, a))
+		# Tier Rank Chamfered Pill (top-right)
+		_draw_chamfer_chip(c, gx1 - 190.0 * sx, gy0 + 16.0 * sy, gx1 - 34.0 * sx, gy0 + 54.0 * sy, 10.0 * s,
+			Color(acc_b.r * 0.45, acc_b.g * 0.65, acc_b.b * 0.85, a * 0.85), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.96), 2.0 * s)
 
-		# 4) Minimalist P3R Geometric Orbital Telemetry Emblem (top-right inside glass!)
-		var ret := Vector2(gx1 - 76.0 * sx, gy0 + 76.0 * sy)
-		c.draw_arc(ret, 42.0 * s, _elapsed * 0.9, _elapsed * 0.9 + PI * 1.45, 32, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.72), 2.0 * s, true)
-		c.draw_arc(ret, 29.0 * s, -_elapsed * 1.3, -_elapsed * 1.3 + PI * 1.25, 24, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.82), 1.8 * s, true)
-		_draw_diamond(c, ret, 12.0 * s, 12.0 * s, Color(0.92, 1.0, 0.98, a * 0.85))
+		# Sleek refraction divider with diamond end-caps
+		var div_y := gy0 + 144.0 * sy
+		c.draw_line(Vector2(gx0 + 62.0 * sx, div_y), Vector2(gx1 - 36.0 * sx, div_y), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.78), 2.0 * s, true)
+		_draw_diamond(c, Vector2(gx0 + 62.0 * sx, div_y), 6.0 * s, 6.0 * s, Color(gold.r, gold.g, gold.b, a))
+		_draw_diamond(c, Vector2(gx1 - 36.0 * sx, div_y), 6.0 * s, 6.0 * s, Color(acc_a.r, acc_a.g, acc_a.b, a))
 
-		# Subtle top/bottom hairline cyan glass scan-bar on right half only
-		c.draw_line(Vector2(vp.x * 0.50, 26.0 * sy), Vector2(vp.x - 36.0 * sx, 26.0 * sy), Color(acc_b.r, acc_b.g, acc_b.b, a * 0.45), 1.8 * s, true)
-		c.draw_line(Vector2(vp.x * 0.50, vp.y - 26.0 * sy), Vector2(vp.x - 320.0 * sx, vp.y - 26.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.45), 1.8 * s, true)
+		# 4) 2 Spacious Frosted Liquid-Glass Telemetry Chips!
+		var inner_l := gx0 + 60.0 * sx
+		var inner_r := gx1 - 34.0 * sx
+		_draw_chamfer_chip(c, inner_l, gy0 + 170.0 * sy, inner_r, gy0 + 264.0 * sy, 16.0 * s,
+			Color(0.04, 0.16, 0.28, a * 0.84), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.88), 2.2 * s)
+		var ov_fill := Color(0.24, 0.08, 0.18, a * 0.86) if _is_overkill else Color(0.04, 0.22, 0.22, a * 0.84)
+		var ov_rim := Color(1.0, 0.42, 0.56, a * 0.94) if _is_overkill else Color(gold.r, gold.g, gold.b, a * 0.90)
+		_draw_chamfer_chip(c, inner_l, gy0 + 286.0 * sy, inner_r, gy0 + 380.0 * sy, 16.0 * s, ov_fill, ov_rim, 2.2 * s)
+
+		# Subtle orbital reticle bottom-right inside glass
+		var ret := Vector2(gx1 - 62.0 * sx, gy1 - 44.0 * sy)
+		c.draw_arc(ret, 24.0 * s, _elapsed * 0.9, _elapsed * 0.9 + PI * 1.45, 24, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.68), 1.8 * s, true)
+		_draw_diamond(c, ret, 7.0 * s, 7.0 * s, Color(gold.r, gold.g, gold.b, a * 0.86))
 
 	else:
 		# =========================================================================
-		# STYLE 3: Metaphor: ReFantazio Baroque Gold-Leaf Astrolabe (kill_grand_finale)
+		# STYLE 3: Metaphor: ReFantazio Golden Astrolabe Royal Plaque (`kill_grand_finale`, x=57%..97%)
 		# =========================================================================
-		var mx0 := vp.x * 0.515 + slide_x * 0.90
-		var mx1 := vp.x * 0.980 + slide_x * 0.90
-		var my0 := vp.y * 0.295
-		var my1 := vp.y * 0.695
+		var mx0 := vp.x * 0.57 + slide_x * 0.90
+		var mx1 := vp.x * 0.97 + slide_x * 0.90
+		var my0 := vp.y * 0.222
+		var my1 := my0 + 516.0 * sy
 		var my_mid := (my0 + my1) * 0.5
 
-		# 1) Rotating Concentric Antique Golden Astrolabe Wheel + 24 Degree Compass Ticks behind right banner!
-		var astro_c := Vector2(lerpf(mx0, mx1, 0.74), my_mid)
-		var r_out := 275.0 * s
-		var r_mid := 218.0 * s
-		var r_in  := 155.0 * s
-		# Subtle golden moonlight aura behind astrolabe
-		c.draw_circle(astro_c, r_out * 1.08, Color(gold.r, gold.g, gold.b, a * 0.055))
-		c.draw_arc(astro_c, r_out, 0.0, TAU, 72, Color(gold.r, gold.g, gold.b, a * 0.58), 2.4 * s, true)
+		# 1) Rotating Concentric Antique Golden Astrolabe Wheel + 24 Compass Ticks!
+		var astro_c := Vector2(lerpf(mx0, mx1, 0.66), my_mid)
+		var r_out := 272.0 * s
+		var r_mid := 214.0 * s
+		var r_in  := 150.0 * s
+		c.draw_circle(astro_c, r_out * 1.06, Color(gold.r, gold.g, gold.b, a * 0.055))
+		c.draw_arc(astro_c, r_out, 0.0, TAU, 72, Color(gold.r, gold.g, gold.b, a * 0.60), 2.4 * s, true)
 		c.draw_arc(astro_c, r_out - 10.0 * s, _elapsed * 0.22, _elapsed * 0.22 + PI * 1.65, 56, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.44), 1.6 * s, true)
-		c.draw_arc(astro_c, r_mid, 0.0, TAU, 64, Color(0.83, 0.69, 0.33, a * 0.62), 2.0 * s, true)
-		c.draw_arc(astro_c, r_in, -_elapsed * 0.30, -_elapsed * 0.30 + PI * 1.50, 48, Color(gold.r, gold.g, gold.b, a * 0.48), 1.8 * s, true)
-		# 24 radial celestial compass ticks rotating slowly
+		c.draw_arc(astro_c, r_mid, 0.0, TAU, 64, Color(0.83, 0.69, 0.33, a * 0.64), 2.0 * s, true)
+		c.draw_arc(astro_c, r_in, -_elapsed * 0.30, -_elapsed * 0.30 + PI * 1.50, 48, Color(gold.r, gold.g, gold.b, a * 0.50), 1.8 * s, true)
 		for i in range(24):
 			var ang := _elapsed * 0.16 + float(i) * (TAU / 24.0)
 			var dir := Vector2(cos(ang), sin(ang))
-			var t_len := (22.0 if i % 3 == 0 else 11.0) * s
-			var col_tk := Color(gold.r, gold.g, gold.b, a * (0.72 if i % 3 == 0 else 0.38))
+			var t_len := (20.0 if i % 3 == 0 else 10.0) * s
+			var col_tk := Color(gold.r, gold.g, gold.b, a * (0.74 if i % 3 == 0 else 0.38))
 			c.draw_line(astro_c + dir * (r_out - t_len), astro_c + dir * (r_out + 4.0 * s), col_tk, (2.2 if i % 3 == 0 else 1.3) * s, true)
-		# Inscribed rotating baroque octagon star lines
-		for k in range(2):
-			var base_ang := _elapsed * (0.14 if k == 0 else -0.14) + float(k) * (PI * 0.25)
-			var sq := PackedVector2Array()
-			for j in range(5):
-				var a4 := base_ang + float(j % 4) * (PI * 0.5)
-				sq.append(astro_c + Vector2(cos(a4) * r_mid, sin(a4) * r_mid))
-			c.draw_polyline(sq, Color(gold.r, gold.g, gold.b, a * 0.28), 1.5 * s, true)
 
-		# 2) Dramatic Angular Brushstroke Crimson-Velvet Under-Banner!
+		# 2) Royal Crimson-Velvet Under-Plaque + Velvet-Indigo Baroque Plaque!
 		c.draw_colored_polygon(PackedVector2Array([
-			Vector2(mx0 - 30.0 * sx, my_mid),
-			Vector2(mx0 + 48.0 * sx, my0 - 16.0 * sy),
-			Vector2(mx1 + 14.0 * sx, my0 - 8.0 * sy),
-			Vector2(mx1 - 8.0 * sx, my_mid),
-			Vector2(mx1 + 14.0 * sx, my1 + 8.0 * sy),
-			Vector2(mx0 + 48.0 * sx, my1 + 16.0 * sy),
-		]), Color(acc_b.r * 0.55, acc_b.g * 0.32, acc_b.b * 0.42, a * 0.88))
+			Vector2(mx0 - 20.0 * sx, my_mid),
+			Vector2(mx0 + 44.0 * sx, my0 - 12.0 * sy),
+			Vector2(mx1 + 12.0 * sx, my0 - 6.0 * sy),
+			Vector2(mx1 - 6.0 * sx, my_mid),
+			Vector2(mx1 + 12.0 * sx, my1 + 6.0 * sy),
+			Vector2(mx0 + 44.0 * sx, my1 + 12.0 * sy),
+		]), Color(acc_b.r * 0.58, acc_b.g * 0.30, acc_b.b * 0.40, a * 0.90))
 
-		# 3) Main Ornate Velvet-Indigo (#0B0A1F) Angular Baroque Scroll Banner!
-		var scroll_poly := PackedVector2Array([
-			Vector2(mx0 - 14.0 * sx, my_mid),
-			Vector2(mx0 + 52.0 * sx, my0),
+		var plaque := PackedVector2Array([
+			Vector2(mx0 - 6.0 * sx, my_mid),
+			Vector2(mx0 + 48.0 * sx, my0),
 			Vector2(mx1, my0),
-			Vector2(mx1 - 18.0 * sx, my_mid),
+			Vector2(mx1 - 14.0 * sx, my_mid),
 			Vector2(mx1, my1),
-			Vector2(mx0 + 52.0 * sx, my1),
+			Vector2(mx0 + 48.0 * sx, my1),
 		])
-		c.draw_colored_polygon(scroll_poly, Color(pbg.r, pbg.g, pbg.b, a * 0.93))
+		c.draw_colored_polygon(plaque, Color(pbg.r, pbg.g, pbg.b, a * 0.94))
 
-		# 4) Triple Fine Antique Gold-Leaf Filigree Frames (`#FFE896` / `#D4AF55` / `#D6D0FF`)!
-		var s_loop := PackedVector2Array(scroll_poly)
-		s_loop.append(scroll_poly[0])
+		# 3) Triple Antique Gold-Leaf Filigree Frames!
+		var s_loop := PackedVector2Array(plaque)
+		s_loop.append(plaque[0])
 		c.draw_polyline(s_loop, Color(gold.r, gold.g, gold.b, a * 0.96), 3.4 * s, true)
+		var f1 := 10.0 * s
+		c.draw_polyline(PackedVector2Array([
+			Vector2(mx0 + 8.0 * sx, my_mid), Vector2(mx0 + 54.0 * sx, my0 + f1),
+			Vector2(mx1 - f1 * 1.4, my0 + f1), Vector2(mx1 - 14.0 * sx - f1 * 1.2, my_mid),
+			Vector2(mx1 - f1 * 1.4, my1 - f1), Vector2(mx0 + 54.0 * sx, my1 - f1),
+			Vector2(mx0 + 8.0 * sx, my_mid),
+		]), Color(0.831, 0.686, 0.333, a * 0.88), 1.9 * s, true)
+		var f2 := 20.0 * s
+		c.draw_polyline(PackedVector2Array([
+			Vector2(mx0 + 22.0 * sx, my_mid), Vector2(mx0 + 62.0 * sx, my0 + f2),
+			Vector2(mx1 - f2 * 1.5, my0 + f2), Vector2(mx1 - 14.0 * sx - f2 * 1.3, my_mid),
+			Vector2(mx1 - f2 * 1.5, my1 - f2), Vector2(mx0 + 62.0 * sx, my1 - f2),
+			Vector2(mx0 + 22.0 * sx, my_mid),
+		]), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.56), 1.3 * s, true)
 
-		var f1 := 11.0 * s
-		var frame1 := PackedVector2Array([
-			Vector2(mx0 + 4.0 * sx, my_mid),
-			Vector2(mx0 + 58.0 * sx, my0 + f1),
-			Vector2(mx1 - f1 * 1.4, my0 + f1),
-			Vector2(mx1 - 18.0 * sx - f1 * 1.2, my_mid),
-			Vector2(mx1 - f1 * 1.4, my1 - f1),
-			Vector2(mx0 + 58.0 * sx, my1 - f1),
-			Vector2(mx0 + 4.0 * sx, my_mid),
-		])
-		c.draw_polyline(frame1, Color(0.831, 0.686, 0.333, a * 0.88), 1.9 * s, true)
+		# Royal RANK SSS crest box (top-right)
+		_draw_chamfer_chip(c, mx1 - 186.0 * sx, my0 + 26.0 * sy, mx1 - 40.0 * sx, my0 + 66.0 * sy, 10.0 * s,
+			Color(acc_b.r * 0.52, acc_b.g * 0.16, acc_b.b * 0.28, a * 0.94), Color(gold.r, gold.g, gold.b, a), 2.2 * s)
 
-		var f2 := 21.0 * s
-		var frame2 := PackedVector2Array([
-			Vector2(mx0 + 20.0 * sx, my_mid),
-			Vector2(mx0 + 66.0 * sx, my0 + f2),
-			Vector2(mx1 - f2 * 1.6, my0 + f2),
-			Vector2(mx1 - 18.0 * sx - f2 * 1.4, my_mid),
-			Vector2(mx1 - f2 * 1.6, my1 - f2),
-			Vector2(mx0 + 66.0 * sx, my1 - f2),
-			Vector2(mx0 + 20.0 * sx, my_mid),
-		])
-		c.draw_polyline(frame2, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.56), 1.3 * s, true)
-
-		# Ornate filigree gold divider + central crimson-rose diamond between title & subtitle!
-		var div_y := my0 + 194.0 * sy
-		var div_x0 := mx0 + 86.0 * sx
-		var div_x1 := mx1 - 66.0 * sx
+		# Ornate filigree gold divider + crimson jewel diamond
+		var div_y := my0 + 150.0 * sy
+		var div_x0 := mx0 + 68.0 * sx
+		var div_x1 := mx1 - 44.0 * sx
 		var div_xm := (div_x0 + div_x1) * 0.5
-		c.draw_line(Vector2(div_x0, div_y), Vector2(div_xm - 24.0 * sx, div_y), Color(gold.r, gold.g, gold.b, a * 0.86), 2.2 * s, true)
-		c.draw_line(Vector2(div_xm + 24.0 * sx, div_y), Vector2(div_x1, div_y), Color(gold.r, gold.g, gold.b, a * 0.86), 2.2 * s, true)
-		c.draw_line(Vector2(div_x0 + 26.0 * sx, div_y + 5.0 * sy), Vector2(div_xm - 34.0 * sx, div_y + 5.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.42), 1.2 * s, true)
-		c.draw_line(Vector2(div_xm + 34.0 * sx, div_y + 5.0 * sy), Vector2(div_x1 - 26.0 * sx, div_y + 5.0 * sy), Color(acc_a.r, acc_a.g, acc_a.b, a * 0.42), 1.2 * s, true)
-		_draw_diamond(c, Vector2(div_xm, div_y), 14.0 * s, 9.0 * s, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.96))
-		_draw_diamond(c, Vector2(div_xm, div_y), 6.0 * s, 4.0 * s, Color(gold.r, gold.g, gold.b, a))
+		c.draw_line(Vector2(div_x0, div_y), Vector2(div_xm - 20.0 * sx, div_y), Color(gold.r, gold.g, gold.b, a * 0.88), 2.2 * s, true)
+		c.draw_line(Vector2(div_xm + 20.0 * sx, div_y), Vector2(div_x1, div_y), Color(gold.r, gold.g, gold.b, a * 0.88), 2.2 * s, true)
+		_draw_diamond(c, Vector2(div_xm, div_y), 13.0 * s, 8.0 * s, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.96))
+		_draw_diamond(c, Vector2(div_xm, div_y), 5.5 * s, 3.5 * s, Color(gold.r, gold.g, gold.b, a))
 
-		# Crimson-rose jewel diamonds inset at baroque top & bottom corners!
-		for pt in [Vector2(mx0 + 58.0 * sx, my0 + f1), Vector2(mx1 - f1 * 1.4, my0 + f1),
-				   Vector2(mx0 + 58.0 * sx, my1 - f1), Vector2(mx1 - f1 * 1.4, my1 - f1)]:
-			_draw_diamond(c, pt, 8.5 * s, 8.5 * s, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.94))
-			_draw_diamond(c, pt, 4.0 * s, 4.0 * s, Color(gold.r, gold.g, gold.b, a))
+		# 4) 2 Baroque Gold-Trimmed Telemetry Plaques!
+		var inner_l := mx0 + 66.0 * sx
+		var inner_r := mx1 - 42.0 * sx
+		_draw_chamfer_chip(c, inner_l, my0 + 178.0 * sy, inner_r, my0 + 272.0 * sy, 14.0 * s,
+			Color(0.11, 0.08, 0.22, a * 0.90), Color(gold.r, gold.g, gold.b, a * 0.90), 2.2 * s)
+		var ov_fill := Color(0.28, 0.07, 0.16, a * 0.92) if _is_overkill else Color(0.07, 0.18, 0.20, a * 0.90)
+		var ov_rim := Color(acc_b.r, acc_b.g, acc_b.b, a * 0.96) if _is_overkill else Color(0.45, 0.96, 0.78, a * 0.90)
+		_draw_chamfer_chip(c, inner_l, my0 + 294.0 * sy, inner_r, my0 + 388.0 * sy, 14.0 * s, ov_fill, ov_rim, 2.2 * s)
 
 		# 5) Twin Luminous Four-Point Star Wax-Seal Emblems!
 		var pulse := 0.94 + 0.08 * sin(_elapsed * 4.2)
-		var seal_l := Vector2(mx0 - 6.0 * sx, my_mid)
-		c.draw_circle(seal_l, 40.0 * s, Color(acc_b.r * 0.72, acc_b.g * 0.20, acc_b.b * 0.34, a * 0.96))
-		c.draw_arc(seal_l, 40.0 * s, 0.0, TAU, 36, Color(gold.r, gold.g, gold.b, a), 3.2 * s, true)
-		c.draw_arc(seal_l, 31.0 * s, 0.0, TAU, 32, Color(acc_a.r, acc_a.g, acc_a.b, a * 0.78), 1.6 * s, true)
-		_draw_star4(c, seal_l, 29.0 * s * pulse, Color(gold.r, gold.g, gold.b, a))
-		_draw_star4(c, seal_l, 14.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
+		var seal_l := Vector2(mx0 - 2.0 * sx, my_mid)
+		c.draw_circle(seal_l, 36.0 * s, Color(acc_b.r * 0.72, acc_b.g * 0.20, acc_b.b * 0.34, a * 0.96))
+		c.draw_arc(seal_l, 36.0 * s, 0.0, TAU, 36, Color(gold.r, gold.g, gold.b, a), 3.0 * s, true)
+		_draw_star4(c, seal_l, 26.0 * s * pulse, Color(gold.r, gold.g, gold.b, a))
+		_draw_star4(c, seal_l, 12.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
 
-		var seal_r := Vector2(mx1 - 54.0 * sx, my1 - 44.0 * sy)
-		c.draw_circle(seal_r, 24.0 * s, Color(acc_b.r * 0.70, acc_b.g * 0.20, acc_b.b * 0.34, a * 0.92))
-		c.draw_arc(seal_r, 24.0 * s, 0.0, TAU, 28, Color(gold.r, gold.g, gold.b, a * 0.95), 2.4 * s, true)
-		_draw_star4(c, seal_r, 17.0 * s * pulse, Color(gold.r, gold.g, gold.b, a))
-		_draw_star4(c, seal_r, 8.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
+		var seal_r := Vector2(mx1 - 46.0 * sx, my1 - 42.0 * sy)
+		c.draw_circle(seal_r, 22.0 * s, Color(acc_b.r * 0.70, acc_b.g * 0.20, acc_b.b * 0.34, a * 0.92))
+		c.draw_arc(seal_r, 22.0 * s, 0.0, TAU, 28, Color(gold.r, gold.g, gold.b, a * 0.95), 2.2 * s, true)
+		_draw_star4(c, seal_r, 15.0 * s * pulse, Color(gold.r, gold.g, gold.b, a))
+		_draw_star4(c, seal_r, 7.0 * s * pulse, Color(1.0, 1.0, 1.0, a))
 
-		# Top/bottom antique gold theatrical framing hairlines on right half
-		c.draw_line(Vector2(vp.x * 0.50, 24.0 * sy), Vector2(vp.x - 36.0 * sx, 24.0 * sy), Color(gold.r, gold.g, gold.b, a * 0.56), 2.0 * s, true)
-		c.draw_line(Vector2(vp.x * 0.50, vp.y - 24.0 * sy), Vector2(vp.x - 320.0 * sx, vp.y - 24.0 * sy), Color(gold.r, gold.g, gold.b, a * 0.56), 2.0 * s, true)
-		_draw_star4(c, Vector2(vp.x - 36.0 * sx, 24.0 * sy), 11.0 * s, Color(gold.r, gold.g, gold.b, a * 0.85))
+		var corner_pts: Array[Vector2] = [
+			Vector2(mx0 + 54.0 * sx, my0 + f1), Vector2(mx1 - f1 * 1.4, my0 + f1),
+			Vector2(mx0 + 54.0 * sx, my1 - f1), Vector2(mx1 - f1 * 1.4, my1 - f1),
+		]
+		for pt in corner_pts:
+			_draw_diamond(c, pt, 8.0 * s, 8.0 * s, Color(acc_b.r, acc_b.g, acc_b.b, a * 0.94))
+			_draw_diamond(c, pt, 3.8 * s, 3.8 * s, Color(gold.r, gold.g, gold.b, a))
 
 
 func _draw_settlement_sparkles(c: Control) -> void:
@@ -976,23 +1146,31 @@ func _draw_settlement_sparkles(c: Control) -> void:
 	var acc_b: Color = cfg["accent_b"]
 	var gold: Color  = cfg["gold"]
 
-	# Subtle additive edge sparkles strictly framing the right-half Atlus card (`x >= 50%`)!
+	# Subtle additive edge sparkles strictly framing the right-third Atlus card (`x >= 57%`)!
 	for i in range(12):
 		var life := fposmod(_elapsed * (0.30 + float(i % 3) * 0.08) + float(i) * 0.21, 1.0)
-		var px := (980.0 + float((i * 157) % 890) + sin(_elapsed * 2.1 + float(i)) * 22.0) * sx
-		var py := lerpf(820.0 * sy, 230.0 * sy, life)
+		var px := (1095.0 + float((i * 139) % 775) + sin(_elapsed * 2.1 + float(i)) * 18.0) * sx
+		var py := lerpf(835.0 * sy, 195.0 * sy, life)
 		var tw := sin(life * PI) * (0.50 + 0.50 * absf(sin(_elapsed * 4.8 + float(i)))) * ma
 		var col := acc_a if i % 3 == 0 else (acc_b if i % 3 == 1 else gold)
-		var r := (7.0 + float(i % 3) * 3.5) * s
+		var r := (6.5 + float(i % 3) * 3.2) * s
 		_draw_star4(c, Vector2(px, py), r, Color(col.r, col.g, col.b, tw * 0.62))
 
 
 func get_debug_state() -> Dictionary:
+	var chips: Array[String] = []
+	for i in range(_chip_count):
+		if i < _chip_keys.size() and i < _chip_vals.size():
+			chips.append("%s=%s" % [_chip_keys[i].text, _chip_vals[i].text])
 	return {
 		"active": _active,
 		"kill_show_id": _kill_id,
 		"settlement_style": String(KILL_CONFIGS[_kill_id]["style"]) if KILL_CONFIGS.has(_kill_id) else "",
+		"tier_rank": _tier_rank,
 		"metric_value": _metric_value,
+		"lethal_damage": _lethal_damage,
+		"overkill_damage": _overkill_damage,
+		"combo_damage": _combo_damage,
 		"elapsed": snappedf(_elapsed, 0.0001),
 		"has_video": _has_video,
 		"loop_started": _loop_started,
@@ -1002,6 +1180,8 @@ func get_debug_state() -> Dictionary:
 		"card_spring": snappedf(_card_spring, 0.0001),
 		"card_overshoot": snappedf(_card_overshoot, 0.0001),
 		"header_text": _lbl_header.text if is_instance_valid(_lbl_header) else "",
+		"combo_sub_text": _lbl_combo_sub.text if is_instance_valid(_lbl_combo_sub) else "",
+		"chip_texts": chips,
 		"video_playing": (_video_player.is_playing() if (is_instance_valid(_video_player) and _video_player.visible) else (_loop_video_player.is_playing() if is_instance_valid(_loop_video_player) else false)),
 		"sfx_loaded": (_sfx_player.stream != null) if is_instance_valid(_sfx_player) else false,
 	}

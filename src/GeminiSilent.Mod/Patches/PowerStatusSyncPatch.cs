@@ -31,8 +31,7 @@ public static class PowerStatusSyncPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableSkeleton) return;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
             if (!CreatureVisualsPatch.IsEligibleLocalSilent(creature)) return;
 
             var director = (preResolvedDirector != null && GodotObject.IsInstanceValid(preResolvedDirector))
@@ -40,7 +39,7 @@ public static class PowerStatusSyncPatch
                 : CreatureVisualsPatch.TryFindLocalSilentDirector(creature);
             if (director == null || !GodotObject.IsInstanceValid(director)) return;
 
-            if (!cfg.EnablePersistentStatusAuras)
+            if (!GeminiSilentConfig.EnablePersistentStatusAuras)
             {
                 ClearDirectorPowers(director);
                 return;
@@ -123,8 +122,7 @@ public static class PowerStatusSyncPatch
                 var director = CreatureVisualsPatch.TryFindDirector(creatureNode);
                 if (director == null) continue;
 
-                var cfg = GeminiSilentConfig.Instance;
-                if (!cfg.EnableMod || !cfg.EnableSkeleton || !cfg.EnablePersistentStatusAuras)
+                if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras)
                 {
                     ClearDirectorPowers(director);
                 }
@@ -295,10 +293,9 @@ public static class PowerStatusSyncPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableSkeleton || !cfg.EnablePersistentStatusAuras) return true;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras) return true;
             if (target?.Player == null || target.Player.Character is not Silent) return true;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(target.Player)) return true;
+            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(target.Player)) return true;
 
             __result = null;
             return false;

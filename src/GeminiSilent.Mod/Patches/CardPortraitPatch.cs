@@ -111,8 +111,7 @@ public static class CardPortraitPatch
     [HarmonyPostfix]
     public static void PortraitPostfix(CardModel __instance, ref Texture2D __result)
     {
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableCardArt) return;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardArt) return;
         if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
         var custom = TryLoadForTier(AtlasRoot, HdRoot, primaryKey, fallbackKey);
@@ -126,8 +125,7 @@ public static class CardPortraitPatch
     [HarmonyPostfix]
     public static void BigPortraitPostfix(CardModel __instance, ref Texture2D __result)
     {
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableCardArt) return;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardArt) return;
         if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
         var custom = TryLoadForTier(HdRoot, AtlasRoot, primaryKey, fallbackKey);

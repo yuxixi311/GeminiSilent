@@ -18,16 +18,20 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// Module C-2：3 套星夜 P5 终结演出（Kill-Show）运行时只读调度器（"affects_gameplay": false）。
-/// 严守 Gate A R02 铁律：
+/// Module C-2 (v4.0)：3 套星夜 Atlus 终结演出（Kill-Show）运行时只读调度器 + 精确战斗遥测（"affects_gameplay": false）。
+/// 严守 Gate A R02 铁律与 live sts2.dll DamageResult 数学真值：
 /// 1. 严格仅在 Hook.AfterCombatVictory（终结整场战斗）触发，每场战斗至多 1 次，优先级
 ///    kill_grand_finale (P1) > kill_shiv (P2) > kill_poison (P3)，绝不在战中击杀误触；
-/// 2. [W2-A1] PoisonPower.Trigger() 为 async Task，严禁使用 [HarmonyFinalizer]！
-///    通过 Prefix + Postfix(ref Task __result) 异步续体包装，跨全部 Accelerant 多次连跳累加单次结算总毒伤；
-/// 3. [W2-A2] 决议窗口即时清零：AfterCardPlayed 清空 pending_shiv / _resolvingLocalGrandFinale / pending_grand_finale，
+/// 2. live IL 实测 DamageResult.TotalDamage = Blocked + Unblocked（不含 Overkill！），因此统一以
+///    FullHitDamage(r) = BlockedDamage + UnblockedDamage + OverkillDamage 计算未截断的真实伤害，
+///    同时修复低血量敌人毒爆被截断导致的阈值漏判，并精准提取 lethalDamage / overkillDamage / comboDamage；
+/// 3. [W2-A1] PoisonPower.Trigger() 为 async Task，严禁使用 [HarmonyFinalizer]！
+///    通过 Prefix + Postfix(ref Task __result) 异步续体包装，跨全部 Accelerant 多次连跳累加单次结算总毒伤与溢出伤；
+/// 4. [W2-A2] 决议窗口即时清零：AfterCardPlayed 清空 pending_shiv / _resolvingLocalGrandFinale / pending_grand_finale，
 ///    wrapped PoisonPower.Trigger() 的 finally 清空 pending_poison，任意非合格击杀立即清空 _pending，
 ///    BeforeCombatStart / AfterCombatEnd / AfterSideTurnStart 彻底复位，杜绝跨怪/跨回合残留误触；
-/// 4. 纯视觉非阻塞 CanvasLayer(90) 挂载 res://gemini_silent_icons/scripts/hakimi_killshow_overlay.gd，
+/// 5. 纯视觉非阻塞 CanvasLayer(90) 挂载 res://gemini_silent_icons/scripts/hakimi_killshow_overlay.gd，
+///    向 play_kill_show(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage) 传递全量遥测，
 ///    资源未打包时静默跳过，try/catch 全覆盖，绝不阻塞奖励界面与联机同步。
 /// </summary>
 public static class KillShowPatch
@@ -48,6 +52,7 @@ public static class KillShowPatch
     {
         public Creature Target { get; }
         public int CumulativeDamage;
+        public int OverkillDamage;
 
         public PoisonScope(Creature target)
         {
@@ -57,44 +62,79 @@ public static class KillShowPatch
 
     private static readonly List<PoisonScope> ActivePoisonScopes = new();
     private static int _sameTurnShivCount;
+    private static int _sameTurnShivDamage;
     private static bool _resolvingLocalGrandFinale;
+    private static int _grandFinaleBatchDamage;
+    private static int _grandFinaleBatchOverkill;
     private static bool _firedThisCombat;
+
     private static KillShowKind _pendingKind = KillShowKind.None;
-    private static int _pendingMetric;
+    private static int _pendingPrimaryMetric;
+    private static int _pendingLethalDamage;
+    private static int _pendingOverkillDamage;
+    private static int _pendingComboDamage;
 
     public static bool FiredThisCombat => _firedThisCombat;
     public static int SameTurnShivCount => _sameTurnShivCount;
 
+    /// <summary>
+    /// 经 live sts2.dll Creature.LoseHpInternal / CreatureCmd.GetDamageResults IL 验证：
+    /// DamageResult.TotalDamage = BlockedDamage + UnblockedDamage（被目标剩余血量截断，不含溢出！）；
+    /// 完整未截断单次打击/毒跳伤害 = BlockedDamage + UnblockedDamage + OverkillDamage。
+    /// </summary>
+    private static int FullHitDamage(DamageResult r)
+    {
+        return Math.Max(0, r.BlockedDamage)
+             + Math.Max(0, r.UnblockedDamage)
+             + Math.Max(0, r.OverkillDamage);
+    }
+
     internal static void ResetCombatState()
     {
         _sameTurnShivCount = 0;
+        _sameTurnShivDamage = 0;
         _resolvingLocalGrandFinale = false;
+        _grandFinaleBatchDamage = 0;
+        _grandFinaleBatchOverkill = 0;
         _firedThisCombat = false;
-        _pendingKind = KillShowKind.None;
-        _pendingMetric = 0;
+        ClearPending();
         ActivePoisonScopes.Clear();
     }
 
     internal static void ResetPlayerTurnState()
     {
         _sameTurnShivCount = 0;
+        _sameTurnShivDamage = 0;
         _resolvingLocalGrandFinale = false;
+        _grandFinaleBatchDamage = 0;
+        _grandFinaleBatchOverkill = 0;
         ClearPending();
     }
 
     internal static void ClearPending()
     {
         _pendingKind = KillShowKind.None;
-        _pendingMetric = 0;
+        _pendingPrimaryMetric = 0;
+        _pendingLethalDamage = 0;
+        _pendingOverkillDamage = 0;
+        _pendingComboDamage = 0;
     }
 
-    private static void LatchPending(KillShowKind kind, int metric)
+    private static void LatchPending(
+        KillShowKind kind,
+        int primaryMetric,
+        int lethalDamage,
+        int overkillDamage,
+        int comboDamage)
     {
-        // Higher priority (smaller numeric value) wins; equal priority updates metric
+        // Higher priority (smaller numeric value) wins; equal priority updates accumulated batch metrics
         if (_pendingKind == KillShowKind.None || kind <= _pendingKind)
         {
             _pendingKind = kind;
-            _pendingMetric = Math.Max(1, metric);
+            _pendingPrimaryMetric = Math.Max(1, primaryMetric);
+            _pendingLethalDamage = Math.Max(0, lethalDamage);
+            _pendingOverkillDamage = Math.Max(0, overkillDamage);
+            _pendingComboDamage = Math.Max(0, comboDamage);
         }
     }
 
@@ -188,6 +228,8 @@ public static class KillShowPatch
         else if (cardPlay.Card is GrandFinale)
         {
             _resolvingLocalGrandFinale = true;
+            _grandFinaleBatchDamage = 0;
+            _grandFinaleBatchOverkill = 0;
         }
     }
 
@@ -199,6 +241,8 @@ public static class KillShowPatch
         if (cardPlay.Card is GrandFinale)
         {
             _resolvingLocalGrandFinale = false;
+            _grandFinaleBatchDamage = 0;
+            _grandFinaleBatchOverkill = 0;
             if (_pendingKind == KillShowKind.GrandFinale)
             {
                 ClearPending();
@@ -223,37 +267,68 @@ public static class KillShowPatch
     {
         if (target == null || !target.IsEnemy || result == null || _firedThisCombat) return;
 
-        var cfg = GeminiSilentConfig.Instance;
+        var fullHitDamage = FullHitDamage(result);
+        var overkillDamage = Math.Max(0, result.OverkillDamage);
+
+        // 1. Accumulate same-turn Shiv combo damage across ALL Shiv hits (lethal & non-lethal)
+        var isLocalShiv = false;
+        if (cardSource is Shiv)
+        {
+            var shivSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
+            if (CreatureVisualsPatch.IsEligibleLocalSilent(shivSource))
+            {
+                isLocalShiv = true;
+                _sameTurnShivDamage += fullHitDamage;
+            }
+        }
+
+        // 2. Accumulate Grand Finale AoE batch damage & overkill across ALL struck enemies
+        var isLocalGrandFinale = false;
+        if (_resolvingLocalGrandFinale && cardSource is GrandFinale)
+        {
+            var gfSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
+            if (gfSource == null || CreatureVisualsPatch.IsEligibleLocalSilent(gfSource))
+            {
+                isLocalGrandFinale = true;
+                _grandFinaleBatchDamage += fullHitDamage;
+                _grandFinaleBatchOverkill += overkillDamage;
+            }
+        }
+
+        // 3. Accumulate Poison resolution damage & overkill across ALL Accelerant ticks
         var isPoisonProps = (props & (ValueProp.Unblockable | ValueProp.Unpowered)) == (ValueProp.Unblockable | ValueProp.Unpowered);
         var activePoisonScope = isPoisonProps ? FindActivePoisonScopeFor(target) : null;
-
-        // Accumulate across ALL Accelerant ticks inside the single PoisonPower.Trigger() resolution!
         if (activePoisonScope != null)
         {
-            activePoisonScope.CumulativeDamage += Math.Max(0, (int)result.TotalDamage);
+            activePoisonScope.CumulativeDamage += fullHitDamage;
+            activePoisonScope.OverkillDamage += overkillDamage;
         }
 
         if (!result.WasTargetKilled) return;
 
-        // Priority 1: Grand Finale (100% unconditional when combat ends)
-        if (_resolvingLocalGrandFinale && cardSource is GrandFinale)
+        // Priority 1: Grand Finale (100% unconditional when combat ends; AoE sum across all struck enemies)
+        if (isLocalGrandFinale)
         {
-            var sourceCreature = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
-            if (sourceCreature == null || CreatureVisualsPatch.IsEligibleLocalSilent(sourceCreature))
-            {
-                LatchPending(KillShowKind.GrandFinale, Math.Max(1, (int)result.TotalDamage));
-                return;
-            }
+            LatchPending(
+                KillShowKind.GrandFinale,
+                primaryMetric: _grandFinaleBatchDamage,
+                lethalDamage: _grandFinaleBatchDamage,
+                overkillDamage: _grandFinaleBatchOverkill,
+                comboDamage: _grandFinaleBatchDamage);
+            return;
         }
 
         // Priority 2: Shiv Chain (same-turn Shiv plays >= ShivKillChainThreshold)
         if (cardSource is Shiv)
         {
-            var sourceCreature = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
-            if (CreatureVisualsPatch.IsEligibleLocalSilent(sourceCreature)
-                && _sameTurnShivCount >= cfg.ShivKillChainThreshold)
+            if (isLocalShiv && _sameTurnShivCount >= GeminiSilentConfig.ShivKillChainThreshold)
             {
-                LatchPending(KillShowKind.Shiv, _sameTurnShivCount);
+                LatchPending(
+                    KillShowKind.Shiv,
+                    primaryMetric: _sameTurnShivCount,
+                    lethalDamage: fullHitDamage,
+                    overkillDamage: overkillDamage,
+                    comboDamage: _sameTurnShivDamage);
                 return;
             }
 
@@ -262,12 +337,17 @@ public static class KillShowPatch
             return;
         }
 
-        // Priority 3: Poison Lethal Resolution (cumulative damage >= PoisonLethalDamageThreshold)
+        // Priority 3: Poison Lethal Resolution (cumulative unclipped damage >= PoisonLethalDamageThreshold)
         if (activePoisonScope != null && HasAliveLocalSilent(combatState))
         {
-            if (activePoisonScope.CumulativeDamage >= cfg.PoisonLethalDamageThreshold)
+            if (activePoisonScope.CumulativeDamage >= GeminiSilentConfig.PoisonLethalDamageThreshold)
             {
-                LatchPending(KillShowKind.Poison, activePoisonScope.CumulativeDamage);
+                LatchPending(
+                    KillShowKind.Poison,
+                    primaryMetric: activePoisonScope.CumulativeDamage,
+                    lethalDamage: activePoisonScope.CumulativeDamage,
+                    overkillDamage: activePoisonScope.OverkillDamage,
+                    comboDamage: activePoisonScope.CumulativeDamage);
                 return;
             }
 
@@ -284,15 +364,18 @@ public static class KillShowPatch
     {
         if (_firedThisCombat || _pendingKind == KillShowKind.None) return;
 
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableKillShow)
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableKillShow)
         {
             ClearPending();
             return;
         }
 
         var kind = _pendingKind;
-        var metric = _pendingMetric;
+        var primaryMetric = _pendingPrimaryMetric;
+        var lethalDamage = _pendingLethalDamage;
+        var overkillDamage = _pendingOverkillDamage;
+        var comboDamage = _pendingComboDamage;
+
         _firedThisCombat = true;
         ClearPending();
 
@@ -305,10 +388,15 @@ public static class KillShowPatch
         };
 
         if (killShowId == null) return;
-        TryLaunchKillShowOverlay(killShowId, metric);
+        TryLaunchKillShowOverlay(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
     }
 
-    private static void TryLaunchKillShowOverlay(string killShowId, int metricValue)
+    private static void TryLaunchKillShowOverlay(
+        string killShowId,
+        int primaryMetric,
+        int lethalDamage,
+        int overkillDamage,
+        int comboDamage)
     {
         try
         {
@@ -335,7 +423,7 @@ public static class KillShowPatch
 
             if (overlay != null && GodotObject.IsInstanceValid(overlay) && overlay.HasMethod("play_kill_show"))
             {
-                overlay.Call("play_kill_show", killShowId, metricValue);
+                overlay.Call("play_kill_show", killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
             }
         }
         catch (Exception ex)

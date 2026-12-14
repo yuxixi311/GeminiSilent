@@ -154,7 +154,7 @@ func show_cutin(cutin_id: String, caption_override: String = "", priority: int =
 	_active = true
 	visible = true
 
-	_tag_lbl.text = "✦ HAKIMI · %s" % String(meta["zh"])
+	_tag_lbl.text = "★ 哈基米"
 	_tag_lbl.add_theme_color_override("font_color", _accent)
 	_caption_lbl.text = caption_override if caption_override != "" else String(meta["caption"])
 

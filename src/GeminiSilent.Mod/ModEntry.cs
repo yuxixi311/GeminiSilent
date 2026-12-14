@@ -26,8 +26,8 @@ public static class ModEntry
 
         try
         {
-            // Reuse singleton config (ModConfig..ctor invokes Init() -> Load() if persisted file exists)
-            var config = GeminiSilentConfig.Instance;
+            // Instantiate & register singleton config cleanly inside ModEntry.Initialize (after Godot & BaseLib are ready)
+            var config = GeminiSilentConfig.Instance ?? new GeminiSilentConfig();
             ModConfigRegistry.Register(ModId, config);
             try
             {
@@ -45,6 +45,7 @@ public static class ModEntry
                 Patches.CreatureVisualsPatch.RefreshQualityTier();
                 Patches.CreatureVisualsPatch.RefreshCinemaOptions();
                 Patches.CharacterUiPatch.RefreshActivePortraits();
+                Patches.RelicIconPatch.RefreshRelicIconCache();
                 Patches.EnergyOrbPatch.RefreshActiveCounters();
                 Patches.LocalizationPatch.RefreshActiveTable();
             }

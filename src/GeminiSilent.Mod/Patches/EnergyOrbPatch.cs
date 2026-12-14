@@ -61,25 +61,30 @@ public static class EnergyOrbPatch
 
     private static readonly List<WeakReference<NEnergyCounter>> TrackedCounters = new();
 
-    private static bool? _cardEnergyIconExists;
-    private static bool? _inlineEnergyIconExists;
+    private static bool _cardEnergyIconExists;
+    private static bool _inlineEnergyIconExists;
 
     internal static bool IsEnabled()
     {
-        var cfg = GeminiSilentConfig.Instance;
-        return cfg.EnableMod && cfg.EnableIcons;
+        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons;
     }
 
     internal static bool HasCardEnergyIcon()
     {
-        _cardEnergyIconExists ??= ResourceLoader.Exists(CardEnergyIconPath);
-        return _cardEnergyIconExists.Value;
+        if (!_cardEnergyIconExists && ResourceLoader.Exists(CardEnergyIconPath))
+        {
+            _cardEnergyIconExists = true;
+        }
+        return _cardEnergyIconExists;
     }
 
     internal static bool HasInlineEnergyIcon()
     {
-        _inlineEnergyIconExists ??= ResourceLoader.Exists(InlineEnergyIconPath);
-        return _inlineEnergyIconExists.Value;
+        if (!_inlineEnergyIconExists && ResourceLoader.Exists(InlineEnergyIconPath))
+        {
+            _inlineEnergyIconExists = true;
+        }
+        return _inlineEnergyIconExists;
     }
 
     internal static void ApplyToCounter(NEnergyCounter counter)
@@ -89,8 +94,9 @@ public static class EnergyOrbPatch
         var player = PlayerField?.GetValue(counter) as Player;
         if (player?.Character is not Silent) return;
 
-        var cfg = GeminiSilentConfig.Instance;
-        var useCustom = cfg.EnableMod && cfg.EnableIcons && (!cfg.LocalPlayerOnly || LocalContext.IsMe(player));
+        var useCustom = GeminiSilentConfig.EnableMod
+                        && GeminiSilentConfig.EnableIcons
+                        && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
 
         var anyCustomLayerApplied = false;
         foreach (var (nodePath, resPath) in OrbLayerBindings)

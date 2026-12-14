@@ -1,0 +1,44 @@
+"workshopitem"
+{
+	"appid"		"2868840"
+	"publishedfileid"		"0"
+	"contentfolder"		"E:\\WorkSpace\\GeminiSilent\\release\\steam_workshop\\content"
+	"previewfile"		"E:\\WorkSpace\\GeminiSilent\\release\\steam_workshop\\preview_cover.jpg"
+	"visibility"		"2"
+	"title"		"哈基米 / Gemini猫娘（静默猎手全替换皮肤）| Gemini the Starlit Cat - Silent Skin"
+	"description"		"[h1]✨ 哈基米 / Gemini猫娘（静默猎手全替换皮肤）[/h1]
+[b]100% 免费非商业同人作品 · 零玩法侵入（affects_gameplay: false）· 适配 Slay the Spire 2 v0.114.0[/b]
+
+将《杀戮尖塔 2》中的[b]静默猎手（The Silent）[/b]全面替换为星夜双子猫娘——[b]「哈基米」[/b]！
+[i]表面是嘴甜夸夸、家里有矿的元气星夜猫娘；一旦进入专注推演，就会立刻压低猫耳、彻底安静，用漫天星晶飞刃与蓝紫星云毒雾把整座高塔算穿。[/i]
+
+[h2]📦 前置依赖 / Prerequisites[/h2]
+[list]
+[*]请先在 Steam 创意工坊订阅前置库 [b]BaseLib[/b]（需 v3.4.7 及以上）。
+[*]本 Mod 采用 STS2 原生 [code]extra_pcks[/code] 单条目打包架构——[b]一键订阅即可自动加载全部 4 个核心模块包[/b]，游戏内可在 BaseLib 设置面板随时独立热开关各项功能！
+[/list]
+
+[h2]🎨 全套内容一览 / Feature Highlights[/h2]
+[list]
+[*][b]全活跃卡池 92 / 92 满血无损卡面[/b]：89 张横版卡全部完成主体比例零丢失重平衡（手牌/图鉴主体饱满醒目、零机制信息遗漏）+ 2 张先古牌（压制 / 幽魂形态）原生 5:7 竖版全画幅 + 小刀，全部 29 张金卡与高频核心卡均按 AAA 广角高燃标准精绘。
+[*][b]Spine 4.2.43 剧场版战斗骨骼与 23 卡常驻星辉光环[/b]：110 骨 / 96 槽 / 1:1 表面法线 360° 边缘光 / 55 套完整动作（38 套专属卡牌连招 + 38 骨二级物理惯性）+ 23 张持续状态三分区常驻光环（三层纵深纯 2D 彩玻群蛇、实时姿态幽魂分身、通透星云毒池、折光棱镜斗篷等，0% 遮脸）+ 全屏《华丽收场》月华终结演出，30–240fps 严格帧率无关。
+[*][b]3 套 10 秒带敌人实打互动的 1080p 高燃斩杀大片 × Atlus 结算面板[/b]：仅在整场战斗致死终结时触发（点击/空格/ESC 随时跳过）——小刀连斩终结（Persona 5 风，回显连斩刀数与三档评语）、星云毒爆终结（Persona 3 Reload 液态玻璃风，完整累计触媒连跳毒伤）、《华丽收场》谢幕（暗喻幻想星盘风），全部精准回传[b]斩杀伤害 + 伤害溢出（+OVERKILL）[/b]！
+[*][b]14 格战斗 Cut-in + 独立非战斗场景重制[/b]：14 格无损星夜猫娘战斗情绪 Cut-in、选人星夜观星台（带活体 Spine 与星夜转场）、篝火休息 50/50 随机双睡姿（倚腕熟睡 + 俯身猫团，配动态公转双子星与梦境特效）、商店 3/4 下蹲端详遗物立绘（配动态双子星与全周极光特效）。
+[*][b]联机四手、五层能量球、地图图腾与 10 枚静默遗物[/b]：多人联机剪刀石头布 4 套竖向星夜宽袖手势、五层同心星辉能量球、猫耳星冠双刃地图图腾与 10 枚静默专属遗物重绘。
+[*][b]全量简体中文二创人设汉化[/b]：覆盖角色档案、全部 9 位先古之民专属对话、时间线纪元、10 枚遗物风味与成就文案，严格不改任何卡牌数值、关键字与机制说明。
+[*][b]100% 联机友好 & 性能可控[/b]：默认 [code]LocalPlayerOnly[/code] 联机隔离不干扰队友；BaseLib 内置 Steam Deck 三档画质、全模块独立热开关与斩杀触发阈值滑块。
+[/list]
+
+[h2]📜 原作者署名与免费非商业合规声明 / Attribution & Disclaimer[/h2]
+[list]
+[*][b]角色原设致敬[/b]：本角色形象致敬 B 站创作者 [b]ZipZipPipe（胖次狐）[/b]《大AI和小AI们》系列 Gemini 娘公开允许非商业再创作设定（https://space.bilibili.com/4168597）。
+[*][b]免费非商业同人声明[/b]：本 Mod 为 [b]100% 免费、非商业性质的同人再创作作品[/b]，[b]非 Google 官方、非 Mega Crit 官方[/b]，严禁任何形式的收费、倒卖或商业使用。全部卡面、骨骼、Shader、图标、音频与代码均为独立制作，未搬运任何第三方 Mod 资产。如原作者或权利方提出异议或下架请求，将立即配合整改或下架。
+[*][b]开源仓库[/b]：https://github.com/yuxixi311/GeminiSilent
+[/list]
+
+[hr][/hr]
+[h1]✨ Gemini the Starlit Cat (Hakimi) — Full Silent Skin Overhaul[/h1]
+[b]100% Free Non-Commercial Fan Skin · Visual-Only (affects_gameplay: false) · Slay the Spire 2 v0.114.0[/b]
+Complete visual & Chinese (zhs) localization overhaul for The Silent: all 92 lossless card portraits (including native vertical Ancient portraits), 110-bone 55-animation Spine 4.2.43 rig with 23 persistent status auras, 3 interactive 10-second anime finishers with live Damage / Overkill / Shiv-Combo Atlus-style victory telemetry, 14 combat Cut-ins, Starlit Observatory character select, 50/50 sleeping campfire poses, crouching shop visual, co-op hands, 5-layer cosmic energy orb, and 10 relic icons. Requires [b]BaseLib[/b]. Inspired by [b]ZipZipPipe (胖次狐)[/b]'s public non-commercial Gemini-chan fan design; not affiliated with Google or Mega Crit."
+	"changenote"		"v1.0.0 Initial Steam Workshop Release (STS2 v0.114.0) — Complete 92 Cards, 55 Spine Anims + 23 Auras, 3x 10s Interactive Kill-Shows v4.0 with Overkill Telemetry, 14 Cut-ins, Campfire/Merchant/Observatory Scenes, Co-op Hands, Energy Orb, 10 Relics & Full zhs Lore."
+}

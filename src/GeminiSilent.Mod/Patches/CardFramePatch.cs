@@ -45,17 +45,15 @@ public static class CardFramePatch
     public static void RefreshShaderParameters()
     {
         if (_cachedMaterial == null || !GodotObject.IsInstanceValid(_cachedMaterial)) return;
-        var cfg = GeminiSilentConfig.Instance;
-        _cachedMaterial.SetShaderParameter("quality_tier", (int)cfg.EffectQuality);
-        _cachedMaterial.SetShaderParameter("shimmer_speed", (float)cfg.CardFrameShimmerSpeed);
+        _cachedMaterial.SetShaderParameter("quality_tier", (int)GeminiSilentConfig.EffectQuality);
+        _cachedMaterial.SetShaderParameter("shimmer_speed", (float)GeminiSilentConfig.CardFrameShimmerSpeed);
     }
 
     [HarmonyPatch(nameof(CardPoolModel.FrameMaterial), MethodType.Getter)]
     [HarmonyPostfix]
     public static void FrameMaterialPostfix(CardPoolModel __instance, ref Material __result)
     {
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableCardFrame) return;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
         if (__instance is not SilentCardPool) return;
 
         var mat = GetOrLoadMaterial();

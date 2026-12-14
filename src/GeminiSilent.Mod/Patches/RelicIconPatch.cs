@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
@@ -13,8 +14,12 @@ namespace GeminiSilent.Patches;
 /// Module C-1：全部 10 枚静默猎手专属遗物图标替换（BigIcon 256x256 / Icon 85x85 / IconOutline 85x85 同源轮廓）。
 /// - 覆盖 SilentRelicPool 全 8 枚（蛇之戒指、异蛇头骨、铜钹、扭曲漏斗、螺线飞镖、纸鹤、结实绷带、忍术卷轴）
 ///   + 初始升级遗物长蛇戒指（RingOfTheDrake）+ 共享古遗物美味饼干（YummyCookie 静默形态）；
+/// - 根治 .NET 9 跨 Mod 内联（v0.9.1）：BaseLib 在本 Mod 之前 Patch 了 NRelic.Reload / NCharacterSelectScreen.SelectCharacter，
+///   导致非虚 15B getter（Icon/IconOutline/BigIcon）被 RyuJIT 内联绕过！
+///   因此主通道直接 Patch RelicModel 的 3 个 virtual 路径属性（PackedIconPath / PackedIconOutlinePath / BigIconPath）
+///   及 ResolvedBigIconPath，与 BaseLib.Patches.UI.RelicImageOverridePatch 架构一致，同时保留纹理 getter 兜底；
 /// - 严格隔离 YummyCookie：先校验 !IsCanonical（避免图鉴/预览触发 AssertMutable 异常），且仅当
-///   Owner.Character is Silent 且满足 LocalPlayerOnly 时才替换，绝不影响其他 4 名角色；
+///   Owner.Character is Silent 且满足 LocalPlayerOnly（并兼容战绩回放 LocalContext.NetId == null）时才替换，绝不影响其他 4 名角色；
 /// - 全部受 EnableMod && EnableIcons 控制，PNG 缺失时静默回退原版。
 /// </summary>
 [HarmonyPatch(typeof(RelicModel))]
@@ -37,20 +42,23 @@ public static class RelicIconPatch
         [typeof(NinjaScroll)]    = "ninja_scroll",
     };
 
-    private static bool TryResolveStem(RelicModel relic, out string stem)
+    internal static bool TryResolveStem(RelicModel relic, out string stem)
     {
         stem = string.Empty;
 
-        var cfg = GeminiSilentConfig.Instance;
-        if (!cfg.EnableMod || !cfg.EnableIcons) return false;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableIcons) return false;
 
         if (ExclusiveRelicStems.TryGetValue(relic.GetType(), out var mapped))
         {
-            // Respect LocalPlayerOnly if this relic is a live owned instance in multiplayer
-            if (!relic.IsCanonical && cfg.LocalPlayerOnly)
+            // Respect LocalPlayerOnly only when a live run has an active LocalContext.NetId
+            // (prevents false rejection on Run History / Relic Library / Main Menu screens).
+            if (!relic.IsCanonical && GeminiSilentConfig.LocalPlayerOnly)
             {
                 var owner = relic.Owner;
-                if (owner != null && !LocalContext.IsMe(owner)) return false;
+                if (owner != null && LocalContext.NetId.HasValue && !LocalContext.IsMe(owner))
+                {
+                    return false;
+                }
             }
 
             stem = mapped;
@@ -63,7 +71,10 @@ public static class RelicIconPatch
             if (relic.IsCanonical) return false;
             var owner = relic.Owner;
             if (owner?.Character is not Silent) return false;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(owner)) return false;
+            if (GeminiSilentConfig.LocalPlayerOnly && LocalContext.NetId.HasValue && !LocalContext.IsMe(owner))
+            {
+                return false;
+            }
 
             stem = "yummy_cookie_silent";
             return true;
@@ -71,6 +82,134 @@ public static class RelicIconPatch
 
         return false;
     }
+
+    private static bool TryResolveIconPath(RelicModel relic, out string resPath)
+    {
+        resPath = string.Empty;
+        if (!TryResolveStem(relic, out var stem)) return false;
+        var candidate = $"{IconRoot}{stem}.png";
+        if (!ResourceLoader.Exists(candidate)) return false;
+        resPath = candidate;
+        return true;
+    }
+
+    private static bool TryResolveOutlinePath(RelicModel relic, out string resPath)
+    {
+        resPath = string.Empty;
+        if (!TryResolveStem(relic, out var stem)) return false;
+        var candidate = $"{OutlineRoot}{stem}_outline.png";
+        if (!ResourceLoader.Exists(candidate)) return false;
+        resPath = candidate;
+        return true;
+    }
+
+    private static bool TryResolveBigIconPath(RelicModel relic, out string resPath)
+    {
+        resPath = string.Empty;
+        if (!TryResolveStem(relic, out var stem)) return false;
+        var candidate = $"{BigRoot}{stem}.png";
+        if (!ResourceLoader.Exists(candidate)) return false;
+        resPath = candidate;
+        return true;
+    }
+
+    private static readonly MethodInfo? RelicIconChangedMethod =
+        AccessTools.Method(typeof(RelicModel), "RelicIconChanged");
+
+    /// <summary>
+    /// BaseLib 配置项实时变更时清理静默遗物的 _resolvedBigIconPath 缓存，保证热切换即时生效/回退。
+    /// </summary>
+    public static void RefreshRelicIconCache()
+    {
+        if (RelicIconChangedMethod == null) return;
+        try
+        {
+            foreach (var relic in ModelDb.AllRelics)
+            {
+                if (relic == null) continue;
+                if (ExclusiveRelicStems.ContainsKey(relic.GetType()) || relic is YummyCookie)
+                {
+                    RelicIconChangedMethod.Invoke(relic, null);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RefreshRelicIconCache skipped: {ex.Message}");
+        }
+    }
+
+    // ---- 1. Primary Virtual Path Getters (100% immune to BaseLib/RyuJIT inlining!) ----
+
+    [HarmonyPatch(nameof(RelicModel.PackedIconPath), MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void PackedIconPathPostfix(RelicModel __instance, ref string __result)
+    {
+        try
+        {
+            if (TryResolveIconPath(__instance, out var customPath))
+            {
+                __result = customPath;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RelicIconPatch.PackedIconPathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch("PackedIconOutlinePath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void PackedIconOutlinePathPostfix(RelicModel __instance, ref string __result)
+    {
+        try
+        {
+            if (TryResolveOutlinePath(__instance, out var customPath))
+            {
+                __result = customPath;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RelicIconPatch.PackedIconOutlinePathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch("BigIconPath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void BigIconPathPostfix(RelicModel __instance, ref string __result)
+    {
+        try
+        {
+            if (TryResolveBigIconPath(__instance, out var customPath))
+            {
+                __result = customPath;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RelicIconPatch.BigIconPathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch("ResolvedBigIconPath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void ResolvedBigIconPathPostfix(RelicModel __instance, ref string __result)
+    {
+        try
+        {
+            if (TryResolveBigIconPath(__instance, out var customPath))
+            {
+                __result = customPath;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RelicIconPatch.ResolvedBigIconPathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    // ---- 2. Secondary Texture Getters (belt-and-suspenders fallback for non-inlined callers) ----
 
     [HarmonyPatch(nameof(RelicModel.BigIcon), MethodType.Getter)]
     [HarmonyPostfix]

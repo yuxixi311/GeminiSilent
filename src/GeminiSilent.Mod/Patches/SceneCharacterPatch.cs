@@ -59,8 +59,7 @@ public static class SceneCharacterPatch
 
     internal static bool IsSceneReplacementEnabled()
     {
-        var cfg = GeminiSilentConfig.Instance;
-        return cfg.EnableMod && cfg.EnableSkeleton;
+        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton;
     }
 
     internal static void SyncTransitionMaterialTexture(string? transitionPath)
@@ -112,8 +111,7 @@ public static class SceneCharacterPatch
         var player = restChar.Player;
         if (player?.Character is not Silent) return;
 
-        var cfg = GeminiSilentConfig.Instance;
-        if (cfg.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
+        if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
 
         var spineNodes = CollectSpineSprites(restChar);
 
@@ -200,14 +198,13 @@ public static class SceneCharacterPatch
             if (fallbackSkelData == null || !GodotObject.IsInstanceValid(fallbackSkelData)) return;
         }
 
-        var cfg = GeminiSilentConfig.Instance;
         var count = Math.Min(players.Count, visuals.Count);
         for (var i = 0; i < count; i++)
         {
             var player = players[i];
             var merchantChar = visuals[i];
             if (player?.Character is not Silent) continue;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(player)) continue;
+            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) continue;
             if (merchantChar == null || !GodotObject.IsInstanceValid(merchantChar)) continue;
             if (merchantChar.GetChildCount() <= 0) continue;
 

@@ -1,21 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Nodes.Screens.CardLibrary;
 using MegaCrit.sts2.Core.Nodes.TopBar;
 
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// Module C-1：哈基米联机四手、顶栏头像与同源轮廓、地图标记与选人立绘图标（100% 纯视觉只读，零玩法侵入）。
+/// Module C-1：哈基米联机四手、顶栏头像与同源轮廓、图鉴静默筛选圆头像、地图标记与选人立绘图标（100% 纯视觉只读，零玩法侵入）。
 /// - 严格遵守 STS2 IL 类型契约：MapMarker / CharacterSelectIcon / CharacterSelectLockedIcon 均返回
 ///   Godot 无损导入的 CompressedTexture2D（绝不使用运行时 ImageTexture）；
-/// - 全部受 EnableMod && EnableIcons 开关控制，资源未打包时静默回退原版纹理，不报错；
-/// - 顶栏 NTopBarPortrait 支持联机 LocalPlayerOnly 隔离及 BaseLib 热开关实时刷新。
+/// - 同步加固 CharacterModel 的 virtual/路径 getter（CharacterSelectIconPath / CharacterSelectLockedIconPath /
+///   MapMarkerPath / IconTexturePath / IconOutlineTexturePath），杜绝跨 Mod RyuJIT 内联绕过；
+/// - 覆盖 card_library.tscn 中硬编码在 %SilentPool/Image 与 Image/Shadow 的原版圆头像（绝不触碰 SelectionReticle）；
+/// - 禁止负缓存 null（防止 PCK 加载前探测污染缓存）；
+/// - 全部受 EnableMod && EnableIcons 开关控制，资源未打包时静默回退原版纹理，不报错。
 /// </summary>
 [HarmonyPatch(typeof(CharacterModel))]
 public static class CharacterUiPatch
@@ -44,18 +49,21 @@ public static class CharacterUiPatch
         new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly List<(WeakReference<NTopBarPortrait> PortraitRef, WeakReference<Player> PlayerRef)> TrackedPortraits = new();
+    private static readonly List<WeakReference<Control>> TrackedCardLibraryFilters = new();
+
+    private static readonly FieldInfo? CardLibrarySilentFilterField =
+        AccessTools.Field(typeof(NCardLibrary), "_silentFilter");
 
     private static bool IsEnabled()
     {
-        var cfg = GeminiSilentConfig.Instance;
-        return cfg.EnableMod && cfg.EnableIcons;
+        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons;
     }
 
     internal static Texture2D? TryLoadTexture2D(string resPath)
     {
         if (TextureCache.TryGetValue(resPath, out var cached))
         {
-            if (cached == null || GodotObject.IsInstanceValid(cached))
+            if (cached != null && GodotObject.IsInstanceValid(cached))
             {
                 return cached;
             }
@@ -75,15 +83,21 @@ public static class CharacterUiPatch
             GD.PushWarning($"[{ModEntry.ModId}] Failed loading UI texture {resPath}: {ex.Message}");
         }
 
-        TextureCache[resPath] = loaded;
-        return loaded;
+        // Never negative-cache null so a pre-PCK probe cannot poison subsequent loads
+        if (loaded != null && GodotObject.IsInstanceValid(loaded))
+        {
+            TextureCache[resPath] = loaded;
+            return loaded;
+        }
+
+        return null;
     }
 
     internal static CompressedTexture2D? TryLoadCompressedTexture2D(string resPath)
     {
         if (CompressedCache.TryGetValue(resPath, out var cached))
         {
-            if (cached == null || GodotObject.IsInstanceValid(cached))
+            if (cached != null && GodotObject.IsInstanceValid(cached))
             {
                 return cached;
             }
@@ -103,8 +117,37 @@ public static class CharacterUiPatch
             GD.PushWarning($"[{ModEntry.ModId}] Failed loading CompressedTexture2D {resPath}: {ex.Message}");
         }
 
-        CompressedCache[resPath] = loaded;
-        return loaded;
+        // Never negative-cache null so a pre-PCK probe cannot poison subsequent loads
+        if (loaded != null && GodotObject.IsInstanceValid(loaded))
+        {
+            CompressedCache[resPath] = loaded;
+            return loaded;
+        }
+
+        return null;
+    }
+
+    private static void ApplyIconToTextureRect(TextureRect? tr, bool useCustom, Texture2D? customTex)
+    {
+        if (tr == null || !GodotObject.IsInstanceValid(tr)) return;
+
+        if (!tr.HasMeta(OriginalTextureMeta) && tr.Texture != null && GodotObject.IsInstanceValid(tr.Texture))
+        {
+            tr.SetMeta(OriginalTextureMeta, tr.Texture);
+        }
+
+        if (useCustom && customTex != null && GodotObject.IsInstanceValid(customTex))
+        {
+            tr.Texture = customTex;
+        }
+        else if (!useCustom && tr.HasMeta(OriginalTextureMeta))
+        {
+            var orig = tr.GetMeta(OriginalTextureMeta).AsGodotObject() as Texture2D;
+            if (orig != null && GodotObject.IsInstanceValid(orig))
+            {
+                tr.Texture = orig;
+            }
+        }
     }
 
     private static void ApplyIconToControlTree(Node? root, bool useCustom)
@@ -121,29 +164,38 @@ public static class CharacterUiPatch
 
         if (node is TextureRect tr)
         {
-            if (!tr.HasMeta(OriginalTextureMeta) && tr.Texture != null && GodotObject.IsInstanceValid(tr.Texture))
-            {
-                tr.SetMeta(OriginalTextureMeta, tr.Texture);
-            }
-
-            if (useCustom && customTex != null && GodotObject.IsInstanceValid(customTex))
-            {
-                tr.Texture = customTex;
-            }
-            else if (!useCustom && tr.HasMeta(OriginalTextureMeta))
-            {
-                var orig = tr.GetMeta(OriginalTextureMeta).AsGodotObject() as Texture2D;
-                if (orig != null && GodotObject.IsInstanceValid(orig))
-                {
-                    tr.Texture = orig;
-                }
-            }
+            ApplyIconToTextureRect(tr, useCustom, customTex);
         }
 
         foreach (var child in node.GetChildren())
         {
             ApplyIconRecursive(child, useCustom, customTex);
         }
+    }
+
+    private static void ApplyIconToCardLibraryFilter(Control? silentFilter, bool useCustom)
+    {
+        if (silentFilter == null || !GodotObject.IsInstanceValid(silentFilter)) return;
+
+        var customTex = useCustom ? TryLoadTexture2D(TopBarIconPath) : null;
+        // Target ONLY Image & Image/Shadow baked in card_library.tscn (never touch SelectionReticle!)
+        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image"), useCustom, customTex);
+        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image/Shadow"), useCustom, customTex);
+    }
+
+    internal static void TrackAndSyncCardLibraryFilter(NCardLibrary cardLibrary)
+    {
+        if (cardLibrary == null || !GodotObject.IsInstanceValid(cardLibrary)) return;
+
+        var silentFilter = cardLibrary.GetNodeOrNull<Control>("%SilentPool")
+                           ?? CardLibrarySilentFilterField?.GetValue(cardLibrary) as Control
+                           ?? cardLibrary.GetNodeOrNull<Control>("Sidebar/MarginContainer/TopVBox/PoolFilters/SilentPool");
+        if (silentFilter == null || !GodotObject.IsInstanceValid(silentFilter)) return;
+
+        TrackedCardLibraryFilters.RemoveAll(r => !r.TryGetTarget(out var f) || !GodotObject.IsInstanceValid(f));
+        TrackedCardLibraryFilters.Add(new WeakReference<Control>(silentFilter));
+
+        ApplyIconToCardLibraryFilter(silentFilter, IsEnabled());
     }
 
     internal static void TrackAndSyncTopBarPortrait(NTopBarPortrait portrait, Player? player)
@@ -153,19 +205,19 @@ public static class CharacterUiPatch
         TrackedPortraits.RemoveAll(entry => !entry.PortraitRef.TryGetTarget(out var p) || !GodotObject.IsInstanceValid(p));
         TrackedPortraits.Add((new WeakReference<NTopBarPortrait>(portrait), new WeakReference<Player>(player)));
 
-        var cfg = GeminiSilentConfig.Instance;
-        var shouldUseCustom = cfg.EnableMod && cfg.EnableIcons && (!cfg.LocalPlayerOnly || LocalContext.IsMe(player));
+        var shouldUseCustom = GeminiSilentConfig.EnableMod
+                              && GeminiSilentConfig.EnableIcons
+                              && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
         ApplyIconToControlTree(portrait, shouldUseCustom);
     }
 
     /// <summary>
-    /// BaseLib 配置项实时变更时刷新当前场景中存活的静默猎手顶栏头像。
+    /// BaseLib 配置项实时变更时刷新当前场景中存活的静默猎手顶栏头像与图鉴筛选头像。
     /// </summary>
     public static void RefreshActivePortraits()
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
             for (var i = TrackedPortraits.Count - 1; i >= 0; i--)
             {
                 var (portraitRef, playerRef) = TrackedPortraits[i];
@@ -178,8 +230,22 @@ public static class CharacterUiPatch
                 playerRef.TryGetTarget(out var player);
                 if (player?.Character is not Silent) continue;
 
-                var shouldUseCustom = cfg.EnableMod && cfg.EnableIcons && (!cfg.LocalPlayerOnly || LocalContext.IsMe(player));
+                var shouldUseCustom = GeminiSilentConfig.EnableMod
+                                      && GeminiSilentConfig.EnableIcons
+                                      && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
                 ApplyIconToControlTree(portrait, shouldUseCustom);
+            }
+
+            var useCardLibCustom = IsEnabled();
+            for (var i = TrackedCardLibraryFilters.Count - 1; i >= 0; i--)
+            {
+                if (!TrackedCardLibraryFilters[i].TryGetTarget(out var filter) || !GodotObject.IsInstanceValid(filter))
+                {
+                    TrackedCardLibraryFilters.RemoveAt(i);
+                    continue;
+                }
+
+                ApplyIconToCardLibraryFilter(filter, useCardLibCustom);
             }
         }
         catch (Exception ex)
@@ -254,7 +320,37 @@ public static class CharacterUiPatch
         }
     }
 
-    // ---- 2. Top-Bar & Co-op Portrait Icons (85x85 + Exact Matched Outline) ----
+    // ---- 2. Top-Bar & Co-op Portrait Icons (85x85 + Exact Matched Outline + Path Getters) ----
+
+    [HarmonyPatch("IconTexturePath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void IconTexturePathPostfix(CharacterModel __instance, ref string __result)
+    {
+        try
+        {
+            if (!IsEnabled() || __instance is not Silent) return;
+            if (ResourceLoader.Exists(TopBarIconPath)) __result = TopBarIconPath;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] IconTexturePathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch("IconOutlineTexturePath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void IconOutlineTexturePathPostfix(CharacterModel __instance, ref string __result)
+    {
+        try
+        {
+            if (!IsEnabled() || __instance is not Silent) return;
+            if (ResourceLoader.Exists(TopBarOutlinePath)) __result = TopBarOutlinePath;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] IconOutlineTexturePathPostfix skipped: {ex.Message}");
+        }
+    }
 
     [HarmonyPatch(nameof(CharacterModel.IconTexture), MethodType.Getter)]
     [HarmonyPostfix]
@@ -303,7 +399,23 @@ public static class CharacterUiPatch
         }
     }
 
-    // ---- 3. Map Marker (49x64 primary / 46x60 fallback — strict CompressedTexture2D) ----
+    // ---- 3. Map Marker (49x64 primary / 46x60 fallback — virtual path + strict CompressedTexture2D) ----
+
+    [HarmonyPatch("MapMarkerPath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void MapMarkerPathPostfix(CharacterModel __instance, ref string __result)
+    {
+        try
+        {
+            if (!IsEnabled() || __instance is not Silent) return;
+            if (ResourceLoader.Exists(MapMarkerPrimaryPath)) __result = MapMarkerPrimaryPath;
+            else if (ResourceLoader.Exists(MapMarkerFallbackPath)) __result = MapMarkerFallbackPath;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] MapMarkerPathPostfix skipped: {ex.Message}");
+        }
+    }
 
     [HarmonyPatch(nameof(CharacterModel.MapMarker), MethodType.Getter)]
     [HarmonyPostfix]
@@ -322,7 +434,37 @@ public static class CharacterUiPatch
         }
     }
 
-    // ---- 4. Character Select Icons (132x195 unlocked & matched locked — strict CompressedTexture2D) ----
+    // ---- 4. Character Select Icons (132x195 unlocked & matched locked — virtual path + strict CompressedTexture2D) ----
+
+    [HarmonyPatch("CharacterSelectIconPath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void CharacterSelectIconPathPostfix(CharacterModel __instance, ref string __result)
+    {
+        try
+        {
+            if (!IsEnabled() || __instance is not Silent) return;
+            if (ResourceLoader.Exists(CharSelectIconPath)) __result = CharSelectIconPath;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] CharacterSelectIconPathPostfix skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch("CharacterSelectLockedIconPath", MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void CharacterSelectLockedIconPathPostfix(CharacterModel __instance, ref string __result)
+    {
+        try
+        {
+            if (!IsEnabled() || __instance is not Silent) return;
+            if (ResourceLoader.Exists(CharSelectLockedIconPath)) __result = CharSelectLockedIconPath;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] CharacterSelectLockedIconPathPostfix skipped: {ex.Message}");
+        }
+    }
 
     [HarmonyPatch(nameof(CharacterModel.CharacterSelectIcon), MethodType.Getter)]
     [HarmonyPostfix]
@@ -373,6 +515,27 @@ public static class TopBarPortraitPatch
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] TopBarPortraitPatch skipped: {ex.Message}");
+        }
+    }
+}
+
+/// <summary>
+/// 卡牌图鉴左上角静默猎手筛选圆头像替换（card_library.tscn 硬编码了 %SilentPool/Image 与 Image/Shadow）。
+/// 仅替换 Image 与 Image/Shadow，绝不触碰 SelectionReticle，支持 BaseLib 热开关即时恢复原版。
+/// </summary>
+[HarmonyPatch(typeof(NCardLibrary), nameof(NCardLibrary._Ready))]
+public static class CardLibrarySilentFilterPatch
+{
+    [HarmonyPostfix]
+    public static void ReadyPostfix(NCardLibrary __instance)
+    {
+        try
+        {
+            CharacterUiPatch.TrackAndSyncCardLibraryFilter(__instance);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] CardLibrarySilentFilterPatch skipped: {ex.Message}");
         }
     }
 }

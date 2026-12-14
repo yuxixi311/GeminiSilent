@@ -139,11 +139,10 @@ public static class CardActionPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableSkeleton || !cfg.EnableCardDirector) return;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return;
             if (cardPlay?.Player == null || cardPlay.Card == null) return;
             if (cardPlay.Player.Character is not Silent) return;
-            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(cardPlay.Player)) return;
+            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(cardPlay.Player)) return;
 
             string? cardKey = ResolveCardKey(cardPlay);
             if (cardKey == null) return;
@@ -217,8 +216,7 @@ public static class CardActionPatch
     {
         try
         {
-            var cfg = GeminiSilentConfig.Instance;
-            if (!cfg.EnableMod || !cfg.EnableSkeleton || !cfg.EnableCardDirector) return true;
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return true;
             if (string.IsNullOrEmpty(trigger)) return true;
 
             bool isGenericCardAnim = trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)

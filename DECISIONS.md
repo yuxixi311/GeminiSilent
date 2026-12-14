@@ -269,6 +269,16 @@
   6. **全 92 卡主体比例重平衡（`v1.1-zero-loss`）**：`89/89` 横版卡完成零机制信息丢失主体放大/精保重构（`43 ZOOM / 35 KEEP / 11 zero-loss-fallback REDRAW` 候选留档；最小原生裁剪 `1144×870 > 1000×760` 纯 Lanczos 降采样；`Suppress` / `Wraith Form` / `Shiv` 零触碰，`GeminiSilentCards.pck` = `74495A7DD76683EB`）；
   7. **斩杀 v3.0 抢先体验版占位（`gemini-omni-1.2-flash` `5s` + 3 套 Atlus P5/P3R/Metaphor 实时结算）**：已实装 `GeminiSilentIcons.pck`（`EFD2C188EFB5DA73`，`184` 文件，`0` `sleep2` 残留）与 `GeminiSilent.dll`（`752966A3CF065473`，`62/62` Harmony PASS）；Stage 2 将以 **10 秒带敌人实打互动的斩杀 v4.0 + Overkill/斩杀伤害/小刀连招分档回传** 完成最终填充（Milestone #14）。
 
+### D-026：`v0.9.1` 实机体验热修复工程边界 + Steam 创意工坊离线套件 + 斩杀动画 `v4.2 / v4.3` 运镜与满特效规范（Teamwork 2 → Teamwork 3 交接基线）
+- **状态**：`CONFIRMED`（`2026-12-14` `v0.9.1` 全 6 项实机修复 + BaseLib `17/17` 静态配置已通过 `.NET 9 Release` `0W/0E`、`VerifyWave2Harmony` `72/72 PASS`、RTX 4070 Ti GPU 实测、`5/5` 真 PCK 独载冒烟 `EXIT=0` 与 Layer 3 Gate B `✅ APPROVE` [`work/qa/audit_v0_9_1_hotfix_gate_b_r01.md`]；Steam 创意工坊套件已就绪且零上传；斩杀 `v4.2/v4.3` 三支 10s 1080p 母带已生成目验，整体交接至 `mode 制作的 teamwork 3` 立即发布 `v0.9.1` 并收口 `v1.0.0`）
+- **持久技术决策与架构不变量**：
+  1. **对抗 `.NET 9 RyuJIT` 跨 Mod 内联（`RelicIconPatch.cs`）**：因 `BaseLib.dll` 先于本 Mod 加载并对 `NRelic.Reload()` 挂接 Harmony 补丁，.NET 9 会内联短小的非虚 Getter（`RelicModel.get_Icon/IconOutline/BigIcon`）；永久改为直接 Patch 四个 `virtual` 路径属性（`PackedIconPath` / `PackedIconOutlinePath` / `BigIconPath` / `ResolvedBigIconPath`），并加 `LocalContext.NetId.HasValue` + `IsCanonical` 历史局防护、移除空结果负缓存并在 `ModEntry` 热开关触发 `RelicIconChanged()` 刷新；
+  2. **`BaseLib 3.4.7` `SimpleModConfig` 强静态约定（`GeminiSilentConfig.cs`）**：BaseLib 反射器仅挂载 `public static` 配置属性；永久保持全部 17 项配置为 `public static` 并对 `Instance` 标注 `[ConfigIgnore]`；
+  3. **图鉴筛选图标与实机比例锚点（`CharacterUiPatch.cs` / `CreatureVisualsPatch.cs` / `hakimi_rest_site_sprite.gd`）**：全库仅 `silent_icon.tscn` 与 `card_library.tscn`（`%SilentPool/Image` 与 `Image/Shadow`）硬编码静默圆头；战斗 Spine 统一以幂等 Meta 锁死 `CombatVisualScaleMultiplier = 1.16f`（`282.6 px` 对齐原版 `284.3 px` 误差 `<0.6%`，保持 `NCreatureVisuals` 自身 `(1,1)` 不偏 `Bounds/VfxSpawnPosition`）；篝火双睡姿标定为 Pose #1 `0.45 @ (-32,52)`、Pose #3 `0.46 @ (-30,64)` 严格匹配原版 `154 px` 碰撞盒与篝火柴堆；Cut-in 标题栏统一精简为 `★ 哈基米`（去除表情说明、避开 Windows `msyhbd.ttc` 缺失 `✦` 豆腐块）；
+  4. **`sts2.dll` `DamageResult.TotalDamage` 排除溢出伤（`KillShowPatch.cs`）**：计算致死毒爆与结算遥测时永久采用 `FullHitDamage = Blocked + Unblocked + Overkill`，避免低血敌人被高额毒伤斩杀时漏判或少报；
+  5. **STS2 `v0.114.0` Steam 创意工坊离线构建规范（`release/steam_workshop/`）**：实证 `ModManager` 原生支持 `"extra_pcks"` 数组（4 包合并单条目加载 + `mod_image.png`），但游戏内无上传器，须用 `steamcmd +workshop_build_item` 投递 AppID `2868840`（默认 `visibility = 2` 私密草稿）；Windows PowerShell 5.1 脚本永久保持纯 ASCII，UTF-8 中文清单独立存放 `manifest_template.json`，且 `release/steam_workshop/content/` 产出的重二进制严禁入 Git；
+  6. **斩杀动画 `v4.2 / v4.3` 运镜、身材与满特效标准**：彻底废除居中锁死运镜、幼态短腿头大比例、无版权实体盔甲怪、素白肥皂泡与无收尾简动作；永久锁定「游走三分法构图不居中死锁 + 5.8–6.0 头身修长少女比例 + 模糊发光眼镜黑雾敌方且明确呈现碎散/消融 + 全程人物足底星芒光波/全息幻影/流萤 + 武器道具满特效（小刀满刃星轨、毒爆星云星环彩泡、华丽收场 4 段连击明确击碎收尾）」。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
