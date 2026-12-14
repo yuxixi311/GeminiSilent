@@ -1,0 +1,211 @@
+hakimi.png
+size: 4096, 2048
+filter: Linear, Linear
+pma: false
+star_orb_right
+  bounds: 3481, 510, 170, 217
+hair_back_lower_l
+  bounds: 2274, 532, 295, 510
+hair_back_main
+  bounds: 6, 6, 890, 1093
+tail_cat_full
+  bounds: 6, 1111, 811, 474
+ribbon_starry_l
+  bounds: 1450, 574, 260, 556
+ribbon_starry_r
+  bounds: 1689, 6, 129, 555
+coat_tail_r_lining_back
+  bounds: 2002, 1609, 269, 417
+arm_l_upper
+  bounds: 3300, 885, 177, 219
+arm_l_forearm_sleeve
+  bounds: 3005, 913, 283, 307
+hand_l_back
+  bounds: 3489, 1036, 124, 67
+dagger_l
+  bounds: 908, 631, 521, 396
+hand_l_fingers_front
+  bounds: 4010, 774, 80, 70
+foot_l_shoe
+  bounds: 3461, 6, 230, 154
+leg_l_shin_sock
+  bounds: 2567, 6, 137, 504
+leg_l_thigh
+  bounds: 2513, 1544, 319, 469
+shoe_r_bow
+  bounds: 3955, 6, 124, 154
+foot_r_shoe
+  bounds: 3540, 172, 214, 182
+leg_r_shin_sock
+  bounds: 1287, 6, 390, 556
+leg_r_thigh
+  bounds: 1830, 6, 193, 523
+pelvis_skirt_ruffle
+  bounds: 1450, 1694, 512, 253
+coat_tail_r_far
+  bounds: 908, 6, 367, 613
+coat_tail_l_near
+  bounds: 829, 1111, 609, 680
+torso_waist_belt
+  bounds: 2916, 351, 331, 216
+skirt_front_apron
+  bounds: 2916, 579, 311, 322
+potion_flask_nebula
+  bounds: 701, 1597, 103, 130
+neck
+  bounds: 1273, 1803, 92, 205
+torso_chest_bodice
+  bounds: 2716, 6, 301, 333
+hair_bun_r
+  bounds: 3955, 172, 119, 149
+ear_cat_l
+  bounds: 3867, 774, 131, 146
+ear_cat_r
+  bounds: 3284, 6, 165, 255
+head_face_base
+  bounds: 2581, 522, 323, 390
+expr_01_default_predator
+  bounds: 3766, 6, 177, 180
+hair_bangs_front
+  bounds: 3005, 1232, 295, 282
+hairpin_star_l
+  bounds: 3867, 932, 117, 128
+ahoge
+  bounds: 3674, 966, 116, 121
+earring_star_l
+  bounds: 1377, 1959, 47, 80
+hair_side_lock_far
+  bounds: 2283, 1609, 143, 394
+hair_side_lock_near
+  bounds: 2844, 1544, 162, 446
+arm_r_upper
+  bounds: 3259, 344, 269, 154
+arm_r_forearm_sleeve
+  bounds: 3029, 6, 243, 326
+hand_r_back
+  bounds: 2716, 351, 170, 89
+dagger_r
+  bounds: 6, 1597, 683, 260
+hand_r_fingers_front
+  bounds: 3802, 1072, 112, 103
+star_orb_left
+  bounds: 3239, 579, 230, 294
+expr_02_blink
+  bounds: 3766, 198, 177, 180
+expr_03_attack_fierce
+  bounds: 3745, 390, 177, 180
+expr_04_cast_smug
+  bounds: 3489, 739, 177, 180
+expr_05_hurt_wince
+  bounds: 3678, 582, 177, 180
+expr_06_low_hp_defiant
+  bounds: 3867, 582, 177, 180
+vfx_slash_arc_cyan
+  bounds: 1450, 1142, 540, 540
+vfx_slash_arc_violet
+  bounds: 1722, 573, 540, 492
+vfx_dagger_projectile
+  bounds: 701, 1803, 560, 176
+vfx_star_burst_4pt
+  bounds: 2513, 1054, 480, 478
+vfx_poison_swirl
+  bounds: 2002, 1077, 499, 520
+vfx_shield_ward
+  bounds: 2035, 6, 520, 514
+vfx_ground_shadow
+  bounds: 6, 1869, 640, 148
+hand_r_open_palm
+  bounds: 3540, 366, 193, 125
+hand_r_point
+  bounds: 3300, 1116, 210, 91
+hand_r_grasp_bottle
+  bounds: 3489, 931, 173, 93
+hand_l_open_palm
+  bounds: 3934, 390, 155, 121
+hand_l_point
+  bounds: 2581, 924, 159, 84
+hand_l_grasp_bottle
+  bounds: 2752, 924, 140, 95
+eye_r_white
+  bounds: 701, 1739, 69, 52
+eye_r_iris
+  bounds: 658, 1991, 44, 51
+eye_r_lash_open
+  bounds: 2904, 924, 81, 62
+eye_r_lid_closed
+  bounds: 3955, 333, 78, 45
+eye_l_white
+  bounds: 4045, 333, 40, 45
+eye_l_iris
+  bounds: 658, 1869, 31, 43
+eye_l_lash_open
+  bounds: 3703, 64, 50, 50
+eye_l_lid_closed
+  bounds: 2283, 2015, 40, 24
+mouth_01_smirk_fang
+  bounds: 1377, 1803, 58, 30
+mouth_02_grin_fierce
+  bounds: 3663, 503, 70, 46
+face_micro_base
+  bounds: 3678, 774, 177, 180
+brow_r
+  bounds: 3703, 6, 51, 46
+brow_l
+  bounds: 2581, 1020, 32, 22
+
+hakimi_vfx.png
+size: 2048, 2048
+filter: Linear, Linear
+pma: false
+vfx2_crescent_prismatic_hero
+  bounds: 1380, 10, 460, 420
+vfx2_crescent_violet_cross
+  bounds: 1220, 480, 420, 380
+vfx2_dagger_smear_arc
+  bounds: 10, 1570, 360, 224
+vfx2_shield_prism_4pt
+  bounds: 10, 10, 460, 460
+vfx2_shield_halo_ring_outer
+  bounds: 930, 10, 440, 440
+vfx2_shield_hex_barrier
+  bounds: 440, 480, 360, 420
+vfx2_enemy_claw_sparks
+  bounds: 1530, 910, 320, 300
+vfx2_neutralize_spike_ring
+  bounds: 810, 480, 400, 400
+vfx2_aura_core_shatter
+  bounds: 480, 910, 340, 340
+vfx2_star_card_blue_gold
+  bounds: 1684, 1260, 164, 240
+vfx2_star_card_dissolve
+  bounds: 770, 1260, 204, 256
+vfx2_card_vortex_ribbon
+  bounds: 10, 910, 460, 340
+vfx2_crystal_shiv_hero
+  bounds: 10, 1804, 520, 112
+vfx2_shiv_speed_streak
+  bounds: 1008, 1570, 480, 128
+vfx2_sonic_star_ring
+  bounds: 1180, 910, 340, 340
+vfx2_blade_summon_rune
+  bounds: 10, 480, 420, 420
+vfx2_crescent_moon_easter
+  bounds: 850, 1570, 148, 148
+vfx2_poison_pour_stream
+  bounds: 1650, 480, 216, 368
+vfx2_poison_blade_coat
+  bounds: 1498, 1570, 392, 128
+vfx2_poison_nebula_vortex
+  bounds: 320, 1260, 440, 288
+vfx2_backflip_rainbow_arc
+  bounds: 480, 10, 440, 440
+vfx2_backflip_star_shuriken
+  bounds: 1434, 1260, 240, 240
+vfx2_twin_helix_ribbon
+  bounds: 380, 1570, 460, 212
+vfx2_shockwave_ring
+  bounds: 830, 910, 340, 340
+vfx2_impact_fracture_burst
+  bounds: 10, 1260, 300, 300
+vfx2_speedlines_burst
+  bounds: 984, 1260, 440, 248
