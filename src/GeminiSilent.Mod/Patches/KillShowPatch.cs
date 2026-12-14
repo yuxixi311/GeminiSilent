@@ -325,11 +325,13 @@ public static class KillShowPatch
         }
 
         // 3. Accumulate Poison resolution damage & overkill across ALL Accelerant ticks
+        //    Unclipped by enemy Max HP / Current HP (e.g., 50 Poison on a 36-HP enemy counts as 50).
         var isPoisonProps = (props & (ValueProp.Unblockable | ValueProp.Unpowered)) == (ValueProp.Unblockable | ValueProp.Unpowered);
         var activePoisonScope = isPoisonProps ? FindActivePoisonScopeFor(target) : null;
         if (activePoisonScope != null)
         {
-            activePoisonScope.CumulativeDamage += fullHitDamage;
+            var poisonTickDamage = Math.Max(fullHitDamage, Math.Max(0, result.IntendedHpLoss));
+            activePoisonScope.CumulativeDamage += poisonTickDamage;
             activePoisonScope.OverkillDamage += overkillDamage;
         }
 

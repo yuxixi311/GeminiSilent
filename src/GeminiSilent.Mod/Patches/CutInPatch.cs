@@ -20,7 +20,7 @@ namespace GeminiSilent.Patches;
 /// <summary>
 /// Module C-2：14 表情战斗 & 营火立绘 Cut-In 触发器（"affects_gameplay": false）。
 /// - 完整覆盖 cutin_01_smile .. cutin_14_campfire_nap 全 14 种神态与优先级（P3 > P2 > P1）；
-/// - 严格遵循 3.5s 防刷屏冷却、仅本地静默猎手触发、EnableMod && EnableCutIn 独立热开关；
+/// - 严格遵循 3.5s 防刷屏冷却、仅本地静默猎手触发、0%-100% 独立视觉触发概率滑块（使用 Random.Shared，绝不触碰游戏局内 Rng）；
 /// - 挂载非阻塞 CanvasLayer(55)（MOUSE_FILTER_IGNORE）与 res://gemini_silent_icons/scripts/hakimi_cutin_overlay.gd，
 ///   脚本未打包时静默跳过，且在终结 Kill-Show 已触发时不重叠打扰。
 /// </summary>
@@ -71,11 +71,25 @@ public static class CutInPatch
         return null;
     }
 
+    /// <summary>
+    /// Pure visual probability gate (never touches STS2 deterministic gameplay RNG).
+    /// 0% -> always false; 100% -> always true; 1..99% -> roll in [0, 99] strictly less than chance.
+    /// </summary>
+    internal static bool ShouldTriggerByChance(int configuredChancePercent, int roll0To99)
+    {
+        var clamped = Math.Clamp(configuredChancePercent, 0, 100);
+        if (clamped <= 0) return false;
+        if (clamped >= 100) return true;
+        return roll0To99 < clamped;
+    }
+
     public static void TryShowCutIn(string cutinId, string captionZh, int priority)
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCutIn) return;
+            if (!GeminiSilentConfig.EnableMod) return;
+            var triggerChance = Math.Clamp(GeminiSilentConfig.CutInTriggerChance, 0, 100);
+            if (triggerChance <= 0) return;
             if (!ResourceLoader.Exists(OverlayScriptPath)) return;
 
             var nowMs = Time.GetTicksMsec();
@@ -86,6 +100,12 @@ public static class CutInPatch
             {
                 var canPriorityOverride = priority >= 3 && priority > _lastCutInPriority && elapsed >= HighPriorityOverrideCooldownMs;
                 if (!canPriorityOverride) return;
+            }
+
+            // Roll visual probability AFTER cooldown check so skipped rolls do not trigger false cooldown penalties
+            if (triggerChance < 100 && !ShouldTriggerByChance(triggerChance, Random.Shared.Next(100)))
+            {
+                return;
             }
 
             var tree = Engine.GetMainLoop() as SceneTree;

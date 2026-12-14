@@ -316,6 +316,14 @@
   2. **静默地图作画亮紫线条与联机紫系主题色（`CharacterUiPatch.cs`）**：新增 `SilentThemeColorPatches`，将 `Silent.MapDrawingColor` 从原版暗绿 `#2F6729` 升级为鲜明亮紫 **`#7E3BFF`**，同步将 `Silent.NameColor` 改为 `#C59BFF`、`Silent.RemoteTargetingLineColor` 改为 `#9B6BFF`，受 `EnableMod && EnableIcons` 控制关闭即刻回退原版；
   3. **纯 DLL 增量发布指纹**：4 枚 `.pck` 保持 100% 比特级不变（SteamPipe 仅推送 ~100 KB 增量），`GeminiSilent.dll` `FileVersion=1.0.1.0`（`95,232 B`, SHA `9DC2878D8B036D0D`），`GeminiSilent-v1.0.1.zip`（`201.43 MB`, SHA `8E295B517D2ED366`）。
 
+### D-031：`v1.0.2` 交互控制与双语设置面板升级 — 左侧 Cut-in `0%–100%` 概率滑块 + 毒爆溢出伤害默认 `40`（`10–120`）+ BaseLib 全 17 项中英双语标签与悬停说明
+- **状态**：`CONFIRMED`（`2026-12-15` 应用户交互精细化需求完成实现，经 `.NET 9 Release` `0W/0E`、`VerifyWave2Harmony` `82/82 PASS`、`VerifyV102` `21/21 PASS`、`verify_pck.py 4/4 OK` 及 Layer 3 `ultimate_auditor` Gate B 终审后全渠道增量推送）
+- **核心架构升级**：
+  1. **左侧猫娘对话弹窗改为 `0%–100%` 独立视觉概率滑块（`GeminiSilentConfig.CutInTriggerChance` + `CutInPatch.cs`）**：移除生硬的布尔开关 `EnableCutIn`，新增 `[ConfigSlider(0, 100, 5, Format = "{0:0}%")]`（默认 `100%`）；`0%` 零开销完全关闭，`100%` 全触发，中间值在通过冷却检查后以 `Random.Shared.Next(100)` 独立掷骰（绝不触碰局内确定性 `Rng`，且未抽中不触发虚假冷却惩罚）；实证 `BaseLib.ModConfig.LoadInternal` 自动平滑迁移旧 `.cfg` 零报错；
+  2. **致死斩杀动画一键开关 + 滑块微调 + 单次毒爆未截断理论毒伤默认 `40`（`GeminiSilentConfig.cs` + `KillShowPatch.cs`）**：保留一键关闭开关 `EnableKillShow` 与小刀门槛滑块 `ShivKillChainThreshold`（`2–8`, 默认 `4`）；`PoisonLethalDamageThreshold` 升级为 `10–120` 步长 `5` 默认 **`40`**，并以 `Math.Max(FullHitDamage(r), Math.Max(0, r.IntendedHpLoss))` 双重锁死单次毒爆结算按未截断理论毒伤（含溢出伤）计算（实证 36 血上限小怪挂 50 毒准确按 `50 ≥ 40` 触发）；华丽收场 100% 无条件终结逻辑与公开不剧透规范完全不变；
+  3. **BaseLib Mod 设置面板全 17 项中英双语化（`LocalizationPatch.cs` + `[ConfigHoverTipsByDefault]`）**：在 `LoadTablePostfix` 与 `RefreshActiveTable` 中无条件向 `settings_ui` 注入 `GEMINISILENT-*` 专属前缀全部 40 键中/英标签与悬停说明（0 触碰原版键、0 隐藏彩蛋剧透、0 `.pck` 改动），关闭 `EnableMod` 或 `EnableTextOverride` 时设置界面依旧清晰可读；
+  4. **纯 DLL 增量发布指纹**：4 枚 `.pck` 保持 100% 比特级不变（SteamPipe 增量 ~109 KB），`GeminiSilent.dll` `FileVersion=1.0.2.0`（`108,544 B`, SHA `274EA1C43B33E17A`），`GeminiSilent-v1.0.2.zip`（`201.43 MB`, SHA `7ADF66F24C1CE2DB`）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

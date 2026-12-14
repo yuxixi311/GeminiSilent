@@ -59,7 +59,7 @@ public static class ModEntry
             // Immediately apply localization to active table in case LocManager initialized prior to ModEntry
             Patches.LocalizationPatch.RefreshActiveTable();
 
-            GD.Print($"[{ModId}] Initialized cleanly (v1.0.1, affects_gameplay=false).");
+            GD.Print($"[{ModId}] Initialized cleanly (v1.0.2, affects_gameplay=false).");
         }
         catch (Exception ex)
         {
