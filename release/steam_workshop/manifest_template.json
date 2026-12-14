@@ -4,7 +4,6 @@
   "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "将静默猎手替换为中文互联网「哈基米 / Gemini 猫娘」的免费非商业同人全套皮肤（含 92 张满血卡面、55 动画 Spine 4.2.43 剧场骨骼与 23 常驻光环、3 套 10 秒带敌人互动斩杀与溢出伤害统计、14 格 Cut-in、50/50 双睡姿篝火与独立商店、联机四手、五层能量球、10 遗物及全 6 表人设汉化）。零玩法侵入（affects_gameplay: false）。原设致敬 ZipZipPipe（胖次狐）《大AI和小AI们》，非 Google / Mega Crit 官方。",
   "version": "1.0.0",
-  "min_game_version": "0.114.0",
   "has_pck": true,
   "has_dll": true,
   "extra_pcks": [
@@ -14,8 +13,7 @@
   ],
   "dependencies": [
     {
-      "id": "BaseLib",
-      "min_version": "3.4.7"
+      "id": "BaseLib"
     }
   ],
   "affects_gameplay": false

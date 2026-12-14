@@ -1,26 +1,26 @@
 # Project State
 
 ## Project Goal
-为《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
+为《杀戮尖塔 2》（*Slay the Spire 2*，不绑定硬性版本限制）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：**📦 Teamwork 2 → Teamwork 3 正式交接基线（`2026-12-14`，详见 `HANDOFF.md` & `D-026`）**：
-  - **公开上线基线**：仓库 `yuxixi311/GeminiSilent` 已公开，**`v0.9.0-preview`**（Milestone #13 `D-025`，Commit `2c8632c`）已实装本地 Steam `mods/` 并发布 GitHub Release（`188.94 MB`）。
-  - **`v0.9.1` 实机热修复补丁 — 已 100% 构建并通过 Layer 3 Gate B `✅ APPROVE`（待 `teamwork 3` 第一步即刻部署与发布！）**：修复全部 6 项实机反馈（静默遗物虚路径防 RyuJIT 内联、图鉴左上角静默圆头筛选、战斗体型 `1.16×`、无尽刀刃 3D 前后公转双匕、篝火双睡姿 `0.45/0.46` 精准标定、Cut-in 去除表情后缀改为 `★ 哈基米`）+ BaseLib `17/17` 静态配置 + `KillShowPatch` `FullHitDamage` 溢出遥测，实测 `.NET 9 Release` `0W/0E`、`VerifyWave2Harmony` `72/72 PASS`、RTX 4070 Ti GPU 实测 `overall_pass=true`、`verify_pck.py staging` `4/4 OK`、`5/5` 真 PCK 独载 Godot `4.5.1` 冒烟 `EXIT=0`、`work/qa/audit_v0_9_1_hotfix_gate_b_r01.md` `✅ APPROVE`。
-  - **斩杀动画 `v4.2 / v4.3` 满特效 10s 1080p 母带 — 已完成生成与逐帧目验（待 `teamwork 3` 第二步转码/接入/录片终审）**：三支 10 秒 1080p 满特效母带（`kill_shiv_v4_2_raw.mp4`、`kill_poison_v4_3_raw.mp4`、`kill_grand_finale_v4_3_raw.mp4`）与 3 张 5.8–6.0 头身修长满特效结束立绘均已就绪，修复了运镜居中锁死、幼态比例、敌人遮挡/素泡/简动作与足底人物幻影流萤特效不足。
-  - **Steam 创意工坊离线套件（`release/steam_workshop/`）— 已 100% 构建验真且严守零上传**：待斩杀 `v4.3` 过审并发布 `v1.0.0` 后，经用户明确指令再触发上传。
+- **阶段**：**🚀 Teamwork 3 三线并行全速推进（`2026-12-14`，详见 `HANDOFF.md` & `D-027`）**：
+  - **公开上线基线**：仓库 `yuxixi311/GeminiSilent` 已公开，**`v0.9.1`**（Commit `c304575`）与 **`v0.9.2`**（全量遗物/图鉴/地图/选人图标原版尺幅标定 + 永久移除所有版本硬限制，Layer 3 Gate B `✅ APPROVE` [`work/qa/audit_v0_9_2_icons_noversion_gate_b_r01.md`]）已 1:1 实装本地 Steam `mods/` 并发布公开 GitHub Release（零 Steam 创意工坊上传）。
+  - **Track 2（进行中）— 选人界面全新灵动动态立绘 + 炫彩星辉消散死亡动画与败北双刃双星界面**：彻底替换选人界面旧战斗 Spine 为原创修长灵动动态立绘；新增全路径死亡演出（战斗模型于炫彩星辉中消散 → 双星晶匕首交错插地 + 双四芒星落地微光渐逝）并彻底清除败北界面原版绿衣静默尸体。
+  - **Track 3（进行中）— 斩杀动画 `v4.3` 满特效 10s 1080p 母带分段变速转码与实装**：Layer 3 Gate A `✅ APPROVE`（`work/qa/audit_killshow_v4_3_gate_a_r01.md`，含 `[V43-D1]`/`[V43-D2]` 指令），后台转码管线运行中；过审签收后晋升 `v1.0.0`（Milestone #14）。
+  - **Steam 创意工坊离线套件（`release/steam_workshop/`）— 已移除硬版本限制且严守零上传**：待全部核心内容就绪并发布 `v1.0.0` 后，经用户明确指令再触发上传。
   - **视觉基准与 Gate #1**：已正式锁定路线 A 并永久退役受损的 `GeminiSilent_Hakimi_v2.safetensors` LoRA；三视图与 8 格表情表（`work/previews/gate1_submit/`）全部通过 `tools/art_qc.py` v2.0 验收。
   - **Phase 1 首批 10 张核心卡面（v2 → EX-1 AAA `v2.0` 升级实装）**：已通过 Wave EX-1 完成 10/10 AAA 18–20mm 广角爆裂升级，维持官方 STS2 满血 **`1000×760`** 详情卡 + **`500×380`** 2× 手牌图集（无损 `compress/mode=0`、无 Mipmap）并已打包实装进 `GeminiSilentCards.pck`。
   - **Gate #2A 战斗母版（Round 40 用户正式终签锁定，详见 `D-006`）**：已晋升锁定 `work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `hakimi_combat_3q_right_master_4k.png`（`4096×4096`, SHA `13e70b327456f88a`），并留存参考预览 `docs/approved-previews/combat_master_3q_preview.jpg`；正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API 主生产管线（0% RealESRGAN）。
   - **Gate #2B+ & D-008 75 件纯净原画双系统解剖拆件 + 双页无损图集（100% 零漂移锁定）**：主图集 `hakimi.png`（`4096×2048`, SHA `108444f05dca543e`）、1:1 切线空间法线 `hakimi_normal.png`（`cc6774d3bab8c1df`, 19/19 面部纯平 `(128,128,255)`）、无损 `VP8L` `hakimi_parts_atlas.webp`（`5b54a73f5173f62a`, `max_diff=0`）与 Page-2 26 枚原生炫彩特效图集 `hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`, 含 `7.7:1` 针尖冰晶飞刀、`vfx2_sonic_star_ring` 与 `vfx2_blade_summon_rune`）。
   - **Gate #2C v3 + Module B-2 / B-3 哈基米剧场版战斗全栈（100% SEALED & LIVE，详见 `D-008`/`D-016`/`D-019`–`D-022`/`P-005`–`P-006`）**：完成 **`110` 骨骼 / `96` 槽 / `16` 零翻转加权网格 / `55` 套完整动画（`17` 封版 + `5` 先锋 v2.2 + `33` B-3 38 骨二级物理升级，954 万三角形 `0` 翻转）**、`12` 枚过审无损 RGBA8 `vfx_hd/` 精绘组件（含 3 层空间纵深纯 2D 彩玻三灵龙、折光星夜棱镜斗篷、星晶小刀与通透星云毒雾）、`12` 个全新纯 `u_time` GLSL Shader（30/60/144fps `0.0%` 偏差）、`23` 套三分区防遮脸常驻状态光环（`26` 个 IL 验真 `*_POWER`、6 套严格水平脚下星盘、8 态并发自动柔化 `0.0%` 遮脸）、`92` 路由机制边界引擎（`50` 纯技能 0 敌伤 / `42` 敌方坐标互动）、`2.35s` 全屏《华丽收场》（0 躯干光带 · 双臂挥刃 4 次元斩 + 12 月华晶刃 + 响指超新星 + 单帧熔断）以及 `PowerStatusSyncPatch.cs` / `CardActionPatch.cs` / `NSerpentFormVfx` 本地静默与 BaseLib 3 项热开关。
-- **决策状态**：`D-001 ~ D-025`、`P-001 ~ P-006` **全部 `CONFIRMED / SEALED`**。
+- **决策状态**：`D-001 ~ D-027`、`P-001 ~ P-006` **全部 `CONFIRMED / SEALED`**。
 
 ## Architecture / Structure
-- 四包解耦架构：
+- 四包解耦架构（全 4 包已永久移除 `min_game_version` 与依赖 `min_version` 硬限制）：
   - `GeminiSilent`（核心 `GeminiSilent.dll` `86,528 B` + `GeminiSilent.pck` `21.32 MiB` / `80` 文件）：BaseLib 全静态热开关配置（17/17）、`72/72` 实机 `sts2.dll` Harmony 2.4.2 补丁验真（卡框/双清晰度卡面/骨骼联机隔离与 `1.16×` 体积锚定/卡牌与敌方世界坐标只读 Hook/`PowerStatusSyncPatch` 26 能力零竞态同步/Wave 1 UI·能量球·遗物虚路径防 RyuJIT 内联·图鉴左上角静默筛选·6 表汉化/Wave 2 `CutInPatch`·`SceneCharacterPatch`·`KillShowPatch` `FullHitDamage` 溢出遥测）、15 份 Shader、12 枚无损 `vfx_hd/`、`55` 动画 Spine `4.2.43` 剧场版旗舰骨骼、`infinite_blades` 3D 前后公转双匕光环与 `card_action_routes.json`（92+3 路由）；
   - `GeminiSilentCards`（纯 PCK，`105.99 MiB` / `369` 文件）：**100% 封版实装 `92 / 92 张` 活跃静默卡面**（`184 / 184` 无损贴图，全 89 横版卡已完成 `v1.1-zero-loss` 主体比例放大重平衡 + 2 张先古牌原生 `5:7` 竖版 + `shiv` Token）；
-  - `GeminiSilentIcons`（纯 PCK，`67.92 MiB` / `184` 文件）：**Wave 1（`47/47`）+ Wave 2 全量实装上线**（地图图腾 Concept D、14 格无损 Cut-in + `★ 哈基米` 标题栏、选人星夜观星台 + 红通道转场、50/50 双睡姿 `0.45/0.46` 精准标定动态双星篝火、3/4 下蹲全周双星炫彩商人、以及斩杀 `v4.1` 热修基线；`v4.3` 10s 满特效收口待转码接入）；
+  - `GeminiSilentIcons`（纯 PCK，`68.13 MiB` / `184` 文件）：**Wave 1（`47/47`，其中 `38` 枚已在 `v0.9.2` 对齐原版 STS2 尺幅）+ Wave 2 全量实装上线**（地图图腾 Concept D、14 格无损 Cut-in + `★ 哈基米` 标题栏、选人星夜观星台 + 红通道转场、50/50 双睡姿 `0.45/0.46` 精准标定动态双星篝火、3/4 下蹲全周双星炫彩商人、以及斩杀 `v4.1` 热修基线；选人动态立绘、炫彩星辉死亡动画与斩杀 `v4.3` 正在并行收口）；
   - `GeminiSilentText`（纯 PCK，`15.1 KB` / `6` 文件）：**Module D 全量上线**（全 6 表 `107` 键人设汉化 + 静默限定 `YUMMY_COOKIE.SILENT.flavor` + 双语创意工坊发布页 `docs/steam-workshop-description.md`）。
 - 核心文档：`README.md`、`AGENTS.md`、`DECISIONS.md`、`HANDOFF.md`、`docs/animation-and-vfx-constitution.md`、`docs/character-bible.md`、`docs/teamwork2-optimization-and-governance-plan.md`、`docs/color-and-style-spec.md`、`docs/card-and-action-design-guide.md`、`docs/feasibility-and-architecture.md`、`docs/approved-previews/`。
 
@@ -57,6 +57,8 @@
 - **`P-005` / `P-006` & `D-019`–`D-022`（`CONFIRMED / SEALED`）**：确立永久《动画与特效十大核心准则宪法（`P-006`）》（机制意图决定演出边界、动作驱动特效 0 躯干光带、角色 3/4 立体空间纵深、纯 2D 扁平彩玻美学、毒雾通透朦胧 `≤0.54`/`≤0.46`、Zone A 双层脚下纯水平星盘 `rotation=0 & Y=0`、38 骨二级物理与 30/60/144fps 纯 `u_time` 帧率无关、Tier S/A/B 三档克制分级、`≥4` 态多 Buff 自动柔化 `0.0%` 遮脸）；以用户终签的 5 卡 `D-021 v2.2` 剧场版为标杆，完成 **Module B-3 全量实装上线（Milestone #11，`D-022`）**：全 55 动画（954 万三角形 `0` 翻转）、12 枚无损 `vfx_hd/`、12 份纯 `u_time` VFX Shader、23 套常驻状态光环（26 个 IL 验真 `*_POWER`）、92+3 路由机制边界引擎、2.35s 全屏《华丽收场》与 100% 只读 C# 零竞态桥接（`16/16` Harmony 2.4.2 补丁实检 + 本地原版绿蛇静默 + 3 项 BaseLib 热开关），`GeminiSilent.pck` = `0af3b124115c1bfd`（`21.32 MiB`, `80` 文件）、`GeminiSilent.dll` = `f8b0878976485f83`、`17/17` 受保护文件 `0` 漂移、`3/3` 真 PCK 独载冒烟 `EXIT=0`、Steam `mods/` `9/9` 1:1 实装。
 
 ## Recently Completed
+- **Teamwork 3 — 🚀 `v0.9.2` 体验版热修复发布（全量 10 件遗物/图鉴圆头/地图标/选人标原版同尺幅标定 + 永久移除所有版本硬限制，Steam `mods/` 1:1 实装 & GitHub Release `v0.9.2` 上线！）（`2026-12-14`）**：实测 `SlayTheSpire2.pck` 原版全职业图标尺幅，重导出 `38/38` 无损 PNG（10 遗物 `248/79 px`、顶栏/图鉴圆头 `72×79`、地图图腾 `49×56`/`46×53`、能量标 `70×72`/`22×22`、选人标 `130×191`，纯白 0 黑晕、轮廓 `ol_bdr=0`），同步移除全部 4 模块清单与 Workshop 模板的 `min_game_version` / 依赖 `min_version` 硬限制（`5/5` 实机 `ModManifest.ReadFromStream` `0` 报错验证），获 Layer 3 Gate B `✅ APPROVE`（`work/qa/audit_v0_9_2_icons_noversion_gate_b_r01.md`）、`verify_pck.py` `4/4 OK`、`5/5` 真 PCK 独载冒烟 `EXIT=0` 与 Steam `mods/` `9/9` SHA-256 1:1 实装。
+- **Teamwork 3 — 🚀 `v0.9.1` 实机热修复补丁上线（Commit `c304575` & 公开 GitHub Release `v0.9.1`）（`2026-12-14`）**：完成全部 6 项实机反馈修复 + BaseLib `17/17` 静态配置 + `KillShowPatch` `FullHitDamage` 溢出遥测部署与公开上线。
 - **Teamwork 2 里程碑 #13 — 🚀 Wave 2 体验版全量实装上线（地图图腾 D + 14 Cut-in + 选人观星台 + 50/50 双睡姿动态双星篝火 + 3/4 下蹲全周双星商人 + 全 92 卡 `v1.1-zero-loss` 主体比例重构 + 斩杀 v3.0 抢先占位，Steam `mods/` 1:1 实装！）（`2026-12-14`）**：经 Layer 3 Gate B R02 `✅ APPROVE`、`62/62` 实机 `sts2.dll` Harmony 反射验真、RTX 4070 Ti 实机 Vulkan GPU 3 联校验 `0` 报错/`0` RGB 暗化（`1.0143×`/`1.0165×`/`1.0145×`）、`verify_pck.py staging` `4/4 OK`、`5/5` 真 PCK 独载 Godot `4.5.1` 冒烟 `EXIT=0` 及 Steam `mods/` `9/9` SHA-256 1:1 实装（`GeminiSilent.dll` `752966A3CF065473`、`GeminiSilentCards.pck` `74495A7DD76683EB`、`GeminiSilentIcons.pck` `EFD2C188EFB5DA73`、`184` 文件 `0` `sleep2` 残留）。
 - **Teamwork 2 里程碑 #12 — 🎨 Wave 1 全量实装上线：Module C-1（`47/47` 联机四手/UI/五层能量球/10 遗物）+ Module D（全 6 表 `107` 键汉化 + 工坊页）+ 两张先古牌竖版 `5:7` 修复（Steam `mods/` 1:1 实装！）（`2026-12-14`）**：极速根治实机发现的 `Suppress` / `Wraith Form` 两张先古牌 `AncientPortrait` 拉伸问题（原生竖版重构导出 `606×852` HD / `500×702` Atlas 并避让顶部横幅）；完成 Module C-1 全部 `47/47` 无损 `CompressedTexture2D`（含 Layer 3 纯白 `#FFFFFF` 法医 0 黑晕终验）与 Module D 全 6 表 `107` 键汉化 + `37/37` 实机 Harmony C# 补丁（`0W/0E`），通过 `4/4` 真 PCK 独载冒烟 `EXIT=0` 与 Steam `mods/` `9/9` SHA-256 1:1 匹配（`GeminiSilent.dll` `F2AE567A49939C6D`、`GeminiSilentCards.pck` `4BC3856832533C25`、`GeminiSilentIcons.pck` `6FDEF3BFF8BE0A2B`、`GeminiSilentText.pck` `21F38070657E5EA9`）。
 - **Teamwork 2 里程碑 #11 — 🎬 Module B-3 哈基米剧场版全栈实装上线（`55` 动画 + `23` 常驻/`26` `*_POWER` + `92` 路由机制边界 VFX + 全屏《华丽收场》+ C# 零竞态桥接，Steam `mods/` 1:1 实装！）（`2026-12-14`）**：完成 5 卡剧场版 `v2.2`（3 层角色立体后方纵深纯 2D 彩玻三灵龙、通透朦胧毒雾、脚下纯水平双层自转星盘+3 实时幽魂重影、折光星夜棱镜斗篷析出双小刀零敌伤、零躯干光带双臂挥刃 4 次元斩+12 月华晶刃+响指超新星《华丽收场》）用户正式批准，固化 `P-006` 十大准则宪法至 `docs/animation-and-vfx-constitution.md` / `AGENTS.md` / `DECISIONS.md`；经 Layer 1 总蓝图 → Layer 3 Gate A `✅ APPROVE` → 双路并行沙盒与 C# 实装 → Layer 3 Gate B `✅ APPROVE` 后原子晋升至 `godot/GeminiSilent/`，运行官方 `build_and_deploy.ps1` 完成 `.NET 9 Release` 0W/0E（`16/16` Harmony 2.4.2 目标验真）、`verify_pck.py staging` `4/4 OK`、`17/17` 受保护文件 `0` 漂移、3/3 真 PCK 独载无头冒烟 `EXIT=0`（含新建 `smoke_b3_full_rollout_pck.gd`）及 Steam `mods/` `9/9` 1:1 SHA-256 实装。
@@ -80,13 +82,13 @@
 - 装入 20 张无损 `VP8L` 卡面至 `godot/GeminiSilentCards/`，完成 `tools/build_and_deploy.ps1` 全链路编译、Godot `4.5.1` 导入、PCK v3 校验、无头 Godot 冒烟验证并部署四包至本地 `Slay the Spire 2\mods\`。
 
 ## Current Problems
-- 无工程阻塞；工作区已完整保留通过 Layer 3 Gate B `✅ APPROVE` 的 `v0.9.1` 源码与 `staging/` 产物（待 `teamwork 3` 第一步 1:1 部署至 Steam `mods/`、排除 `release/steam_workshop/content/` 重二进制后提交 Git 并发布 GitHub Release `v0.9.1`），同时 `v4.2/v4.3` 三支 10s 1080p 斩杀母带已就绪待转码封装。
+- 无工程阻塞；`v0.9.2` 已完成部署与发布；当前正三线并行收口：① 选人界面原创灵动动态立绘、② 炫彩星辉消散死亡动画与败北双刃双星替换、③ 斩杀动画 `v4.3` 10s 满特效转码与 60fps 演示片。
 
 ## Next Steps
-1. **Priority 1（`teamwork 3` 即刻执行）— 部署并发布 `v0.9.1` 热修复补丁**：1:1 复制已过审 `staging/` 9/9 文件至本地 Steam `mods/`、提交推送 `main`（不提交 `release/steam_workshop/content/` 大体积 `.pck`/`.dll`）、打包并发布公开 **GitHub Release `v0.9.1`**（暂不上传 Steam 创意工坊），第一时间通知用户！
-2. **Priority 2（双线推进）— 斩杀动画 `v4.2 / v4.3` 分段变速转码、实装与 60fps 展示片验收**：将 `kill_shiv_v4_2_raw.mp4`、`kill_poison_v4_3_raw.mp4`、`kill_grand_finale_v4_3_raw.mp4` 按战斗段 `1.25×` / 落定段 `1.00×` 保调转码为 `1280×720 30fps` OGV + 零跳帧 `loop.ogv` + `-14 LUFS` `.wav`，接入 `hakimi_killshow_overlay.gd`（约 `8.0s` + 可选胜利定格动态流萤特效），重打包并通过 `5/5` 真 PCK 独载冒烟、录制 60fps 演示片与 Layer 3 Gate B，呈交用户签收。
-3. **Priority 3 — `v1.0.0` 正式版（Milestone #14）与 Steam 创意工坊发布**：斩杀动画获用户批准后，部署本地 `mods/`、发布 GitHub Release `v1.0.0`、刷新 `release/steam_workshop/` 并经用户明确指令后执行 Steam 创意工坊 `AppID 2868840` 私密草稿上传。
-4. **Priority 4 — 后续所有战斗与斩杀动画持续更新迭代**（以及按需对 `v1.1-zero-loss` 11 张 `REDRAW` 候选卡微调）。
+1. **Track 1（已完成）— 部署并发布 `v0.9.2` 体验版热修复**：全量遗物/图鉴/地图/选人图标原版尺幅标定 + 永久解除版本硬限制，已 1:1 实装 Steam `mods/` 并发布公开 GitHub Release `v0.9.2`。
+2. **Track 2（进行中）— 选人界面原创灵动动态立绘 + 炫彩星辉消散死亡动画与败北界面替换**：产出全新非战斗灵动站姿动态立绘（替换旧战斗 Spine）；制作全路径死亡动画（战斗模型在炫彩星辉中逐渐消散 → 仅留双星晶匕首交错插地 + 双四芒星落地微光渐逝）并替换败北界面原版静默尸体。
+3. **Track 3（进行中）— 斩杀动画 `v4.3` 分段变速转码、实装与 60fps 展示片验收**：按 Gate A `✅ APPROVE` 及 `[V43-D1]`/`[V43-D2]` 指令完成转码、接入、5/5 冒烟、60fps 演示片与 Layer 3 Gate B，呈交用户签收。
+4. **Milestone #14 — `v1.0.0` 正式版与 Steam 创意工坊发布**：全部验收签收后，部署本地 `mods/`、发布 GitHub Release `v1.0.0`、刷新 `release/steam_workshop/` 并经用户明确指令后执行 Steam 创意工坊 `AppID 2868840` 私密草稿上传。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。

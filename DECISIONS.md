@@ -279,6 +279,17 @@
   5. **STS2 `v0.114.0` Steam 创意工坊离线构建规范（`release/steam_workshop/`）**：实证 `ModManager` 原生支持 `"extra_pcks"` 数组（4 包合并单条目加载 + `mod_image.png`），但游戏内无上传器，须用 `steamcmd +workshop_build_item` 投递 AppID `2868840`（默认 `visibility = 2` 私密草稿）；Windows PowerShell 5.1 脚本永久保持纯 ASCII，UTF-8 中文清单独立存放 `manifest_template.json`，且 `release/steam_workshop/content/` 产出的重二进制严禁入 Git；
   6. **斩杀动画 `v4.2 / v4.3` 运镜、身材与满特效标准**：彻底废除居中锁死运镜、幼态短腿头大比例、无版权实体盔甲怪、素白肥皂泡与无收尾简动作；永久锁定「游走三分法构图不居中死锁 + 5.8–6.0 头身修长少女比例 + 模糊发光眼镜黑雾敌方且明确呈现碎散/消融 + 全程人物足底星芒光波/全息幻影/流萤 + 武器道具满特效（小刀满刃星轨、毒爆星云星环彩泡、华丽收场 4 段连击明确击碎收尾）」。
 
+### D-027：`v0.9.2` 体验版热修复上线 — 全部静默遗物/图鉴圆头/地图标/选人标原版同尺幅标定 + 永久解除所有游戏/依赖版本硬限制
+- **状态**：`CONFIRMED / SEALED`（`2026-12-14` 经独立测量 `SlayTheSpire2.pck` 原版全职业贴图、纯 32-bit 浮点预乘 LANCZOS 重导出并完整继承 Wave 1 R02 光学融合零白底黑晕管线、`5/5` 实机 `sts2.dll` `ModManifest.ReadFromStream` 反序列化验真、`verify_pck.py staging` `4/4 OK`、`5/5` 真 PCK 独载 Godot `4.5.1` 冒烟 `EXIT=0`、`72/72` `VerifyWave2Harmony` PASS 与 Layer 3 `ultimate_auditor` Gate B `✅ APPROVE` [`work/qa/audit_v0_9_2_icons_noversion_gate_b_r01.md`] 后 1:1 部署至 Steam `mods/` 并发布公开 GitHub Release `v0.9.2`）
+- **核心决策与生产指纹**：
+  1. **全量 UI / 遗物 / 地图标对齐原版 STS2 像素占比（`38 / 38` PNG 无损重导出，0 付费 API，0% RealESRGAN）**：
+     - 全部 **10 件静默专属遗物（`30` 枚 PNG）**：`big/` `256×256` 统一标定至 **`248 px`（`96.9%`）**（原版 `244–254 px`）、`icon/` `85×85` 统一标定至 **`79 px`（`92.9%`）**（原版 `75–79 px`）、`outline/` `85×85` 纯白 `#FFFFFF`（`non_white=0`、`cov=100.0%`、`drift=0.0 px`、`ol_bdr=0`），并保留 R02 混合抠图纯白 `0` 黑晕；
+     - **顶栏 & 卡牌图鉴左上角静默圆头（`85×85`）**：放大至 **`72×79`（`84.7%×92.9%`）** 对齐原版 `75–77×62–80`，配套 `_outline` `ol_bdr=0`、`drift=0.0 px`；
+     - **地图标记 Concept D**：紧缩边距至 **`49×56`（`36.8%` 面积）** & **`46×53`（`37.4%`）**，对齐原版 5 职业均值 `36.6%`，`soot=0/0/0/0`；
+     - **能量标 & 选人按钮标**：`energy_silent.png` `70×72`（`67.7%` vs 原版 `67.0%`）、`silent_energy_icon.png` `22×22`（原版精确 `22×22`）、`char_select_silent.png` `130×191`（`98.5%×97.9%`）+ `_locked` `alpha_diff=0`；
+  2. **永久移除一切游戏与依赖版本硬限制**：经实测 `sts2.dll` `ModManager.TryLoadMod` 与 `ModManifest.ReadFromStream` 验证，省略 `"min_game_version"` 与对象式依赖中的 `"min_version"` 可实现 `0` 报错 `0` 迁移警告加载；已从全部 4 份模块清单（`godot/*/*.json`）、`release/steam_workshop/manifest_template.json` 与 `release/steam_workshop/workshop_item.vdf` 永久移除 `0.114.0` / `3.4.7` 硬版本锁，避免未来游戏更新导致加载阻断；
+  3. **`v0.9.2` 生产实装指纹（Steam `mods/` `9/9` SHA-256 1:1 匹配）**：`GeminiSilent.dll` `86E350B20D502822`（`86,528 B`）、`GeminiSilent.pck` `F20BC30AF7C1589B`（`22,358,708 B`）、`GeminiSilentCards.pck` `74495A7DD76683EB`（`111,133,828 B`）、`GeminiSilentIcons.pck` `01B47CE827212C18`（`71,440,488 B`, `184` 文件, `38/38` 新导入 `GST2` `.ctex` 逐字节验证）、`GeminiSilentText.pck` `21F38070657E5EA9`（`15,428 B`）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

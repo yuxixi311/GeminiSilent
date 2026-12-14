@@ -7,14 +7,14 @@
 	"visibility"		"2"
 	"title"		"哈基米 / Gemini猫娘（静默猎手全替换皮肤）| Gemini the Starlit Cat - Silent Skin"
 	"description"		"[h1]✨ 哈基米 / Gemini猫娘（静默猎手全替换皮肤）[/h1]
-[b]100% 免费非商业同人作品 · 零玩法侵入（affects_gameplay: false）· 适配 Slay the Spire 2 v0.114.0[/b]
+[b]100% 免费非商业同人作品 · 零玩法侵入（affects_gameplay: false）· 适配 Slay the Spire 2（无硬性游戏版本限制）[/b]
 
 将《杀戮尖塔 2》中的[b]静默猎手（The Silent）[/b]全面替换为星夜双子猫娘——[b]「哈基米」[/b]！
 [i]表面是嘴甜夸夸、家里有矿的元气星夜猫娘；一旦进入专注推演，就会立刻压低猫耳、彻底安静，用漫天星晶飞刃与蓝紫星云毒雾把整座高塔算穿。[/i]
 
 [h2]📦 前置依赖 / Prerequisites[/h2]
 [list]
-[*]请先在 Steam 创意工坊订阅前置库 [b]BaseLib[/b]（需 v3.4.7 及以上）。
+[*]请先在 Steam 创意工坊订阅前置库 [b]BaseLib[/b]。
 [*]本 Mod 采用 STS2 原生 [code]extra_pcks[/code] 单条目打包架构——[b]一键订阅即可自动加载全部 4 个核心模块包[/b]，游戏内可在 BaseLib 设置面板随时独立热开关各项功能！
 [/list]
 
@@ -38,7 +38,7 @@
 
 [hr][/hr]
 [h1]✨ Gemini the Starlit Cat (Hakimi) — Full Silent Skin Overhaul[/h1]
-[b]100% Free Non-Commercial Fan Skin · Visual-Only (affects_gameplay: false) · Slay the Spire 2 v0.114.0[/b]
+[b]100% Free Non-Commercial Fan Skin · Visual-Only (affects_gameplay: false) · Slay the Spire 2 (No Hard Version Lock)[/b]
 Complete visual & Chinese (zhs) localization overhaul for The Silent: all 92 lossless card portraits (including native vertical Ancient portraits), 110-bone 55-animation Spine 4.2.43 rig with 23 persistent status auras, 3 interactive 10-second anime finishers with live Damage / Overkill / Shiv-Combo Atlus-style victory telemetry, 14 combat Cut-ins, Starlit Observatory character select, 50/50 sleeping campfire poses, crouching shop visual, co-op hands, 5-layer cosmic energy orb, and 10 relic icons. Requires [b]BaseLib[/b]. Inspired by [b]ZipZipPipe (胖次狐)[/b]'s public non-commercial Gemini-chan fan design; not affiliated with Google or Mega Crit."
-	"changenote"		"v1.0.0 Initial Steam Workshop Release (STS2 v0.114.0) — Complete 92 Cards, 55 Spine Anims + 23 Auras, 3x 10s Interactive Kill-Shows v4.0 with Overkill Telemetry, 14 Cut-ins, Campfire/Merchant/Observatory Scenes, Co-op Hands, Energy Orb, 10 Relics & Full zhs Lore."
+	"changenote"		"v1.0.0 Initial Steam Workshop Release — Complete 92 Cards, 55 Spine Anims + 23 Auras, 3x 10s Interactive Kill-Shows v4.3 with Overkill Telemetry, 14 Cut-ins, Campfire/Merchant/Observatory Scenes, Co-op Hands, Energy Orb, Vanilla-Scaled Relics/UI Icons & Full zhs Lore (No Hard Game Version Lock)."
 }
