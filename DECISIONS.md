@@ -233,6 +233,28 @@
   - **运行期四包与 DLL**：`GeminiSilent.pck` = `0af3b124115c1bfd`（`21.32 MiB` / `22,355,092 B`，`80` 文件）、`GeminiSilent.dll` = `f8b0878976485f83`（`32,256 B`）、`GeminiSilentCards.pck` = `b2ef31064394d590`（`105.95 MiB`，比特级不变）、`GeminiSilentIcons.pck` = `961bc600219d7b9c`（比特级不变）、`GeminiSilentText.pck` = `f1ff074894c8e4a6`（比特级不变）；
   - **三套真 PCK 独载无头 Godot `4.5.1` 冒烟全绿（`3/3 EXIT=0`）**：`smoke_b2_55anims_pck.gd`、`smoke_cards_batch07_92cards.gd` 与全新 `smoke_b3_full_rollout_pck.gd`（直读 `staging/GeminiSilent/GeminiSilent.pck` 实测全部 12 贴图、14 战斗 Shader、55 动画、92+3 路由、26 能力、6 水平星盘、8 态满载、全屏大招熔断与 0 节点泄漏全绿）。
 
+### D-023：Module C + Module D 两段并行推进拍板（多人联机手势/彩圈剪影 + 5 层能量球 + 10 静默遗物 + 160 条全量中文二创文案 + 三套星夜幻彩 P5 斩杀大片 + 14 格 Cut-in）
+- **状态**：`CONFIRMED`（`2026-12-14` 用户正式拍板 A1–A4 并确认渲染与音效方案，同时保留 Module B-3 全部动作的随时微调空间）
+- **核心架构与参数锁定**：
+  1. **Wave 1 优先快交付（Module C-1 + Module D）**：
+     - **Module C-1**：多人组队 4 套竖向手臂手势（`multiplayer_hand_silent_{point,rock,scissors,paper}` `422×1200` 竖直向上 `-Y`，精确对齐 `NHandImage` 枢轴）、顶栏/联机头像与精确轮廓描边（`character_icon_silent` + `_outline` `85×85`）、地图投票标（`49×64` & `46×60`）、选人按钮头像与未解锁剪影（`132×195`，全 `CompressedTexture2D` 无损 `.ctex`）、5 层星夜双子能量球（`256×256` × 5 + `74×74`/`24×24` 能量标 + 皇家星夜紫数字描边）及全部 **10 件静默专属遗物**（`SilentRelicPool` 8 件 + `RING_OF_THE_DRAKE` + `YUMMY_COOKIE` 静默版，含 `256×256` `BigIcon`、`85×85` `Icon` 与精确 `IconOutline`）；
+     - **Module D**：基于《Character Bible v1.0》完成全部 **6 张表 `160` 条静默中文二创文案**（`characters` / `ancients` / `epochs` / `relics` 仅重写 `.flavor` 且 100% 不碰机制 `.description` / `achievements` / `events`），将 `LocalizationPatch.cs` 泛化为多表热开关与原版快照回退架构，并同步草拟合规 Steam 创意工坊双语介绍（显式署名 ZipZipPipe 及非官方免费声明）。
+  2. **Wave 2 重磅精磨（Module C-2）**：
+     - **三套致死斩杀动画（严格仅在“结束整场战斗”触发 + `星夜幻彩 P5 变奏` 实时矢量结算）**：
+       - ① **小刀连击终结**：稀有尊享默认 **`ShivKillChainThreshold = 4`**（基于 `STS2-AI-Advisor` 120 局 `2,518` 场实测约 `18.8%` 飞刀杀局）；
+       - ② **高额毒伤结算终结**：默认 **`PoisonLethalDamageThreshold = 25`**（严格累计单次中毒结算周期总毒伤，完整涵盖 `Accelerant` 触媒多次触发连跳，约 `18.7%` 毒杀局）；
+       - ③ **《华丽收场》终结整场战斗**：**`100%` 触发**（严格挂接 `Hook.AfterCombatVictory` 零误触）；
+       - 全部提供 BaseLib 配置滑块 + `EnableKillShow` 开关；渲染采用 **1080p `.ogv`（Godot 原生 `VideoStreamTheora`）+ 无损 PNG 哈基米主立绘与眼神切片 + 顶层实时矢量 P5 斜切结算（动态回显连刀数/毒伤值，点击随时跳过）+ 纯原创合成 `.wav` 音效（预留人声槽位）**。
+     - **14 格战斗 Cut-in 表情包**（对齐 `docs/character-bible.md` §6.2）+ **选人背景 / 篝火休息（映射 `overgrowth/hive/glory_loop`）/ 商店（复用已封版 `relaxed_loop`）**。
+
+### D-024：里程碑 #12 全量实装上线 — Wave 1（Module C-1 全 47 枚无损 UI/联机四手/五层能量球/10 遗物 + Module D 全 6 表 107 键汉化 + 两张先古牌竖版 `5:7` 比例修复，Steam `mods/` 1:1 实装！）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-14` 经 Layer 3 `ultimate_auditor` Gate A R02 + Gate B R02 纯白 `#FFFFFF` 法医 0 黑晕终验全票 `✅ APPROVE`、`.NET 9 Release` `0W/0E`、`37/37` 实机 `sts2.dll` Harmony 反射验真、4/4 `verify_pck.py OK`、4/4 真 PCK 独载 Godot `4.5.1` 冒烟 `EXIT=0` 与 Steam `mods/` `9/9` SHA-256 1:1 实装上线）
+- **核心交付与生产指纹**：
+  1. **2 张静默先古牌原生竖版 `5:7` 全画幅修复（`GeminiSilentCards.pck` = `4BC3856832533C25`）**：实测 `SlayTheSpire2.pck` & `scenes/cards/card.tscn` 确认 92 张活跃静默卡中仅 `Suppress`（压制）与 `Wraith Form`（幽魂形态）走 `AncientPortrait`（`598×842` 拉伸填满整卡），官方原图精确尺寸为 **`606×852`（HD）** / **`250×351`（Atlas，我方 2× 无损 `500×702`）**；已完成原生竖幅重构并避让顶部先古横幅（`Wraith Form` 双猫耳与呆毛 0 裁切），`smoke_cards_batch07_92cards.gd` 双尺寸断言 `92/92 PASS`；
+  2. **Module C-1 全套 `47 / 47` 无损 `CompressedTexture2D`（`GeminiSilentIcons.pck` = `6FDEF3BFF8BE0A2B`，`96` 文件，`0` 付费 API，`0%` RealESRGAN）**：4 套统一右手 5 指解剖与星夜宽袖联机四手（`422×1200`，枢轴死锁 `point(163,14)` / `rock(197,127)` / `scissors(197,18)` / `paper(197,16)`，无缝续延平齐 `y=1200`）、6 枚 UI 图标及 `0.0px` 同源轮廓/锁定剪影（顶栏 `85×85` 过 `art_qc.py` `H=236.5°` + `3.5px` 轮廓、地图双尺寸 `49×64`/`46×60`、选人 `132×195` + `alpha_diff=0` 锁定剪影）、5 层同心能量球（`256×256` × 5，圆心误差 `< 0.25px`，L3 0 伪符文，L4 中心 `0.000`，L5 12 点猫耳冠镂空 `hole_a=0`，数字描边 `#1A1044FF`）+ `74×74`/`24×24` 能量图标，以及全部 10 枚静默专属遗物（`30` PNG，纯白 `#FFFFFF` 法医 0 黑晕、`0.0px` 轮廓漂移、`yummy_cookie_silent` 金星严格仅落 `左耳`）；
+  3. **Module D 全 6 表 `107` 键简体中文人设汉化（`GeminiSilentText.pck` = `21F38070657E5EA9`，`6` 文件）+ 双语创意工坊发布页 `docs/steam-workshop-description.md`**：覆盖 `characters(12)` / `ancients(53)` / `epochs(26, 省略8条TODO)` / `relics(9静默独占+1动态YUMMY_COOKIE.SILENT.flavor, 物理省略全局YUMMY_COOKIE.flavor与22枚机制/标题键)` / `achievements(4)` / `events(2)`；
+  4. **Wave 1 全量只读 C# 补丁（`GeminiSilent.dll` = `F2AE567A49939C6D`，`.NET 9 Release` `0W/0E`，`37/37` 实机 Harmony 目标验真）**：新增 `CharacterUiPatch.cs`、`EnergyOrbPatch.cs`（精确分离 `74×74` 与 `24×24` 内联图标及绿粒子 `SelfModulate` 改色）、`RelicIconPatch.cs`（`!IsCanonical` 防 `AssertMutable`），泛化 `LocalizationPatch.cs` 至 6 表热切换 + 静默限定 `YummyCookieFlavorPatch`，新增 `EnableIcons` BaseLib 开关。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

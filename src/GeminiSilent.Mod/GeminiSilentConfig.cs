@@ -31,6 +31,8 @@ public sealed class GeminiSilentConfig : SimpleModConfig
 
     public bool EnableCardArt { get; set; } = true;
 
+    public bool EnableIcons { get; set; } = true;
+
     public bool EnableTextOverride { get; set; } = true;
 
     [ConfigSection("PerformanceAndPresentation")]

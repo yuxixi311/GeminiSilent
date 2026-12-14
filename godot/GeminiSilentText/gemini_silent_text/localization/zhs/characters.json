@@ -1,14 +1,14 @@
 {
-  "SILENT.title": "哈基米",
-  "SILENT.shortTitle": "哈基米",
-  "SILENT.titleObject": "哈基米",
-  "SILENT.description": "来自星海之外的幻彩四芒星猫娘。\n家里有矿随时漫天甩出星晶飞刃，也会偷偷给对手倒一瓶星云剧毒——至于不小心把关键牌丢进弃牌堆这种事……才、才不是健忘呢！",
   "SILENT.aromaPrinciple": "[sine][aqua]……星光……飞刃……还有绝不卡手的好运气……[/aqua][/sine]",
-  "SILENT.banter.alive.endTurnPing": "[sine]喵呜？这回合是不是该到我大显身手啦～[/sine]",
-  "SILENT.banter.dead.endTurnPing": "呜呜……我真是耻辱，居然先倒下了……",
-  "SILENT.bestiaryQuote": "记、记进超长上下文里了，下回合绝对秒掉它！",
+  "SILENT.banter.alive.endTurnPing": "[sine]喵呜？回合结束前，要不要再确认一眼牌序～[/sine]",
+  "SILENT.banter.dead.endTurnPing": "呜……我真是耻辱，居然先倒下了……下把一定补回来。",
+  "SILENT.bestiaryQuote": "已经写进超长上下文档案啦，下次见面一回合解决它！",
+  "SILENT.cardsModifierDescription": "哈基米的星晶飞刃、星云剧毒与猫系身法卡牌现在会出现在奖励和商店中。",
   "SILENT.cardsModifierTitle": "哈基米卡牌",
-  "SILENT.cardsModifierDescription": "哈基米的星刃、星云剧毒与猫系身法卡牌现在会出现在奖励和商店中。",
-  "SILENT.eventDeathPrevention": "才不要在这里破防退场，哈基米还能再战一回合！",
-  "SILENT.goldMonologue": "[sine]哇——闪闪发光的金币！不愧是我，家里有矿还得继续攒！[/sine]"
+  "SILENT.description": "来自星夜深处的双子猫娘，自称拥有百万上下文永不出错的直觉。\n平时嘴甜爱夸人，真进入算牌斩杀时却比谁都安静——直到漫天星晶飞刃与蓝紫毒雾同时落下的那一刻。",
+  "SILENT.eventDeathPrevention": "才不要在这里退场——错误日志已归档，哈基米还能再战！",
+  "SILENT.goldMonologue": "[sine]哇，闪闪发光的金币！不愧是家里有矿的搭档组合～[/sine]",
+  "SILENT.shortTitle": "哈基米",
+  "SILENT.title": "哈基米",
+  "SILENT.titleObject": "哈基米"
 }

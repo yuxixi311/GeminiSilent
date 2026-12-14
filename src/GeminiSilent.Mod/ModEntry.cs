@@ -44,6 +44,8 @@ public static class ModEntry
                 Patches.CardFramePatch.RefreshShaderParameters();
                 Patches.CreatureVisualsPatch.RefreshQualityTier();
                 Patches.CreatureVisualsPatch.RefreshCinemaOptions();
+                Patches.CharacterUiPatch.RefreshActivePortraits();
+                Patches.EnergyOrbPatch.RefreshActiveCounters();
                 Patches.LocalizationPatch.RefreshActiveTable();
             }
 
