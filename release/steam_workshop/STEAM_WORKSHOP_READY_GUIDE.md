@@ -12,14 +12,14 @@
 
 ## 2. 全套重绘宣传视觉与发布清单（`release/steam_workshop/`）
 1. **`workshop_item.vdf`**：AppID `2868840`、参考 `ClaudeFool` 结构重写的中英双语 Steam BBCode 介绍、原作者 **ZipZipPipe（胖次狐）** 署名与非官方免费同人声明、模型署名 `Gemini（Antigravity · Google DeepMind） × yuxixi311`；`visibility = "0"`（正式公开发布）。
-2. **`preview_cover.jpg`**：`1280×720`（`337.1 KB < 1 MB` Valve 红线），全新原创手绘封面主图（零复用素材）。
+2. **`preview_cover.jpg`**：`1000×1000`（`1:1` 满画幅正方形，零黑边，`420.6 KB < 1 MB` Valve 红线），高饱和亮丽「哈基米」特写主封面（零复用素材）。
 3. **`mod_image.png`**：`512×512` 全新原创手绘游戏内 Mod 列表图标（零复用素材）。
-4. **`gallery/`（5 张全新原创重绘 `1920×1080` 创意工坊宣传画廊图，零复用素材）**：
-   - `01_key_visual_overview.jpg` — 正式版总览主视觉海报
-   - `02_combat_spine_cards_auras.jpg` — 55 动作 Spine 剧场骨骼 × 全 92 张无损卡面 × 23 套常驻光环
-   - `03_finishers_shiv_and_poison.jpg` — 专属致死斩杀大片：小刀连斩 × 星云毒爆
-   - `04_scenes_select_campfire_shop_death.jpg` — 全场景独立重制：选人动态立绘 × 篝火双睡姿 × 真假商人 × 星辉死亡退场
-   - `05_cutins_ui_bilingual_config.jpg` — 14 格战斗 Cut-In × 遗物/能量球/联机四手 × 中英双语 × BaseLib 17 项热开关
+4. **`gallery/`（5 张全新原创重绘 `1920×1080` 无框杂志大片排版创意工坊画廊图，零复用素材）**：
+   - `01_hero_character_keyart.jpg` — 角色旗舰特写杂志封面
+   - `02_combat_aura_cards.jpg` — 近景高燃战斗演出 × 55 动作 Spine 骨骼 × 23 常驻光环 × 92 卡面
+   - `03_finishers_shiv_poison.jpg` — 专属致死斩杀大片：小刀连斩 × 星云毒爆（无框斜切大片）
+   - `04_scenes_cozy_farewell.jpg` — 全场景独立重制 × 星辉丝带退场（暖夜篝火与双刃常驻双彗星）
+   - `05_charm_cutins_ui.jpg` — 百变猫娘反差萌 × 14 格 Cut-In × 遗物/能量球/联机四手 × 中英双语与 BaseLib 热开关
 5. **`prepare_workshop_bundle.ps1`**：一键从 `staging/` 组装 `content/` 并完成清单/体积/合规预检（不上传）。
 6. **`publish_workshop_draft.ps1`**：安全发布包装脚本（默认 Dry-Run，需显式传入 `-ConfirmUpload` 才触发上传，支持同步写回 `publishedfileid`）。
 
