@@ -26,12 +26,12 @@ expand_mode = 1
 stretch_mode = 6
 
 [node name="StarlightParticles" type="CPUParticles2D" parent="."]
-position = Vector2(1056, 626)
-amount = 36
+position = Vector2(1280, 626)
+amount = 38
 lifetime = 5.5
 preprocess = 2.5
 emission_shape = 3
-emission_rect_extents = Vector2(920, 450)
+emission_rect_extents = Vector2(960, 480)
 direction = Vector2(0.18, -1)
 spread = 28.0
 gravity = Vector2(0, -4)
@@ -42,5 +42,4 @@ scale_amount_max = 6.5
 color = Color(0.42, 0.94, 1, 0.72)
 
 [node name="HakimiAnchor" type="Node2D" parent="."]
-position = Vector2(1219, 902)
-scale = Vector2(0.56, 0.56)
+position = Vector2(1748, 1015)

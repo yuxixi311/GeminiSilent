@@ -1,12 +1,12 @@
 extends CanvasLayer
-## Module C-2 (Wave 2 v4.1) — Fast-Tempo 6.93s Piecewise 1.22x Combat Omni Sakuga + Right-Third Atlus Telemetry Settlements (CanvasLayer 90)
+## Module C-2 (Wave 2 v4.4) — High-Tempo 7.33s Piecewise 1.50x Combat + Dazzling Kill-Explosion Omni Sakuga + 60fps Ambient Loop VFX + Right-Third Atlus Settlements (CanvasLayer 90)
 ## Choreography:
-##   t = 0.00s .. settlement_t : 100% UNOBSTRUCTED 30fps piecewise 1.22x fast-tempo anime combat (`action.ogv`) + synced -14 LUFS Stereo WAV!
-##   t = settlement_t .. 6.93s : Live Vector Atlus Telemetry Settlement slams cleanly onto RIGHT THIRD (`x = 57%..97%`, 0 overlap on Hakimi!):
-##                               - kill_shiv         (t=5.25s) : Persona 5 Speed-Cut Red-Indigo-Gold + Tiered Shiv/Damage/Combo/Overkill Chips
-##                               - kill_poison       (t=5.25s) : Persona 3 Reload Liquid-Glass Cyan-Cobalt + Tiered Meltdown/Overkill Chips
-##                               - kill_grand_finale (t=5.45s) : Metaphor: ReFantazio Golden Astrolabe Royal Plaque + Encore/Overkill Plaques
-##   t = 6.93s .. 10.50s       : Zero-black-frame dual-player pre-warmed seamless handoff to pixel-locked ambient ping-pong `loop.ogv`!
+##   t = 0.00s .. settlement_t : 100% UNOBSTRUCTED 30fps piecewise 1.50x high-tempo explosive Omni combat (`action.ogv`) + synced -14 LUFS Stereo WAV + crisp 60fps detonation shockwave accent!
+##   t = settlement_t .. 7.33s : Live 60fps underfoot prism ripples + 18 face-excluded fireflies + Right-Third Atlus Telemetry Settlement (`x = 57%..97%`, 0 overlap!):
+##                               - kill_shiv         (det=4.25s, card=5.95s, dur=7.333s) : Staggered One-by-One Shiv Impales -> Prismatic Starlight Explosion + P5 Speed-Cut
+##                               - kill_poison       (det=4.48s, card=5.95s, dur=7.333s) : Rapid Galaxy-Sphere Blitz -> Nebula-Venom Supernova Explosion + P3R Liquid-Glass
+##                               - kill_grand_finale (det=4.14s, card=6.10s, dur=7.333s) : 3-Hit Astrolabe Blitz -> Golden-Rose Supernova Explosion + Metaphor Royal Plaque
+##   t = 7.33s .. 10.60s       : Zero-black-frame dual-player pre-warmed seamless handoff to pixel-locked ambient ping-pong `loop.ogv`!
 ## Strict Invariants:
 ##   ZERO box-primitive draws | ZERO negative `z_index` | ZERO built-in GLSL `TIME` | 0.000% 30/60/144fps drift
 ##   Strict GDScript 4 typing | Click/Space/ESC instant skip after 0.50s grace | 0 leaked nodes on `_exit_tree()`!
@@ -15,46 +15,70 @@ signal kill_show_finished(kill_show_id: String)
 
 const BASE_RES_DIR := "res://gemini_silent_icons/kill_show"
 const LIVING_PORTRAIT_SHADER := "res://gemini_silent_icons/shaders/hakimi_living_portrait.gdshader"
-const AUTO_DISMISS_DEFAULT_SEC := 10.50
+const AUTO_DISMISS_DEFAULT_SEC := 10.60
 const CLICK_GUARD_SEC := 0.50
-const ACTION_DUR_SEC := 6.933
+const ACTION_DUR_SEC := 7.3333
 const LOOP_PRECUE_LEAD_SEC := 0.12
 
 const KILL_CONFIGS := {
 	"kill_shiv": {
 		"style": "atlus_p5_speedcut",
 		"headline": "ALL-OUT SHIV FINISHER // 飞刀绝杀",
-		"footer_tag": "✦  GEMINI SILENT · STARLIT BLADE FINISHER  ✦",
+		"headline_en": "ALL-OUT SHIV FINISHER // HAKIMI",
+		"footer_tag": "★  GEMINI SILENT · 哈基米星晶绝杀  ★",
+		"footer_tag_en": "★  HAKIMI · STARLIT BLADE FINISHER  ★",
 		"accent_a": Color(0.902, 0.118, 0.302, 1.0),  # #E61E4D Persona 5 Crimson-Red
 		"accent_b": Color(0.208, 0.969, 1.000, 1.0),  # #35F7FF Electric Star-Cyan
 		"gold":     Color(0.961, 0.816, 0.380, 1.0),  # #F5D061 Star-Gold
 		"panel_bg": Color(0.051, 0.067, 0.188, 0.95), # #0D1130 Deep Midnight-Indigo
-		"card_start": 5.25,
-		"action_dur": ACTION_DUR_SEC,
+		"detonation_t": 3.85,
+		"detonation_center": Vector2(0.52, 0.50),
+		"card_start": 5.60,
+		"action_dur": 7.0000,
+		"auto_dismiss": 10.25,
+		"foot_anchor": Vector2(0.365, 0.945),
+		"foot_rx_frac": 0.145,
 	},
 	"kill_poison": {
 		"style": "atlus_p3r_liquid_glass",
 		"headline": "NEBULA VENOM MELTDOWN // 星云剧毒终结",
-		"footer_tag": "◆  NEBULA ALCHEMY RECKONING · GEMINI SILENT  ◆",
+		"headline_en": "NEBULA VENOM MELTDOWN // HAKIMI",
+		"footer_tag": "◆  哈基米 · 星云炼金剧毒清算  ◆",
+		"footer_tag_en": "◆  NEBULA ALCHEMY RECKONING · HAKIMI  ◆",
 		"accent_a": Color(0.235, 0.933, 1.000, 1.0),  # #3CEEFF P3R Liquid Cyan
 		"accent_b": Color(0.169, 0.498, 1.000, 1.0),  # #2B7FFF Deep Cobalt Glow
 		"gold":     Color(0.220, 0.941, 0.706, 1.0),  # #38F0B4 Luminous Venom-Mint
 		"panel_bg": Color(0.024, 0.094, 0.165, 0.87), # #06182A Frosted Cobalt-Teal Glass
-		"card_start": 5.25,
-		"action_dur": ACTION_DUR_SEC,
+		"detonation_t": 3.95,
+		"detonation_center": Vector2(0.38, 0.52),
+		"card_start": 5.60,
+		"action_dur": 7.0000,
+		"auto_dismiss": 10.25,
+		"foot_anchor": Vector2(0.420, 0.935),
+		"foot_rx_frac": 0.165,
 	},
 	"kill_grand_finale": {
 		"style": "atlus_metaphor_astrolabe",
 		"headline": "GRAND FINALE ENCORE // 极光终幕谢幕",
-		"footer_tag": "✦  THE GRAND FINALE · PERFECT CURTAIN CALL  ✦",
+		"headline_en": "GRAND FINALE ENCORE // HAKIMI",
+		"footer_tag": "★  哈基米 · 华丽收场星夜终幕  ★",
+		"footer_tag_en": "★  THE GRAND FINALE · HAKIMI CURTAIN CALL  ★",
 		"accent_a": Color(0.839, 0.816, 1.000, 1.0),  # #D6D0FF Moonlight Silver-Violet
 		"accent_b": Color(0.910, 0.231, 0.392, 1.0),  # #E83B64 Royal Crimson-Rose
 		"gold":     Color(1.000, 0.910, 0.588, 1.0),  # #FFE896 Antique Gold-Leaf
 		"panel_bg": Color(0.043, 0.039, 0.122, 0.93), # #0B0A1F Velvet-Indigo
-		"card_start": 5.45,
-		"action_dur": ACTION_DUR_SEC,
+		"detonation_t": 4.12,
+		"detonation_center": Vector2(0.62, 0.52),
+		"card_start": 6.05,
+		"action_dur": 7.3333,
+		"auto_dismiss": 10.60,
+		"foot_anchor": Vector2(0.315, 0.938),
+		"foot_rx_frac": 0.158,
 	},
 }
+
+var _locale_code: String = ""
+var _auto_dismiss_custom: bool = false
 
 var _manual_step_mode: bool = false
 var _auto_dismiss_sec: float = AUTO_DISMISS_DEFAULT_SEC
@@ -75,6 +99,7 @@ var _loop_started: bool = false
 var _fade_alpha: float = 0.0
 var _card_spring: float = 0.0
 var _card_overshoot: float = 0.0
+var _ambient_env: float = 0.0
 var _hero_spring: float = 0.0
 var _eye_spring: float = 0.0
 
@@ -84,6 +109,7 @@ var _video_player: VideoStreamPlayer = null
 var _loop_stream: VideoStream = null
 var _hero_tex_rect: TextureRect = null
 var _hero_shader_mat: ShaderMaterial = null
+var _ambient_vfx_canvas: Control = null
 var _vector_canvas: Control = null
 var _motes_canvas: Control = null
 var _card_root: Control = null
@@ -106,10 +132,13 @@ class KillShowVectorCanvas extends Control:
 	var pass_name: String = "vectors"
 	func _draw() -> void:
 		if is_instance_valid(owner_ov):
-			if pass_name == "vectors":
-				owner_ov.call("_draw_atlus_settlement", self)
-			else:
-				owner_ov.call("_draw_settlement_sparkles", self)
+			match pass_name:
+				"vectors":
+					owner_ov.call("_draw_atlus_settlement", self)
+				"ambient":
+					owner_ov.call("_draw_victory_ambient_vfx", self)
+				_:
+					owner_ov.call("_draw_settlement_sparkles", self)
 
 
 func _init() -> void:
@@ -135,11 +164,13 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_stop_media()
 	_active = false
+	_ambient_env = 0.0
 	_chip_keys.clear()
 	_chip_vals.clear()
 	for ch in get_children():
 		if is_instance_valid(ch):
 			ch.queue_free()
+	_ambient_vfx_canvas = null
 
 
 func _make_label(font: Font, size_px: int, outline_px: int, outline_col: Color) -> Label:
@@ -193,6 +224,19 @@ func _build_ui() -> void:
 			_hero_shader_mat.set_shader_parameter("u_shimmer_strength", 0.24)
 			_hero_tex_rect.material = _hero_shader_mat
 	_root_ctrl.add_child(_hero_tex_rect)
+
+	# 2B) Subtle Live 60fps Victory Loop Ambient VFX (horizontal underfoot ripples + 18 face-excluded fireflies!)
+	#     Placed strictly AFTER video/hero and BEFORE right-third Atlus card (ZERO negative z_index!)
+	var amb_mat := CanvasItemMaterial.new()
+	amb_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_ambient_vfx_canvas = KillShowVectorCanvas.new()
+	_ambient_vfx_canvas.name = "VictoryLoopAmbientVfx"
+	_ambient_vfx_canvas.owner_ov = self
+	_ambient_vfx_canvas.pass_name = "ambient"
+	_ambient_vfx_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ambient_vfx_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ambient_vfx_canvas.material = amb_mat
+	_root_ctrl.add_child(_ambient_vfx_canvas)
 
 	# 3) Live Vector Atlus Settlement Backdrop (Right-Third x=57%..97%, pure polygon/polyline vectors!)
 	_vector_canvas = KillShowVectorCanvas.new()
@@ -268,11 +312,23 @@ func _build_ui() -> void:
 	add_child(_voice_player)
 
 
+func set_locale(locale_code: String) -> void:
+	_locale_code = locale_code.strip_edges().to_lower()
+
+
+func _is_chinese_locale() -> bool:
+	var loc := _locale_code
+	if loc == "":
+		loc = TranslationServer.get_locale().strip_edges().to_lower()
+	return loc.begins_with("zh")
+
+
 func set_manual_step_mode(enabled: bool) -> void:
 	_manual_step_mode = enabled
 
 
 func set_auto_dismiss_sec(sec: float) -> void:
+	_auto_dismiss_custom = true
 	_auto_dismiss_sec = maxf(2.0, sec)
 
 
@@ -302,9 +358,10 @@ func _stop_media() -> void:
 
 
 func _format_overkill(overkill_val: int) -> String:
+	var is_zh := _is_chinese_locale()
 	if overkill_val > 0:
-		return "+%d OVERKILL" % overkill_val
-	return "EXACT LETHAL 精准零溢"
+		return ("+%d 溢出" % overkill_val) if is_zh else ("+%d OVERKILL" % overkill_val)
+	return "精准零溢" if is_zh else "EXACT LETHAL"
 
 
 func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: int = 0, overkill_damage: int = 0, combo_damage: int = 0) -> bool:
@@ -322,6 +379,7 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 	_fade_alpha = 0.0
 	_card_spring = 0.0
 	_card_overshoot = 0.0
+	_ambient_env = 0.0
 	_hero_spring = 0.0
 	_eye_spring = 0.0
 	_active = true
@@ -368,9 +426,13 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 	else:
 		_hero_tex_rect.visible = false
 
-	# Configure v4.0 Atlus Tiered Telemetry Copy & Styling!
-	_lbl_en.text = String(cfg["headline"])
-	_lbl_footer.text = String(cfg["footer_tag"])
+	# Configure v4.5 Bilingual Atlus Tiered Telemetry Copy & Styling (zh=哈基米 / en=Hakimi)!
+	var is_zh := _is_chinese_locale()
+	if not _auto_dismiss_custom and cfg.has("auto_dismiss"):
+		_auto_dismiss_sec = float(cfg["auto_dismiss"])
+	_lbl_skip.text = "[点击 / Space / Esc 立即跳过]" if is_zh else "[Click / Space / Esc to Skip]"
+	_lbl_en.text = String(cfg["headline"]) if is_zh else String(cfg["headline_en"])
+	_lbl_footer.text = String(cfg["footer_tag"]) if is_zh else String(cfg["footer_tag_en"])
 	_lbl_combo_sub.visible = false
 	_lbl_combo_sub.text = ""
 
@@ -380,13 +442,13 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		var lethal_show := _lethal_damage if _lethal_damage > 0 else _combo_damage
 		if shiv_count >= 10:
 			_tier_rank = "SSS+"
-			_lbl_header.text = "万刃归宗・哈基米光速屠神！"
+			_lbl_header.text = "万刃归宗・哈基米光速屠神！" if is_zh else "MYRIAD BLADES · HAKIMI!"
 		elif shiv_count >= 6:
 			_tier_rank = "SS"
-			_lbl_header.text = "狂岚刀舞・无双星刃连斩！"
+			_lbl_header.text = "狂岚刀舞・无双星刃连斩！" if is_zh else "STARLIGHT BLADE BARRAGE!"
 		else:
 			_tier_rank = "S"
-			_lbl_header.text = "千刃瞬闪・星晶绝杀！"
+			_lbl_header.text = "千刃瞬闪・星晶绝杀！" if is_zh else "STAR-CRYSTAL FINISHER!"
 
 		_chip_count = 3
 		_lbl_en.add_theme_color_override("font_color", Color(1.0, 0.42, 0.56, 1.0))
@@ -395,12 +457,12 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
 		_lbl_footer.add_theme_color_override("font_color", Color(0.76, 0.84, 1.0, 0.86))
 
-		_chip_keys[0].text = "小刀连斩"
-		_chip_vals[0].text = "×%d 刀" % shiv_count
+		_chip_keys[0].text = "小刀连斩" if is_zh else "SHIV CHAIN"
+		_chip_vals[0].text = ("×%d 刀" % shiv_count) if is_zh else ("×%d SHIVS" % shiv_count)
 		_chip_keys[0].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
 		_chip_vals[0].add_theme_color_override("font_color", cfg["accent_b"])
 
-		_chip_keys[1].text = "斩杀伤害"
+		_chip_keys[1].text = "斩杀伤害" if is_zh else "FINISHER DMG"
 		_chip_vals[1].text = str(lethal_show) if lethal_show > 0 else "—"
 		_chip_keys[1].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
 		_chip_vals[1].add_theme_color_override("font_color", cfg["gold"])
@@ -408,10 +470,10 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		if _combo_damage > lethal_show and lethal_show > 0:
 			_has_combo_sub = true
 			_lbl_combo_sub.visible = true
-			_lbl_combo_sub.text = "本回合飞刀总伤 %d" % _combo_damage
+			_lbl_combo_sub.text = ("本回合飞刀总伤 %d" % _combo_damage) if is_zh else ("TURN SHIV TOTAL %d" % _combo_damage)
 			_lbl_combo_sub.add_theme_color_override("font_color", Color(1.0, 0.58, 0.72, 1.0))
 
-		_chip_keys[2].text = "伤害溢出"
+		_chip_keys[2].text = "伤害溢出" if is_zh else "OVERKILL"
 		_chip_vals[2].text = _format_overkill(_overkill_damage)
 		_chip_keys[2].add_theme_color_override("font_color", Color(0.78, 0.86, 1.0, 0.95))
 		_chip_vals[2].add_theme_color_override("font_color", Color(1.0, 0.82, 0.36, 1.0) if _is_overkill else overkill_col)
@@ -422,13 +484,13 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		var poison_dmg := maxi(_metric_value, _lethal_damage)
 		if poison_dmg >= 100:
 			_tier_rank = "SSS+"
-			_lbl_header.text = "银河死域・终极剧毒核爆！"
+			_lbl_header.text = "银河死域・终极剧毒核爆！" if is_zh else "GALACTIC VENOM SUPERNOVA!"
 		elif poison_dmg >= 50:
 			_tier_rank = "SS"
-			_lbl_header.text = "霓虹炼金・超载星云毒爆！"
+			_lbl_header.text = "霓虹炼金・超载星云毒爆！" if is_zh else "OVERLOADED NEBULA MELTDOWN!"
 		else:
 			_tier_rank = "S"
-			_lbl_header.text = "星云剧毒・甜蜜融解！"
+			_lbl_header.text = "星云剧毒・甜蜜融解！" if is_zh else "STARLIGHT VENOM DISSOLVE!"
 
 		_chip_count = 2
 		_lbl_en.add_theme_color_override("font_color", cfg["accent_a"])
@@ -437,12 +499,12 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
 		_lbl_footer.add_theme_color_override("font_color", Color(0.56, 0.82, 1.0, 0.88))
 
-		_chip_keys[0].text = "单次毒爆结算"
+		_chip_keys[0].text = "单次毒爆结算" if is_zh else "POISON LETHAL"
 		_chip_vals[0].text = str(poison_dmg) if poison_dmg > 0 else "—"
 		_chip_keys[0].add_theme_color_override("font_color", Color(0.68, 0.90, 0.98, 0.95))
 		_chip_vals[0].add_theme_color_override("font_color", cfg["accent_a"])
 
-		_chip_keys[1].text = "伤害溢出"
+		_chip_keys[1].text = "伤害溢出" if is_zh else "OVERKILL"
 		_chip_vals[1].text = _format_overkill(_overkill_damage)
 		_chip_keys[1].add_theme_color_override("font_color", Color(0.68, 0.90, 0.98, 0.95))
 		_chip_vals[1].add_theme_color_override("font_color", overkill_col)
@@ -455,7 +517,7 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 	else:
 		var finale_dmg := maxi(_lethal_damage, _metric_value)
 		_tier_rank = "RANK SSS"
-		_lbl_header.text = "零牌库谢幕・星夜极光安可！"
+		_lbl_header.text = "零牌库谢幕・星夜极光安可！" if is_zh else "ZERO-DRAW AURORA ENCORE!"
 
 		_chip_count = 2
 		_lbl_en.add_theme_color_override("font_color", cfg["accent_a"])
@@ -464,12 +526,12 @@ func play_kill_show(kill_show_id: String, metric_value: int = 0, lethal_damage: 
 		_lbl_header.add_theme_color_override("font_color", cfg["gold"])
 		_lbl_footer.add_theme_color_override("font_color", Color(1.0, 0.50, 0.64, 0.92))
 
-		_chip_keys[0].text = "终幕斩杀伤害"
+		_chip_keys[0].text = "终幕斩杀伤害" if is_zh else "FINALE LETHAL"
 		_chip_vals[0].text = str(finale_dmg) if finale_dmg > 0 else "—"
 		_chip_keys[0].add_theme_color_override("font_color", Color(0.86, 0.84, 1.0, 0.95))
 		_chip_vals[0].add_theme_color_override("font_color", cfg["gold"])
 
-		_chip_keys[1].text = "伤害溢出"
+		_chip_keys[1].text = "伤害溢出" if is_zh else "OVERKILL"
 		_chip_vals[1].text = _format_overkill(_overkill_damage)
 		_chip_keys[1].add_theme_color_override("font_color", Color(0.86, 0.84, 1.0, 0.95))
 		_chip_vals[1].add_theme_color_override("font_color", Color(1.0, 0.52, 0.66, 1.0) if _is_overkill else overkill_col)
@@ -503,6 +565,7 @@ func dismiss_kill_show() -> void:
 		return
 	var finished_id := _kill_id
 	_active = false
+	_ambient_env = 0.0
 	_stop_media()
 	visible = false
 	if is_instance_valid(_hero_tex_rect):
@@ -584,6 +647,9 @@ func step_overlay(delta: float) -> void:
 		var tc := _elapsed - card_t0
 		_card_spring = 1.0 - exp(-12.5 * tc)
 		_card_overshoot = exp(-9.5 * tc) * sin(15.5 * tc)
+
+	var ambient_t0 := card_t0 - 0.15
+	_ambient_env = 0.0 if _elapsed < ambient_t0 else (1.0 - exp(-4.5 * (_elapsed - ambient_t0)))
 
 	# Keep hero_spring/eye_spring = 0.0 in Omni mode (never cover Omni anime!); fallback only when no video
 	_eye_spring = 0.0
@@ -754,8 +820,12 @@ func _update_layout(_dt: float) -> void:
 
 	_lbl_skip.position = Vector2(vp.x - 295.0 * sx, vp.y - 44.0 * sy)
 	_lbl_skip.add_theme_font_size_override("font_size", maxi(12, int(round(18.0 * s))))
-	_vector_canvas.queue_redraw()
-	_motes_canvas.queue_redraw()
+	if is_instance_valid(_ambient_vfx_canvas):
+		_ambient_vfx_canvas.queue_redraw()
+	if is_instance_valid(_vector_canvas):
+		_vector_canvas.queue_redraw()
+	if is_instance_valid(_motes_canvas):
+		_motes_canvas.queue_redraw()
 
 
 func _draw_star4(c: Control, center: Vector2, r: float, col: Color, rot: float = 0.0) -> void:
@@ -1131,6 +1201,116 @@ func _draw_atlus_settlement(c: Control) -> void:
 			_draw_diamond(c, pt, 3.8 * s, 3.8 * s, Color(gold.r, gold.g, gold.b, a))
 
 
+func _draw_victory_ambient_vfx(c: Control) -> void:
+	if not _active or not KILL_CONFIGS.has(_kill_id):
+		return
+	var cfg: Dictionary = KILL_CONFIGS[_kill_id]
+	var vp := c.size
+	if vp.x <= 1.0 or vp.y <= 1.0:
+		return
+	var s := minf(vp.x / 1920.0, vp.y / 1080.0)
+	var acc_a: Color = cfg["accent_a"]
+	var acc_b: Color = cfg["accent_b"]
+	var gold: Color  = cfg["gold"]
+
+	# 0A) 60fps Combat-Phase Silk Light-Ribbons & Sparkling Velocity Streaks (0.0s .. detonation_t, framing action cleanly!)
+	var det_t := float(cfg["detonation_t"])
+	if _elapsed > 0.05 and _elapsed < det_t + 0.15:
+		var c_env := clampf(_elapsed / 0.25, 0.0, 1.0) * (1.0 - smoothstep(det_t - 0.12, det_t + 0.15, _elapsed))
+		if c_env > 0.01:
+			# 2 graceful peripheral sweeping prismatic silk ribbons (upper-edge & lower-edge framing, never blocking face!)
+			for ri in range(2):
+				var rpts := PackedVector2Array()
+				var rcol := acc_b if ri == 0 else gold
+				var y_base := (0.12 if ri == 0 else 0.89) * vp.y
+				var dir := 1.0 if ri == 0 else -1.0
+				for j in range(32):
+					var u := float(j) / 31.0
+					var rx := lerpf(-0.04, 1.04, u) * vp.x
+					var ry := y_base + sin(u * TAU * 1.45 - _elapsed * (4.6 + float(ri) * 1.1) * dir + float(ri) * 1.9) * (36.0 * s)
+					rpts.append(Vector2(rx, ry))
+				c.draw_polyline(rpts, Color(rcol.r, rcol.g, rcol.b, 0.14 * c_env), 7.2 * s, true)
+				c.draw_polyline(rpts, Color(rcol.r, rcol.g, rcol.b, 0.38 * c_env), 2.3 * s, true)
+				c.draw_polyline(rpts, Color(1.0, 0.99, 1.0, 0.32 * c_env), 1.0 * s, true)
+
+			# 14 rapid streaming speed-sparks racing horizontally along the action plane!
+			for si in range(14):
+				var cyc := fposmod(_elapsed * (1.45 + float(si % 4) * 0.35) + float(si) * 0.19, 1.0)
+				var sx_p := lerpf(-0.05, 1.05, cyc) * vp.x
+				var sy_p := (0.08 + fposmod(float(si) * 0.371, 0.84)) * vp.y
+				# Keep clear of center face band
+				if absf(sy_p / vp.y - 0.42) < 0.22 and absf(sx_p / vp.x - 0.46) < 0.24:
+					continue
+				var tail_len := (48.0 + float(si % 3) * 28.0) * s
+				var scol := acc_b if (si % 3 == 0) else (gold if (si % 3 == 1) else acc_a)
+				var al := sin(cyc * PI) * 0.46 * c_env
+				c.draw_line(Vector2(sx_p - tail_len, sy_p), Vector2(sx_p, sy_p), Color(scol.r, scol.g, scol.b, al), 2.0 * s, true)
+				_draw_star4(c, Vector2(sx_p, sy_p), (5.5 + float(si % 3) * 2.2) * s, Color(scol.r, scol.g, scol.b, al * 1.35), _elapsed * 3.0 + float(si))
+
+	# 0B) 60fps Synced Thematic Kill-Explosion Shockwave Accent (strictly at detonation_t..+0.78s, never occludes center!)
+	var det_dt := _elapsed - det_t
+	if det_dt >= 0.0 and det_dt < 0.78:
+		var dp := det_dt / 0.78
+		var ease_d := 1.0 - pow(1.0 - dp, 3.0)
+		var fade_d := pow(1.0 - dp, 1.40)
+		var dc_frac: Vector2 = cfg["detonation_center"]
+		var dc := Vector2(dc_frac.x * vp.x, dc_frac.y * vp.y)
+		var max_r := maxf(vp.x, vp.y) * 0.82
+		for ri in range(3):
+			var r_rad := lerpf(64.0 * s, max_r * (0.95 + float(ri) * 0.16), ease_d)
+			var r_col := gold if ri == 0 else (acc_b if ri == 1 else acc_a)
+			var pts := PackedVector2Array()
+			for j in range(57):
+				var ang := float(j) / 56.0 * TAU
+				pts.append(dc + Vector2(cos(ang), sin(ang)) * r_rad)
+			c.draw_polyline(pts, Color(r_col.r, r_col.g, r_col.b, fade_d * (0.48 - float(ri) * 0.11)), (6.0 - float(ri) * 1.6) * s, true)
+		for si in range(20):
+			var ang := float(si) * (TAU / 20.0) + 0.17 * float(si % 3)
+			var dist := lerpf(86.0 * s, max_r * (0.64 + float(si % 4) * 0.12), ease_d)
+			var sp_pos := dc + Vector2(cos(ang), sin(ang)) * dist
+			var sp_col := gold if (si % 3 == 0) else (acc_b if (si % 3 == 1) else acc_a)
+			var sp_r := (13.0 + float(si % 3) * 5.2) * s * (1.0 - dp * 0.52)
+			_draw_star4(c, sp_pos, sp_r, Color(sp_col.r, sp_col.g, sp_col.b, fade_d * 0.82), ang)
+			_draw_star4(c, sp_pos, sp_r * 0.45, Color(1.0, 1.0, 1.0, fade_d * 0.88), ang)
+
+	if _ambient_env <= 0.015:
+		return
+
+	# A) 2 Horizontal Underfoot Prism Ripples (P-006 Rule #6 locked horizontal aspect = 0.26, rotation = 0.0!)
+	var anchor: Vector2 = cfg["foot_anchor"]
+	var rx_frac := float(cfg["foot_rx_frac"])
+	var foot_c := Vector2(anchor.x * vp.x, anchor.y * vp.y)
+	var base_rx := rx_frac * vp.x
+	for k in range(2):
+		var phase := fposmod(_elapsed * 0.55 + float(k) * 0.50, 1.0)
+		var rx := lerpf(0.60, 1.18, phase) * base_rx
+		var ry := rx * 0.26
+		var ring_a := sin(phase * PI) * 0.30 * _ambient_env
+		var rcol := acc_b if k == 0 else gold
+		var pts := PackedVector2Array()
+		for j in range(49):
+			var ang := float(j) / 48.0 * TAU
+			pts.append(foot_c + Vector2(cos(ang) * rx, sin(ang) * ry))
+		c.draw_polyline(pts, Color(rcol.r, rcol.g, rcol.b, ring_a), 1.6 * s, true)
+
+	# B) 18 Drifting Left-Stage Fireflies (流萤) with hard face-occlusion exclusion ellipse!
+	for i in range(18):
+		var life := fposmod(_elapsed * (0.20 + float(i % 4) * 0.05) + float(i) * 0.173, 1.0)
+		var x_frac := 0.06 + fposmod(float(i) * 0.381966 + 0.07, 0.48)
+		var px := (x_frac * vp.x) + sin(_elapsed * (1.35 + float(i % 3) * 0.35) + float(i) * 1.9) * (24.0 * s)
+		var py := lerpf(0.92 * vp.y, 0.10 * vp.y, life)
+		# Hard face exclusion check centered on (0.345, 0.175) radii (0.095, 0.115)
+		var d_face := Vector2((px / vp.x - 0.345) / 0.095, (py / vp.y - 0.175) / 0.115).length()
+		var face_mask := clampf((d_face - 0.85) / 0.50, 0.0, 1.0)
+		if face_mask <= 0.01:
+			continue
+		var tw := sin(life * PI) * (0.52 + 0.48 * absf(sin(_elapsed * 4.2 + float(i) * 1.3))) * _ambient_env * face_mask
+		var fcol := gold if (i % 3 == 0) else (acc_b if (i % 3 == 1) else acc_a)
+		var pos := Vector2(px, py)
+		c.draw_circle(pos, (4.5 + float(i % 3) * 1.8) * s, Color(fcol.r, fcol.g, fcol.b, tw * 0.16))
+		_draw_star4(c, pos, (2.2 + float(i % 3) * 0.9) * s, Color(fcol.r, fcol.g, fcol.b, tw * 0.52), _elapsed * 0.8 + float(i))
+
+
 func _draw_settlement_sparkles(c: Control) -> void:
 	if not _active or _card_spring < 0.08 or not KILL_CONFIGS.has(_kill_id):
 		return
@@ -1179,6 +1359,8 @@ func get_debug_state() -> Dictionary:
 		"hero_spring": snappedf(_hero_spring, 0.0001),
 		"card_spring": snappedf(_card_spring, 0.0001),
 		"card_overshoot": snappedf(_card_overshoot, 0.0001),
+		"ambient_env": snappedf(_ambient_env, 0.0001),
+		"action_dur": float(KILL_CONFIGS[_kill_id]["action_dur"]) if KILL_CONFIGS.has(_kill_id) else 0.0,
 		"header_text": _lbl_header.text if is_instance_valid(_lbl_header) else "",
 		"combo_sub_text": _lbl_combo_sub.text if is_instance_valid(_lbl_combo_sub) else "",
 		"chip_texts": chips,

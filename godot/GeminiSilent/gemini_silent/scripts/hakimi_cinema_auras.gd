@@ -988,15 +988,28 @@ func _recompute_targets() -> void:
 			_auras[aid]["target"] = 0.0
 
 
+func _clear_clone_tracks(clones: Array[Dictionary]) -> void:
+	for wc in clones:
+		var cs = wc["sprite"]
+		if is_instance_valid(cs):
+			if cs is Node2D:
+				(cs as Node2D).visible = false
+			if String(wc.get("last_anim", "")) != "":
+				var cstate = cs.call("get_animation_state") if cs.has_method("get_animation_state") else null
+				if cstate != null:
+					if cstate.has_method("clear_track"):
+						cstate.call("clear_track", 0)
+					elif cstate.has_method("clear_tracks"):
+						cstate.call("clear_tracks")
+				wc["last_anim"] = ""
+
+
 func _update_live_clone_group(clones: Array[Dictionary], alpha_val: float, max_tier1: int) -> void:
 	if clones.is_empty():
 		return
 	var show_clones := (alpha_val > 0.01 and _quality_tier >= 1 and is_instance_valid(_spine_sprite) and _spine_sprite is Node2D)
 	if not show_clones:
-		for wc in clones:
-			var cs = wc["sprite"]
-			if is_instance_valid(cs) and cs is Node2D:
-				(cs as Node2D).visible = false
+		_clear_clone_tracks(clones)
 		return
 
 	var s2d := _spine_sprite as Node2D
@@ -1031,6 +1044,14 @@ func _update_live_clone_group(clones: Array[Dictionary], alpha_val: float, max_t
 			continue
 		if ci >= max_clones:
 			(cs as Node2D).visible = false
+			if String(wc.get("last_anim", "")) != "":
+				var cst_off = cs.call("get_animation_state") if cs.has_method("get_animation_state") else null
+				if cst_off != null:
+					if cst_off.has_method("clear_track"):
+						cst_off.call("clear_track", 0)
+					elif cst_off.has_method("clear_tracks"):
+						cst_off.call("clear_tracks")
+				wc["last_anim"] = ""
 			continue
 
 		var cs2d := cs as Node2D
@@ -1046,12 +1067,30 @@ func _update_live_clone_group(clones: Array[Dictionary], alpha_val: float, max_t
 		var lag_t := fposmod(cur_time - lag, anim_dur) if cur_loop else maxf(0.0, cur_time - lag)
 		var cstate = cs.call("get_animation_state") if cs.has_method("get_animation_state") else null
 		if cstate != null:
-			var te = cstate.call("set_animation", cur_anim, cur_loop, 0)
+			# CRITICAL PERFORMANCE FIX (v1.0.0):
+			# NEVER call set_animation() every frame on a time_scale=0 SpineSprite!
+			# With default_mix > 0 and update_skeleton(0.0), spine-cpp chains every set_animation()
+			# onto TrackEntry.mixingFrom forever (O(N) CPU + ~1.5MB/s C++ heap leak -> 5 FPS in long fights!).
+			# Only switch animation when cur_anim changes, and ALWAYS clear_track(0) + set_mix_duration(0.0) first!
+			var te = cstate.call("get_current", 0) if cstate.has_method("get_current") else null
+			if String(wc.get("last_anim", "")) != cur_anim or te == null:
+				if cstate.has_method("clear_track"):
+					cstate.call("clear_track", 0)
+				elif cstate.has_method("clear_tracks"):
+					cstate.call("clear_tracks")
+				var cskel = cs.call("get_skeleton") if cs.has_method("get_skeleton") else null
+				if cskel != null and cskel.has_method("set_to_setup_pose"):
+					cskel.call("set_to_setup_pose")
+				te = cstate.call("set_animation", cur_anim, cur_loop, 0)
+				if te != null and te.has_method("set_mix_duration"):
+					te.call("set_mix_duration", 0.0)
+				wc["last_anim"] = cur_anim
+			elif te.has_method("set_loop"):
+				te.call("set_loop", cur_loop)
 			if te != null and te.has_method("set_track_time"):
 				te.call("set_track_time", lag_t)
 			if cs.has_method("update_skeleton"):
 				cs.call("update_skeleton", 0.0)
-			wc["last_anim"] = cur_anim
 
 		if is_instance_valid(cmat):
 			cmat.set_shader_parameter("u_time", _phase_sec)

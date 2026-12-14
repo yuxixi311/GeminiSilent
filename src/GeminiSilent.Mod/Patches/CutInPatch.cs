@@ -111,7 +111,12 @@ public static class CutInPatch
             {
                 _lastCutInTicksMs = nowMs;
                 _lastCutInPriority = priority;
-                overlay.Call("show_cutin", cutinId, captionZh, priority);
+                if (overlay.HasMethod("set_locale"))
+                {
+                    overlay.Call("set_locale", LocalizationPatch.GetActiveLocaleCode());
+                }
+                // Pass empty captionOverride so hakimi_cutin_overlay.gd selects native zh or en caption dynamically!
+                overlay.Call("show_cutin", cutinId, string.Empty, priority);
             }
         }
         catch (Exception ex)

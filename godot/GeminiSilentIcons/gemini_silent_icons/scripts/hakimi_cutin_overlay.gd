@@ -9,21 +9,23 @@ const COOLDOWN_SEC := 3.50
 const DISPLAY_DUR_SEC := 2.65
 
 const CUTIN_CATALOG := {
-	"cutin_01_smile":            {"zh": "自然微笑",   "prio": 1, "caption": "牌序不错嘛，交给我吧～",                         "accent": Color(0.208, 0.969, 1.000, 1.0)},
-	"cutin_02_serious":          {"zh": "认真盯敌",   "prio": 3, "caption": "……安静一下。最优解，找到了。",                    "accent": Color(0.949, 0.812, 0.420, 1.0)},
-	"cutin_03_airplane_ears":    {"zh": "飞机耳鼓腮", "prio": 2, "caption": "哼，这点伤害也想破我的星晶盾？",                  "accent": Color(0.549, 0.580, 0.878, 1.0)},
-	"cutin_04_surprised":        {"zh": "惊讶",       "prio": 2, "caption": "诶？！这张居然刚好摸上来了？！",                  "accent": Color(0.208, 0.969, 1.000, 1.0)},
-	"cutin_05_shy":              {"zh": "害羞",       "prio": 2, "caption": "别、别一直夸啦……尾巴要藏不住了喵……",            "accent": Color(0.855, 0.525, 0.925, 1.0)},
-	"cutin_06_hurt_pout":        {"zh": "委屈破防",   "prio": 3, "caption": "呜……少算了一层易伤……下回合加倍打回来！",        "accent": Color(0.847, 0.306, 0.659, 1.0)},
-	"cutin_07_happy_wink_laugh": {"zh": "闭眼轻笑",   "prio": 2, "caption": "一把、两把、三把——家里有矿，管够哦♪",            "accent": Color(0.949, 0.812, 0.420, 1.0)},
-	"cutin_08_sly_wink":         {"zh": "狡黠眨眼",   "prio": 2, "caption": "只是一点点会自己翻倍的星光小调料而已～",          "accent": Color(0.220, 0.941, 0.706, 1.0)},
-	"cutin_09_thinking_silent":  {"zh": "思考链静默", "prio": 1, "caption": "嗯……先弃这张再抽三张的话……",                    "accent": Color(0.620, 0.533, 0.863, 1.0)},
-	"cutin_10_headhold_panic":   {"zh": "抱头大破防", "prio": 2, "caption": "我是高塔的耻辱！！刚才明明能斩杀的！！",          "accent": Color(0.949, 0.520, 0.680, 1.0)},
-	"cutin_11_twin_holo":        {"zh": "双子全息分身","prio": 3, "caption": "一个线程不够？那就双开一起上！",                  "accent": Color(0.208, 0.969, 1.000, 1.0)},
-	"cutin_12_overclock_wraith": {"zh": "星光超频态", "prio": 3, "caption": "量子星辉超频启动——三回合内，速战速决。",          "accent": Color(0.839, 0.816, 1.000, 1.0)},
-	"cutin_13_hiss_angry":       {"zh": "气鼓鼓哈气", "prio": 2, "caption": "哈——！谁准你往我上下文里塞垃圾牌的！",            "accent": Color(0.855, 0.525, 0.925, 1.0)},
-	"cutin_14_campfire_nap":     {"zh": "营火打盹",   "prio": 2, "caption": "呼……复盘完毕，先充个电，明天继续登顶喵……",      "accent": Color(1.000, 0.722, 0.424, 1.0)},
+	"cutin_01_smile":            {"zh": "自然微笑",   "prio": 1, "caption": "牌序不错嘛，交给我吧～",                         "caption_en": "Nice draw order—leave it to me~",         "accent": Color(0.208, 0.969, 1.000, 1.0)},
+	"cutin_02_serious":          {"zh": "认真盯敌",   "prio": 3, "caption": "……安静一下。最优解，找到了。",                    "caption_en": "...Quiet. Found the optimal line.",       "accent": Color(0.949, 0.812, 0.420, 1.0)},
+	"cutin_03_airplane_ears":    {"zh": "飞机耳鼓腮", "prio": 2, "caption": "哼，这点伤害也想破我的星晶盾？",                  "caption_en": "Hmph, that won't scratch my shield!",     "accent": Color(0.549, 0.580, 0.878, 1.0)},
+	"cutin_04_surprised":        {"zh": "惊讶",       "prio": 2, "caption": "诶？！这张居然刚好摸上来了？！",                  "caption_en": "Whoa?! That exact card topdecked?!",      "accent": Color(0.208, 0.969, 1.000, 1.0)},
+	"cutin_05_shy":              {"zh": "害羞",       "prio": 2, "caption": "别、别一直夸啦……尾巴要藏不住了喵……",            "caption_en": "H-hey, stop praising me... meow~",        "accent": Color(0.855, 0.525, 0.925, 1.0)},
+	"cutin_06_hurt_pout":        {"zh": "委屈破防",   "prio": 3, "caption": "呜……少算了一层易伤……下回合加倍打回来！",        "caption_en": "Ugh... paying that back double!",         "accent": Color(0.847, 0.306, 0.659, 1.0)},
+	"cutin_07_happy_wink_laugh": {"zh": "闭眼轻笑",   "prio": 2, "caption": "一把、两把、三把——家里有矿，管够哦♪",            "caption_en": "One, two, three—plenty of shivs♪",        "accent": Color(0.949, 0.812, 0.420, 1.0)},
+	"cutin_08_sly_wink":         {"zh": "狡黠眨眼",   "prio": 2, "caption": "只是一点点会自己翻倍的星光小调料而已～",          "caption_en": "Just a dash of stardust spice~",          "accent": Color(0.220, 0.941, 0.706, 1.0)},
+	"cutin_09_thinking_silent":  {"zh": "思考链静默", "prio": 1, "caption": "嗯……先弃这张再抽三张的话……",                    "caption_en": "Hmm... discard this, draw three...",      "accent": Color(0.620, 0.533, 0.863, 1.0)},
+	"cutin_10_headhold_panic":   {"zh": "抱头大破防", "prio": 2, "caption": "我是高塔的耻辱！！刚才明明能斩杀的！！",          "caption_en": "Nooo!! I literally had lethal!!",         "accent": Color(0.949, 0.520, 0.680, 1.0)},
+	"cutin_11_twin_holo":        {"zh": "双子全息分身","prio": 3, "caption": "一个线程不够？那就双开一起上！",                  "caption_en": "One thread? Let's run dual-core!",        "accent": Color(0.208, 0.969, 1.000, 1.0)},
+	"cutin_12_overclock_wraith": {"zh": "星光超频态", "prio": 3, "caption": "量子星辉超频启动——三回合内，速战速决。",          "caption_en": "Starlight Overclock—3 turns to win.",     "accent": Color(0.839, 0.816, 1.000, 1.0)},
+	"cutin_13_hiss_angry":       {"zh": "气鼓鼓哈气", "prio": 2, "caption": "哈——！谁准你往我上下文里塞垃圾牌的！",            "caption_en": "Hiss—! No junk cards in my deck!",        "accent": Color(0.855, 0.525, 0.925, 1.0)},
+	"cutin_14_campfire_nap":     {"zh": "营火打盹",   "prio": 2, "caption": "呼……复盘完毕，先充个电，明天继续登顶喵……",      "caption_en": "Zzz... recharging for the climb~",        "accent": Color(1.000, 0.722, 0.424, 1.0)},
 }
+
+var _locale_code: String = ""
 
 var _manual_step_mode: bool = false
 var _clock_sec: float = 10.0  # Starts past cooldown so first trigger fires immediately!
@@ -118,6 +120,17 @@ func _build_ui() -> void:
 	_root_ctrl.add_child(_caption_lbl)
 
 
+func set_locale(locale_code: String) -> void:
+	_locale_code = locale_code.strip_edges().to_lower()
+
+
+func _is_chinese_locale() -> bool:
+	var loc := _locale_code
+	if loc == "":
+		loc = TranslationServer.get_locale().strip_edges().to_lower()
+	return loc.begins_with("zh")
+
+
 func set_manual_step_mode(enabled: bool) -> void:
 	_manual_step_mode = enabled
 
@@ -154,9 +167,13 @@ func show_cutin(cutin_id: String, caption_override: String = "", priority: int =
 	_active = true
 	visible = true
 
-	_tag_lbl.text = "★ 哈基米"
+	var is_zh := _is_chinese_locale()
+	_tag_lbl.text = "★ 哈基米" if is_zh else "★ Hakimi"
 	_tag_lbl.add_theme_color_override("font_color", _accent)
-	_caption_lbl.text = caption_override if caption_override != "" else String(meta["caption"])
+	if caption_override != "":
+		_caption_lbl.text = caption_override
+	else:
+		_caption_lbl.text = String(meta["caption"]) if is_zh else String(meta["caption_en"])
 
 	_update_layout()
 	return true

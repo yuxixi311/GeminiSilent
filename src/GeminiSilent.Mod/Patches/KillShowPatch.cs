@@ -423,6 +423,10 @@ public static class KillShowPatch
 
             if (overlay != null && GodotObject.IsInstanceValid(overlay) && overlay.HasMethod("play_kill_show"))
             {
+                if (overlay.HasMethod("set_locale"))
+                {
+                    overlay.Call("set_locale", LocalizationPatch.GetActiveLocaleCode());
+                }
                 overlay.Call("play_kill_show", killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
             }
         }

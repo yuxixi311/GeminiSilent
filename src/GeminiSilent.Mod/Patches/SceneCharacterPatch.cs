@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Events.Custom;
 using MegaCrit.Sts2.Core.Nodes.RestSite;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
@@ -53,6 +55,12 @@ public static class SceneCharacterPatch
 
     private static readonly FieldInfo? MerchantRoomPlayersField =
         AccessTools.Field(typeof(NMerchantRoom), "_players");
+
+    private static readonly FieldInfo? FakeMerchantPlayersField =
+        AccessTools.Field(typeof(NFakeMerchant), "_players");
+
+    private static readonly FieldInfo? FakeMerchantCharacterContainerField =
+        AccessTools.Field(typeof(NFakeMerchant), "_characterContainer");
 
     private static readonly MethodInfo? RestSiteGetChildSpineNodesMethod =
         AccessTools.Method(typeof(NRestSiteCharacter), "GetChildSpineNodes");
@@ -260,6 +268,122 @@ public static class SceneCharacterPatch
         }
     }
 
+    /// <summary>
+    /// 假商人事件房间（NFakeMerchant，fake_merchant.tscn）：
+    /// 原版 NFakeMerchant 不继承 NMerchantRoom，且在 _characterContainer（scale=1.75, offset_top=276）中直接调用
+    /// Character.CreateVisuals() 并 MoveChildSafely(visuals, 0) 逆序挂载 NCreatureVisuals。
+    /// 此处统一复用与真商人完全一致的 HakimiMerchantVisual（hakimi_merchant_sprite.gd + merchant_hakimi.png + 双星特效），
+    /// 并动态按 1.0 / container.Scale（1 / 1.75 = 0.57143x）等比例逆缩放与 y=-20 贴地对齐，使假商人与真商人角色立绘同模同尺寸！
+    /// </summary>
+    internal static void ApplyFakeMerchantHakimi(NFakeMerchant fakeMerchant)
+    {
+        if (!IsSceneReplacementEnabled()) return;
+        if (fakeMerchant == null || !GodotObject.IsInstanceValid(fakeMerchant)) return;
+
+        var players = FakeMerchantPlayersField?.GetValue(fakeMerchant) as List<Player>;
+        var container = FakeMerchantCharacterContainerField?.GetValue(fakeMerchant) as Control;
+        if (players == null || players.Count == 0 || container == null || !GodotObject.IsInstanceValid(container)) return;
+
+        var useDedicatedMerchantVisual =
+            ResourceLoader.Exists(MerchantVisualScriptPath) && ResourceLoader.Exists(MerchantTexturePath);
+
+        Script? merchantVisualScript = null;
+        Resource? fallbackSkelData = null;
+
+        if (useDedicatedMerchantVisual)
+        {
+            merchantVisualScript = ResourceLoader.Load<Script>(MerchantVisualScriptPath);
+            if (merchantVisualScript == null || !GodotObject.IsInstanceValid(merchantVisualScript))
+            {
+                useDedicatedMerchantVisual = false;
+            }
+        }
+
+        if (!useDedicatedMerchantVisual)
+        {
+            if (!ResourceLoader.Exists(CreatureVisualsPatch.SkelDataResPath)) return;
+            fallbackSkelData = ResourceLoader.Load<Resource>(CreatureVisualsPatch.SkelDataResPath);
+            if (fallbackSkelData == null || !GodotObject.IsInstanceValid(fallbackSkelData)) return;
+        }
+
+        // Dynamic proportional inverse scale against NFakeMerchant's CharacterContainer (vanilla scale = 1.75x)
+        // so on-screen height matches Real Merchant (container scale = 1.0x) 1:1!
+        var cs = container.Scale;
+        var invScale = new Vector2(
+            MathF.Abs(cs.X) > 0.01f ? (1.0f / cs.X) : (1.0f / 1.75f),
+            MathF.Abs(cs.Y) > 0.01f ? (1.0f / cs.Y) : (1.0f / 1.75f));
+
+        // NFakeMerchant inserts each player's NCreatureVisuals via MoveChildSafely(v, 0) in players[0..N-1] order,
+        // so players[k] resides at child index (visualChildren.Count - 1 - k).
+        var visualChildren = new List<NCreatureVisuals>();
+        foreach (var ch in container.GetChildren())
+        {
+            if (ch is NCreatureVisuals cv && GodotObject.IsInstanceValid(cv))
+            {
+                visualChildren.Add(cv);
+            }
+        }
+
+        var count = Math.Min(players.Count, visualChildren.Count);
+        for (var k = 0; k < count; k++)
+        {
+            var player = players[k];
+            if (player?.Character is not Silent) continue;
+            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) continue;
+
+            var childIdx = visualChildren.Count - 1 - k;
+            if (childIdx < 0 || childIdx >= visualChildren.Count) continue;
+            var visuals = visualChildren[childIdx];
+            if (visuals == null || !GodotObject.IsInstanceValid(visuals)) continue;
+
+            Node? spineNode = visuals.GetNodeOrNull<Node>("Visuals");
+            if (spineNode == null || !GodotObject.IsInstanceValid(spineNode))
+            {
+                foreach (var ch in visuals.GetChildren())
+                {
+                    if (ch != null && GodotObject.IsInstanceValid(ch) && ch.GetClass() == "SpineSprite")
+                    {
+                        spineNode = ch;
+                        break;
+                    }
+                }
+            }
+
+            if (useDedicatedMerchantVisual && merchantVisualScript != null)
+            {
+                // Hide (NEVER queue_free) vanilla SpineSprite so NFakeMerchant animations never throw!
+                if (spineNode is CanvasItem sci && GodotObject.IsInstanceValid(sci))
+                {
+                    sci.Visible = false;
+                }
+
+                if (visuals.GetNodeOrNull(MerchantVisualNodeName) == null)
+                {
+                    var visual = new Node2D
+                    {
+                        Name = MerchantVisualNodeName,
+                        Scale = invScale,
+                        Position = new Vector2(0f, -20f),
+                    };
+                    visual.SetScript(merchantVisualScript);
+                    visuals.AddChild(visual);
+                }
+                continue;
+            }
+
+            if (spineNode != null && GodotObject.IsInstanceValid(spineNode))
+            {
+                spineNode.Set("skeleton_data_res", fallbackSkelData!);
+                if (spineNode is Node2D s2d)
+                {
+                    s2d.Scale = s2d.Scale * CreatureVisualsPatch.CombatVisualScaleMultiplier;
+                }
+                TryPlayRelaxedLoop(spineNode);
+                Callable.From(() => TryPlayRelaxedLoop(spineNode)).CallDeferred();
+            }
+        }
+    }
+
     private static List<Node> CollectSpineSprites(NRestSiteCharacter restChar)
     {
         var result = new List<Node>();
@@ -430,6 +554,23 @@ public static class MerchantRoomCharacterPatch
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] MerchantRoomCharacterPatch skipped: {ex.Message}");
+        }
+    }
+}
+
+[HarmonyPatch(typeof(NFakeMerchant), nameof(NFakeMerchant._Ready))]
+public static class FakeMerchantCharacterPatch
+{
+    [HarmonyPostfix]
+    public static void ReadyPostfix(NFakeMerchant __instance)
+    {
+        try
+        {
+            SceneCharacterPatch.ApplyFakeMerchantHakimi(__instance);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] FakeMerchantCharacterPatch skipped: {ex.Message}");
         }
     }
 }

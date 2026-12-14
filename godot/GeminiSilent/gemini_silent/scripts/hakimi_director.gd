@@ -512,8 +512,15 @@ func _clear_all_ghosts() -> void:
 	for g in _ghost_pool:
 		g["active"] = false
 		var gs = g["sprite"]
-		if is_instance_valid(gs) and (gs is Node2D):
-			(gs as Node2D).visible = false
+		if is_instance_valid(gs):
+			if gs is Node2D:
+				(gs as Node2D).visible = false
+			var gst = gs.call("get_animation_state") if gs.has_method("get_animation_state") else null
+			if gst != null:
+				if gst.has_method("clear_track"):
+					gst.call("clear_track", 0)
+				elif gst.has_method("clear_tracks"):
+					gst.call("clear_tracks")
 
 
 func set_quality_tier(tier: int) -> void:
@@ -692,6 +699,12 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 		gskel.call("set_to_setup_pose")
 	var gst = gs.call("get_animation_state") if gs.has_method("get_animation_state") else null
 	if gst != null:
+		# CRITICAL: clear_track(0) BEFORE set_animation prevents spine-cpp from chaining
+		# mixingFrom TrackEntries on a time_scale=0 snapshot SpineSprite!
+		if gst.has_method("clear_track"):
+			gst.call("clear_track", 0)
+		elif gst.has_method("clear_tracks"):
+			gst.call("clear_tracks")
 		var ge = gst.call("set_animation", anim_name, false, 0)
 		if ge != null:
 			if ge.has_method("set_mix_duration"):
@@ -1178,6 +1191,12 @@ func _update_ghost_pool(delta: float) -> void:
 		if age >= fade_sec:
 			g["active"] = false
 			(gs as Node2D).visible = false
+			var gst_done = gs.call("get_animation_state") if gs.has_method("get_animation_state") else null
+			if gst_done != null:
+				if gst_done.has_method("clear_track"):
+					gst_done.call("clear_track", 0)
+				elif gst_done.has_method("clear_tracks"):
+					gst_done.call("clear_tracks")
 			continue
 		var t := clampf(age / fade_sec, 0.0, 1.0)
 		var gmat: ShaderMaterial = g["mat"]
