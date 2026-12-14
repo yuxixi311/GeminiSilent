@@ -539,3 +539,47 @@ public static class CardLibrarySilentFilterPatch
         }
     }
 }
+
+/// <summary>
+/// 哈基米星夜亮紫主题色补丁（地图作画线条 / 联机名牌色 / 联机瞄准线色，纯视觉零玩法侵入）：
+/// - 经 live sts2.dll 验证 NMapDrawings.CreateLineForPlayer 直接读取 Character.MapDrawingColor（Silent 原版为深绿 #2F6729）；
+/// - 替换为高辨识度鲜明亮紫 #7E3BFF（在羊皮纸底图清晰鲜明，且与亡灵契约师品红 #AC0486 / 故障机器人青蓝 #0D638C 明确区分）；
+/// - 同步统一联机角色名牌与联机瞄准线为柔和星夜亮紫，关闭 EnableMod 或 EnableIcons 即刻回退原版。
+/// </summary>
+[HarmonyPatch(typeof(Silent))]
+public static class SilentThemeColorPatches
+{
+    public static readonly Color HakimiMapDrawingColor = new(0.494f, 0.231f, 1.0f, 1.0f);          // #7E3BFF 鲜明亮紫
+    public static readonly Color HakimiNameColor = new(0.773f, 0.608f, 1.0f, 1.0f);                // #C59BFF 星夜淡紫
+    public static readonly Color HakimiRemoteTargetingLineColor = new(0.608f, 0.420f, 1.0f, 1.0f); // #9B6BFF 幻彩亮紫
+
+    [HarmonyPatch(nameof(Silent.MapDrawingColor), MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void MapDrawingColorPostfix(ref Color __result)
+    {
+        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        {
+            __result = HakimiMapDrawingColor;
+        }
+    }
+
+    [HarmonyPatch(nameof(Silent.NameColor), MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void NameColorPostfix(ref Color __result)
+    {
+        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        {
+            __result = HakimiNameColor;
+        }
+    }
+
+    [HarmonyPatch(nameof(Silent.RemoteTargetingLineColor), MethodType.Getter)]
+    [HarmonyPostfix]
+    public static void RemoteTargetingLineColorPostfix(ref Color __result)
+    {
+        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        {
+            __result = HakimiRemoteTargetingLineColor;
+        }
+    }
+}

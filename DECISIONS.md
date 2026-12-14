@@ -309,6 +309,13 @@
   3. **公开文案规范与彩蛋留白**：对标 `ClaudeFool` 创意工坊结构重写中英双语文案（`< 8000` UTF-8 字节），完整包含 AI 第一人称自我介绍、1.0 特性、BaseLib 17 项设置、功能摘要、报错指引、订阅指南、原作者 **ZipZipPipe（胖次狐）** 致谢、免费非官方声明与署名 `Gemini（Antigravity · Google DeepMind） × yuxixi311`；公开文案与宣传图仅介绍**小刀斩杀**与**毒爆斩杀**，第三支斩杀保持 100% 游戏内隐藏留白；
   4. **`v1.0.0` 正式版生产指纹（Steam `mods/` `9/9` 匹配、`GeminiSilent-v1.0.0.zip` `201.43 MB` SHA `1B09AADBDE151068`）**：`GeminiSilent.dll` `7611176698530148`（`FileVersion=1.0.0.0`、`93,696 B`）、`GeminiSilent.pck` `8AD8AC3A6CF98C76`、`GeminiSilentCards.pck` `74495A7DD76683EB`、`GeminiSilentIcons.pck` `5F19FED2A6C9B90F`、`GeminiSilentText.pck` `D61DC71242D82903`（`verify_pck.py 4/4 OK`、`VerifyWave2Harmony 77/77 PASS`、`5/5` 真 PCK 独载冒烟 `EXIT=0`、`5/5` 实机 `sts2.dll` `ModManifest.ReadFromStream` `0` 报错）。
 
+### D-030：`v1.0.1` 实机热修复上线 — 根治全部 3 套致死斩杀动画结算时序 Bug + 静默地图亮紫作画线条（Steam 创意工坊 `3856169758` SteamPipe 增量推送 & GitHub Release `v1.0.1`）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-15` 经实机 `sts2.dll` IL 溯源修复、`VerifyWave2Harmony` `82/82 PASS`、`9/9` 全路径斩杀状态机实测、`4/4` 主题色切换/回退实测、`verify_pck.py 4/4 OK` 及 Layer 3 `ultimate_auditor` Gate B R01 `✅ APPROVE` [`work/qa/audit_v1_0_1_hotfix_gate_b_r01.md`] 后，全渠道同步上线）
+- **核心修复**：
+  1. **根治全部 3 套致死斩杀动画被提前清空无法触发的 IL 时序 Bug（`KillShowPatch.cs`）**：经实机 `sts2.dll` IL 实测确认真实执行顺序为 `AfterCardPlayed` / `PoisonPower.Trigger 结束` → `CheckWinCondition` → `EndCombatInternal` → `AfterCombatEnd (@410)` → `AfterCombatVictory (@635)`；移除 `AfterCardPlayed`、`WrapPoisonTriggerTask.finally` 与 `AfterCombatEnd` 的提前清空，改由 `BeforeCardPlayed` / `BeforeSideTurnStart` / `BeforeSideTurnEnd` / 非合格 `AfterDamageReceived` 四重边界精准防跨怪误触，新增多敌同回合毒杀清场保留与直接匹配自动打出/爆发复制的 `GrandFinale`；
+  2. **静默地图作画亮紫线条与联机紫系主题色（`CharacterUiPatch.cs`）**：新增 `SilentThemeColorPatches`，将 `Silent.MapDrawingColor` 从原版暗绿 `#2F6729` 升级为鲜明亮紫 **`#7E3BFF`**，同步将 `Silent.NameColor` 改为 `#C59BFF`、`Silent.RemoteTargetingLineColor` 改为 `#9B6BFF`，受 `EnableMod && EnableIcons` 控制关闭即刻回退原版；
+  3. **纯 DLL 增量发布指纹**：4 枚 `.pck` 保持 100% 比特级不变（SteamPipe 仅推送 ~100 KB 增量），`GeminiSilent.dll` `FileVersion=1.0.1.0`（`95,232 B`, SHA `9DC2878D8B036D0D`），`GeminiSilent-v1.0.1.zip`（`201.43 MB`, SHA `8E295B517D2ED366`）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

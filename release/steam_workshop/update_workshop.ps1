@@ -34,8 +34,13 @@ Write-Host "=== [1/3] Rebuilding clean Workshop content/ folder for v$Version ==
 & (Join-Path $WsRoot "prepare_workshop_bundle.ps1") -Version $Version
 
 Write-Host "=== [2/3] Checking current live Workshop manifest before update ==="
-$before = (Invoke-RestMethod -Method Post -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
-Write-Host "  Live Item 3856169758: hcontent_file=$($before.hcontent_file) time_updated=$($before.time_updated) subs=$($before.subscriptions)"
+$before = $null
+try {
+  $before = (Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
+  Write-Host "  Live Item 3856169758: hcontent_file=$($before.hcontent_file) time_updated=$($before.time_updated) subs=$($before.subscriptions)"
+} catch {
+  Write-Warning "Steam Web API pre-check skipped (transient network): $_"
+}
 
 Write-Host "=== [3/3] Compiling official ISteamUGC incremental updater ==="
 dotnet build $PubProj -c Release -v q
@@ -68,9 +73,16 @@ Pop-Location
 if ($ec -ne 0) { throw "SteamWorkshopPublisher failed with exit code $ec" }
 
 Start-Sleep -Seconds 3
-$after = (Invoke-RestMethod -Method Post -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
-Write-Host "VERIFIED LIVE MANIFEST UPDATE:"
-Write-Host "  hcontent_file : $($before.hcontent_file) -> $($after.hcontent_file)"
-Write-Host "  time_updated  : $($before.time_updated) -> $($after.time_updated)"
-Write-Host "  file_size     : $($after.file_size) B"
-Write-Host "  Workshop URL  : https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758"
+try {
+  $after = (Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
+  $beforeContent = if ($before) { $before.hcontent_file } else { "(unknown)" }
+  $beforeTime    = if ($before) { $before.time_updated } else { "(unknown)" }
+  Write-Host "VERIFIED LIVE MANIFEST UPDATE:"
+  Write-Host "  hcontent_file : $beforeContent -> $($after.hcontent_file)"
+  Write-Host "  time_updated  : $beforeTime -> $($after.time_updated)"
+  Write-Host "  file_size     : $($after.file_size) B"
+  Write-Host "  Workshop URL  : https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758"
+} catch {
+  Write-Warning "Steam Web API post-check skipped (transient network): $_"
+  Write-Host "  Workshop URL  : https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758"
+}

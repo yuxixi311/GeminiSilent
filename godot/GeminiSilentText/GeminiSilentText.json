@@ -3,7 +3,7 @@
   "name": "哈基米 / Hakimi · 双语文本（中文 / English）",
   "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "支持简体中文（哈基米）与英文（Hakimi）双语自动适配，全量覆盖静默猎手 6 张本地化文案表（中/英各 107 键共 214 键）与遗物风味文案。免费非商业同人 Mod，零玩法侵入（affects_gameplay: false），角色原案署名 ZipZipPipe（胖次狐），非 Google / 非 Mega Crit 官方。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "has_pck": true,
   "has_dll": false,
   "dependencies": [

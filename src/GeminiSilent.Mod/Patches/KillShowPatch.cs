@@ -27,9 +27,15 @@ namespace GeminiSilent.Patches;
 ///    同时修复低血量敌人毒爆被截断导致的阈值漏判，并精准提取 lethalDamage / overkillDamage / comboDamage；
 /// 3. [W2-A1] PoisonPower.Trigger() 为 async Task，严禁使用 [HarmonyFinalizer]！
 ///    通过 Prefix + Postfix(ref Task __result) 异步续体包装，跨全部 Accelerant 多次连跳累加单次结算总毒伤与溢出伤；
-/// 4. [W2-A2] 决议窗口即时清零：AfterCardPlayed 清空 pending_shiv / _resolvingLocalGrandFinale / pending_grand_finale，
-///    wrapped PoisonPower.Trigger() 的 finally 清空 pending_poison，任意非合格击杀立即清空 _pending，
-///    BeforeCombatStart / AfterCombatEnd / AfterSideTurnStart 彻底复位，杜绝跨怪/跨回合残留误触；
+/// 4. [v1.0.1 实机 IL 时序根治] 经 live sts2.dll IL 实测验证真实执行顺序：
+///    - 出牌路径：BeforeCardPlayed -> OnPlay -> AfterDamageReceived -> AfterCardPlayed -> ActionExecutor.CheckWinCondition -> EndCombatInternal -> AfterCombatEnd(@410) -> AfterCombatVictory(@635)；
+///    - 毒杀路径：BeforeSideTurnStart -> AfterSideTurnStart -> PoisonPower.Trigger -> AfterDamageReceived -> Trigger 结束 -> StartTurn.CheckWinCondition(@3030) -> EndCombatInternal -> AfterCombatEnd(@410) -> AfterCombatVictory(@635)；
+///    因此严禁在 AfterCardPlayed / WrapPoisonTriggerTask.finally / AfterCombatEnd 提前清空 _pendingKind！
+///    改由以下 4 道精确边界防残留误触：
+///      (a) BeforeCardPlayed 入口立即 ClearPending()（出下一张牌说明前动作未结束战斗）；
+///      (b) BeforeSideTurnStart / BeforeSideTurnEnd 立即 ClearPending()（跨回合/回合末结算前清零）；
+///      (c) AfterDamageReceived 遇任何非合格击杀（普攻/药水/荆棘/未达阈值小刀等）立即 ClearPending()；
+///      (d) AfterCombatVictory 消费后立即 _firedThisCombat=true + ClearPending()，BeforeCombatStart 全量 ResetCombatState()。
 /// 5. 纯视觉非阻塞 CanvasLayer(90) 挂载 res://gemini_silent_icons/scripts/hakimi_killshow_overlay.gd，
 ///    向 play_kill_show(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage) 传递全量遥测，
 ///    资源未打包时静默跳过，try/catch 全覆盖，绝不阻塞奖励界面与联机同步。
@@ -111,6 +117,39 @@ public static class KillShowPatch
         ClearPending();
     }
 
+    internal static void ClearTransientScopesOnly()
+    {
+        // Called at Hook.AfterCombatEnd (which runs at IL @410 strictly BEFORE Hook.AfterCombatVictory at IL @635!).
+        // Never wipe _pendingKind here, otherwise AfterCombatVictory cannot read the latched finisher!
+        _resolvingLocalGrandFinale = false;
+        _grandFinaleBatchDamage = 0;
+        _grandFinaleBatchOverkill = 0;
+        ActivePoisonScopes.Clear();
+    }
+
+    internal static void OnBeforeSideTurnStart(CombatSide side)
+    {
+        if (side == CombatSide.Player)
+        {
+            ResetPlayerTurnState();
+        }
+        else
+        {
+            // Runs strictly BEFORE enemy-turn PoisonPower.AfterSideTurnStart,
+            // clearing any stale mid-combat player-turn latch without touching incoming Poison kills.
+            _resolvingLocalGrandFinale = false;
+            ClearPending();
+        }
+    }
+
+    internal static void OnBeforeSideTurnEnd(CombatSide side)
+    {
+        // Runs before end-of-turn relics/cards (Stone Calendar, Bomb, etc.) so a mid-combat
+        // Grand Finale or Shiv kill cannot leak into an end-of-turn relic lethal blow.
+        _resolvingLocalGrandFinale = false;
+        ClearPending();
+    }
+
     internal static void ClearPending()
     {
         _pendingKind = KillShowKind.None;
@@ -168,13 +207,10 @@ public static class KillShowPatch
                 {
                     ActivePoisonScopes.Remove(scope);
                 }
-
-                // [W2-A2] Clear pending_poison once PoisonPower.Trigger() completes so a mid-combat
-                // poison kill on Enemy A can never leak into a later normal kill of Enemy B.
-                if (_pendingKind == KillShowKind.Poison)
-                {
-                    ClearPending();
-                }
+                // [v1.0.1] Do NOT clear _pendingKind here!
+                // Live sts2.dll StartTurn calls CheckWinCondition() -> EndCombatInternal() -> AfterCombatVictory()
+                // AFTER PoisonPower.Trigger() completes. Stale mid-combat poison latches are cleared by
+                // BeforeSideTurnStart(Player) / BeforeCardPlayed / non-poison lethal blows.
             }
             catch
             {
@@ -218,6 +254,9 @@ public static class KillShowPatch
 
     internal static void OnBeforeCardPlayed(CardPlay? cardPlay)
     {
+        // Any subsequent card being played proves the previous action did NOT end combat -> clear stale latch!
+        ClearPending();
+
         if (cardPlay?.Card == null) return;
         if (!CreatureVisualsPatch.IsEligibleLocalSilent(cardPlay.Player?.Creature)) return;
 
@@ -237,23 +276,11 @@ public static class KillShowPatch
     {
         if (cardPlay?.Card == null) return;
 
-        // [W2-A2] Resolution-window clear: AfterCombatVictory runs inside OnPlay BEFORE AfterCardPlayed!
+        // [v1.0.1] Live sts2.dll calls Hook.AfterCardPlayed BEFORE ActionExecutor.CheckWinCondition()!
+        // Only clear the transient resolving flag here — NEVER clear _pendingKind before AfterCombatVictory!
         if (cardPlay.Card is GrandFinale)
         {
             _resolvingLocalGrandFinale = false;
-            _grandFinaleBatchDamage = 0;
-            _grandFinaleBatchOverkill = 0;
-            if (_pendingKind == KillShowKind.GrandFinale)
-            {
-                ClearPending();
-            }
-        }
-        else if (cardPlay.Card is Shiv)
-        {
-            if (_pendingKind == KillShowKind.Shiv)
-            {
-                ClearPending();
-            }
         }
     }
 
@@ -283,11 +310,13 @@ public static class KillShowPatch
         }
 
         // 2. Accumulate Grand Finale AoE batch damage & overkill across ALL struck enemies
+        //    (Allow cardSource is GrandFinale directly so Burst / auto-played Grand Finale also qualifies!)
         var isLocalGrandFinale = false;
-        if (_resolvingLocalGrandFinale && cardSource is GrandFinale)
+        if (cardSource is GrandFinale)
         {
             var gfSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
-            if (gfSource == null || CreatureVisualsPatch.IsEligibleLocalSilent(gfSource))
+            if ((gfSource != null && CreatureVisualsPatch.IsEligibleLocalSilent(gfSource))
+                || (_resolvingLocalGrandFinale && gfSource == null))
             {
                 isLocalGrandFinale = true;
                 _grandFinaleBatchDamage += fullHitDamage;
@@ -342,17 +371,30 @@ public static class KillShowPatch
         {
             if (activePoisonScope.CumulativeDamage >= GeminiSilentConfig.PoisonLethalDamageThreshold)
             {
+                var bestPrimary = _pendingKind == KillShowKind.Poison
+                    ? Math.Max(_pendingPrimaryMetric, activePoisonScope.CumulativeDamage)
+                    : activePoisonScope.CumulativeDamage;
+                var totalLethal = _pendingKind == KillShowKind.Poison
+                    ? _pendingLethalDamage + activePoisonScope.CumulativeDamage
+                    : activePoisonScope.CumulativeDamage;
+                var totalOverkill = _pendingKind == KillShowKind.Poison
+                    ? _pendingOverkillDamage + activePoisonScope.OverkillDamage
+                    : activePoisonScope.OverkillDamage;
                 LatchPending(
                     KillShowKind.Poison,
-                    primaryMetric: activePoisonScope.CumulativeDamage,
-                    lethalDamage: activePoisonScope.CumulativeDamage,
-                    overkillDamage: activePoisonScope.OverkillDamage,
-                    comboDamage: activePoisonScope.CumulativeDamage);
+                    primaryMetric: bestPrimary,
+                    lethalDamage: totalLethal,
+                    overkillDamage: totalOverkill,
+                    comboDamage: totalLethal);
                 return;
             }
 
-            // Non-qualifying Poison kill clears stale latch
-            ClearPending();
+            // If another enemy ALREADY died to qualifying Poison (>= threshold) in this same enemy-turn tick,
+            // do not let a weaker simultaneous poison death cancel the sweep! Otherwise clear stale non-poison latch.
+            if (_pendingKind != KillShowKind.Poison)
+            {
+                ClearPending();
+            }
             return;
         }
 
@@ -427,6 +469,7 @@ public static class KillShowPatch
                 {
                     overlay.Call("set_locale", LocalizationPatch.GetActiveLocaleCode());
                 }
+                GD.Print($"[{ModEntry.ModId}] KillShow triggered: {killShowId} (metric={primaryMetric}, lethal={lethalDamage}, overkill={overkillDamage}, combo={comboDamage}).");
                 overlay.Call("play_kill_show", killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
             }
         }
@@ -479,11 +522,42 @@ public static class KillShowHookPatches
     {
         try
         {
-            KillShowPatch.ResetCombatState();
+            // [v1.0.1] Hook.AfterCombatEnd runs at IL @410 BEFORE Hook.AfterCombatVictory at IL @635!
+            // Only clear transient scopes here; AfterCombatVictory consumes & clears _pendingKind,
+            // and BeforeCombatStart resets full combat state on the next fight.
+            KillShowPatch.ClearTransientScopesOnly();
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] KillShow AfterCombatEnd skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch(nameof(Hook.BeforeSideTurnStart))]
+    [HarmonyPostfix]
+    public static void BeforeSideTurnStartPostfix(CombatSide side)
+    {
+        try
+        {
+            KillShowPatch.OnBeforeSideTurnStart(side);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] KillShow BeforeSideTurnStart skipped: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch(nameof(Hook.BeforeSideTurnEnd))]
+    [HarmonyPostfix]
+    public static void BeforeSideTurnEndPostfix(CombatSide side)
+    {
+        try
+        {
+            KillShowPatch.OnBeforeSideTurnEnd(side);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] KillShow BeforeSideTurnEnd skipped: {ex.Message}");
         }
     }
 

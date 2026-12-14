@@ -4,8 +4,9 @@
 为《杀戮尖塔 2》（*Slay the Spire 2*，不绑定硬性版本限制）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：**🎉 Milestone #14 圆满收官 — `v1.0.0` 正式版全渠道上线（Steam 创意工坊 `3856169758` + GitHub Release `v1.0.0` + 本地 Steam `mods/` `9/9` 实装，Layer 3 Gate B R02 `✅ APPROVE`，`2026-12-14`，详见 `D-029`）**：
-  - **Steam 创意工坊正式上线**：**https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758**（AppID `2868840`，`208.14 MB` 单条目 `extra_pcks` 自动加载全 4 模块、已自动关联前置 **BaseLib `3737335127`**、标签 `Cosmetics / Simplified Chinese / English`、含 7 张 100% 零复用全新手绘封面/图标/5 张宣传画廊图与对标 `ClaudeFool` 结构的中英双语文案）。
+- **阶段**：**🚀 `v1.0.1` 实机热修复全渠道上线（Steam 创意工坊 `3856169758` 增量推送 + GitHub Release `v1.0.1` + 本地 Steam `mods/` `9/9` 实装，Layer 3 Gate B `✅ APPROVE`，`2026-12-15`，详见 `D-030`）**：
+  - **`v1.0.1` 热修复亮点**：① 经实机 `sts2.dll` IL 溯源根治全部 3 套致死斩杀动画被 `AfterCardPlayed` / `WrapPoisonTriggerTask.finally` / `AfterCombatEnd` 提前清空的问题（`9/9` 全路径状态机验证 + `82/82` Harmony 通过）；② 升级静默猎手地图作画线条为高辨识度鲜明亮紫 **`#7E3BFF`**（同步统一联机名牌 `#C59BFF` 与瞄准线 `#9B6BFF`）；4 枚 `.pck` 保持 100% 比特不变，SteamPipe 增量更新仅 ~100 KB。
+  - **Steam 创意工坊正式主页**：**https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758**（已过审上线，含 v2 1:1 高饱和无黑边主封面与 5 张无框杂志画廊图、前置 **BaseLib `3737335127`**）。
   - **公开上线基线（`v1.0.0` GA）**：仓库 `yuxixi311/GeminiSilent` 已公开，**`v1.0.0`**（`D-029`，`work/qa/audit_v1_0_0_ga_workshop_gate_b_r02.md` `✅ APPROVE`）已 1:1 实装本地 Steam `mods/`（`9/9` SHA-256 精确匹配）并发布公开 GitHub Release `v1.0.0`（含 `GeminiSilent-v1.0.0.zip` `201.43 MB`，`GeminiSilent.dll` `FileVersion=1.0.0.0`，永久无版本限制）：
     - **Boss 战 `7 → 5 FPS` 越打越卡根治**：彻底修复 `hakimi_cinema_auras.gd` / `hakimi_director.gd` `time_scale=0.0` 残影克隆体 `spine-cpp` `TrackEntry.mixingFrom` 无限链表泄漏（RTX 4070 Ti 9 能力并发 `114.7→16.1 FPS` 提升至连续 960 帧稳锁 **`142–146 FPS` / `0.0 MB` 泄漏**，Layer 3 600 帧压测 `max_mixingFrom_depth=0`）；
     - **假商人（`NFakeMerchant`）同模等比例缩放统一**：统一挂载真商人 `HakimiMerchantVisual` 并按 `1 / 1.75` 等比例缩放；
@@ -19,10 +20,10 @@
   - **Gate #2A 战斗母版（Round 40 用户正式终签锁定，详见 `D-006`）**：已晋升锁定 `work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `hakimi_combat_3q_right_master_4k.png`（`4096×4096`, SHA `13e70b327456f88a`），并留存参考预览 `docs/approved-previews/combat_master_3q_preview.jpg`；正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API 主生产管线（0% RealESRGAN）。
   - **Gate #2B+ & D-008 75 件纯净原画双系统解剖拆件 + 双页无损图集（100% 零漂移锁定）**：主图集 `hakimi.png`（`4096×2048`, SHA `108444f05dca543e`）、1:1 切线空间法线 `hakimi_normal.png`（`cc6774d3bab8c1df`, 19/19 面部纯平 `(128,128,255)`）、无损 `VP8L` `hakimi_parts_atlas.webp`（`5b54a73f5173f62a`, `max_diff=0`）与 Page-2 26 枚原生炫彩特效图集 `hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`, 含 `7.7:1` 针尖冰晶飞刀、`vfx2_sonic_star_ring` 与 `vfx2_blade_summon_rune`）。
   - **Gate #2C v3 + Module B-2 / B-3 哈基米剧场版战斗全栈（100% SEALED & LIVE，详见 `D-008`/`D-016`/`D-019`–`D-022`/`P-005`–`P-006`）**：完成 **`110` 骨骼 / `96` 槽 / `16` 零翻转加权网格 / `55` 套完整动画（`17` 封版 + `5` 先锋 v2.2 + `33` B-3 38 骨二级物理升级，954 万三角形 `0` 翻转）**、`12` 枚过审无损 RGBA8 `vfx_hd/` 精绘组件（含 3 层空间纵深纯 2D 彩玻三灵龙、折光星夜棱镜斗篷、星晶小刀与通透星云毒雾）、`12` 个全新纯 `u_time` GLSL Shader（30/60/144fps `0.0%` 偏差）、`23` 套三分区防遮脸常驻状态光环（`26` 个 IL 验真 `*_POWER`、6 套严格水平脚下星盘、8 态并发自动柔化 `0.0%` 遮脸）、`92` 路由机制边界引擎（`50` 纯技能 0 敌伤 / `42` 敌方坐标互动）、`2.35s` 全屏《华丽收场》（0 躯干光带 · 双臂挥刃 4 次元斩 + 12 月华晶刃 + 响指超新星 + 单帧熔断）以及 `PowerStatusSyncPatch.cs` / `CardActionPatch.cs` / `NSerpentFormVfx` 本地静默与 BaseLib 3 项热开关。
-- **决策状态**：`D-001 ~ D-029`、`P-001 ~ P-006` **全部 `CONFIRMED / SEALED`**。
+- **决策状态**：`D-001 ~ D-030`、`P-001 ~ P-006` **全部 `CONFIRMED / SEALED`**。
 
 ## Architecture / Structure
-- 四包解耦架构（全 4 包已永久移除 `min_game_version` 与依赖 `min_version` 硬限制，当前正式版 `v1.0.0`）：
+- 四包解耦架构（全 4 包已永久移除 `min_game_version` 与依赖 `min_version` 硬限制，当前正式版 `v1.0.1`）：
   - `GeminiSilent`（核心 `GeminiSilent.dll` `93,696 B` + `GeminiSilent.pck` `21.33 MiB` / `80` 文件）：BaseLib 全静态热开关配置（17/17）、`77/77` 实机 `sts2.dll` Harmony 2.4.2 补丁验真（含假商人统一 `FakeMerchantCharacterPatch`、全败北死亡视觉 `DeathVisualPatch`、双语 `LocalizationPatch`、`KillShowPatch` / `CutInPatch` 语种注入），以及已根治 `TrackEntry.mixingFrom` 5 FPS 泄漏的 55 动画剧场版战斗 VFX 全栈；
   - `GeminiSilentCards`（纯 PCK，`105.99 MiB` / `369` 文件）：**100% 封版实装 `92 / 92 张` 活跃静默卡面**（`184 / 184` 无损贴图，全 89 横版卡已完成 `v1.1-zero-loss` 主体比例放大重平衡 + 2 张先古牌原生 `5:7` 竖版 + `shiv` Token）；
   - `GeminiSilentIcons`（纯 PCK，`80.18 MiB` / `196` 文件）：**Wave 1（`47/47` 原版尺幅标定）+ Wave 2 全量升级实装**（地图图腾 Concept D、14 格无损双语 Cut-in、右半屏大幅悬浮动态选人立绘 v3 + 11 局部特效锚点、炫彩多丝带消散 & 非对称交错双刃 + 永久双彗星死亡动画 v3、双睡姿动态双星篝火、真/假商人统一 3/4 下蹲全周双星炫彩立绘，以及斩杀动画 `v4.7` 异色瞳与厚底短靴全统一三部曲 + 双语 Atlus 结算面板）；
