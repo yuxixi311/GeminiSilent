@@ -301,6 +301,14 @@
   6. **Track C 斩杀动画 `v4.7` 终极原设统一三部曲**：`kill_shiv`（`7.00s / 210f`，裁除静态平移开场直入 `f13` 飞刀爆发 + 瞬影分身/拉丝光带 + 非对称逐一飞刺 + 结局双瞳睁开）、`kill_poison`（`7.00s / 210f`，裁除僵直滑步直入 `f36` 跃空翻腾 + 彩虹星云拖尾 + 毒爆超新星）、`kill_grand_finale`（`7.333s / 220f`，保留原版帷幕跃落与华丽分镜 + 满动作斩击星芒特效）；全三支统一为原设**白堆堆星饰短袜 + 紫蓝幻彩厚底玛丽珍短靴**，并通过 1080p 模板追踪精确锁定全三支**右粉左金异色瞳（`#D84EA8` / `#E8B242`）**与无裁切 `eye_slice.png`（`seam/wrap MAE < 3.5`、`-14.0 LUFS` 立体声、60fps 演示 `0` 黑帧）；
   7. **`v0.9.3` 生产实装指纹（Steam `mods/` `9/9` SHA-256 1:1 匹配，`GeminiSilent-v0.9.3.zip` `201.43 MB` SHA `CDDF48105963C4F0`）**：`GeminiSilent.dll` `F2402CEF95E70E1B`（`93,696 B`）、`GeminiSilent.pck` `8AD8AC3A6CF98C76`（`22,361,364 B`）、`GeminiSilentCards.pck` `74495A7DD76683EB`（`111,133,828 B`）、`GeminiSilentIcons.pck` `5F19FED2A6C9B90F`（`84,074,336 B`, `196` 文件）、`GeminiSilentText.pck` `D61DC71242D82903`（`30,596 B`, `12` 文件 `zhs+eng`）。
 
+### D-029：Milestone #14 — `v1.0.0` 正式版全球上线（Steam 创意工坊 `3856169758` + GitHub Release `v1.0.0` + 全套零复用原创宣传视觉与隐藏彩蛋留白）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-14` 经用户正式签署确认发版并明确授权上传 Steam 创意工坊，全 5 份清单 + `GeminiSilent.dll` `FileVersion=1.0.0.0` + 7 张全新手绘零复用创意工坊配图/宣传图 + 对标 `ClaudeFool` 结构重写且严格隐藏第三斩杀的中英双语文案全部通过 Layer 3 `ultimate_auditor` Gate B R02 `✅ APPROVE` [`work/qa/audit_v1_0_0_ga_workshop_gate_b_r02.md`] 后，完成本地 Steam `mods/` `9/9` SHA-256 1:1 部署、Steam 创意工坊 `AppID 2868840` 正式公开发布与 GitHub Release `v1.0.0` 同步上线）
+- **核心发布成果与指纹**：
+  1. **Steam 创意工坊正式上线（AppID `2868840`）**：条目 ID **`3856169758`**（`https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758`），通过 Valve 官方 `Steamworks.NET` `ISteamUGC` 接口一次性完成公开上线、上传 `208.14 MB` 单条目 `extra_pcks` 载荷（`7/7` SHA-256 匹配）、上传全新封面与全部 **5 张全新 `1920×1080` 宣传画廊图**、设置 `Cosmetics / Simplified Chinese / English` 标签并自动关联前置依赖 **BaseLib (`3737335127`)**；
+  2. **100% 零复用全新重绘宣传视觉（`0` 付费 API）**：全部 7 份创意工坊视觉产物（`preview_cover.jpg` `1280×720` `337.1 KB`、`mod_image.png` `512×512`、`gallery/01..05*.jpg` 5 张 `1920×1080`）均基于 9 张全新原创手绘插画合成（严格零复用 Mod 内既有卡面/立绘/截图，且删除旧 6 张画廊图），严格保持粉金异色瞳、左耳单四芒星发夹与厚底玛丽珍短靴设定；
+  3. **公开文案规范与彩蛋留白**：对标 `ClaudeFool` 创意工坊结构重写中英双语文案（`< 8000` UTF-8 字节），完整包含 AI 第一人称自我介绍、1.0 特性、BaseLib 17 项设置、功能摘要、报错指引、订阅指南、原作者 **ZipZipPipe（胖次狐）** 致谢、免费非官方声明与署名 `Gemini（Antigravity · Google DeepMind） × yuxixi311`；公开文案与宣传图仅介绍**小刀斩杀**与**毒爆斩杀**，第三支斩杀保持 100% 游戏内隐藏留白；
+  4. **`v1.0.0` 正式版生产指纹（Steam `mods/` `9/9` 匹配、`GeminiSilent-v1.0.0.zip` `201.43 MB` SHA `1B09AADBDE151068`）**：`GeminiSilent.dll` `7611176698530148`（`FileVersion=1.0.0.0`、`93,696 B`）、`GeminiSilent.pck` `8AD8AC3A6CF98C76`、`GeminiSilentCards.pck` `74495A7DD76683EB`、`GeminiSilentIcons.pck` `5F19FED2A6C9B90F`、`GeminiSilentText.pck` `D61DC71242D82903`（`verify_pck.py 4/4 OK`、`VerifyWave2Harmony 77/77 PASS`、`5/5` 真 PCK 独载冒烟 `EXIT=0`、`5/5` 实机 `sts2.dll` `ModManifest.ReadFromStream` `0` 报错）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

@@ -22,6 +22,7 @@ godot/*/addons/spine_godot/bin/
 work/
 staging/
 releases/
+release/*.zip
 release/steam_workshop/content/
 tmp/
 *.safetensors

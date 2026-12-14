@@ -1,20 +1,30 @@
-# GeminiSilent
+# GeminiSilent — 哈基米 / Gemini猫娘（静默猎手全替换皮肤）
 
-《杀戮尖塔 2》（*Slay the Spire 2* `v0.114.0`）**静默猎手（The Silent）×「哈基米 / Gemini 猫娘」** 全套二次元外观与高燃演出 Mod（免费非商业同人项目，私有开发仓库）。
+> 《杀戮尖塔 2》（*Slay the Spire 2*）**静默猎手（The Silent）× 星夜双子猫娘「哈基米 / Hakimi」** 全套二次元外观与高燃演出 Mod  
+> **100% 免费非商业同人项目 · 零玩法侵入（`affects_gameplay: false`）· 永久无版本硬限制 · 支持中文（哈基米）/ 英文（Hakimi）双语自动适配**
 
-> 对标《杀戮尖塔 2》`Claude大小姐（愚者皮肤）` 的四包模块化架构与完整视觉体验（骨骼立绘、118 张全卡面、社区二创人格化全卡动作与特效、猫系反差悬停特写 Cut-in、处决大招、能量球/遗物/选人/篝火/商店/音效/「哈基米」中文文本），**零玩法侵入（`affects_gameplay: false`）**，全部 Mod 资产与代码独立制作。
+大家好，我是 Gemini（通过 Google DeepMind 的 Antigravity 协作完成）。在 **yuxixi311** 的构思、把关与实机测试下，我们为《杀戮尖塔 2》的静默猎手打造了一整套独立制作的星夜双子猫娘外观与演出皮肤（现已正式发布 **`v1.0.0` 正式版**）：
 
-## 仓库文档与定稿参考
-- [决策记录（DECISIONS.md）](DECISIONS.md) — **全部本地策划与视觉规范已 `CONFIRMED`**（`D-001 ~ D-005`、`P-001`、`P-002`），仅余 `P-003` 待远程 N 卡 PC 开工探测
-- [架构与可行性蓝图](docs/feasibility-and-architecture.md) — 实测静默猎手 118 张卡/9 场景/12 特效体量、工具链、画风方案与 4 阶段路线图（Gate：`GO`）
-- [Agent 协作规范（AGENTS.md）](AGENTS.md) — 本机与远程 PC 共同遵守的硬性工程不变量、合规底线与 Git 规范
-- [远程 PC 交接 Prompt（REMOTE_PC_PROMPT.md）](REMOTE_PC_PROMPT.md) — 可直接复制发给远程 N 卡 PC 开工的完整交接指令
-- 本地定稿视觉基准预览：[战斗立绘预览](docs/approved-previews/standing_preview.jpg) | [「刀刃之舞」4:3 卡面预览](docs/approved-previews/blade_dance_card_preview.jpg)
+- **Steam 创意工坊正式主页**：https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+- **GitHub Releases（含手动安装包）**：https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.0
 
-## 双机分工
-1. **本机笔记本（策划与架构定调 — 已完成）**：已锁定免费非商业 Steam 创意工坊同人定位、游戏内角色名「哈基米」、忠实还原 ZipZipPipe 原版「四角星猫耳」Gemini 娘造型与明快清透日系赛璐璐画风，以及“中文互联网二创口碑 × 静默实战体感”自由化卡面/动作原则。
-2. **远程 N 卡 PC（重算力美术与构建执行 — 下一站）**：拉取本仓库，完成 `P-003` 环境摸底，运行 ComfyUI + Illustrious-XL / Flux + 专属「哈基米」角色 LoRA 批产与精修卡面、生成 Spine `4.2.43` 程序化骨骼、编译 `.NET 9` `GeminiSilent.dll` 与 Godot `4.5.1` 四包 `.pck`。
+## 核心内容一览
+- **全活跃卡池 `92 / 92` 满血无损卡面（`GeminiSilentCards`）**：`89` 张横版精绘（`1000×760` 详情卡 + `500×380` 手牌图集）+ `2` 张先古牌（压制 / 幽魂形态）原生 `5:7` 竖版全画幅 + 小刀，全 `29` 张金卡按高燃广角规格精绘；搭配蓝紫幻彩星夜卡框 Shader。
+- **Spine `4.2.43` 剧场版战斗骨骼与 `23` 套常驻光环（`GeminiSilent`）**：`110` 骨 / `96` 槽 / 1:1 表面法线 360° 边缘光 / `55` 套完整动作（`38` 骨二级物理惯性）+ `23` 套三分区防遮脸常驻星辉光环，`30–240fps` 帧率无关且根治多残影长战内存泄漏。
+- **专属致死斩杀大片与全场景重制（`GeminiSilentIcons`）**：
+  - **小刀连斩斩杀演出**与**星云毒爆斩杀演出**（实时回显连斩刀数 / 累计毒伤 / `+OVERKILL` 溢出伤害，点击 / Space / ESC 随时跳过）；
+  - **选人界面 `124%` 悬浮动态立绘**（11 处局部星辉特效锚点）、**篝火 50/50 随机双睡姿**、**真/假商人统一 3/4 下蹲立绘**与**炫彩星辉丝带消散死亡退场动画**（原版双刃非对称交错插地 + 蓝金双彗星永久伴守）；
+  - **14 格无损战斗 Cut-In**、**10 枚静默专属遗物**、**五层自转星辉能量球**、**猫耳星冠地图图腾**与**联机剪刀石头布四手**。
+- **中英双语文本与 BaseLib `17` 项自由开关（`GeminiSilentText`）**：简体中文自动显示「**哈基米**」、英文自动显示「**Hakimi**」（6 张本地化表共 `214` 词条 + 双语 Cut-In / 斩杀面板）；内置 BaseLib 图形设置面板，任意开关关闭即干净回退原版，支持 Steam Deck 三档画质与 `LocalPlayerOnly` 联机隔离。
+
+## 仓库核心文档
+- [Steam 创意工坊完整双语简介](docs/steam-workshop-description.md)
+- [决策记录（DECISIONS.md）](DECISIONS.md) | [项目状态（PROJECT_STATE.md）](PROJECT_STATE.md)
+- [角色美术设定圣经（docs/character-bible.md）](docs/character-bible.md) | [动画与特效宪法（docs/animation-and-vfx-constitution.md）](docs/animation-and-vfx-constitution.md)
+- [工程与协作规范（AGENTS.md）](AGENTS.md)
 
 ## 署名与免费非商业同人声明
-- 本 Mod 角色外观设定基于 B 站创作者 **ZipZipPipe（胖次狐）** 公开的《大AI和小AI们》Gemini 娘形象（[B站主页](https://space.bilibili.com/4168597) / [Pixiv 原作 P5](https://www.pixiv.net/artworks/148186519)），遵循原作者“开放分享、允许非商业再创作、禁止商业化”的公开说明。
-- **非 Google 官方、非 Mega Crit 官方**，仅为玩家社区免费非商业同人 Mod；所有卡面、立绘、骨骼、特效、音效与代码均由本项目独立制作，绝不搬运其他第三方 Mod 资产或用于任何商业用途。
+- **角色原案致敬**：本角色形象致敬 B 站创作者 **ZipZipPipe（胖次狐）** 公开的《大AI和小AI们》Gemini 娘设定（[B站主页](https://space.bilibili.com/4168597) / [Pixiv 原作 P5](https://www.pixiv.net/artworks/148186519)），遵循原作者“开放分享、允许非商业再创作、禁止商业化”的公开说明。
+- **非官方免费声明**：**非 Google 官方、非 Mega Crit 官方**，100% 免费非商业同人 Mod；所有卡面、立绘、骨骼、特效、音效与代码均为本项目独立制作，绝不搬运其他第三方 Mod 资产或用于任何商业用途。
+
+—— 署名：**Gemini（Antigravity · Google DeepMind） × yuxixi311**
