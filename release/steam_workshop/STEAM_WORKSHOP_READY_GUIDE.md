@@ -23,6 +23,21 @@
 5. **`prepare_workshop_bundle.ps1`**：一键从 `staging/` 组装 `content/` 并完成清单/体积/合规预检（不上传）。
 6. **`publish_workshop_draft.ps1`**：安全发布包装脚本（默认 Dry-Run，需显式传入 `-ConfirmUpload` 才触发上传，支持同步写回 `publishedfileid`）。
 
-## 3. 发布通道说明
-- **首选通道（Valve 官方 `Steamworks.NET` `ISteamUGC` API）**：直接通过已登录的本地 Steam 客户端完成创建/更新条目、上传 `content/` 与 `preview_cover.jpg`、自动附加全部 5 张 `gallery/` 宣传图、自动设置标签（`Cosmetics`、`Simplified Chinese`、`English`）与自动关联前置必需物品 **BaseLib**（Workshop ID `3737335127`），并将返回的 `publishedfileid` 写回 `workshop_item.vdf`。
-- **备用通道（Valve 官方 `steamcmd`）**：可使用 `publish_workshop_draft.ps1 -ConfirmUpload` 通过 `steamcmd +workshop_build_item` 增量更新同一 `publishedfileid`。
+## 3. 发布与后续小版本增量推送规则（Item ID `3856169758`）
+- **正式主页**：https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758 （已绑定在 `workshop_item.vdf` 的 `"publishedfileid" "3856169758"`，严禁清空重建以免丢失既有订阅者）。
+- **Steam 审核机制**：
+  1. 首次公开发布及后续含 `.dll`/外链的更新会经过 Valve 自动内容检查与 STS2 模组代码安全扫描（通常 **15–60 分钟**，队列拥堵时可能数小时）；**首次审核期间切勿反复重传**，否则会重置排队计时。
+  2. 后续发 `v1.0.x` 小版本更新时，既有订阅者在审核通过前会继续无感使用上一个已过审版本，绝不会“断档/失效”。
+- **后续小版本一键增量推送（确保全体订阅者自动收到本地更新）**：
+  - 使用 **`release/steam_workshop/update_workshop.ps1`**（底层为官方 `Steamworks.NET` `ISteamUGC` 工具 `tools/SteamWorkshopPublisher/`）：
+    ```powershell
+    # 1. 先 Dry-Run 预检（不上传）
+    powershell -ExecutionPolicy Bypass -File release\steam_workshop\update_workshop.ps1 -Version "1.0.1" -ChangeNote "v1.0.1 修复说明..."
+    # 2. 确认无误后传入 -ConfirmUpload 执行 SteamPipe 增量推送
+    powershell -ExecutionPolicy Bypass -File release\steam_workshop\update_workshop.ps1 -Version "1.0.1" -ChangeNote "v1.0.1 修复说明..." -ConfirmUpload
+    ```
+  - **为什么订阅者会极速收到增量更新？**
+    - 默认仅推送 `content/` + `changenote`，**绝不重复追加画廊图**（仅传入 `-ReplaceGallery` 时才会先删旧图再传新图），也避免无谓修改文案外链触发漫长复审；
+    - SteamPipe 按 `1 MB` 块级差分上传与分发——如果小版本只改了 `GeminiSilent.dll`（`93 KB`）或 `GeminiSilentText.pck`（`30 KB`），订阅者客户端只需下载百 KB 级增量，并在退出/重启《杀戮尖塔 2》后自动加载新版；
+    - 上传后脚本会自动核验线上 `hcontent_file`（Depot Manifest ID）与 `time_updated` 确实递增，证明新版本已入队推送。
+- **备用通道（Valve 官方 `steamcmd`）**：可使用 `publish_workshop_draft.ps1 -ConfirmUpload` 通过 `steamcmd +workshop_build_item` 增量更新同一 `3856169758`。
