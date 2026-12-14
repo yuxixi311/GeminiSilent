@@ -43,6 +43,7 @@ public static class ModEntry
             {
                 Patches.CardFramePatch.RefreshShaderParameters();
                 Patches.CreatureVisualsPatch.RefreshQualityTier();
+                Patches.CreatureVisualsPatch.RefreshCinemaOptions();
                 Patches.LocalizationPatch.RefreshActiveTable();
             }
 

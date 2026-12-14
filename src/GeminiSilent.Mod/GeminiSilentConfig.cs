@@ -36,6 +36,12 @@ public sealed class GeminiSilentConfig : SimpleModConfig
     [ConfigSection("PerformanceAndPresentation")]
     public bool EnableCardDirector { get; set; } = true;
 
+    public bool EnableFullScreenFinisherEffects { get; set; } = true;
+
+    public bool EnablePersistentStatusAuras { get; set; } = true;
+
+    public bool EnableExtendedCombatVfx { get; set; } = true;
+
     public bool EnableCutIn { get; set; } = true;
 
     public bool EnableKillShow { get; set; } = true;

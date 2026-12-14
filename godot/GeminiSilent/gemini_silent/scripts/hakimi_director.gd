@@ -1,29 +1,32 @@
 extends Node
-## HakimiDirector (Gate #2C v2 Flagship Production)
+## HakimiDirector (Module B-3 Full Rollout — Flagship Production Cinema Engine!)
 ## Drives:
 ##  1) 360-degree normal-assisted cel rim-light ShaderMaterial on SpineSprite.normal_material
 ##     with Steam Deck 3-tier quality presets (Low=0 / Med=1 / High=2) + `rim_prismatic_overdrive`
-##  2) Real-time `HakimiVfxLayer` holographic afterimage clone pool (4 lightweight SpineSprite
-##     clones sharing `skeleton_data_res` with zero extra atlas VRAM, `z_index = -1..-4`)
-##     responding to Spine event `vfx_ghost_snapshot` (`cyan` / `violet` / `magenta` / `gold`)
-##  3) 5 cross-platform `CPUParticles2D` burst emitters (OpenGL 3.3 Compatibility & Forward+ safe)
-##     responding to Spine event `vfx_particle_burst` (and alias `vfx_gpu_burst`) + subtle
-##     Tier-2 `idle_loop` starlight motes
-##  4) Data-driven 92-card Silent Action & Rim-Light Routing (`res://gemini_silent/data/card_action_routes.json`)
-##     via `resolve_card_route(card_id)` & `trigger_card_action(card_id)` with active-card rim override
-##     latch (prevents shared Spine animations' baked mid-animation `rim_*` events from clobbering
-##     custom per-card rim presets), smooth return to `idle_loop`, and 0.30s overwrite protection
-##  5) Optional real-time Live2D eye-tracking (strictly active ONLY while System 1
-##     `face_micro_base` is attached; hard-clamped relative to setup pose; auto-zeroes on System 2)
-##
-## Strictly enforces `is_instance_valid()`, `_exit_tree()` cleanup, and `"affects_gameplay": false`!
+##  2) Strict 8-layer ZERO-negative-z_index tree order around SpineSprite:
+##       [0] HakimiAuraZoneCLayer (z=0) -> [1] HakimiStageVfxBack (z=0) ->
+##       [2] HakimiAuraZoneALayer (z=0) -> [3] HakimiGhostLayer (z=0) ->
+##       [4] Visuals (SpineSprite, z=0) -> [5] HakimiAuraZoneBLayer (z=+3) ->
+##       [6] CombatTargetVfxLayer (z=+5) -> [7] ParticlesRoot (z=+6)
+##       + Space 3 FullScreenUltimateLayer (CanvasLayer 60, follow_viewport_enabled=false)
+##  3) ALL 23 Persistent Status Card Auras / 26 STS2 v0.114.0 PowerModel IDs (`hakimi_cinema_auras.gd`)
+##     with N >= 4 exponential multi-buff auto-softening & bullet_time NO_DRAW_POWER turn-latch guard
+##  4) ALL 92 active Silent card routes + 3 aliases (`card_action_routes.json` + `hakimi_cinema_stage_vfx.gd`)
+##     strictly enforcing P-006 Law 1 mechanic boundary (`enemy_hit_count == 0` on all 50 pure skills!)
+##  5) Exclusive Full-Screen `GRAND_FINALE` (`hakimi_cinema_fullscreen_ult.gd`) with single-frame `hurt`/`die` abort,
+##     reversible micro-shake (0 Viewport.canvas_transform writes!), and clean Space 2 fallback when disabled
+##  6) 100% framerate-independent `1.0 - exp(-k * clampf(delta, 0.0, 0.10))` across 30/60/120/144/240fps
+##  7) Preserves 100% of Gate #2C Live2D eye-tracking, 4-clone ghost pool, 5 CPUParticles2D bursts,
+##     active-card rim override latch, `is_instance_valid()`, `_exit_tree()` 0-leak cleanup, and `"affects_gameplay": false`!
 
-const RIM_MATERIAL_PATH := "res://gemini_silent/shaders/hakimi_rim_light.tres"
-const GHOST_MATERIAL_PATH := "res://gemini_silent/shaders/hakimi_ghost_holo.tres"
-const CARD_ROUTES_PATH := "res://gemini_silent/data/card_action_routes.json"
+const RIM_MATERIAL_PATH            := "res://gemini_silent/shaders/hakimi_rim_light.tres"
+const GHOST_MATERIAL_PATH          := "res://gemini_silent/shaders/hakimi_ghost_holo.tres"
+const CARD_ROUTES_PATH             := "res://gemini_silent/data/card_action_routes.json"
+const STAGE_VFX_SCRIPT_PATH        := "res://gemini_silent/scripts/hakimi_cinema_stage_vfx.gd"
+const PERSISTENT_AURAS_SCRIPT_PATH := "res://gemini_silent/scripts/hakimi_cinema_auras.gd"
+const FULLSCREEN_ULT_SCRIPT_PATH   := "res://gemini_silent/scripts/hakimi_cinema_fullscreen_ult.gd"
 const VALID_CARD_RIMS := ["cyan", "emerald", "gold", "prismatic"]
 
-# Archetype lighting presets: [light_dir, rim_color, bounce_color, peak_intensity, flash]
 const RIM_PRESETS := {
 	"ambient":   [Vector3(0.45, -0.78, 0.42),  Color(0.54, 0.72, 1.00), Color(0.68, 0.44, 1.00), 0.26, 0.0],
 	"neutral":   [Vector3(0.45, -0.78, 0.42),  Color(0.54, 0.72, 1.00), Color(0.68, 0.44, 1.00), 0.00, 0.0],
@@ -34,7 +37,6 @@ const RIM_PRESETS := {
 	"prismatic": [Vector3(0.92, -0.22, 0.32),  Color(0.22, 1.00, 1.00), Color(1.00, 0.49, 0.97), 1.06, 0.0],
 }
 
-# Holographic afterimage ghost color presets matching afterimage.png
 const GHOST_PRESETS := {
 	"cyan":    {"top": Color(0.486, 1.000, 1.000), "bot": Color(0.180, 0.659, 1.000), "boost": 1.16},
 	"violet":  {"top": Color(0.761, 0.651, 1.000), "bot": Color(0.482, 0.380, 1.000), "boost": 1.16},
@@ -42,39 +44,17 @@ const GHOST_PRESETS := {
 	"gold":    {"top": Color(1.000, 0.976, 0.820), "bot": Color(1.000, 0.855, 0.560), "boost": 1.14},
 }
 
-# Canonical Phase 1 card ID -> Spine card animation name
-const CARD_ANIM_MAP := {
-	"strike": "card_strike",
-	"strike_silent": "card_strike",
-	"strikesilent": "card_strike",
-	"defend": "card_defend",
-	"defend_silent": "card_defend",
-	"defendsilent": "card_defend",
-	"neutralize": "card_neutralize",
-	"survivor": "card_survivor",
-	"shiv": "card_shiv",
-	"blade_dance": "card_blade_dance",
-	"bladedance": "card_blade_dance",
-	"deadly_poison": "card_deadly_poison",
-	"deadlypoison": "card_deadly_poison",
-	"acrobatics": "card_acrobatics",
-	"backflip": "card_backflip",
-	"after_image": "card_after_image",
-	"afterimage": "card_after_image",
-}
-
-# Safe built-in fallback routes for the 10 sealed Phase 1 cards if card_action_routes.json is ever unavailable
 const FALLBACK_PHASE1_ROUTES := {
-	"strike_silent": {"anim": "card_strike", "rim": "cyan"},
-	"defend_silent": {"anim": "card_defend", "rim": "gold"},
-	"neutralize": {"anim": "card_neutralize", "rim": "cyan"},
-	"survivor": {"anim": "card_survivor", "rim": "gold"},
-	"shiv": {"anim": "card_shiv", "rim": "cyan"},
-	"blade_dance": {"anim": "card_blade_dance", "rim": "prismatic"},
-	"deadly_poison": {"anim": "card_deadly_poison", "rim": "emerald"},
-	"acrobatics": {"anim": "card_acrobatics", "rim": "gold"},
-	"backflip": {"anim": "card_backflip", "rim": "gold"},
-	"afterimage": {"anim": "card_after_image", "rim": "prismatic"},
+	"strike_silent": {"card_key": "strike_silent", "anim": "card_strike", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
+	"defend_silent": {"card_key": "defend_silent", "anim": "card_defend", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
+	"neutralize":    {"card_key": "neutralize", "anim": "card_neutralize", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
+	"survivor":      {"card_key": "survivor", "anim": "card_survivor", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
+	"shiv":          {"card_key": "shiv", "anim": "card_shiv", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
+	"blade_dance":   {"card_key": "blade_dance", "anim": "card_blade_dance", "rim": "prismatic", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_conjure_shiv", "enemy_hit_allowed": false, "target_mode": "none"},
+	"deadly_poison": {"card_key": "deadly_poison", "anim": "card_deadly_poison", "rim": "emerald", "luxury_tier": "tier_b", "mechanic_boundary_class": "poison_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
+	"acrobatics":    {"card_key": "acrobatics", "anim": "card_acrobatics", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_draw_cycle", "enemy_hit_allowed": false, "target_mode": "none"},
+	"backflip":      {"card_key": "backflip", "anim": "card_backflip", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
+	"afterimage":    {"card_key": "afterimage", "anim": "card_after_image", "rim": "prismatic", "luxury_tier": "tier_s", "mechanic_boundary_class": "skill_power_buff", "enemy_hit_allowed": false, "target_mode": "none"},
 }
 const FALLBACK_PHASE1_ALIASES := {
 	"strike": "strike_silent",
@@ -104,34 +84,53 @@ var _target_rim: Color = Color(0.54, 0.72, 1.00)
 var _target_bounce: Color = Color(0.68, 0.44, 1.00)
 var _target_intensity: float = 0.26
 
-var _rim_override_mode: String = "auto"  # "auto" | "neutral" | "cyan" | "emerald" | "gold" | "prismatic"
+var _rim_override_mode: String = "auto"
 var _burst_hold_timer: float = 0.0
-var _card_action_lock_until: float = 0.0
+var _card_action_lock_timer: float = 0.0
 var _last_anim_name: String = "idle_loop"
 
-# Module B-1: Data-driven 92-card route cache + active-card rim override latch
+# Data-driven 92-card route cache + active-card rim override latch
 var _card_routes_loaded: bool = false
-var _card_routes: Dictionary = {}          # canonical & alias keys -> {"anim": String, "rim": String}
-var _card_routes_compact: Dictionary = {}  # underscore-stripped keys -> {"anim": String, "rim": String}
+var _card_routes: Dictionary = {}
+var _card_routes_compact: Dictionary = {}
 var _canonical_route_count: int = 0
 var _active_card_rim_override: String = ""
 var _active_card_rim_anim: String = ""
 var _active_card_rim_started: bool = false
 var _active_rim_preset: String = "ambient"
 
-# Real-time Live2D Eye-Tracking state (strictly yields during System 2 full-face emotions!)
+# Live2D Eye-Tracking state (strictly yields during System 2 full-face emotions!)
 var _eye_tracking_enabled: bool = false
 var _look_target_norm: Vector2 = Vector2.ZERO
 var _look_current_norm: Vector2 = Vector2.ZERO
 var _auto_track_viewport_mouse: bool = false
 
-# HakimiVfxLayer: 4-clone holographic afterimage pool (placed BEFORE SpineSprite in tree order, z_index=0 -> always in front of room BG & behind Hakimi!) + 5 CPUParticles2D bursts
+# 8-Layer Zero-Negative-Z Scene Graph + Space 3 CanvasLayer 60
+var _aura_zone_c_layer: Node2D = null
+var _stage_vfx_back: Node2D = null
+var _aura_zone_a_layer: Node2D = null
 var _ghost_layer: Node2D = null
 var _vfx_layer: Node2D = null
+var _aura_zone_b_layer: Node2D = null
+var _stage_vfx_front: Node2D = null
 var _particles_root: Node2D = null
+var _fullscreen_ult_layer: CanvasLayer = null
+var _stage_vfx: Node = null
+var _persistent_auras: Node = null
+var _fullscreen_ult: Node = null
+
+# 3 User-Facing B-3 Config Toggles (default all true)
+var _fullscreen_finisher_enabled: bool = true
+var _persistent_auras_enabled: bool = true
+var _extended_combat_vfx_enabled: bool = true
+
+var _applied_shake_offset: Vector2 = Vector2.ZERO
+var _stage_vfx_latched_anim: String = ""
+var _manual_step_mode: bool = false
+var _enemy_hit_callback: Callable = Callable()
 var _ghost_pool: Array[Dictionary] = []
 var _ghost_cursor: int = 0
-var _particle_emitters: Dictionary = {}  # id -> {"node": CPUParticles2D, "base_amount": int}
+var _particle_emitters: Dictionary = {}
 var _ambient_emitter: CPUParticles2D = null
 var _add_canvas_mat: CanvasItemMaterial = null
 
@@ -184,12 +183,30 @@ func _setup_vfx_layer() -> void:
 		host = _visuals
 	if not is_instance_valid(host):
 		return
-
 	if is_instance_valid(_vfx_layer):
 		return
 
-	# Dedicated GhostLayer inserted immediately BEFORE _spine_sprite at z_index=0
-	# so translucent clones ALWAYS render in front of room/stage background and cleanly BEHIND Hakimi!
+	_aura_zone_c_layer = Node2D.new()
+	_aura_zone_c_layer.name = "HakimiAuraZoneCLayer"
+	_aura_zone_c_layer.z_index = 0
+	host.add_child(_aura_zone_c_layer)
+	if _spine_sprite.get_parent() == host:
+		host.move_child(_aura_zone_c_layer, _spine_sprite.get_index())
+
+	_stage_vfx_back = Node2D.new()
+	_stage_vfx_back.name = "HakimiStageVfxBack"
+	_stage_vfx_back.z_index = 0
+	host.add_child(_stage_vfx_back)
+	if _spine_sprite.get_parent() == host:
+		host.move_child(_stage_vfx_back, _spine_sprite.get_index())
+
+	_aura_zone_a_layer = Node2D.new()
+	_aura_zone_a_layer.name = "HakimiAuraZoneALayer"
+	_aura_zone_a_layer.z_index = 0
+	host.add_child(_aura_zone_a_layer)
+	if _spine_sprite.get_parent() == host:
+		host.move_child(_aura_zone_a_layer, _spine_sprite.get_index())
+
 	_ghost_layer = Node2D.new()
 	_ghost_layer.name = "HakimiGhostLayer"
 	_ghost_layer.z_index = 0
@@ -199,9 +216,25 @@ func _setup_vfx_layer() -> void:
 
 	_vfx_layer = Node2D.new()
 	_vfx_layer.name = "HakimiVfxLayer"
+	_vfx_layer.z_index = 0
 	host.add_child(_vfx_layer)
 
-	# 1) Pre-instantiate 4 lightweight SpineSprite holographic afterimage clones (shared skeleton_data_res)
+	_aura_zone_b_layer = Node2D.new()
+	_aura_zone_b_layer.name = "HakimiAuraZoneBLayer"
+	_aura_zone_b_layer.z_index = 3
+	_vfx_layer.add_child(_aura_zone_b_layer)
+
+	_stage_vfx_front = Node2D.new()
+	_stage_vfx_front.name = "CombatTargetVfxLayer"
+	_stage_vfx_front.z_index = 5
+	_vfx_layer.add_child(_stage_vfx_front)
+
+	_fullscreen_ult_layer = CanvasLayer.new()
+	_fullscreen_ult_layer.name = "FullScreenUltimateLayer"
+	_fullscreen_ult_layer.layer = 60
+	_fullscreen_ult_layer.follow_viewport_enabled = false
+	host.add_child(_fullscreen_ult_layer)
+
 	var skel_data = _spine_sprite.get("skeleton_data_res")
 	var base_ghost_mat: ShaderMaterial = null
 	if ResourceLoader.exists(GHOST_MATERIAL_PATH):
@@ -218,13 +251,12 @@ func _setup_vfx_layer() -> void:
 			gs.name = "GhostClone_%d" % (i + 1)
 			gs.set("skeleton_data_res", skel_data)
 			if gs.has_method("set_update_mode"):
-				gs.call("set_update_mode", 2)  # Manual update only on snapshot!
+				gs.call("set_update_mode", 2)
 			if gs.has_method("set_time_scale"):
 				gs.call("set_time_scale", 0.0)
 			if gs is Node2D:
 				(gs as Node2D).z_index = 0
 				(gs as Node2D).visible = false
-
 			var gmat: ShaderMaterial = null
 			if base_ghost_mat != null:
 				gmat = base_ghost_mat.duplicate() as ShaderMaterial
@@ -232,20 +264,12 @@ func _setup_vfx_layer() -> void:
 					gs.call("set_normal_material", gmat)
 				if gs.has_method("set_additive_material"):
 					gs.call("set_additive_material", gmat)
-
 			_ghost_layer.add_child(gs)
 			_ghost_pool.append({
-				"sprite": gs,
-				"mat": gmat,
-				"active": false,
-				"age": 0.0,
-				"fade_sec": 0.45,
-				"start_alpha": 0.76,
-				"start_x": 0.0,
-				"drift_x": -24.0,
+				"sprite": gs, "mat": gmat, "active": false, "age": 0.0,
+				"fade_sec": 0.45, "start_alpha": 0.76, "start_x": 0.0, "drift_x": -24.0,
 			})
 
-	# 2) Build 5 CPUParticles2D burst emitters + gentle idle ambient stardust (OpenGL 3.3 & Forward+ safe)
 	_particles_root = Node2D.new()
 	_particles_root.name = "ParticlesRoot"
 	_particles_root.z_index = 6
@@ -260,47 +284,12 @@ func _setup_vfx_layer() -> void:
 	var tex_mote := _make_star4_texture(24)
 	var tex_shard := _make_shard_texture(28, 16)
 
-	_register_burst_emitter(
-		"burst_starlight_prismatic", tex_star, 26, 0.56, 0.35,
-		CPUParticles2D.EMISSION_SHAPE_SPHERE, 115.0, Vector2.ZERO,
-		Vector2(0.0, -1.0), 180.0, 130.0, 380.0, Vector2(0.0, 110.0),
-		0.30, 0.78, 0.0, 0.0, 0.0,
-		[Color(0.973, 0.988, 1.0, 0.85), Color(0.220, 1.0, 1.0, 0.76), Color(1.0, 0.486, 0.973, 0.68), Color(1.0, 0.878, 0.459, 0.45), Color(1.0, 0.486, 0.973, 0.0)]
-	)
+	_register_burst_emitter("burst_starlight_prismatic", tex_star, 26, 0.56, 0.35, CPUParticles2D.EMISSION_SHAPE_SPHERE, 115.0, Vector2.ZERO, Vector2(0.0, -1.0), 180.0, 130.0, 380.0, Vector2(0.0, 110.0), 0.30, 0.78, 0.0, 0.0, 0.0, [Color(0.973, 0.988, 1.0, 0.85), Color(0.220, 1.0, 1.0, 0.76), Color(1.0, 0.486, 0.973, 0.68), Color(1.0, 0.878, 0.459, 0.45), Color(1.0, 0.486, 0.973, 0.0)])
+	_register_burst_emitter("burst_shield_sparks", tex_needle, 32, 0.38, 0.32, CPUParticles2D.EMISSION_SHAPE_SPHERE, 22.0, Vector2.ZERO, Vector2(0.65, -0.75), 78.0, 220.0, 560.0, Vector2(0.0, 480.0), 0.55, 1.25, 0.0, 0.0, 0.0, [Color(1.0, 0.968, 0.839, 1.0), Color(1.0, 0.878, 0.459, 0.95), Color(1.0, 0.482, 0.161, 0.82), Color(0.902, 0.180, 0.302, 0.45), Color(0.902, 0.180, 0.302, 0.0)])
+	_register_burst_emitter("stream_poison_droplets", tex_bubble, 18, 0.68, 0.35, CPUParticles2D.EMISSION_SHAPE_RECTANGLE, 0.0, Vector2(85.0, 95.0), Vector2(0.25, -0.95), 62.0, 55.0, 175.0, Vector2(0.0, -75.0), 0.22, 0.52, 0.0, 0.0, 0.0, [Color(0.680, 1.0, 0.860, 0.64), Color(0.180, 1.0, 0.620, 0.58), Color(0.549, 0.580, 0.878, 0.40), Color(1.0, 0.486, 0.973, 0.0)])
+	_register_burst_emitter("burst_card_stardust", tex_mote, 42, 0.74, 0.36, CPUParticles2D.EMISSION_SHAPE_SPHERE, 110.0, Vector2.ZERO, Vector2(0.0, -1.0), 180.0, 80.0, 260.0, Vector2(0.0, -45.0), 0.36, 0.98, 90.0, 160.0, 0.0, [Color(1.0, 0.961, 0.761, 1.0), Color(1.0, 0.878, 0.459, 0.95), Color(1.0, 0.486, 0.973, 0.78), Color(0.549, 0.580, 0.878, 0.0)])
+	_register_burst_emitter("burst_shatter_shards", tex_shard, 30, 0.48, 0.34, CPUParticles2D.EMISSION_SHAPE_SPHERE, 26.0, Vector2.ZERO, Vector2(0.85, -0.15), 95.0, 200.0, 520.0, Vector2(0.0, 320.0), 0.48, 1.25, 0.0, 0.0, 440.0, [Color(0.973, 0.988, 1.0, 1.0), Color(0.220, 1.0, 1.0, 0.95), Color(0.902, 0.180, 0.302, 0.80), Color(0.478, 0.125, 0.431, 0.0)])
 
-	_register_burst_emitter(
-		"burst_shield_sparks", tex_needle, 32, 0.38, 0.32,
-		CPUParticles2D.EMISSION_SHAPE_SPHERE, 22.0, Vector2.ZERO,
-		Vector2(0.65, -0.75), 78.0, 220.0, 560.0, Vector2(0.0, 480.0),
-		0.55, 1.25, 0.0, 0.0, 0.0,
-		[Color(1.0, 0.968, 0.839, 1.0), Color(1.0, 0.878, 0.459, 0.95), Color(1.0, 0.482, 0.161, 0.82), Color(0.902, 0.180, 0.302, 0.45), Color(0.902, 0.180, 0.302, 0.0)]
-	)
-
-	_register_burst_emitter(
-		"stream_poison_droplets", tex_bubble, 18, 0.68, 0.35,
-		CPUParticles2D.EMISSION_SHAPE_RECTANGLE, 0.0, Vector2(85.0, 95.0),
-		Vector2(0.25, -0.95), 62.0, 55.0, 175.0, Vector2(0.0, -75.0),
-		0.22, 0.52, 0.0, 0.0, 0.0,
-		[Color(0.680, 1.0, 0.860, 0.64), Color(0.180, 1.0, 0.620, 0.58), Color(0.549, 0.580, 0.878, 0.40), Color(1.0, 0.486, 0.973, 0.0)]
-	)
-
-	_register_burst_emitter(
-		"burst_card_stardust", tex_mote, 42, 0.74, 0.36,
-		CPUParticles2D.EMISSION_SHAPE_SPHERE, 110.0, Vector2.ZERO,
-		Vector2(0.0, -1.0), 180.0, 80.0, 260.0, Vector2(0.0, -45.0),
-		0.36, 0.98, 90.0, 160.0, 0.0,
-		[Color(1.0, 0.961, 0.761, 1.0), Color(1.0, 0.878, 0.459, 0.95), Color(1.0, 0.486, 0.973, 0.78), Color(0.549, 0.580, 0.878, 0.0)]
-	)
-
-	_register_burst_emitter(
-		"burst_shatter_shards", tex_shard, 30, 0.48, 0.34,
-		CPUParticles2D.EMISSION_SHAPE_SPHERE, 26.0, Vector2.ZERO,
-		Vector2(0.85, -0.15), 95.0, 200.0, 520.0, Vector2(0.0, 320.0),
-		0.48, 1.25, 0.0, 0.0, 440.0,
-		[Color(0.973, 0.988, 1.0, 1.0), Color(0.220, 1.0, 1.0, 0.95), Color(0.902, 0.180, 0.302, 0.80), Color(0.478, 0.125, 0.431, 0.0)]
-	)
-
-	# Ultra-gentle idle ambient starlight motes (Tier 2 ONLY, subtle atmospheric sparkle)
 	_ambient_emitter = CPUParticles2D.new()
 	_ambient_emitter.name = "ambient_idle_stardust"
 	_ambient_emitter.material = _add_canvas_mat
@@ -321,40 +310,44 @@ func _setup_vfx_layer() -> void:
 	_ambient_emitter.scale_amount_max = 0.46
 	var amb_grad := Gradient.new()
 	amb_grad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
-	amb_grad.colors = PackedColorArray([
-		Color(0.55, 0.75, 1.0, 0.0),
-		Color(0.55, 0.88, 1.0, 0.38),
-		Color(1.0, 0.65, 0.96, 0.30),
-		Color(1.0, 0.88, 0.50, 0.0),
-	])
+	amb_grad.colors = PackedColorArray([Color(0.55, 0.75, 1.0, 0.0), Color(0.55, 0.88, 1.0, 0.38), Color(1.0, 0.65, 0.96, 0.30), Color(1.0, 0.88, 0.50, 0.0)])
 	_ambient_emitter.color_ramp = amb_grad
 	_ambient_emitter.emitting = (_quality_tier >= 2)
 	_particles_root.add_child(_ambient_emitter)
 
+	if ResourceLoader.exists(PERSISTENT_AURAS_SCRIPT_PATH):
+		var pa_script = ResourceLoader.load(PERSISTENT_AURAS_SCRIPT_PATH)
+		if pa_script != null:
+			_persistent_auras = Node.new()
+			_persistent_auras.name = "HakimiCinemaAuras"
+			_persistent_auras.set_script(pa_script)
+			add_child(_persistent_auras)
+			_persistent_auras.call("setup_auras", _aura_zone_a_layer, _aura_zone_b_layer, _aura_zone_c_layer, _ghost_layer, _spine_sprite, _quality_tier)
+			_persistent_auras.call("set_auras_enabled", _persistent_auras_enabled)
+
+	if ResourceLoader.exists(STAGE_VFX_SCRIPT_PATH):
+		var sv_script = ResourceLoader.load(STAGE_VFX_SCRIPT_PATH)
+		if sv_script != null:
+			_stage_vfx = Node.new()
+			_stage_vfx.name = "HakimiCinemaStageVfx"
+			_stage_vfx.set_script(sv_script)
+			add_child(_stage_vfx)
+			_stage_vfx.call("setup_stage_vfx", _stage_vfx_back, _aura_zone_b_layer, _stage_vfx_front, _spine_sprite, _persistent_auras, _quality_tier)
+			_stage_vfx.call("set_extended_vfx_enabled", _extended_combat_vfx_enabled)
+
+	if ResourceLoader.exists(FULLSCREEN_ULT_SCRIPT_PATH):
+		var fu_script = ResourceLoader.load(FULLSCREEN_ULT_SCRIPT_PATH)
+		if fu_script != null:
+			_fullscreen_ult = Node.new()
+			_fullscreen_ult.name = "HakimiCinemaFullscreenUlt"
+			_fullscreen_ult.set_script(fu_script)
+			add_child(_fullscreen_ult)
+			_fullscreen_ult.call("setup_ultimate", _fullscreen_ult_layer, _spine_sprite, _quality_tier)
+
 	_sync_vfx_layer_transform()
 
 
-func _register_burst_emitter(
-	id: String,
-	tex: Texture2D,
-	base_amount: int,
-	lifetime_sec: float,
-	randomness: float,
-	shape: CPUParticles2D.EmissionShape,
-	sphere_r: float,
-	rect_ext: Vector2,
-	dir: Vector2,
-	spread_deg: float,
-	vel_min: float,
-	vel_max: float,
-	grav: Vector2,
-	scale_min: float,
-	scale_max: float,
-	tan_min: float,
-	tan_max: float,
-	ang_vel: float,
-	colors: Array[Color]
-) -> void:
+func _register_burst_emitter(id: String, tex: Texture2D, base_amount: int, lifetime_sec: float, randomness: float, shape: CPUParticles2D.EmissionShape, sphere_r: float, rect_ext: Vector2, dir: Vector2, spread_deg: float, vel_min: float, vel_max: float, grav: Vector2, scale_min: float, scale_max: float, tan_min: float, tan_max: float, ang_vel: float, colors: Array[Color]) -> void:
 	var p := CPUParticles2D.new()
 	p.name = id
 	p.material = _add_canvas_mat
@@ -385,7 +378,6 @@ func _register_burst_emitter(
 		p.angular_velocity_max = ang_vel
 	elif id == "burst_shield_sparks":
 		p.particle_flag_align_y = false
-
 	var grad := Gradient.new()
 	var n := colors.size()
 	var offs := PackedFloat32Array()
@@ -396,7 +388,6 @@ func _register_burst_emitter(
 	grad.offsets = offs
 	grad.colors = cols
 	p.color_ramp = grad
-
 	_particles_root.add_child(p)
 	_particle_emitters[id] = {"node": p, "base_amount": base_amount}
 
@@ -410,13 +401,8 @@ func _make_star4_texture(sz: int) -> ImageTexture:
 			var ny := absf((float(y) - half) / maxf(1.0, half))
 			var d := pow(pow(nx, 0.42) + pow(ny, 0.42), 1.0 / 0.42)
 			var r := sqrt(nx * nx + ny * ny)
-			var core := clampf((0.92 - d) / 0.72, 0.0, 1.0)
-			var halo := exp(-r * r * 5.2) * 0.55
-			var a := clampf(core + halo, 0.0, 1.0)
-			if r >= 0.96 or a < 0.02:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-			else:
-				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+			var a := clampf(clampf((0.92 - d) / 0.72, 0.0, 1.0) + exp(-r * r * 5.2) * 0.55, 0.0, 1.0)
+			img.set_pixel(x, y, Color(0, 0, 0, 0) if (r >= 0.96 or a < 0.02) else Color(1.0, 1.0, 1.0, a))
 	return ImageTexture.create_from_image(img)
 
 
@@ -428,13 +414,9 @@ func _make_needle_texture(w: int, h: int) -> ImageTexture:
 		for x in range(w):
 			var nx := absf((float(x) - hx) / maxf(1.0, hx))
 			var ny := absf((float(y) - hy) / maxf(1.0, hy))
-			var d := nx * nx + ny * ny * 1.15
-			var a := clampf(1.0 - d, 0.0, 1.0)
+			var a := clampf(1.0 - (nx * nx + ny * ny * 1.15), 0.0, 1.0)
 			a = a * a
-			if a < 0.02:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-			else:
-				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+			img.set_pixel(x, y, Color(0, 0, 0, 0) if a < 0.02 else Color(1.0, 1.0, 1.0, a))
 	return ImageTexture.create_from_image(img)
 
 
@@ -449,10 +431,7 @@ func _make_bubble_texture(sz: int) -> ImageTexture:
 			if r >= 0.95:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
-			var ring := exp(-pow((r - 0.68) / 0.16, 2.0)) * 0.95
-			var fill := clampf(1.0 - r, 0.0, 1.0) * 0.25
-			var spec := exp(-pow(sqrt(pow(dx + 0.28, 2.0) + pow(dy + 0.28, 2.0)) / 0.20, 2.0)) * 0.85
-			var a := clampf(ring + fill + spec, 0.0, 1.0)
+			var a := clampf(exp(-pow((r - 0.68) / 0.16, 2.0)) * 0.95 + clampf(1.0 - r, 0.0, 1.0) * 0.25 + exp(-pow(sqrt(pow(dx + 0.28, 2.0) + pow(dy + 0.28, 2.0)) / 0.20, 2.0)) * 0.85, 0.0, 1.0)
 			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
 	return ImageTexture.create_from_image(img)
 
@@ -465,12 +444,8 @@ func _make_shard_texture(w: int, h: int) -> ImageTexture:
 		for x in range(w):
 			var nx := absf((float(x) - hx) / maxf(1.0, hx))
 			var ny := absf((float(y) - hy) / maxf(1.0, hy))
-			var d := nx + ny
-			var a := clampf((0.92 - d) / 0.22, 0.0, 1.0)
-			if a < 0.02:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-			else:
-				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
+			var a := clampf((0.92 - (nx + ny)) / 0.22, 0.0, 1.0)
+			img.set_pixel(x, y, Color(0, 0, 0, 0) if a < 0.02 else Color(1.0, 1.0, 1.0, a))
 	return ImageTexture.create_from_image(img)
 
 
@@ -478,10 +453,11 @@ func _sync_vfx_layer_transform() -> void:
 	if not is_instance_valid(_spine_sprite) or not (_spine_sprite is Node2D):
 		return
 	var s2d := _spine_sprite as Node2D
-	if is_instance_valid(_particles_root):
-		_particles_root.position = s2d.position
-		_particles_root.rotation = s2d.rotation
-		_particles_root.scale = s2d.scale
+	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_a_layer, _aura_zone_b_layer, _stage_vfx_front, _particles_root]:
+		if is_instance_valid(layer):
+			(layer as Node2D).position = s2d.position
+			(layer as Node2D).rotation = s2d.rotation
+			(layer as Node2D).scale = s2d.scale
 	for g in _ghost_pool:
 		var gs = g["sprite"]
 		if is_instance_valid(gs) and (gs is Node2D) and bool(g["active"]):
@@ -506,9 +482,6 @@ func _connect_spine_signals() -> void:
 
 
 func _apply_quality_to_vfx() -> void:
-	# Tier 0 (Low): 0 ghosts, 0 particles (pure original art!)
-	# Tier 1 (Med): up to 2 ghosts, 50% particles
-	# Tier 2 (High): up to 4 ghosts, 100% particles + ambient idle stardust + prismatic overdrive
 	if _quality_tier <= 0:
 		_clear_all_ghosts()
 		for k in _particle_emitters.keys():
@@ -527,6 +500,12 @@ func _apply_quality_to_vfx() -> void:
 				p.amount = maxi(4, int(round(float(base_amt) * mult)))
 		if is_instance_valid(_ambient_emitter):
 			_ambient_emitter.emitting = (_quality_tier >= 2 and (_last_anim_name == "idle_loop" or _last_anim_name == "relaxed_loop"))
+	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("set_quality_tier"):
+		_stage_vfx.call("set_quality_tier", _quality_tier)
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("set_quality_tier"):
+		_persistent_auras.call("set_quality_tier", _quality_tier)
+	if is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("set_quality_tier"):
+		_fullscreen_ult.call("set_quality_tier", _quality_tier)
 
 
 func _clear_all_ghosts() -> void:
@@ -550,6 +529,59 @@ func get_quality_tier() -> int:
 	return _quality_tier
 
 
+func set_cinema_options(fullscreen_finisher: bool, persistent_auras: bool, extended_combat_vfx: bool) -> void:
+	_fullscreen_finisher_enabled = fullscreen_finisher
+	_persistent_auras_enabled = persistent_auras
+	_extended_combat_vfx_enabled = extended_combat_vfx
+	if not fullscreen_finisher:
+		_cancel_fullscreen_ultimate()
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("set_auras_enabled"):
+		_persistent_auras.call("set_auras_enabled", persistent_auras)
+	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("set_extended_vfx_enabled"):
+		_stage_vfx.call("set_extended_vfx_enabled", extended_combat_vfx)
+
+
+func set_fullscreen_finisher_enabled(enabled: bool) -> void:
+	_fullscreen_finisher_enabled = enabled
+	if not enabled:
+		_cancel_fullscreen_ultimate()
+
+
+func sync_active_powers(active_powers: Dictionary) -> void:
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("sync_auras"):
+		_persistent_auras.call("sync_auras", active_powers)
+
+
+func clear_active_powers() -> void:
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("clear_active_powers"):
+		_persistent_auras.call("clear_active_powers")
+
+
+func notify_turn_end() -> void:
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("notify_turn_end"):
+		_persistent_auras.call("notify_turn_end")
+
+
+func sync_persistent_auras(active_auras_dict: Dictionary) -> void:
+	sync_active_powers(active_auras_dict)
+
+
+func set_preview_auras(active_auras_dict: Dictionary) -> void:
+	sync_active_powers(active_auras_dict)
+
+
+func set_enemy_hit_callback(cb: Callable) -> void:
+	_enemy_hit_callback = cb
+	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("set_enemy_hit_callback"):
+		_stage_vfx.call("set_enemy_hit_callback", cb)
+	if is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("set_enemy_hit_callback"):
+		_fullscreen_ult.call("set_enemy_hit_callback", cb)
+
+
+func set_manual_step_mode(enabled: bool) -> void:
+	_manual_step_mode = enabled
+
+
 func set_rim_override(mode: String) -> void:
 	var m := mode.to_lower()
 	if m in ["auto", "neutral", "cyan", "emerald", "gold", "prismatic"]:
@@ -559,24 +591,13 @@ func set_rim_override(mode: String) -> void:
 			_prismatic_dur = 0.56
 			_active_rim_preset = "prismatic"
 			var p: Array = RIM_PRESETS["prismatic"]
-			_cur_dir = p[0]
-			_cur_rim = p[1]
-			_cur_bounce = p[2]
-			_cur_intensity = float(p[3])
-			_cur_flash = 0.0
+			_cur_dir = p[0]; _cur_rim = p[1]; _cur_bounce = p[2]; _cur_intensity = float(p[3]); _cur_flash = 0.0
 		elif m != "auto":
 			_prismatic_timer = 0.0
 			_active_rim_preset = m
 			var p: Array = RIM_PRESETS[m]
-			_cur_dir = p[0]
-			_cur_rim = p[1]
-			_cur_bounce = p[2]
-			_cur_intensity = float(p[3])
-			_cur_flash = 0.0
-			_target_dir = p[0]
-			_target_rim = p[1]
-			_target_bounce = p[2]
-			_target_intensity = float(p[3])
+			_cur_dir = p[0]; _cur_rim = p[1]; _cur_bounce = p[2]; _cur_intensity = float(p[3]); _cur_flash = 0.0
+			_target_dir = p[0]; _target_rim = p[1]; _target_bounce = p[2]; _target_intensity = float(p[3])
 		else:
 			_prismatic_timer = 0.0
 			_reset_ambient_target()
@@ -595,15 +616,9 @@ func trigger_rim_preset(preset_name: String, hold_sec: float = 0.34) -> void:
 	_prismatic_timer = 0.0
 	_active_rim_preset = key
 	var p: Array = RIM_PRESETS[key]
-	_cur_dir = p[0]
-	_cur_rim = p[1]
-	_cur_bounce = p[2]
-	_cur_intensity = float(p[3])
+	_cur_dir = p[0]; _cur_rim = p[1]; _cur_bounce = p[2]; _cur_intensity = float(p[3])
 	_cur_flash = maxf(_cur_flash, float(p[4]))
-	_target_dir = p[0]
-	_target_rim = p[1]
-	_target_bounce = p[2]
-	_target_intensity = float(p[3])
+	_target_dir = p[0]; _target_rim = p[1]; _target_bounce = p[2]; _target_intensity = float(p[3])
 	_burst_hold_timer = maxf(_burst_hold_timer, hold_sec)
 	_apply_rim_uniforms()
 
@@ -615,14 +630,9 @@ func trigger_prismatic_overdrive(duration_sec: float = 0.56) -> void:
 	_prismatic_timer = _prismatic_dur
 	_active_rim_preset = "prismatic"
 	var p: Array = RIM_PRESETS["prismatic"]
-	_cur_dir = p[0]
-	_cur_rim = p[1]
-	_cur_bounce = p[2]
+	_cur_dir = p[0]; _cur_rim = p[1]; _cur_bounce = p[2]
 	_cur_intensity = 1.06 if _quality_tier >= 2 else 0.86
-	_target_dir = p[0]
-	_target_rim = p[1]
-	_target_bounce = p[2]
-	_target_intensity = _cur_intensity
+	_target_dir = p[0]; _target_rim = p[1]; _target_bounce = p[2]; _target_intensity = _cur_intensity
 	_burst_hold_timer = maxf(_burst_hold_timer, _prismatic_dur)
 	_apply_rim_uniforms()
 
@@ -632,13 +642,10 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 		return false
 	if not is_instance_valid(_spine_sprite) or not (_spine_sprite is Node2D):
 		return false
-
-	var max_ghosts := 2 if _quality_tier == 1 else GHOST_POOL_SIZE
-	max_ghosts = mini(max_ghosts, _ghost_pool.size())
+	var max_ghosts := mini(2 if _quality_tier == 1 else GHOST_POOL_SIZE, _ghost_pool.size())
 	if max_ghosts <= 0:
 		return false
 
-	# Parse "<preset>|<start_alpha>|<fade_sec>[|<drift_x>]" (accepts "|" or ":" delimiters & bare "<preset>")
 	var sep := "|" if payload.contains("|") else ":"
 	var parts := payload.strip_edges().split(sep, false)
 	var preset_key := parts[0].to_lower() if parts.size() >= 1 else "cyan"
@@ -648,7 +655,6 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 	var fade_sec := float(parts[2]) if parts.size() >= 3 else 0.52
 	var drift_x := float(parts[3]) if parts.size() >= 4 else -24.0
 
-	# Query live animation name & exact track_time from main SpineSprite
 	var anim_name := _last_anim_name
 	var track_time := 0.0
 	if _spine_sprite.has_method("get_animation_state"):
@@ -662,7 +668,6 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 						anim_name = str(an.call("get_name"))
 				if entry.has_method("get_track_time"):
 					track_time = float(entry.call("get_track_time"))
-
 	if anim_name == "":
 		return false
 
@@ -678,16 +683,13 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 	gs2d.position = s2d.position
 	gs2d.rotation = s2d.rotation
 	gs2d.scale = s2d.scale
-	# Keep newest clone cleanly on top of older clones inside _ghost_layer (still strictly behind real Hakimi!)
 	if is_instance_valid(_ghost_layer) and gs.get_parent() == _ghost_layer:
 		_ghost_layer.move_child(gs, _ghost_layer.get_child_count() - 1)
-	# CRITICAL: visible MUST be true BEFORE update_skeleton(0.0) (SpineSprite early-outs when hidden!)
 	gs2d.visible = true
 
 	var gskel = gs.call("get_skeleton") if gs.has_method("get_skeleton") else null
 	if gskel != null and gskel.has_method("set_to_setup_pose"):
 		gskel.call("set_to_setup_pose")
-
 	var gst = gs.call("get_animation_state") if gs.has_method("get_animation_state") else null
 	if gst != null:
 		var ge = gst.call("set_animation", anim_name, false, 0)
@@ -725,21 +727,16 @@ func trigger_particle_burst(payload: String) -> bool:
 	var preset_id := parts[0].strip_edges()
 	if not _particle_emitters.has(preset_id):
 		return false
-
 	var entry: Dictionary = _particle_emitters[preset_id]
 	var p: CPUParticles2D = entry["node"]
 	if not is_instance_valid(p):
 		return false
-
-	# Optional Spine coordinates "x,y" (+Y up -> Godot -Y)
 	var pos := Vector2(180.0, -480.0)
 	if parts.size() >= 2:
 		var xy := parts[1].split(",", false)
 		if xy.size() >= 2:
 			pos = Vector2(float(xy[0]), -float(xy[1]))
-	var scale_mult := float(parts[2]) if parts.size() >= 3 else 1.0
-	scale_mult = clampf(scale_mult, 0.35, 2.2)
-
+	var scale_mult := clampf(float(parts[2]) if parts.size() >= 3 else 1.0, 0.35, 2.2)
 	var base_amt: int = int(entry["base_amount"])
 	var tier_mult := 0.5 if _quality_tier == 1 else 1.0
 	p.amount = maxi(4, int(round(float(base_amt) * tier_mult * minf(scale_mult, 1.35))))
@@ -767,14 +764,26 @@ func set_look_world_pos(world_pos: Vector2) -> void:
 	var s2d := _spine_sprite as Node2D
 	var head_world := s2d.global_position + Vector2(60.0 * s2d.global_scale.x, -680.0 * s2d.global_scale.y)
 	var delta := world_pos - head_world
-	var nx := clampf(delta.x / 320.0, -1.0, 1.0)
-	var ny := clampf(-delta.y / 260.0, -1.0, 1.0)
-	_look_target_norm = Vector2(nx, ny)
+	_look_target_norm = Vector2(clampf(delta.x / 320.0, -1.0, 1.0), clampf(-delta.y / 260.0, -1.0, 1.0))
 
 
 func is_card_action_locked() -> bool:
-	var now_sec := float(Time.get_ticks_msec()) * 0.001
-	return now_sec < _card_action_lock_until
+	return _card_action_lock_timer > 0.0
+
+
+func _apply_reversible_shake(new_offset: Vector2) -> void:
+	var delta_off := new_offset - _applied_shake_offset
+	if is_instance_valid(_vfx_layer):
+		_vfx_layer.position += delta_off
+	if is_instance_valid(_fullscreen_ult_layer):
+		_fullscreen_ult_layer.offset = new_offset
+	_applied_shake_offset = new_offset
+
+
+func _cancel_fullscreen_ultimate() -> void:
+	_apply_reversible_shake(Vector2.ZERO)
+	if is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("cancel_immediate"):
+		_fullscreen_ult.call("cancel_immediate")
 
 
 func _ensure_card_routes_loaded() -> void:
@@ -805,7 +814,15 @@ func _ensure_card_routes_loaded() -> void:
 						continue
 					if not (rim_val in VALID_CARD_RIMS):
 						rim_val = _default_rim_for_anim_name(anim_val)
-					var route := {"anim": anim_val, "rim": rim_val}
+					var route := {
+						"card_key": key,
+						"anim": anim_val,
+						"rim": rim_val,
+						"luxury_tier": str(entry.get("luxury_tier", "tier_b")).strip_edges().to_lower(),
+						"mechanic_boundary_class": str(entry.get("mechanic_boundary_class", "skill_power_buff")).strip_edges().to_lower(),
+						"enemy_hit_allowed": bool(entry.get("enemy_hit_allowed", false)),
+						"target_mode": str(entry.get("target_mode", "none")).strip_edges().to_lower(),
+					}
 					_card_routes[key] = route
 					_card_routes_compact[key.replace("_", "")] = route
 					_canonical_route_count += 1
@@ -881,50 +898,32 @@ func resolve_card_animation(card_id: String) -> String:
 
 func _default_rim_for_anim_name(anim_name: String) -> String:
 	match anim_name:
-		"attack", "card_strike", "card_neutralize", "card_shiv":
-			return "cyan"
-		"card_blade_dance", "card_after_image":
-			return "prismatic"
-		"cast", "card_deadly_poison":
-			return "emerald"
-		"card_defend", "card_survivor", "card_acrobatics", "card_backflip":
-			return "gold"
-		"hurt", "die":
-			return "impact"
-		_:
-			return ""
+		"attack", "card_strike", "card_neutralize", "card_shiv": return "cyan"
+		"card_blade_dance", "card_after_image": return "prismatic"
+		"cast", "card_deadly_poison": return "emerald"
+		"card_defend", "card_survivor", "card_acrobatics", "card_backflip": return "gold"
+		"hurt", "die": return "impact"
+		_: return ""
 
 
 func _start_hold_for_rim(rim_preset: String) -> float:
 	match rim_preset:
-		"cyan":
-			return 0.40
-		"prismatic":
-			return 0.62
-		"emerald":
-			return 0.48
-		"gold":
-			return 0.45
-		"impact":
-			return 0.24
-		_:
-			return 0.42
+		"cyan": return 0.40
+		"prismatic": return 0.62
+		"emerald": return 0.48
+		"gold": return 0.45
+		"impact": return 0.24
+		_: return 0.42
 
 
 func _event_hold_for_rim(rim_preset: String) -> float:
 	match rim_preset:
-		"cyan":
-			return 0.38
-		"prismatic":
-			return 0.56
-		"emerald":
-			return 0.46
-		"gold":
-			return 0.44
-		"impact":
-			return 0.22
-		_:
-			return 0.40
+		"cyan": return 0.38
+		"prismatic": return 0.56
+		"emerald": return 0.46
+		"gold": return 0.44
+		"impact": return 0.22
+		_: return 0.40
 
 
 func _clear_active_card_rim_latch() -> void:
@@ -933,7 +932,11 @@ func _clear_active_card_rim_latch() -> void:
 	_active_card_rim_started = false
 
 
-func trigger_card_action(card_id: String) -> bool:
+func trigger_card_action(card_id: String, target_world_positions: Array = []) -> bool:
+	return trigger_card_action_ex(card_id, target_world_positions, target_world_positions)
+
+
+func trigger_card_action_ex(card_id: String, target_world_positions: Array = [], all_enemy_world_positions: Array = []) -> bool:
 	if not is_instance_valid(_spine_sprite):
 		return false
 	var route := resolve_card_route(card_id)
@@ -962,10 +965,28 @@ func trigger_card_action(card_id: String) -> bool:
 	else:
 		_clear_active_card_rim_latch()
 
+	# Layer 3 Advisory #3: Latch bullet_time turn flag on actual Bullet Time card play!
+	if str(route.get("card_key", "")) == "bullet_time":
+		if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("notify_bullet_time_cast"):
+			_persistent_auras.call("notify_bullet_time_cast")
+
 	_last_anim_name = anim_name
+	_stage_vfx_latched_anim = anim_name
+
+	# Space 3 EXCLUSIVE to GRAND_FINALE when EnableFullScreenFinisherEffects == true!
+	var use_fullscreen := (_fullscreen_finisher_enabled and anim_name == "card_grand_finale")
+	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("trigger_for_route"):
+		_stage_vfx.call("trigger_for_route", route, target_world_positions, all_enemy_world_positions, use_fullscreen)
+	if use_fullscreen:
+		var ult_targets := all_enemy_world_positions if not all_enemy_world_positions.is_empty() else target_world_positions
+		if is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("trigger_grand_finale"):
+			_fullscreen_ult.call("trigger_grand_finale", ult_targets)
+	else:
+		_cancel_fullscreen_ultimate()
+
 	state.call("set_animation", anim_name, false, 0)
 	state.call("add_animation", "idle_loop", 0.0, true, 0)
-	_card_action_lock_until = float(Time.get_ticks_msec()) * 0.001 + 0.30
+	_card_action_lock_timer = 0.30
 
 	if _active_card_rim_override != "":
 		if is_instance_valid(_ambient_emitter):
@@ -980,20 +1001,16 @@ func _trigger_rim_for_anim_name(anim_name: String) -> void:
 	if is_instance_valid(_ambient_emitter):
 		_ambient_emitter.emitting = (_quality_tier >= 2 and (anim_name == "idle_loop" or anim_name == "relaxed_loop"))
 	match anim_name:
-		"attack", "card_strike", "card_neutralize", "card_shiv":
-			trigger_rim_preset("cyan", 0.40)
-		"card_blade_dance", "card_after_image":
-			trigger_prismatic_overdrive(0.62)
-		"cast", "card_deadly_poison":
-			trigger_rim_preset("emerald", 0.48)
-		"card_defend", "card_survivor", "card_acrobatics", "card_backflip":
-			trigger_rim_preset("gold", 0.45)
+		"attack", "card_strike", "card_neutralize", "card_shiv": trigger_rim_preset("cyan", 0.40)
+		"card_blade_dance", "card_after_image": trigger_prismatic_overdrive(0.62)
+		"cast", "card_deadly_poison": trigger_rim_preset("emerald", 0.48)
+		"card_defend", "card_survivor", "card_acrobatics", "card_backflip": trigger_rim_preset("gold", 0.45)
 		"hurt", "die":
 			trigger_rim_preset("impact", 0.24)
 			if anim_name == "die":
 				_clear_all_ghosts()
-		_:
-			pass
+				clear_active_powers()
+		_: pass
 
 
 func _on_animation_started(_sprite, _state, track_entry) -> void:
@@ -1006,9 +1023,24 @@ func _on_animation_started(_sprite, _state, track_entry) -> void:
 	if aname == "":
 		return
 	_last_anim_name = aname
+	if aname == "hurt" or aname == "die":
+		_cancel_fullscreen_ultimate()
+		if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("clear_active"):
+			_stage_vfx.call("clear_active")
+		if aname == "die":
+			clear_active_powers()
+		_stage_vfx_latched_anim = ""
+	elif _stage_vfx_latched_anim != "" and aname == _stage_vfx_latched_anim:
+		_stage_vfx_latched_anim = ""
+	else:
+		_stage_vfx_latched_anim = ""
+		if not (aname in ["idle_loop", "relaxed_loop", "low_health_loop"]):
+			var use_fs := (_fullscreen_finisher_enabled and aname == "card_grand_finale")
+			if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("trigger_for_animation"):
+				_stage_vfx.call("trigger_for_animation", aname, [], use_fs)
+			if use_fs and is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("trigger_grand_finale"):
+				_fullscreen_ult.call("trigger_grand_finale", [])
 
-	# Preserve active-card rim override for the exact animation started by trigger_card_action;
-	# cleanly clear latch whenever transitioning to idle/relaxed/low_health/hurt/die or another anim.
 	if _active_card_rim_override != "":
 		if aname == _active_card_rim_anim and not _active_card_rim_started and not (aname in ["idle_loop", "relaxed_loop", "low_health_loop", "hurt", "die"]):
 			_active_card_rim_started = true
@@ -1034,24 +1066,17 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 	if payload == "" and edata.has_method("get_string_value"):
 		payload = str(edata.call("get_string_value"))
 
-	# Active-card rim override latch: keep custom per-card b1_rim_preset intact when shared
-	# sealed Spine animations emit hardcoded mid-animation rim_* events (never overrides impact).
 	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
-
 	match ename:
 		"rim_cyan_slash", "rim_emerald_cast", "rim_gold_ward", "rim_gold_guard", "rim_prismatic_overdrive", "rim_prismatic_burst":
 			if has_rim_latch:
 				trigger_rim_preset(_active_card_rim_override, _event_hold_for_rim(_active_card_rim_override))
 			else:
 				match ename:
-					"rim_cyan_slash":
-						trigger_rim_preset("cyan", 0.38)
-					"rim_emerald_cast":
-						trigger_rim_preset("emerald", 0.46)
-					"rim_gold_ward", "rim_gold_guard":
-						trigger_rim_preset("gold", 0.44)
-					"rim_prismatic_overdrive", "rim_prismatic_burst":
-						trigger_prismatic_overdrive(0.56)
+					"rim_cyan_slash": trigger_rim_preset("cyan", 0.38)
+					"rim_emerald_cast": trigger_rim_preset("emerald", 0.46)
+					"rim_gold_ward", "rim_gold_guard": trigger_rim_preset("gold", 0.44)
+					"rim_prismatic_overdrive", "rim_prismatic_burst": trigger_prismatic_overdrive(0.56)
 		"rim_impact_flash":
 			trigger_rim_preset("impact", 0.22)
 		"vfx_ghost_snapshot":
@@ -1069,44 +1094,28 @@ func _on_before_world_transforms_change(_sprite) -> void:
 	var skel = _spine_sprite.call("get_skeleton") if _spine_sprite.has_method("get_skeleton") else null
 	if skel == null:
 		return
-
 	var micro_slot = skel.call("find_slot", "face_micro_base")
-	var micro_active := (micro_slot != null and micro_slot.call("get_attachment") != null)
-	if not micro_active:
+	if not (micro_slot != null and micro_slot.call("get_attachment") != null):
 		_look_current_norm = Vector2.ZERO
 		return
-
 	var gx := _look_current_norm.x
 	var gy := _look_current_norm.y
 	if absf(gx) < 0.002 and absf(gy) < 0.002:
 		return
-
-	# Hard-clamped iris travel relative to setup pose data (R51-D5 zero empty-track drift)
-	var b_ir = skel.call("find_bone", "eye_r_iris")
-	if b_ir != null:
-		var bd = b_ir.call("get_data")
-		var bx := float(bd.call("get_x")) if bd != null else float(b_ir.call("get_x"))
-		var by := float(bd.call("get_y")) if bd != null else float(b_ir.call("get_y"))
-		b_ir.call("set_x", clampf(float(b_ir.call("get_x")) + gx * 2.15, bx - 4.0, bx + 4.0))
-		b_ir.call("set_y", clampf(float(b_ir.call("get_y")) + gy * 1.15, by - 2.5, by + 2.5))
-	var b_il = skel.call("find_bone", "eye_l_iris")
-	if b_il != null:
-		var bd = b_il.call("get_data")
-		var bx := float(bd.call("get_x")) if bd != null else float(b_il.call("get_x"))
-		var by := float(bd.call("get_y")) if bd != null else float(b_il.call("get_y"))
-		b_il.call("set_x", clampf(float(b_il.call("get_x")) + gx * 1.70, bx - 4.0, bx + 4.0))
-		b_il.call("set_y", clampf(float(b_il.call("get_y")) + gy * 0.95, by - 2.5, by + 2.5))
-
-	var b_br = skel.call("find_bone", "brow_r")
-	if b_br != null:
-		var bd = b_br.call("get_data")
-		var by := float(bd.call("get_y")) if bd != null else float(b_br.call("get_y"))
-		b_br.call("set_y", clampf(float(b_br.call("get_y")) + gy * 0.65, by - 2.5, by + 2.5))
-	var b_bl = skel.call("find_bone", "brow_l")
-	if b_bl != null:
-		var bd = b_bl.call("get_data")
-		var by := float(bd.call("get_y")) if bd != null else float(b_bl.call("get_y"))
-		b_bl.call("set_y", clampf(float(b_bl.call("get_y")) + gy * 0.50, by - 2.5, by + 2.5))
+	for pair in [["eye_r_iris", 2.15, 1.15], ["eye_l_iris", 1.70, 0.95]]:
+		var b = skel.call("find_bone", pair[0])
+		if b != null:
+			var bd = b.call("get_data")
+			var bx := float(bd.call("get_x")) if bd != null else float(b.call("get_x"))
+			var by := float(bd.call("get_y")) if bd != null else float(b.call("get_y"))
+			b.call("set_x", clampf(float(b.call("get_x")) + gx * float(pair[1]), bx - 4.0, bx + 4.0))
+			b.call("set_y", clampf(float(b.call("get_y")) + gy * float(pair[2]), by - 2.5, by + 2.5))
+	for pair in [["brow_r", 0.65], ["brow_l", 0.50]]:
+		var b = skel.call("find_bone", pair[0])
+		if b != null:
+			var bd = b.call("get_data")
+			var by := float(bd.call("get_y")) if bd != null else float(b.call("get_y"))
+			b.call("set_y", clampf(float(b.call("get_y")) + gy * float(pair[1]), by - 2.5, by + 2.5))
 
 
 func _reset_ambient_target() -> void:
@@ -1120,9 +1129,9 @@ func _reset_ambient_target() -> void:
 
 
 func _sample_prismatic_color(t: float) -> Color:
-	var c0 := Color(0.220, 1.000, 1.000)  # Neon Cyan
-	var c1 := Color(1.000, 0.486, 0.973)  # Hot Lilac-Magenta
-	var c2 := Color(1.000, 0.878, 0.459)  # Star Gold
+	var c0 := Color(0.220, 1.000, 1.000)
+	var c1 := Color(1.000, 0.486, 0.973)
+	var c2 := Color(1.000, 0.878, 0.459)
 	var f := fposmod(t, 1.0) * 3.0
 	if f < 1.0:
 		return c0.lerp(c1, f)
@@ -1141,7 +1150,10 @@ func _apply_rim_uniforms() -> void:
 	_rim_mat.set_shader_parameter("light_dir", _cur_dir)
 	_rim_mat.set_shader_parameter("rim_color", _cur_rim)
 	_rim_mat.set_shader_parameter("bounce_color", _cur_bounce)
-	_rim_mat.set_shader_parameter("rim_intensity", _cur_intensity)
+	var wraith_boost := 0.0
+	if _quality_tier >= 1 and is_instance_valid(_persistent_auras) and _persistent_auras.has_method("get_wraith_rim_pulse"):
+		wraith_boost = float(_persistent_auras.call("get_wraith_rim_pulse"))
+	_rim_mat.set_shader_parameter("rim_intensity", clampf(_cur_intensity + wraith_boost, 0.0, 1.35))
 	_rim_mat.set_shader_parameter("impact_flash", _cur_flash)
 	_rim_mat.set_shader_parameter("prismatic_overdrive", prism_strength)
 	_rim_mat.set_shader_parameter("prismatic_phase", fposmod(_prismatic_phase, TAU))
@@ -1153,7 +1165,6 @@ func _update_ghost_pool(delta: float) -> void:
 	var scale_x := 1.0
 	if is_instance_valid(_spine_sprite) and (_spine_sprite is Node2D):
 		scale_x = absf((_spine_sprite as Node2D).scale.x)
-
 	for g in _ghost_pool:
 		if not bool(g["active"]):
 			continue
@@ -1169,39 +1180,65 @@ func _update_ghost_pool(delta: float) -> void:
 			(gs as Node2D).visible = false
 			continue
 		var t := clampf(age / fade_sec, 0.0, 1.0)
-		var eased_alpha := float(g["start_alpha"]) * (1.0 - t * t)
 		var gmat: ShaderMaterial = g["mat"]
 		if is_instance_valid(gmat):
-			gmat.set_shader_parameter("ghost_alpha", eased_alpha)
-		# Smooth ease-out horizontal fan separation (reaches full drift_x within ~0.24s, crisp staggered echelon!)
+			gmat.set_shader_parameter("ghost_alpha", float(g["start_alpha"]) * (1.0 - t * t))
 		var move_t := clampf(age / minf(fade_sec, 0.24), 0.0, 1.0)
-		var eased_move := 1.0 - pow(1.0 - move_t, 2.4)
-		(gs as Node2D).position.x = float(g["start_x"]) + float(g["drift_x"]) * eased_move * scale_x
+		(gs as Node2D).position.x = float(g["start_x"]) + float(g["drift_x"]) * (1.0 - pow(1.0 - move_t, 2.4)) * scale_x
+
+
+func _is_face_micro_active() -> bool:
+	if not is_instance_valid(_spine_sprite) or not _spine_sprite.has_method("get_skeleton"):
+		return false
+	var skel = _spine_sprite.call("get_skeleton")
+	if skel == null or not skel.has_method("find_slot"):
+		return false
+	var micro_slot = skel.call("find_slot", "face_micro_base")
+	return (micro_slot != null and micro_slot.call("get_attachment") != null)
 
 
 func _process(delta: float) -> void:
+	if _manual_step_mode:
+		return
+	step_director(delta)
+
+
+func step_director(delta: float) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	var dt: float = clampf(delta, 0.0, 0.10)
 
 	_sync_vfx_layer_transform()
-	_update_ghost_pool(delta)
+	_update_ghost_pool(dt)
+	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("update_stage_vfx"):
+		_stage_vfx.call("update_stage_vfx", dt)
+	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("update_auras"):
+		_persistent_auras.call("update_auras", dt)
+	var shake_req := Vector2.ZERO
+	if is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("update_ultimate"):
+		shake_req = _fullscreen_ult.call("update_ultimate", dt) as Vector2
+	_apply_reversible_shake(shake_req)
+	if _card_action_lock_timer > 0.0:
+		_card_action_lock_timer = maxf(0.0, _card_action_lock_timer - dt)
 
 	if _eye_tracking_enabled and _auto_track_viewport_mouse:
 		var vp := get_viewport()
 		if is_instance_valid(vp):
 			set_look_world_pos(vp.get_mouse_position())
 
-	var desired_look := _look_target_norm if _eye_tracking_enabled else Vector2.ZERO
-	_look_current_norm = _look_current_norm.lerp(desired_look, minf(1.0, delta * 12.0))
+	if not _is_face_micro_active():
+		_look_current_norm = Vector2.ZERO
+	else:
+		var desired_look := _look_target_norm if _eye_tracking_enabled else Vector2.ZERO
+		_look_current_norm = _look_current_norm.lerp(desired_look, 1.0 - exp(-12.0 * dt))
 
 	if _cur_flash > 0.001:
-		_cur_flash = maxf(0.0, _cur_flash - delta * 3.4)
+		_cur_flash = maxf(0.0, _cur_flash - dt * 3.4)
 
-	# Dynamic prismatic overdrive spectrum sweep + orbiting rim light direction
 	if _prismatic_timer > 0.0 or _rim_override_mode == "prismatic":
-		_prismatic_phase += delta * 6.8
+		_prismatic_phase += dt * 6.8
 		if _rim_override_mode != "prismatic":
-			_prismatic_timer = maxf(0.0, _prismatic_timer - delta)
+			_prismatic_timer = maxf(0.0, _prismatic_timer - dt)
 		var cyc := _prismatic_phase / TAU
 		_cur_rim = _sample_prismatic_color(cyc)
 		_cur_bounce = _sample_prismatic_color(cyc + 0.42)
@@ -1213,10 +1250,10 @@ func _process(delta: float) -> void:
 
 	if _rim_override_mode == "auto" and _prismatic_timer <= 0.0:
 		if _burst_hold_timer > 0.0:
-			_burst_hold_timer = maxf(0.0, _burst_hold_timer - delta)
+			_burst_hold_timer = maxf(0.0, _burst_hold_timer - dt)
 			if _burst_hold_timer <= 0.0:
 				_reset_ambient_target()
-		var rate := minf(1.0, delta * 5.2)
+		var rate := 1.0 - exp(-5.2 * dt)
 		_cur_dir = _cur_dir.lerp(_target_dir, rate).normalized()
 		_cur_rim = _cur_rim.lerp(_target_rim, rate)
 		_cur_bounce = _cur_bounce.lerp(_target_bounce, rate)
@@ -1225,14 +1262,65 @@ func _process(delta: float) -> void:
 	_apply_rim_uniforms()
 
 
+func get_fps_audit_snapshot() -> Dictionary:
+	var ghost_info := []
+	for g in _ghost_pool:
+		var gs = g["sprite"]
+		var age := float(g["age"])
+		var fade_sec := float(g["fade_sec"])
+		var t := clampf(age / maxf(0.001, fade_sec), 0.0, 1.0)
+		var eased_a := float(g["start_alpha"]) * (1.0 - t * t) if bool(g["active"]) else 0.0
+		var px := (gs as Node2D).position.x if (is_instance_valid(gs) and gs is Node2D) else 0.0
+		ghost_info.append({"active": bool(g["active"]), "age": age, "eased_alpha": eased_a, "pos_x": px})
+
+	var layer_order := []
+	if is_instance_valid(_spine_sprite) and is_instance_valid(_spine_sprite.get_parent()):
+		var host := _spine_sprite.get_parent()
+		for ch in host.get_children():
+			if is_instance_valid(ch) and ch is Node2D:
+				layer_order.append({"name": ch.name, "z_index": (ch as Node2D).z_index})
+	if is_instance_valid(_vfx_layer):
+		for ch in _vfx_layer.get_children():
+			if is_instance_valid(ch) and ch is Node2D:
+				layer_order.append({"name": "HakimiVfxLayer/" + ch.name, "z_index": (ch as Node2D).z_index})
+
+	return {
+		"eye_look": [_look_current_norm.x, _look_current_norm.y],
+		"rim_intensity": _cur_intensity,
+		"rim_color": [_cur_rim.r, _cur_rim.g, _cur_rim.b],
+		"impact_flash": _cur_flash,
+		"lock_timer": _card_action_lock_timer,
+		"is_locked": is_card_action_locked(),
+		"applied_shake": [_applied_shake_offset.x, _applied_shake_offset.y],
+		"layer60_offset": [_fullscreen_ult_layer.offset.x, _fullscreen_ult_layer.offset.y] if is_instance_valid(_fullscreen_ult_layer) else [0.0, 0.0],
+		"ghost_pool": ghost_info,
+		"stage_vfx": _stage_vfx.call("get_debug_state") if (is_instance_valid(_stage_vfx) and _stage_vfx.has_method("get_debug_state")) else {},
+		"persistent_auras": _persistent_auras.call("get_debug_state") if (is_instance_valid(_persistent_auras) and _persistent_auras.has_method("get_debug_state")) else {},
+		"fullscreen_ult": _fullscreen_ult.call("get_debug_state") if (is_instance_valid(_fullscreen_ult) and _fullscreen_ult.has_method("get_debug_state")) else {},
+		"layer_order": layer_order,
+	}
+
+
 func _exit_tree() -> void:
 	_clear_active_card_rim_latch()
-	if is_instance_valid(_ghost_layer):
-		_ghost_layer.queue_free()
-	if is_instance_valid(_vfx_layer):
-		_vfx_layer.queue_free()
+	_cancel_fullscreen_ultimate()
+	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_a_layer, _aura_zone_b_layer, _stage_vfx_front, _ghost_layer, _vfx_layer, _fullscreen_ult_layer]:
+		if is_instance_valid(layer):
+			layer.queue_free()
+	for ctrl in [_stage_vfx, _persistent_auras, _fullscreen_ult]:
+		if is_instance_valid(ctrl):
+			ctrl.queue_free()
+	_aura_zone_c_layer = null
+	_stage_vfx_back = null
+	_aura_zone_a_layer = null
+	_aura_zone_b_layer = null
+	_stage_vfx_front = null
 	_ghost_layer = null
 	_vfx_layer = null
+	_fullscreen_ult_layer = null
+	_stage_vfx = null
+	_persistent_auras = null
+	_fullscreen_ult = null
 	_particles_root = null
 	_ambient_emitter = null
 	_ghost_pool.clear()

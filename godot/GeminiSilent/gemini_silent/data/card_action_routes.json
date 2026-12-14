@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "spec_version": "2.0 (Module B-2: 55 Anims / 48 Bespoke Cards)",
+  "schema_version": 2,
+  "spec_version": "3.0 (Module B-3 Full Rollout: 55 Anims / 23 Auras / 92 Routes Cinema Engine)",
   "sts2_version": "v0.114.0",
   "card_count": 92,
   "aliases": {
@@ -11,371 +11,739 @@
   "routes": {
     "abrasive": {
       "anim": "card_abrasive",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "accelerant": {
       "anim": "cast",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "accuracy": {
       "anim": "card_blade_dance",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "acrobatics": {
       "anim": "card_acrobatics",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "adrenaline": {
       "anim": "card_adrenaline",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "afterimage": {
       "anim": "card_after_image",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "anticipate": {
       "anim": "card_backflip",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "assassinate": {
       "anim": "card_assassinate",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "backflip": {
       "anim": "card_backflip",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "backstab": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "blade_dance": {
       "anim": "card_blade_dance",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "blade_of_ink": {
       "anim": "card_blade_of_ink",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "blade_symphony": {
       "anim": "card_blade_dance",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "blur": {
       "anim": "card_after_image",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "bouncing_flask": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "bubble_bubble": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "bullet_time": {
       "anim": "card_bullet_time",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "burst": {
       "anim": "card_burst",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "calculated_gamble": {
       "anim": "card_acrobatics",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "cloak_and_dagger": {
       "anim": "card_cloak_and_dagger",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "concoct": {
       "anim": "cast",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "corrosive_wave": {
       "anim": "card_corrosive_wave",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "dagger_spray": {
       "anim": "attack",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_aoe",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "dagger_throw": {
       "anim": "card_shiv",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "dash": {
       "anim": "card_strike",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "deadly_poison": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "defend_silent": {
       "anim": "card_defend",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "deflect": {
       "anim": "card_deflect",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "dodge_and_roll": {
       "anim": "card_dodge_and_roll",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "echoing_slash": {
       "anim": "attack",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_aoe",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "envenom": {
       "anim": "card_envenom",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "escape_plan": {
       "anim": "card_backflip",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "expertise": {
       "anim": "card_backflip",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "expose": {
       "anim": "card_neutralize",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "fade": {
       "anim": "card_after_image",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "fan_of_knives": {
       "anim": "card_fan_of_knives",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "finisher": {
       "anim": "card_strike",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "flanking": {
       "anim": "card_flanking",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "flechettes": {
       "anim": "card_shiv",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "flick_flack": {
       "anim": "attack",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_aoe",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "footwork": {
       "anim": "card_footwork",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "grand_finale": {
       "anim": "card_grand_finale",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "attack_aoe",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "hand_trick": {
       "anim": "card_defend",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "haze": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "hidden_daggers": {
       "anim": "card_hidden_daggers",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "infinite_blades": {
       "anim": "card_infinite_blades",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "knife_trap": {
       "anim": "card_knife_trap",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "leading_strike": {
       "anim": "card_leading_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "leg_sweep": {
       "anim": "card_leg_sweep",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "malaise": {
       "anim": "card_malaise",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "poison_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "master_planner": {
       "anim": "card_master_planner",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "memento_mori": {
       "anim": "attack",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "mirage": {
       "anim": "card_defend",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "murder": {
       "anim": "card_murder",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "neutralize": {
       "anim": "card_neutralize",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "nightmare": {
       "anim": "card_nightmare",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "noxious_fumes": {
       "anim": "card_noxious_fumes",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "outbreak": {
       "anim": "card_outbreak",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "phantom_blades": {
       "anim": "card_blade_dance",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "piercing_wail": {
       "anim": "card_neutralize",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_aoe_debuff",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
     },
     "pinpoint": {
       "anim": "card_shiv",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "poisoned_stab": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "pounce": {
       "anim": "card_strike",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "precise_cut": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "predator": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "prepared": {
       "anim": "card_prepared",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "reflex": {
       "anim": "card_acrobatics",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "ricochet": {
       "anim": "card_shiv",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "serpent_form": {
       "anim": "card_serpent_form",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "shadow_step": {
       "anim": "card_shadow_step",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "shadowmeld": {
       "anim": "card_shadowmeld",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "shiv": {
       "anim": "card_shiv",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "sidestep": {
       "anim": "card_backflip",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "skewer": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "slice": {
       "anim": "attack",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "snakebite": {
       "anim": "card_deadly_poison",
-      "rim": "emerald"
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "poison_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "sneaky": {
       "anim": "card_sneaky",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "speedster": {
       "anim": "card_backflip",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "storm_of_steel": {
       "anim": "card_storm_of_steel",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "strangle": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "strike_silent": {
       "anim": "card_strike",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "sucker_punch": {
       "anim": "card_neutralize",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "suppress": {
       "anim": "card_suppress",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "survivor": {
       "anim": "card_survivor",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "tactician": {
       "anim": "card_acrobatics",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "the_hunt": {
       "anim": "card_the_hunt",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
     },
     "tools_of_the_trade": {
       "anim": "card_tools_of_the_trade",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "tracking": {
       "anim": "card_tracking",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "untouchable": {
       "anim": "card_defend",
-      "rim": "gold"
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "up_my_sleeve": {
       "anim": "card_blade_dance",
-      "rim": "cyan"
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_conjure_shiv",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "well_laid_plans": {
       "anim": "card_well_laid_plans",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_a",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     },
     "wraith_form": {
       "anim": "card_wraith_form",
-      "rim": "prismatic"
+      "rim": "prismatic",
+      "luxury_tier": "tier_s",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "none"
     }
   }
 }

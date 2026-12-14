@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
@@ -14,14 +17,15 @@ using MegaCrit.Sts2.Core.Nodes.Rooms;
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// 零玩法侵入的全量 92 张静默卡牌视觉演出 Hook（"affects_gameplay": false，Module B-1）：
-/// - 仅在本地静默猎手打出 SilentCardPool 卡牌或衍生小刀（Shiv）时，通过只读 Postfix 将规范化
-///   cardKey（优先 card.Id.Entry，兜底 CLR 类型名 snake_case）传给 HakimiDirector.trigger_card_action(cardKey)，
-///   由数据驱动路由表 res://gemini_silent/data/card_action_routes.json 零改骨路由到已封版 17 组动画与流派边缘光；
+/// 零玩法侵入的全量 92 张静默卡牌视觉演出 Hook（"affects_gameplay": false，Module B-1 / B-2 / B-3）：
+/// - 仅在本地静默猎手打出 SilentCardPool 卡牌或衍生小刀（Shiv）时，通过只读 Postfix 规范化 cardKey
+///   （优先 card.Id.Entry，兜底 CLR 类型名 snake_case）并安全采集单体目标与全场上可命中敌人的世界坐标，
+///   调用 HakimiDirector.trigger_card_action_ex(cardKey, targetPositions, allEnemyPositions)（向下兼容 trigger_card_action）；
 /// - 非静默/无色/诅咒/状态卡自动跳过或由 Director 安全返回 false，保持原版 Attack/Cast 演出不受干扰；
 /// - 严守 EnableMod &amp;&amp; EnableSkeleton &amp;&amp; EnableCardDirector &amp;&amp; LocalPlayerOnly 联机隔离、try/catch 与
 ///   GodotObject.IsInstanceValid 铁律，绝不触碰任何数值、费用、效果、抽牌或随机数。
 /// </summary>
+[HarmonyPatch]
 public static class CardActionPatch
 {
     private static string ToSnakeCase(string name)
@@ -94,13 +98,39 @@ public static class CardActionPatch
         return string.IsNullOrEmpty(snake) ? null : snake;
     }
 
-    private static Node? TryFindDirector(NCreature? creatureNode)
+    private static bool TryGetCreatureVfxPosition(NCombatRoom combatRoom, Creature? targetCreature, out Vector2 pos)
     {
-        if (creatureNode == null || !GodotObject.IsInstanceValid(creatureNode)) return null;
-        var visuals = creatureNode.Visuals;
-        if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return null;
-        var dir = visuals.GetNodeOrNull<Node>("HakimiDirector");
-        return (dir != null && GodotObject.IsInstanceValid(dir)) ? dir : null;
+        pos = Vector2.Zero;
+        if (targetCreature == null) return false;
+        try
+        {
+            var node = combatRoom.GetCreatureNode(targetCreature);
+            if (node == null || !GodotObject.IsInstanceValid(node)) return false;
+
+            try
+            {
+                var visuals = node.Visuals;
+                if (visuals != null
+                    && GodotObject.IsInstanceValid(visuals)
+                    && visuals.VfxSpawnPosition != null
+                    && GodotObject.IsInstanceValid(visuals.VfxSpawnPosition))
+                {
+                    pos = node.VfxSpawnPosition;
+                    return true;
+                }
+            }
+            catch
+            {
+                // Fall back to GlobalPosition below
+            }
+
+            pos = node.GlobalPosition;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeCardPlayed))]
@@ -124,11 +154,52 @@ public static class CardActionPatch
             var creature = cardPlay.Player.Creature;
             if (creature == null) return;
 
-            var creatureNode = combatRoom.GetCreatureNode(creature);
-            var director = TryFindDirector(creatureNode);
+            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(creature);
             if (director == null) return;
 
-            director.Call("trigger_card_action", cardKey);
+            var targetPositions = new Godot.Collections.Array();
+            if (cardPlay.Target != null && TryGetCreatureVfxPosition(combatRoom, cardPlay.Target, out var targetPos))
+            {
+                targetPositions.Add(targetPos);
+            }
+
+            var allEnemyPositions = new Godot.Collections.Array();
+            try
+            {
+                IReadOnlyList<Creature>? hittableEnemies = null;
+                if (creature.CombatState is CombatState cs)
+                {
+                    hittableEnemies = cs.HittableEnemies;
+                }
+                else if (creature.CombatState is ICombatState ics)
+                {
+                    hittableEnemies = ics.HittableEnemies;
+                }
+
+                if (hittableEnemies != null)
+                {
+                    foreach (var enemy in hittableEnemies)
+                    {
+                        if (enemy != null && enemy.IsAlive && TryGetCreatureVfxPosition(combatRoom, enemy, out var enemyPos))
+                        {
+                            allEnemyPositions.Add(enemyPos);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[{ModEntry.ModId}] Safe enemy position collection skipped: {ex.Message}");
+            }
+
+            if (director.HasMethod("trigger_card_action_ex"))
+            {
+                director.Call("trigger_card_action_ex", cardKey, targetPositions, allEnemyPositions);
+            }
+            else
+            {
+                director.Call("trigger_card_action", cardKey);
+            }
         }
         catch (Exception ex)
         {
@@ -154,7 +225,7 @@ public static class CardActionPatch
                                   || trigger.Equals("Cast", StringComparison.OrdinalIgnoreCase);
             if (!isGenericCardAnim) return true;
 
-            var director = TryFindDirector(__instance);
+            var director = CreatureVisualsPatch.TryFindDirector(__instance);
             if (director == null) return true;
 
             bool locked = director.Call("is_card_action_locked").AsBool();

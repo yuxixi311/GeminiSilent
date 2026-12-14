@@ -4,17 +4,19 @@ using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// 战斗角色视觉替换与联机归属隔离：
+/// 战斗角色视觉替换、联机归属隔离与 HakimiDirector 生命周期管理（"affects_gameplay": false）：
 /// 1. 在 NCreature._Ready 的 [HarmonyPrefix] 中，赶在 STS2 构建 _spineAnimator 之前优先替换 Silent 的 skeleton_data_res；
-/// 2. 在 [HarmonyPostfix] 中兜底补替（若 Prefix 时 Visuals 尚未就绪）并安全尝试通过 Visuals.SpineBody 刷新 idle_loop；
-/// 3. 严格校验 EnableMod、EnableSkeleton、_isRemotePlayerOrPet（LocalPlayerOnly 联机隔离）与 GodotObject.IsInstanceValid，
-///    仅对本地玩家挂载严格遵守 is_instance_valid 铁律的 GDScript 演出控制器 hakimi_director.gd，并支持 EffectQuality 热刷新。
+/// 2. 在 [HarmonyPostfix] 中兜底补替、挂载 HakimiDirector、同步画质档位与 Module B-3 演出选项，并对已有初始能力立即执行一次持久光环同步；
+/// 3. 提供共享只读辅助方法（IsEligibleLocalSilent / TryFindDirector / TryFindLocalSilentDirector / RefreshCinemaOptions），
+///    供 CardActionPatch 与 PowerStatusSyncPatch 复用，严守 LocalPlayerOnly、try/catch 与 GodotObject.IsInstanceValid 铁律。
 /// </summary>
 [HarmonyPatch(typeof(NCreature), nameof(NCreature._Ready))]
 public static class CreatureVisualsPatch
@@ -41,6 +43,75 @@ public static class CreatureVisualsPatch
         ActiveDirectors.Add(new WeakReference<Node>(director));
     }
 
+    public static bool IsEligibleLocalSilent(Creature? creature)
+    {
+        try
+        {
+            if (creature?.Player == null) return false;
+            if (creature.Player.Character is not Silent) return false;
+            var cfg = GeminiSilentConfig.Instance;
+            if (cfg.LocalPlayerOnly && !LocalContext.IsMe(creature.Player)) return false;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static Node? TryFindDirector(NCreature? creatureNode)
+    {
+        try
+        {
+            if (creatureNode == null || !GodotObject.IsInstanceValid(creatureNode)) return null;
+            var visuals = creatureNode.Visuals;
+            if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return null;
+            var dir = visuals.GetNodeOrNull<Node>("HakimiDirector");
+            return (dir != null && GodotObject.IsInstanceValid(dir)) ? dir : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static Node? TryFindLocalSilentDirector(Creature? creature)
+    {
+        try
+        {
+            if (!IsEligibleLocalSilent(creature)) return null;
+            var combatRoom = NCombatRoom.Instance;
+            if (combatRoom == null || !GodotObject.IsInstanceValid(combatRoom)) return null;
+            var creatureNode = combatRoom.GetCreatureNode(creature!);
+            return TryFindDirector(creatureNode);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static void ApplyCinemaOptions(Node director)
+    {
+        if (!GodotObject.IsInstanceValid(director)) return;
+        try
+        {
+            var cfg = GeminiSilentConfig.Instance;
+            if (director.HasMethod("set_cinema_options"))
+            {
+                director.Call(
+                    "set_cinema_options",
+                    cfg.EnableFullScreenFinisherEffects,
+                    cfg.EnablePersistentStatusAuras,
+                    cfg.EnableExtendedCombatVfx);
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Director cinema options sync skipped: {ex.Message}");
+        }
+    }
+
     public static void RefreshQualityTier()
     {
         int tier = (int)GeminiSilentConfig.Instance.EffectQuality;
@@ -59,6 +130,21 @@ public static class CreatureVisualsPatch
                 }
             }
         }
+    }
+
+    public static void RefreshCinemaOptions()
+    {
+        PruneDirectors();
+        foreach (var wr in ActiveDirectors)
+        {
+            if (wr.TryGetTarget(out var dir) && GodotObject.IsInstanceValid(dir))
+            {
+                ApplyCinemaOptions(dir);
+            }
+        }
+
+        // Re-sync or clear active persistent status auras in live combat when toggles change
+        PowerStatusSyncPatch.RefreshActiveCombatLocalSilentPowers();
     }
 
     private static void PruneDirectors()
@@ -239,27 +325,36 @@ public static class CreatureVisualsPatch
             }
         }
 
-        // Attach GDScript director only for local player (drives 360-deg rim shader & card actions safely)
+        // Attach GDScript director only for local player (drives 360-deg rim shader, card actions & persistent auras safely)
         if (cfg.EnableSkeleton && !isRemote && ResourceLoader.Exists(DirectorScriptPath))
         {
             try
             {
-                var existing = visuals.GetNodeOrNull<Node>("HakimiDirector");
-                if (existing == null || !GodotObject.IsInstanceValid(existing))
+                Node? director = visuals.GetNodeOrNull<Node>("HakimiDirector");
+                if (director == null || !GodotObject.IsInstanceValid(director))
                 {
                     var script = ResourceLoader.Load<GDScript>(DirectorScriptPath);
                     if (script != null && GodotObject.IsInstanceValid(script))
                     {
-                        var director = new Node { Name = "HakimiDirector" };
+                        director = new Node { Name = "HakimiDirector" };
                         director.SetScript(script);
                         visuals.AddChild(director);
                         director.Call("setup_director", visuals, (int)cfg.EffectQuality);
+                        ApplyCinemaOptions(director);
                         RegisterDirector(director);
                     }
                 }
                 else
                 {
-                    RegisterDirector(existing);
+                    ApplyCinemaOptions(director);
+                    RegisterDirector(director);
+                }
+
+                // Initial power sync for mid-combat reloads or start-of-combat relic powers
+                var entity = __instance.Entity;
+                if (director != null && GodotObject.IsInstanceValid(director) && entity != null && entity.Powers.Count > 0)
+                {
+                    PowerStatusSyncPatch.SyncCreaturePowers(entity, director);
                 }
             }
             catch (Exception ex)
