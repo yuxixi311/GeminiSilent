@@ -48,6 +48,12 @@ public sealed class GeminiSilentConfig : SimpleModConfig
 
     public bool EnableKillShow { get; set; } = true;
 
+    [ConfigSlider(2, 8, 1, Format = "{0:0}")]
+    public int ShivKillChainThreshold { get; set; } = 4;
+
+    [ConfigSlider(10, 80, 5, Format = "{0:0}")]
+    public int PoisonLethalDamageThreshold { get; set; } = 25;
+
     public QualityPreset EffectQuality { get; set; } = QualityPreset.High;
 
     [ConfigSlider(0.0, 2.0, 0.1, Format = "{0:0.0}x")]

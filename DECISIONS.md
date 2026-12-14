@@ -255,6 +255,20 @@
   3. **Module D 全 6 表 `107` 键简体中文人设汉化（`GeminiSilentText.pck` = `21F38070657E5EA9`，`6` 文件）+ 双语创意工坊发布页 `docs/steam-workshop-description.md`**：覆盖 `characters(12)` / `ancients(53)` / `epochs(26, 省略8条TODO)` / `relics(9静默独占+1动态YUMMY_COOKIE.SILENT.flavor, 物理省略全局YUMMY_COOKIE.flavor与22枚机制/标题键)` / `achievements(4)` / `events(2)`；
   4. **Wave 1 全量只读 C# 补丁（`GeminiSilent.dll` = `F2AE567A49939C6D`，`.NET 9 Release` `0W/0E`，`37/37` 实机 Harmony 目标验真）**：新增 `CharacterUiPatch.cs`、`EnergyOrbPatch.cs`（精确分离 `74×74` 与 `24×24` 内联图标及绿粒子 `SelfModulate` 改色）、`RelicIconPatch.cs`（`!IsCanonical` 防 `AssertMutable`），泛化 `LocalizationPatch.cs` 至 6 表热切换 + 静默限定 `YummyCookieFlavorPatch`，新增 `EnableIcons` BaseLib 开关。
 
+### D-025：里程碑 #13 体验版全量实装上线 — Wave 2 场景/Cut-in/图腾标/92卡零信息丢失主体比例重构 + 斩杀 v3.0 抢先体验窗（Steam `mods/` 1:1 实装 & GitHub 同步！）
+- **状态**：`CONFIRMED / SEALED`（`2026-12-14` 经 Layer 3 `ultimate_auditor` Gate B R02 `✅ APPROVE`、`.NET 9 Release` `0W/0E`、`VerifyWave2Harmony` `62/62 PASS`、RTX 4070 Ti 实机 Vulkan GPU 3 联校验 `0` 报错/`0` RGB 平方暗化、`verify_pck.py staging` `4/4 OK`、`5/5` 真 PCK 独载 Godot `4.5.1` 冒烟 `EXIT=0` 与 Steam `mods/` `9/9` SHA-256 1:1 实装上线；同步保留 Stage 2 斩杀动画 v4.0 最终填充窗口）
+- **核心交付与生产指纹**：
+  1. **地图图腾标 Concept D（用户选定 `D`）**：星云药瓶 × 交叉双晶刃 × 猫耳星冠图腾替换 `map_marker_silent_{49x64,46x60}.png`（纯白 `#FFFFFF` 0 黑晕、0 裁边）；
+  2. **14 格无损战斗 Cut-in 表情包（`640×480` RGBA8，`art_qc.py` `14/14 PASS`，`std(H)=0.86° / std(V)=0.59%`）+ `hakimi_cutin_overlay.gd`**：修复 `#11 twin_holo` 零重叠（`0px`），全量接入 `CutInPatch.cs` 只读触发；
+  3. **选人星夜观星台（`char_select_bg_hakimi.tscn/.gd` + `2561×1201` + `0.835` 抬升活体 Spine `idle_loop` + `2560×1200` `silent_transition.png` 红通道渐变转场）**：完美对齐原版 `AnimatedBg` 布局且零遮挡左侧信息板；
+  4. **独立非战斗篝火休息双睡姿（`50% / 50%` 无偏随机，彻底废除并清理旧 `#2`）+ 动态公转双子星 + 满周梦境炫彩特效**：
+     - 睡姿 #1（`rest_site_hakimi.png` `1024×1024`，SHA `3398845a5cca`）：最小化精准修袖版折叠倚腕熟睡（双手与左右两袖自然衔接、零重叠荷叶边、零睫毛孔洞、纯白 0 黑晕）；
+     - 睡姿 #3（`rest_site_hakimi_sleep3.png` `1024×1024`，SHA `30bc68f0f6c2`）：俯身猫团翘尾埋脸睡姿；
+     - `hakimi_rest_site_sprite.gd` + `hakimi_campfire_life.gdshader`（`varying v_modulate`，Vulkan 实测亮度比 `1.0143×` / `1.0165×` 零暗化）：双睡姿统一由 Godot 实时公转渲染双颗四芒星带星尘尾迹、4 层极光梦境环、抬升不遮脸 `Zzz`、虹彩梦泡与三路粒子；
+  5. **独立非战斗商店立绘（`merchant_hakimi.png` `1024×1024`，SHA `a8807656d0e6`）+ 全周双星炫彩特效**：3/4 侧颜下蹲探身端详遗物（0 武器、非正面站桩），配 `hakimi_merchant_sprite.gd` + `hakimi_merchant_life.gdshader`（Vulkan 实测 `1.0145×` 零暗化）与动态双子星、3 层地面棱镜环、双全周极光带、8 颗星芒与指尖涟漪；
+  6. **全 92 卡主体比例重平衡（`v1.1-zero-loss`）**：`89/89` 横版卡完成零机制信息丢失主体放大/精保重构（`43 ZOOM / 35 KEEP / 11 zero-loss-fallback REDRAW` 候选留档；最小原生裁剪 `1144×870 > 1000×760` 纯 Lanczos 降采样；`Suppress` / `Wraith Form` / `Shiv` 零触碰，`GeminiSilentCards.pck` = `74495A7DD76683EB`）；
+  7. **斩杀 v3.0 抢先体验版占位（`gemini-omni-1.2-flash` `5s` + 3 套 Atlus P5/P3R/Metaphor 实时结算）**：已实装 `GeminiSilentIcons.pck`（`EFD2C188EFB5DA73`，`184` 文件，`0` `sleep2` 残留）与 `GeminiSilent.dll`（`752966A3CF065473`，`62/62` Harmony PASS）；Stage 2 将以 **10 秒带敌人实打互动的斩杀 v4.0 + Overkill/斩杀伤害/小刀连招分档回传** 完成最终填充（Milestone #14）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界
