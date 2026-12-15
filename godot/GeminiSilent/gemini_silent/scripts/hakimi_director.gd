@@ -132,6 +132,8 @@ var _impact_shake_amp: float = 0.0
 var _impact_shake_dir: Vector2 = Vector2.LEFT
 var _impact_canvas: Node2D = null
 var _ward: Sprite2D
+var _ward_halo: Sprite2D
+var _ward_prism: Sprite2D
 var _impact_glint: Texture2D
 var _impact_shard: Texture2D
 var _impact_fx_kind: String = ""
@@ -962,6 +964,21 @@ func _visible_flash() -> float:
 	return maxf(0.0, peak - _impact_fx_t * 3.4)
 
 
+# Defend's two painted attachments share a page. Keep the UVs paired with
+# hakimi.atlas (checked by reaction_tracks.gd); no per-impact loads or copies.
+func _ward_backing(page: Texture2D, area: Rect2, label: String, extent: Vector2) -> Sprite2D:
+	var layer := Sprite2D.new()
+	layer.name = label
+	layer.texture = page
+	layer.region_enabled = true
+	layer.region_rect = area
+	layer.region_filter_clip_enabled = true
+	layer.scale = extent * float(_ward.texture.get_height()) / area.size
+	layer.show_behind_parent = true
+	_ward.add_child(layer)
+	return layer
+
+
 # Reuse the painted ward, jewels and four-point glints from the card effects.
 # Only the sheen is additive in the artwork. Opaque facets retain their color.
 func _setup_impact_art() -> void:
@@ -984,10 +1001,17 @@ func _setup_impact_art() -> void:
 	if ResourceLoader.exists(SHINE):
 		var mat := ShaderMaterial.new()
 		mat.shader = load(SHINE)
-		mat.set_shader_parameter("u_pulse_intensity", 0.065)
+		mat.set_shader_parameter("u_full_guard", true)
+		mat.set_shader_parameter("u_pulse_intensity", 0.025)
 		mat.set_shader_parameter("u_shine_speed", 1.0)
 		mat.set_shader_parameter("u_shine_width", 0.085)
 		_ward.material = mat
+	const PAGE := "res://gemini_silent/skeleton/hakimi_vfx.png"
+	if ResourceLoader.exists(PAGE):
+		var page := load(PAGE) as Texture2D
+		if page and page.get_size() == Vector2(2048, 2048):
+			_ward_halo = _ward_backing(page, Rect2(930, 10, 440, 440), "DefendHalo", Vector2(1.02, 0.76))
+			_ward_prism = _ward_backing(page, Rect2(10, 10, 460, 460), "DefendPrism", Vector2(1.10, 0.66))
 	_impact_canvas.add_child(_ward)
 
 
@@ -1006,11 +1030,16 @@ func _step_ward() -> void:
 	_ward.position = Vector2(342.0 - 50.0 * open + 41.0 * settle + 66.0 * release, -413.0 - 32.0 * release)
 	_ward.rotation = 0.11 - 0.17 * open + 0.14 * settle + 0.10 * release
 	_ward.scale = Vector2(0.63 + 0.15 * open - 0.52 * release, 1.0 - 0.18 * release) * h / float(_ward.texture.get_height())
+	# The shader fades only its own draw. Children must also follow release.
+	if is_instance_valid(_ward_halo):
+		_ward_halo.visible = _quality_tier > 0
+		_ward_halo.self_modulate.a = (0.16 + 0.30 * open - 0.14 * settle) * alpha
+		_ward_prism.self_modulate.a = 0.56 * alpha
 	if _ward.material is ShaderMaterial:
 		_ward.material.set_shader_parameter("u_time", 0.26 + t * 1.32)
 		_ward.material.set_shader_parameter("u_alpha_scale", alpha)
 	else:
-		_ward.modulate.a = alpha
+		_ward.self_modulate.a = alpha
 
 
 func _facet(c: Node2D, tex: Texture2D, at: Vector2, size: float, rad: float, tint: Color) -> void:
@@ -1029,9 +1058,11 @@ func _draw_impact_fx(c: Node2D) -> void:
 	var travel := 1.0 - pow(1.0 - u, 3.0)
 	var fade := 1.0 - smoothstep(0.23, 1.0, u)
 	var ctr := Vector2(398.0, -413.0) if guard else Vector2(92.0, -392.0)
+	if guard and is_instance_valid(_ward):
+		ctr = _ward.position + Vector2(107.0, -39.0)
 	var power := 1.35 if _impact_fx_heavy else 1.0
 	var flare := pow(1.0 - minf(t / (0.24 if guard else 0.19), 1.0), 1.65)
-	var hue := Color.WHITE if guard else Color(1.0, 0.45, 0.68)
+	var hue := Color(1.0, 0.87, 0.55) if guard else Color(1.0, 0.45, 0.68)
 	hue.a = flare * (0.62 if _quality_tier == 0 else 0.97)
 	_facet(c, _impact_glint, ctr, power * (82.0 + 144.0 * flare), t * 1.7, hue)
 	# Two gold glints climb the rim as she springs back from the block.

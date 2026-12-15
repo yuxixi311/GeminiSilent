@@ -13,9 +13,10 @@ using Steamworks;
 //   2. Default mode (--update-content) ONLY updates content/ + changenote (never appends duplicate gallery images,
 //      never churns description/links/preview unnecessarily, minimizing Steam automated re-moderation latency).
 //   3. Opt-in flags: --update-metadata, --update-preview, --replace-gallery (deletes old previews before adding new ones).
+//   4. --update-showcase <absolute path> adds or refreshes the single 07_update image only.
 
 if (!args.Contains("--confirm-upload")) {
-    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery]");
+    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path>]");
     Console.WriteLine("Default when updating existing item: content/ + changenote ONLY (fast SteamPipe delta, zero duplicate screenshots).");
     return 1;
 }
@@ -74,6 +75,15 @@ if (Encoding.UTF8.GetByteCount(title) >= 128 || Encoding.UTF8.GetByteCount(descr
     return 5;
 }
 
+ShowcaseImage? image;
+try {
+    image = ShowcaseImage.Open(args);
+} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or PlatformNotSupportedException) {
+    Console.Error.WriteLine($"ERROR: {ex.Message}");
+    return 2;
+}
+using var showcase = image;
+
 if (!SteamAPI.Init()) {
     Console.Error.WriteLine("ERROR: SteamAPI.Init() failed! Ensure Steam desktop client is running and logged into the creator account.");
     return 6;
@@ -83,33 +93,57 @@ try {
     var appId = new AppId_t(appIdNum);
     var itemId = new PublishedFileId_t(pubIdNum);
     Console.WriteLine($"Updating AppID={appIdNum} Item={pubIdNum}");
-    Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} Preview={updatePreview} ReplaceGallery={replaceGallery}");
+    Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} Preview={updatePreview} ReplaceGallery={replaceGallery} Showcase={showcase != null}");
     Console.WriteLine($"Change note size: {Encoding.UTF8.GetByteCount(changenote)} bytes");
 
-    // If replacing gallery, inspect current preview count first so we remove old ones cleanly (zero duplicates!)
+    // Default content updates do not issue a gallery query. Resolve any target
+    // before creating the update handle so failures leave the item untouched.
     uint existingExtraPreviews = 0;
-    if (replaceGallery) {
+    uint? showcaseIndex = null;
+    if (replaceGallery || showcase != null) {
+        if (showcase != null && SteamUtils.GetAppID() != appId)
+            throw new InvalidOperationException("Wrong Steam application for showcase update.");
         var q = SteamUGC.CreateQueryUGCDetailsRequest(new[] { itemId }, 1);
-        if (!SteamUGC.SetReturnAdditionalPreviews(q, true)) {
-            SteamUGC.ReleaseQueryUGCRequest(q);
-            throw new Exception("Gallery query unavailable");
-        }
-        bool qDone = false, queryFailed = false;
-        SteamUGCQueryCompleted_t qRes = default;
-        var qCb = CallResult<SteamUGCQueryCompleted_t>.Create((r, io) => { qRes = r; queryFailed = io; qDone = true; });
-        qCb.Set(SteamUGC.SendQueryUGCRequest(q));
-        var qDead = DateTime.UtcNow.AddSeconds(30);
-        while (!qDone && DateTime.UtcNow < qDead) { SteamAPI.RunCallbacks(); Thread.Sleep(40); }
+        if (q == UGCQueryHandle_t.Invalid)
+            throw new InvalidOperationException("Invalid gallery query.");
         try {
+            if (!SteamUGC.SetReturnAdditionalPreviews(q, true))
+                throw new Exception("Gallery query unavailable");
+            bool qDone = false, queryFailed = false;
+            SteamUGCQueryCompleted_t qRes = default;
+            using var qCb = CallResult<SteamUGCQueryCompleted_t>.Create((r, io) => { qRes = r; queryFailed = io; qDone = true; });
+            var request = SteamUGC.SendQueryUGCRequest(q);
+            if (request == SteamAPICall_t.Invalid)
+                throw new InvalidOperationException("Gallery query did not start.");
+            qCb.Set(request);
+            var qDead = DateTime.UtcNow.AddSeconds(30);
+            while (!qDone && DateTime.UtcNow < qDead) { SteamAPI.RunCallbacks(); Thread.Sleep(40); }
             if (!qDone || queryFailed || qRes.m_eResult != EResult.k_EResultOK ||
                 qRes.m_unNumResultsReturned != 1 || !SteamUGC.GetQueryUGCResult(q, 0, out var entry) ||
                 entry.m_eResult != EResult.k_EResultOK || entry.m_nPublishedFileId != itemId)
                 throw new Exception("Gallery query failed, update cancelled");
             existingExtraPreviews = SteamUGC.GetQueryUGCNumAdditionalPreviews(q, 0);
+            if (showcase != null) {
+                if (qRes.m_handle != q || qRes.m_bCachedData || entry.m_nConsumerAppID != appId ||
+                    entry.m_ulSteamIDOwner == 0 || entry.m_ulSteamIDOwner != SteamUser.GetSteamID().m_SteamID ||
+                    existingExtraPreviews is not (6 or 7))
+                    throw new InvalidOperationException("Unverified gallery, owner or application. Cancelled.");
+                var previews = new List<(string Name, bool IsImage)>();
+                for (uint i = 0; i < existingExtraPreviews; i++) {
+                    if (!SteamUGC.GetQueryUGCAdditionalPreview(q, 0, i, out var url, 2048, out var name, 512, out var type) ||
+                        string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(name))
+                        throw new InvalidOperationException($"Could not identify gallery preview {i}. Cancelled.");
+                    previews.Add((name, type == EItemPreviewType.k_EItemPreviewType_Image));
+                }
+                showcaseIndex = showcase.ResolveSlot(previews);
+            }
         } finally {
             SteamUGC.ReleaseQueryUGCRequest(q);
         }
-        Console.WriteLine($"Existing additional gallery previews to replace: {existingExtraPreviews}");
+        if (showcase != null)
+            Console.WriteLine($"Showcase {showcase.FileName}: {(showcaseIndex is uint index ? $"update slot {index}" : "append one")}");
+        else
+            Console.WriteLine($"Existing additional gallery previews to replace: {existingExtraPreviews}");
     }
 
     var handle = SteamUGC.StartItemUpdate(appId, itemId);
@@ -140,7 +174,12 @@ try {
         if (!SteamUGC.SetItemPreview(handle, previewFile)) throw new Exception("SetItemPreview failed");
     }
 
-    if (replaceGallery) {
+    if (showcase != null) {
+        bool ok = showcaseIndex is uint slot
+            ? SteamUGC.UpdateItemPreviewFile(handle, slot, showcase.FilePath)
+            : SteamUGC.AddItemPreviewFile(handle, showcase.FilePath, EItemPreviewType.k_EItemPreviewType_Image);
+        if (!ok) throw new InvalidOperationException("Showcase preview rejected. Submission cancelled.");
+    } else if (replaceGallery) {
         // Remove in descending index order so indices don't shift
         for (int idx = (int)existingExtraPreviews - 1; idx >= 0; idx--) {
             bool rem = SteamUGC.RemoveItemPreview(handle, (uint)idx);
@@ -155,9 +194,9 @@ try {
     }
 
     Console.WriteLine("Submitting SteamPipe delta update...");
-    bool subDone = false;
+    bool subDone = false, submitIoFailure = false;
     SubmitItemUpdateResult_t subRes = default;
-    var subCb = CallResult<SubmitItemUpdateResult_t>.Create((r, io) => { subRes = r; subDone = true; });
+    var subCb = CallResult<SubmitItemUpdateResult_t>.Create((r, io) => { subRes = r; submitIoFailure = io; subDone = true; });
     subCb.Set(SteamUGC.SubmitItemUpdate(handle, changenote));
 
     var deadline = DateTime.UtcNow.AddMinutes(15);
@@ -175,7 +214,8 @@ try {
         Thread.Sleep(250);
     }
 
-    if (!subDone || subRes.m_eResult != EResult.k_EResultOK) {
+    if (!subDone || subRes.m_eResult != EResult.k_EResultOK ||
+        (showcase != null && (submitIoFailure || subRes.m_nPublishedFileId != itemId))) {
         Console.Error.WriteLine($"ERROR: SubmitItemUpdate failed! done={subDone} result={subRes.m_eResult}");
         return 8;
     }

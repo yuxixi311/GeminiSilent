@@ -49,6 +49,18 @@ func run() -> void:
 	director.call("setup_director", rig, 2)
 	director.call("set_cinema_options", false, true, true)
 	ward = rig.get_node("HakimiVfxLayer/CombatTargetVfxLayer/DirectorImpactFxCanvas/ParryPrism")
+	# The backing sprites reuse regions on the Defend VFX atlas. A repack must
+	# update both regions, not silently display neighbouring effect tiles.
+	var atlas := FileAccess.get_file_as_string(OS.get_environment("HAKIMI_RIG_JSON").get_base_dir().path_join("hakimi.atlas")).replace("\r", "")
+	var page := atlas.get_slice("hakimi_vfx.png\n", 1)
+	var halo := ward.get_node("DefendHalo") as Sprite2D
+	var prism := ward.get_node("DefendPrism") as Sprite2D
+	for child: Sprite2D in [halo, prism]:
+		var area := child.region_rect
+		var name := "vfx2_shield_halo_ring_outer" if child == halo else "vfx2_shield_prism_4pt"
+		var entry := "%s\n  bounds: %d, %d, %d, %d\n" % [name, area.position.x, area.position.y, area.size.x, area.size.y]
+		check(page.contains(entry) and child.texture.resource_path.ends_with("/hakimi_vfx.png"), name)
+	check(ward.material.get_shader_parameter("u_full_guard") == true, "guard material")
 	for tier in [0, 1, 2]:
 		director.call("set_quality_tier", tier)
 		for rest in ["idle_loop", "low_health_loop"]:
@@ -56,7 +68,9 @@ func run() -> void:
 			director.call("trigger_block_impact", 12)
 			advance(4)
 			check(ward.is_visible_in_tree() and ward.texture != null and current() == "react_guard", "painted guard")
+			check(halo.is_visible_in_tree() == (tier > 0) and prism.is_visible_in_tree(), "guard backing quality")
 			advance(48)
+			check(not halo.is_visible_in_tree() and not prism.is_visible_in_tree(), "guard layers dismissed")
 			check(current() == rest and not ward.is_visible_in_tree(), "return from guard")
 			for damage in [8, 18]:
 				for low in [false, true]:

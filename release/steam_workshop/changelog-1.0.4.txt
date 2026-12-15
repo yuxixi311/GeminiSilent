@@ -1,6 +1,6 @@
 GeminiSilent v1.0.4  |  这一击，挡住了吗？
 
-挡住了！哈基米撑起星晶盾，耳朵一竖，冲你眨眼笑了。
+挡住了！和《防御》卡面一样的金星在盾心亮了起来。哈基米把青蓝色的盾往前一撑，耳朵一竖，冲你眨眼笑了。
 
 挨上一下，她会侧身一缩。挨得重了，她会猛地后仰，再屈身撑住，慢慢站稳。血量很低时，还有个小动作让我们有点心疼。她压低身子，气还没喘匀，就先抬起了眼。
 
@@ -16,7 +16,7 @@ https://github.com/yuxixi311/GeminiSilent/issues
 
 GeminiSilent v1.0.4  |  Did that hit get through?
 
-Blocked! Hakimi braces a hand against her crystal shield. Her ears perk up, and she flashes you a wink and a grin.
+Blocked! The gold star from the Defend artwork gleams at the heart of Hakimi’s blue crystal shield. Her ears perk up, and she flashes you a wink and a grin.
 
 A glancing hit makes her flinch to one side. A heavy blow rocks her back. She buckles, then slowly finds her footing. At low HP, there’s one little gesture that gets us every time. Still crouching, she looks up before she’s even caught her breath.
 

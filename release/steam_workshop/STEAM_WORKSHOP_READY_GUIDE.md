@@ -14,12 +14,7 @@
 1. **`workshop_item.vdf`**：AppID `2868840`、参考 `ClaudeFool` 结构重写的中英双语 Steam BBCode 介绍、原作者 **ZipZipPipe（胖次狐）** 署名与非官方免费同人声明、模型署名 `Gemini（Antigravity · Google DeepMind） × yuxixi311`；`visibility = "0"`（正式公开发布）。
 2. **`preview_cover.jpg`**：`1000×1000`（`1:1` 满画幅正方形，零黑边，`420.6 KB < 1 MB` Valve 红线），高饱和亮丽「哈基米」特写主封面（零复用素材）。
 3. **`mod_image.png`**：`512×512` 全新原创手绘游戏内 Mod 列表图标（零复用素材）。
-4. **`gallery/`（5 张全新原创重绘 `1920×1080` 无框杂志大片排版创意工坊画廊图，零复用素材）**：
-   - `01_hero_character_keyart.jpg` — 角色旗舰特写杂志封面
-   - `02_combat_aura_cards.jpg` — 近景高燃战斗演出 × 55 动作 Spine 骨骼 × 23 常驻光环 × 92 卡面
-   - `03_finishers_shiv_poison.jpg` — 专属致死斩杀大片：小刀连斩 × 星云毒爆（无框斜切大片）
-   - `04_scenes_cozy_farewell.jpg` — 全场景独立重制 × 星辉丝带退场（暖夜篝火与双刃常驻双彗星）
-   - `05_charm_cutins_ui.jpg` — 百变猫娘反差萌 × 14 格 Cut-In × 遗物/能量球/联机四手 × 中英双语与 BaseLib 热开关
+4. **附图**。当前条目有六张图，依次为 01_hakimi.jpg、02_cards.jpg、03_combat.jpg、04_expressions.jpg、05_relics.jpg、06_campfire.jpg。旧版五张图清单不再作为线上依据。发布时以实际回读校验为准。
 5. **`prepare_workshop_bundle.ps1`**：一键从 `staging/` 组装 `content/` 并完成清单/体积/合规预检（不上传）。
 6. **`publish_workshop_draft.ps1`**：安全发布包装脚本（默认 Dry-Run，需显式传入 `-ConfirmUpload` 才触发上传，支持同步写回 `publishedfileid`）。
 
@@ -38,3 +33,12 @@
     - SteamPipe 按 `1 MB` 块级差分上传与分发——如果小版本只改了 `GeminiSilent.dll`（`93 KB`）或 `GeminiSilentText.pck`（`30 KB`），订阅者客户端只需下载百 KB 级增量，并在退出/重启《杀戮尖塔 2》后自动加载新版；
     - 上传后脚本会自动核验线上 `hcontent_file`（Depot Manifest ID）与 `time_updated` 确实递增，证明新版本已入队推送。
 - **备用通道（Valve 官方 `steamcmd`）**：可使用 `publish_workshop_draft.ps1 -ConfirmUpload` 通过 `steamcmd +workshop_build_item` 增量更新同一 `3856169758`。
+
+### 每版展示一个看得见的变化
+
+每次小更新先找一个玩家能看懂的画面。优先截当批候选的真实游戏或引擎内录，清楚标明慢放、前后版本及测试场景，不公开隐藏内容。看过原尺寸、缩略图、首帧和压缩效果后，连同中英更新稿交用户签收。纯修复若无合适画面，说明复现条件和结果，避免用无关旧图。各语言最后一段保留下版预告、工坊留言与 GitHub Issues 邀请。
+
+- 工坊使用 [Valve 的附图接口](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewFile)，图片小于 1 MB，项目按小于 1,000,000 字节核验。优先制作 3–5 秒循环 GIF，静态展示可封装为单帧 GIF。标题图、附图和文字变更说明各自独立。视频接口接收 YouTube 视频 ID，不用它上传 MP4。
+- 把 [07_update.gif](showcase/1.0.4/07_update.gif) 放在签收包的 VDF 旁，禁止放入七件游戏文件中。收据的 `workshop_showcase` 是包含 `name` 和 `sha256` 的对象。离线预检核对文件和摘要，确认提交时自动传入 `--update-showcase`。无此字段时沿用旧版纯内容流程。离线验证命令为 `dotnet run --project tests/WorkshopShowcase -- release/steam_workshop/showcase/1.0.4/07_update.gif`，只解码图片、测试图位，不加载 Steam。
+- 唯一更新图长期沿用同一文件名。第一次核对已有六张后追加，后续按实际查询到的唯一同名图片索引替换。缺图、顺序变化、文件改名、换后缀或账号不匹配时停止核对。不得为此使用整组替换或改走不带图的备用通道。发布后回读中英页面，核对旧六图与新图、正文及中英更新说明。清单变化无法证明图片已展示，审核中不重复提交。
+- GitHub Release 同批附 GIF、可下载 MP4 和安装包，实际确认附件链接可用。保留旧版 Release 的素材。两端都要等本批签收，动图本身不代表已经发布。
