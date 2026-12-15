@@ -1,4 +1,4 @@
-# Update the existing item from a reviewed payload only. Default is completely offline.
+﻿# Update the existing item from a reviewed payload only. Default is completely offline.
 [CmdletBinding()]
 param(
   [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')][string]$Version,
@@ -63,6 +63,23 @@ function Assert-ReviewedPayload {
 Assert-ReviewedPayload
 $ChangeNote = Get-Content -LiteralPath (Join-Path $Bundle $Notes) -Encoding UTF8 -Raw
 if ([string]::IsNullOrWhiteSpace($ChangeNote) -or !$ChangeNote.Contains("v$Version")) { throw 'Wrong notes.' }
+# Keep both language sections useful on their own, including the feedback link.
+if ([version]$Version -ge [version]'1.0.4') {
+    $sections = [regex]::Split($ChangeNote.Trim(), '(?m)(?<=\n)(?=GeminiSilent v)')
+    $issues = 'https://github.com/yuxixi311/GeminiSilent/issues'
+    if ($sections.Count -ne 2) { throw 'Expected Chinese and English changelog sections.' }
+    $headings = @('下一版预告与反馈', 'Up next and feedback')
+    $channels = @('Steam 创意工坊', 'Steam Workshop')
+    foreach ($i in 0,1) {
+        $paragraphs = [regex]::Split($sections[$i].Trim(), '\r?\n[ \t]*\r?\n')
+        $lines = $paragraphs[-1] -split '\r?\n'
+        if ($paragraphs.Count -lt 2 -or $lines.Count -lt 3 -or $lines[0] -cne $headings[$i] -or
+            $lines[-1] -cne $issues -or !$paragraphs[-1].Contains($channels[$i]) -or
+            !$paragraphs[-1].Contains('GitHub Issues')) {
+            throw "Check the next-update preview and both feedback channels under '$($headings[$i])'."
+        }
+    }
+}
 Write-Host "Reviewed Workshop payload verified (7 files, version $Version)."
 if (!$ConfirmUpload) {
     Write-Host 'Offline preflight only. No upload.'

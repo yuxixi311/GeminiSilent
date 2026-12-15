@@ -6,6 +6,12 @@ GeminiSilent v1.0.4  |  这一击，挡住了吗？
 
 想把画面调得更安静？在 BaseLib 里关闭「启用战斗扩展粒子与星晶刀气」，就可以关掉这组新反馈。表情弹窗的概率仍然可以单独调节。卡牌效果、伤害和格挡数值不变。
 
+角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
+
+下一版预告与反馈
+谢谢你订阅哈基米！下一版，我们想让你一眼看清哪些状态还在，哪个刚刚触发。你觉得哪几种效果叠在一起最难分辨？欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言，告诉我们遇到的问题和改进建议。
+https://github.com/yuxixi311/GeminiSilent/issues
+
 GeminiSilent v1.0.4  |  Did that hit get through?
 
 Watch how Hakimi reacts. A blue-white arc marks a full block. When she loses HP, she recoils with a flash of red. Hard hits and hits at low health get a stronger reaction.
@@ -14,5 +20,8 @@ While comparing the same fight frame by frame, we noticed her dialogue sometimes
 
 Prefer a quieter screen? Turn off “Enable Extended Combat Particles & Trails” in BaseLib to disable the new feedback. Cut-in frequency is still a separate setting. Card effects, damage and block values are unchanged.
 
-角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
 Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+Thanks for subscribing! For the next update, we’re exploring ways to show which effects are still active and which one just triggered. Which combinations are hardest to read? Leave a comment on the Steam Workshop page or visit GitHub Issues to report a bug or suggest an improvement.
+https://github.com/yuxixi311/GeminiSilent/issues

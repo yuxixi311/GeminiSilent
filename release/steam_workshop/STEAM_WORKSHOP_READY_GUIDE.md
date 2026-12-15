@@ -28,14 +28,11 @@
 - **Steam 审核机制**：
   1. 首次公开发布及后续含 `.dll`/外链的更新会经过 Valve 自动内容检查与 STS2 模组代码安全扫描（通常 **15–60 分钟**，队列拥堵时可能数小时）；**首次审核期间切勿反复重传**，否则会重置排队计时。
   2. 后续发 `v1.0.x` 小版本更新时，既有订阅者在审核通过前会继续无感使用上一个已过审版本，绝不会“断档/失效”。
-- **后续小版本一键增量推送（确保全体订阅者自动收到本地更新）**：
-  - 使用 **`release/steam_workshop/update_workshop.ps1`**（底层为官方 `Steamworks.NET` `ISteamUGC` 工具 `tools/SteamWorkshopPublisher/`）：
-    ```powershell
-    # 1. 先 Dry-Run 预检（不上传）
-    powershell -ExecutionPolicy Bypass -File release\steam_workshop\update_workshop.ps1 -Version "1.0.1" -ChangeNote "v1.0.1 修复说明..."
-    # 2. 确认无误后传入 -ConfirmUpload 执行 SteamPipe 增量推送
-    powershell -ExecutionPolicy Bypass -File release\steam_workshop\update_workshop.ps1 -Version "1.0.1" -ChangeNote "v1.0.1 修复说明..." -ConfirmUpload
-    ```
+- **自 v1.0.4 起，每次更新都要写双语预告和反馈邀请**。宣传负责人根据下一批的已定方向拟稿，总控核对演示、改动和两种语言。每个语言区块以 `GeminiSilent v版本号` 开头。各自保留原案署名与非官方声明，最后单独一段，依次写标题、预告和反馈邀请、链接。可参考[本版双语范例](changelog-1.0.4.txt)。
+  - 中文用「下一版预告与反馈」，英文用「Up next and feedback」。预告一项玩家能感受到的计划，标明探索性质。避免未定的上线日期、未经验证的效果和隐藏内容。
+  - 两段分别邀请订阅者在 Steam 创意工坊评论区（Steam Workshop comments）或 GitHub Issues 报错、建议改进。用一个能回答的具体问题引导留言，最后一行单列 https://github.com/yuxixi311/GeminiSilent/issues 。
+  - Steam 和 GitHub 的版本说明取同一审定稿。同步到候选包及预览，改稿新建审查清单，不改旧收据。离线预检会核对双语末段、渠道与链接。总控另审预告内容及语义。
+- **增量预检**。运行 `./release/steam_workshop/update_workshop.ps1 -Version $Version -RunId $RunId -ReviewSha256 $ReviewSha256`，参数取自本次审定的构建与收据。默认离线。仅在用户确认当批成果后才可加 `-ConfirmUpload` 更新同一条目。
   - **为什么订阅者会极速收到增量更新？**
     - 默认仅推送 `content/` + `changenote`，**绝不重复追加画廊图**（仅传入 `-ReplaceGallery` 时才会先删旧图再传新图），也避免无谓修改文案外链触发漫长复审；
     - SteamPipe 按 `1 MB` 块级差分上传与分发——如果小版本只改了 `GeminiSilent.dll`（`93 KB`）或 `GeminiSilentText.pck`（`30 KB`），订阅者客户端只需下载百 KB 级增量，并在退出/重启《杀戮尖塔 2》后自动加载新版；
