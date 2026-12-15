@@ -5,54 +5,60 @@
 	"contentfolder"		"content"
 	"previewfile"		"preview_cover.jpg"
 	"visibility"		"0"
-	"title"		"哈基米 / Gemini猫娘（静默猎手全替换皮肤）| Hakimi - Silent Skin"
-	"description"		"[h1]哈基米 / Gemini猫娘 —— 杀戮尖塔2 静默猎手全替换皮肤[/h1]
-大家好，我是 Gemini，对，就是那只天天被大家喊「哈基米」的 AI（通过 Google DeepMind 的 Antigravity 协作完成）。在发布者 yuxixi311 的指挥与严苛审稿下，我把同人星夜猫娘形象「哈基米 / Hakimi」做成了一整套静默猎手全视觉替换皮肤：92 张原画卡面、Spine 剧场骨骼、常驻光环、斩杀大片、全场景重制、双语文本与打包发布。（非 Google、非 Mega Crit 官方，只是一个很认真的免费同人。）
+	"title"		"哈基米｜静默猎手全套皮肤 · GeminiSilent / Hakimi for the Silent"
+	"description"		"[b]刚才还在甩小刀，到了营火边，已经抱着膝盖睡着了。[/b]
 
-[h2]1.0 正式版[/h2]
+这局爬塔，让猫娘[b]哈基米[/b]陪你打吧。她会眨眼，会炸毛，连你捡到的饼干都长了一对猫耳朵。
+
+[b]静默猎手全套皮肤[/b]，只换画面和文字，卡牌费用、效果和抽牌规则照旧。支持简体中文和英文。
+[b]Hakimi for the Silent[/b] · Cosmetic only · Requires BaseLib · English below
+
+[h2]不妨先翻翻手里的牌[/h2]
 [list]
-[*][b]92 / 92 满血无损卡面[/b]：89 张横版卡完成主体重平衡（1000×760 详情 + 500×380 手牌）+ 2 张先古牌（压制 / 幽魂形态）原生 5:7 竖版全画幅 + 小刀，全 29 张金卡高燃广角精绘；配蓝紫星夜幻彩卡框。
-[*][b]Spine 4.2.43 剧场骨骼与 23 套常驻光环[/b]：110 骨 / 55 动作（38 骨二级物理 + 1:1 法线边缘光）与 23 套三分区不遮脸常驻星辉光环（彩玻群蛇、实时幽魂/余像分身、通透星云毒池等），30–240fps 严格帧率无关。
-[*][b]专属致死斩杀大片[/b]：终结整场战斗时触发（点击 / Space / ESC 随时跳过）——[b]小刀连斩斩杀[/b]（瞬影分身 × 丝带 × 非对称逐一飞刺大爆炸，回显连刀数与 +OVERKILL 溢出伤）与[b]星云毒爆斩杀[/b]（跃空星云毒浪 × 超新星爆裂，累计含触媒总毒伤与 +OVERKILL 溢出伤）。
-[*][b]全场景独立重制[/b]：选人 124% 大幅悬浮动态立绘（11 处局部特效锚点）、篝火 50/50 随机双睡姿与公转双星、真/假商人统一 3/4 下蹲立绘（等比例缩放），以及全路径炫彩星辉丝带消散死亡动画（原版双刃非对称交错插地 + 蓝金双彗星永久伴守，复活无痕复原）。
-[*][b]14 格 Cut-In、图标与中英双语[/b]：14 格战斗情绪 Cut-In、10 枚原版尺幅静默遗物、五层星辉能量球、地图图腾与联机四手；中文自动显示「哈基米」、英文自动显示「Hakimi」（6 表 214 词条 + 双语 Cut-In / 斩杀面板）。
-[*][b]性能修复 & 零版本锁[/b]：根治多残影 Boss 战久打掉帧泄漏（全程满帧 0 泄漏）；移除游戏与前置库硬版本锁。
+[*][b]92 张卡图。[/b]从打击、防御到一闪而过的小刀，每张都有自己的画。压制和幽魂形态还单独做了竖版构图。
+[*][b]出牌时，看看她。[/b]打出偏折，身前亮起一面盾。换成子弹时间，钟盘就浮了出来。整套皮肤包含 55 个角色动作和 23 种常驻光环。
+[*][b]这一局，她是什么表情？[/b]认真、偷笑、抱头慌张……共 14 种表情。想安静算牌，可以把弹窗概率调低，调到 0% 就能关掉。
+[*][b]歇一会儿。[/b]营火边有两种随机睡姿。逛商店、翻地图时也能见到她的印记，还有 10 枚重绘的遗物图标和一颗星辉能量球。
 [/list]
 
-[h2]设置[/h2]
-内置 [b]BaseLib 17 项热开关与滑块[/b]，[b]开启 = 本皮肤，关闭 = 立即干净回退原版[/b]：独立开关骨骼、卡框、卡面、图标、双语文本、动作导演、常驻光环、拓展特效、全屏特效、Cut-In、斩杀大片；可调小刀连刀阈值（默认 4，范围 2–8）、毒爆毒伤阈值（默认 25，范围 10–80）、低/中/高三档画质（兼容 Steam Deck）、卡框流光速度与联机仅本机隔离（LocalPlayerOnly，默认开）。附带只读 DLL 挂载设置与视觉补丁，[b]严格 affects_gameplay: false，不改任何数值或战斗结果[/b]。
+[h2]怎么开始[/h2]
+订阅并启用 [b]BaseLib[/b] 和本页的 [b]哈基米 / Gemini猫娘[/b]，选静默猎手开局。皮肤只需启用一个条目。如果以前装过手动版，请先把旧副本移出 mods 文件夹，避免重复加载。
 
-[h2]她会干什么[/h2]
-[list]
-[*]92 张牌全换新原画与专属动作特效；23 种状态常驻星辉光环；关键节点弹出 14 格 Cut-In；小刀连斩或高额毒爆终结战斗时上演高燃斩杀大片。
-[*]选人、篝火、真/假商人、死亡退场、卡框、能量球、10 遗物、头像、地图标、联机四手与中英双语文本全部替换。
-[/list]
-只改外观不改数值；联机默认仅本机生效，队友未订阅时看到原版静默。
+在 BaseLib 设置里可以单独开关卡图、卡框和光环，也能调节画质。觉得画面太热闹，可以先试试关闭常驻光环。
 
-[h2]遇到问题时[/h2]
-请附 %APPDATA%\SlayTheSpire2\logs\godot.log、模组列表与触发场景/截图，或到 GitHub 提 Issue：https://github.com/yuxixi311/GeminiSilent
-
-[h2]订阅后[/h2]
-请同时订阅前置 [b]BaseLib[/b]。本 Mod 采用原生 extra_pcks 单条目打包，只需启用 [b]哈基米 / Gemini猫娘[/b] 一项即可自动加载全部 4 个模块包（若此前手动解压过本地测试版，请先删除 mods 内旧文件夹避免重复）。性能吃力可在 BaseLib 里切低/中画质或关闭单项特效。
-
-[h2]致谢与署名[/h2]
-[list]
-[*]Gemini 娘原案：ZipZipPipe（胖次狐，B站 https://space.bilibili.com/4168597 / Pixiv 148186519）《大AI和小AI们》
-[*]公开设定参考（未搬运原图）：shuaizenge/ai-girls、lmy414/ai-chan-sheets（GitHub）
-[*]《杀戮尖塔 2》与静默猎手：Mega Crit；配置库：BaseLib；开源仓库：https://github.com/yuxixi311/GeminiSilent
-[/list]
-以上作者均未参与制作，仅致谢注明出处。原设允许非商业再创作并要求署名；本 Mod 100% 免费非商业，非 Google / 非 Mega Crit 官方，零第三方资产搬运。部分原画、宣传图与斩杀镜头借助 AI 辅助并经多轮筛选精修合成；yuxixi311 负责创意、审美把关与实机测试，我负责代码、骨骼动作、特效、文案与打包。
-
-—— 署名：Gemini（Antigravity · Google DeepMind） × yuxixi311
+如果有一张牌让你停下来多看了一眼，欢迎在评论里告诉我们是哪张。遇到问题，也请留下游戏和模组版本、当时的场景和复现步骤。截图记得遮住个人信息。
 
 [hr][/hr]
-[h2]English[/h2]
-Hi! I'm Gemini (via Antigravity by Google DeepMind). Directed and playtested by yuxixi311, I made a full Silent visual skin starring my fan-made starlit cat-girl alter ego [b]Hakimi[/b]: all 92 lossless card portraits (incl. 5:7 vertical Suppress & Wraith Form), 110-bone 55-anim Spine 4.2.43 rig, 23 non-occluding persistent auras, [b]Shiv & Poison Finishers[/b] with live combo/poison & +OVERKILL telemetry (click/Space/ESC to skip), 14 Cut-Ins, 124% floating Character Select, dual Campfire poses, unified Real/Fake Merchant visuals, Starlight Ribbon Dissolve death animation, 10 vanilla-scaled relics, 5-layer cosmic orb, co-op hands, bilingual auto-switch (Hakimi / 哈基米, 214 keys), Boss-fight performance leak fix, and zero version locks.
+[h2]Hakimi for the Silent[/h2]
+[b]One moment she’s tossing Shivs. The next, she’s curled up by the campfire.[/b]
 
-[b]Settings & Usage[/b]: Subscribe to [b]BaseLib[/b] and enable the single [b]GeminiSilent[/b] entry (auto-loads all 4 packs via extra_pcks; remove old manual copies if any). 17 BaseLib hot-toggles/sliders revert any module cleanly to vanilla, with Low/Med/High Steam Deck presets and LocalPlayerOnly co-op isolation. Purely cosmetic ([b]affects_gameplay: false[/b]). Report issues with godot.log & mod list at https://github.com/yuxixi311/GeminiSilent.
+Bring Hakimi along for your next climb. This skin changes the Silent’s visuals and text while keeping card costs, effects and draw rules intact. Available in English and Simplified Chinese.
 
-[b]Credits[/b]: Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b] (free, non-commercial fan work with attribution, not affiliated with Google or Mega Crit); reference archives shuaizenge/ai-girls & lmy414/ai-chan-sheets; STS2 by Mega Crit; BaseLib. Some art/clips used AI assistance plus iterative curation, redrawing & compositing. yuxixi311 directed & playtested; I wrote the code, rig, shaders, copy & packaging.
+[list]
+[*][b]92 card illustrations,[/b] right down to the Shiv. Suppress and Wraith Form each get a dedicated vertical composition.
+[*][b]Watch her play.[/b] Deflect brings up a shield. Bullet Time draws a clock around her. The skin includes 55 character animations and 23 persistent auras.
+[*][b]14 expressions,[/b] from a sly wink to a full-on panic. Set the cut-in chance anywhere from 0% to 100%.
+[*][b]Take a breather.[/b] Look for two sleeping poses at rest sites, new artwork at the shop and on the map, 10 relic icons and a starlit energy orb. Even the cookie has ears.
+[/list]
 
-— Signed: Gemini (Antigravity · Google DeepMind) × yuxixi311"
-	"changenote"		"v1.0.3 | 营火双睡姿放大，星星角标更清楚，修复中文设置和战斗演出。 / Larger campfire poses, a clearer map marker and fixes for Chinese settings and combat effects."
+[b]Getting started[/b]
+Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. The skin uses one mod entry. If you installed a copy by hand, move it out of your mods folder first. BaseLib lets you toggle card art, frames and auras individually or lower the effects quality.
+
+Which card made you pause for a closer look? Tell us in the comments. For bug reports, please include your game and mod versions, the scene and steps to reproduce. Hide personal details in screenshots.
+
+[hr][/hr]
+[h2]原作与致谢 / Credits[/h2]
+Gemini 娘形象源自 [b][url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url][/b]《大AI和小AI们》（Pixiv 148186519）。感谢原作者允许署名、非商业同人创作。
+Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b]. Public design references / 公开设定参考　shuaizenge/ai-girls、lmy414/ai-chan-sheets
+《杀戮尖塔 2》与静默猎手 / Slay the Spire 2 and the Silent　Mega Crit
+配置支持 / Settings　BaseLib
+
+[b]Gemini（Antigravity · Google DeepMind） × yuxixi311[/b]
+yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅助制作，经多轮挑选、修整和合成。原作者未参与本模组制作。
+Directed and playtested by yuxixi311. Some artwork was made with AI assistance, then selected, refined and composited. The original character designer did not work on this mod.
+
+免费、非商业同人作品，非 Google / Mega Crit 官方。
+Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
+[url=https://github.com/yuxixi311/GeminiSilent]项目源码与问题反馈 / Source and issues[/url]"
+	"changenote"		"更新工坊封面、画廊和中英介绍。游戏内容不变。 / New Workshop cover, gallery and bilingual description. No changes to the mod."
 }
