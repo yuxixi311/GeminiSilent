@@ -1,5 +1,7 @@
 # GeminiSilent 开发路线图（ROADMAP）
 
+> **2026-12-16 分批交付修订**　从 v1.0.2 的干净代码分出[第一批 v1.0.3](docs/maintenance-1.0.3.md)。用户已决定逐批独立审查、确认，再依次推送与更新工坊。后文合并大版本是旧安排。未审视觉、未完成内容和其他开发分支不得随维护批次发布。
+
 > **姊妹文档（建议同读）**：[RETROSPECTIVE.md](RETROSPECTIVE.md)（三个 Teamwork 全量犯错总账、可优化点与十大未解难题） · [HANDOFF.md](HANDOFF.md)（任意 Agent 即插即用接手快照） · [AGENTS.md](AGENTS.md)（硬不变量与三层治理） · [DECISIONS.md](DECISIONS.md)（`D-001 ~ D-034` / `P-001 ~ P-006` 决策账本）  
 > **最后核对日期**：`2026-12-15`  
 > **当前公开线上基线**：**`v1.0.2`**（`origin/main` 代码基线 · [GitHub Releases](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.2) · [Steam 创意工坊 `3856169758`](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)）  

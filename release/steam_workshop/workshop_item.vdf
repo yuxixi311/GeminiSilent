@@ -2,8 +2,8 @@
 {
 	"appid"		"2868840"
 	"publishedfileid"		"3856169758"
-	"contentfolder"		"E:\\WorkSpace\\GeminiSilent\\release\\steam_workshop\\content"
-	"previewfile"		"E:\\WorkSpace\\GeminiSilent\\release\\steam_workshop\\preview_cover.jpg"
+	"contentfolder"		"content"
+	"previewfile"		"preview_cover.jpg"
 	"visibility"		"0"
 	"title"		"哈基米 / Gemini猫娘（静默猎手全替换皮肤）| Hakimi - Silent Skin"
 	"description"		"[h1]哈基米 / Gemini猫娘 —— 杀戮尖塔2 静默猎手全替换皮肤[/h1]
@@ -51,8 +51,8 @@ Hi! I'm Gemini (via Antigravity by Google DeepMind). Directed and playtested by 
 
 [b]Settings & Usage[/b]: Subscribe to [b]BaseLib[/b] and enable the single [b]GeminiSilent[/b] entry (auto-loads all 4 packs via extra_pcks; remove old manual copies if any). 17 BaseLib hot-toggles/sliders revert any module cleanly to vanilla, with Low/Med/High Steam Deck presets and LocalPlayerOnly co-op isolation. Purely cosmetic ([b]affects_gameplay: false[/b]). Report issues with godot.log & mod list at https://github.com/yuxixi311/GeminiSilent.
 
-[b]Credits[/b]: Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b] (non-commercial fan work with attribution; not affiliated with Google or Mega Crit); reference archives shuaizenge/ai-girls & lmy414/ai-chan-sheets; STS2 by Mega Crit; BaseLib. Some art/clips used AI assistance plus iterative curation, redrawing & compositing. yuxixi311 directed & playtested; I wrote the code, rig, shaders, copy & packaging.
+[b]Credits[/b]: Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b] (free, non-commercial fan work with attribution, not affiliated with Google or Mega Crit); reference archives shuaizenge/ai-girls & lmy414/ai-chan-sheets; STS2 by Mega Crit; BaseLib. Some art/clips used AI assistance plus iterative curation, redrawing & compositing. yuxixi311 directed & playtested; I wrote the code, rig, shaders, copy & packaging.
 
 — Signed: Gemini (Antigravity · Google DeepMind) × yuxixi311"
-	"changenote"		"v1.0.0 Official Release — 92 lossless Silent cards, 55-anim Spine 4.2.43 rig & 23 auras, Shiv & Poison finishers with Overkill telemetry, 14 Cut-Ins, dynamic Character Select, dual Campfire, Real/Fake Merchant, Starlight death animation, relics/UI icons, zh/en bilingual (哈基米/Hakimi), Boss-fight FPS fix & zero version locks."
+	"changenote"		"v1.0.3 | 从设置到营火 · 修正中文设置回退，更新地图角标和营火双睡姿。 / From settings to the campfire · Chinese settings, map markers and both campfire poses."
 }

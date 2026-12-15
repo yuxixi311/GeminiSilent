@@ -53,6 +53,7 @@ public static class LocalizationPatch
     /// </summary>
     internal static readonly Dictionary<string, string> SettingsUiZhs = new(StringComparer.Ordinal)
     {
+        ["GEMINISILENT.mod_title"] = "GeminiSilent · 哈基米",
         ["GEMINISILENT-CORE_MODULES.title"] = "核心外观模块",
         ["GEMINISILENT-PERFORMANCE_AND_PRESENTATION.title"] = "演出、特效与性能",
         ["GEMINISILENT-MULTIPLAYER.title"] = "联机与多端隔离",
@@ -114,6 +115,7 @@ public static class LocalizationPatch
 
     internal static readonly Dictionary<string, string> SettingsUiEng = new(StringComparer.Ordinal)
     {
+        ["GEMINISILENT.mod_title"] = "GeminiSilent (Hakimi)",
         ["GEMINISILENT-CORE_MODULES.title"] = "Core Skin Modules",
         ["GEMINISILENT-PERFORMANCE_AND_PRESENTATION.title"] = "Presentation, VFX & Performance",
         ["GEMINISILENT-MULTIPLAYER.title"] = "Multiplayer Isolation",
@@ -183,13 +185,24 @@ public static class LocalizationPatch
     private static Dictionary<string, string> GetSettingsUiEntriesForLanguage(string? rawLang)
         => IsChineseLanguageCode(rawLang) ? SettingsUiZhs : SettingsUiEng;
 
+    private static string GetSettingsUiLanguage(string normalizedPath)
+    {
+        // During a language switch the table's locale can differ from the active one.
+        var slash = normalizedPath.LastIndexOf('/');
+        if (slash < 0) return GetActiveLocaleCode();
+
+        var directory = normalizedPath[..slash].TrimEnd('/');
+        var locale = directory[(directory.LastIndexOf('/') + 1)..];
+        return locale is "" or "." ? GetActiveLocaleCode() : locale;
+    }
+
     private static void EnsureSettingsUiEntries(LocManager locManager)
     {
         try
         {
             var settingsTable = locManager.GetTable("settings_ui");
             if (settingsTable == null) return;
-            settingsTable.MergeWith(GetSettingsUiEntriesForLanguage(locManager.Language));
+            settingsTable.MergeWith(GetSettingsUiEntriesForLanguage(GetActiveLocaleCode()));
         }
         catch
         {
@@ -425,11 +438,7 @@ public static class LocalizationPatch
         {
             try
             {
-                var isZh = norm.IndexOf("/zhs/", StringComparison.OrdinalIgnoreCase) >= 0
-                    || norm.IndexOf("/zht/", StringComparison.OrdinalIgnoreCase) >= 0
-                    || norm.StartsWith("zhs/", StringComparison.OrdinalIgnoreCase)
-                    || norm.StartsWith("zht/", StringComparison.OrdinalIgnoreCase);
-                var entries = isZh ? SettingsUiZhs : SettingsUiEng;
+                var entries = GetSettingsUiEntriesForLanguage(GetSettingsUiLanguage(norm));
                 foreach (var kv in entries)
                 {
                     __result[kv.Key] = kv.Value;

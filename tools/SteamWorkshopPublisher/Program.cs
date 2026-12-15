@@ -15,7 +15,7 @@ using Steamworks;
 //   3. Opt-in flags: --update-metadata, --update-preview, --replace-gallery (deletes old previews before adding new ones).
 
 if (!args.Contains("--confirm-upload")) {
-    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload [--vdf <path>] [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery]");
+    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery]");
     Console.WriteLine("Default when updating existing item: content/ + changenote ONLY (fast SteamPipe delta, zero duplicate screenshots).");
     return 1;
 }
@@ -25,8 +25,13 @@ string GetOpt(string name, string fallback) {
     return (idx >= 0 && idx + 1 < args.Length) ? args[idx + 1] : fallback;
 }
 
-string vdfPath = GetOpt("--vdf", @"E:\WorkSpace\GeminiSilent\release\steam_workshop\workshop_item.vdf");
-string galleryDir = GetOpt("--gallery", @"E:\WorkSpace\GeminiSilent\release\steam_workshop\gallery");
+string vdfPath = GetOpt("--vdf", "");
+if (!File.Exists(vdfPath)) {
+    Console.Error.WriteLine("ERROR: Supply the existing Workshop manifest with --vdf.");
+    return 2;
+}
+string wsRoot = Path.GetDirectoryName(Path.GetFullPath(vdfPath))!;
+string galleryDir = GetOpt("--gallery", Path.Combine(wsRoot, "gallery"));
 string? cliChangeNote = Array.IndexOf(args, "--changenote") >= 0 ? GetOpt("--changenote", "") : null;
 bool updateMetadata = args.Contains("--update-metadata");
 bool updatePreview = args.Contains("--update-preview");
@@ -45,19 +50,23 @@ for (int i = 1; i + 1 < matches.Count; i += 2) {
 
 uint appIdNum = uint.Parse(kv["appid"]);
 ulong pubIdNum = ulong.Parse(kv["publishedfileid"]);
-string contentFolder = kv["contentfolder"].Replace("\\\\", "\\");
-string previewFile = kv["previewfile"].Replace("\\\\", "\\");
+if (kv["contentfolder"] != "content" || kv["previewfile"] != "preview_cover.jpg") {
+    Console.Error.WriteLine("ERROR: Expected content and preview_cover.jpg beside the VDF.");
+    return 3;
+}
+string contentFolder = Path.Combine(wsRoot, kv["contentfolder"]);
+string previewFile = Path.Combine(wsRoot, kv["previewfile"]);
 int visNum = int.Parse(kv["visibility"]);
 string title = kv["title"];
 string description = kv["description"];
 string changenote = string.IsNullOrWhiteSpace(cliChangeNote) ? kv["changenote"] : cliChangeNote!;
 
-if (pubIdNum == 0) {
-    Console.Error.WriteLine("ERROR: Refusing to create a duplicate Workshop item (publishedfileid=0). Set publishedfileid=3856169758 in workshop_item.vdf!");
+if (appIdNum != 2868840 || pubIdNum != 3856169758UL) {
+    Console.Error.WriteLine("ERROR: Refusing to target a different app or Workshop item.");
     return 3;
 }
 if (!Directory.Exists(contentFolder)) {
-    Console.Error.WriteLine($"ERROR: Content folder missing: {contentFolder}");
+    Console.Error.WriteLine("ERROR: Workshop content folder missing.");
     return 4;
 }
 if (Encoding.UTF8.GetByteCount(title) >= 128 || Encoding.UTF8.GetByteCount(description) >= 8000) {
@@ -73,25 +82,33 @@ if (!SteamAPI.Init()) {
 try {
     var appId = new AppId_t(appIdNum);
     var itemId = new PublishedFileId_t(pubIdNum);
-    Console.WriteLine($"Logged in: {SteamFriends.GetPersonaName()} ({SteamUser.GetSteamID()}) | Updating AppID={appIdNum} Item={pubIdNum}");
+    Console.WriteLine($"Updating AppID={appIdNum} Item={pubIdNum}");
     Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} Preview={updatePreview} ReplaceGallery={replaceGallery}");
-    Console.WriteLine($"ChangeNote: {changenote}");
+    Console.WriteLine($"Change note size: {Encoding.UTF8.GetByteCount(changenote)} bytes");
 
     // If replacing gallery, inspect current preview count first so we remove old ones cleanly (zero duplicates!)
     uint existingExtraPreviews = 0;
     if (replaceGallery) {
         var q = SteamUGC.CreateQueryUGCDetailsRequest(new[] { itemId }, 1);
-        SteamUGC.SetReturnAdditionalPreviews(q, true);
-        bool qDone = false;
+        if (!SteamUGC.SetReturnAdditionalPreviews(q, true)) {
+            SteamUGC.ReleaseQueryUGCRequest(q);
+            throw new Exception("Gallery query unavailable");
+        }
+        bool qDone = false, queryFailed = false;
         SteamUGCQueryCompleted_t qRes = default;
-        var qCb = CallResult<SteamUGCQueryCompleted_t>.Create((r, io) => { qRes = r; qDone = true; });
+        var qCb = CallResult<SteamUGCQueryCompleted_t>.Create((r, io) => { qRes = r; queryFailed = io; qDone = true; });
         qCb.Set(SteamUGC.SendQueryUGCRequest(q));
         var qDead = DateTime.UtcNow.AddSeconds(30);
         while (!qDone && DateTime.UtcNow < qDead) { SteamAPI.RunCallbacks(); Thread.Sleep(40); }
-        if (qDone && qRes.m_eResult == EResult.k_EResultOK && qRes.m_unNumResultsReturned > 0) {
-            existingExtraPreviews = SteamUGC.GetQueryUGCNumAdditionalPreviews(qRes.m_handle, 0);
+        try {
+            if (!qDone || queryFailed || qRes.m_eResult != EResult.k_EResultOK ||
+                qRes.m_unNumResultsReturned != 1 || !SteamUGC.GetQueryUGCResult(q, 0, out var entry) ||
+                entry.m_eResult != EResult.k_EResultOK || entry.m_nPublishedFileId != itemId)
+                throw new Exception("Gallery query failed, update cancelled");
+            existingExtraPreviews = SteamUGC.GetQueryUGCNumAdditionalPreviews(q, 0);
+        } finally {
+            SteamUGC.ReleaseQueryUGCRequest(q);
         }
-        SteamUGC.ReleaseQueryUGCRequest(qRes.m_handle);
         Console.WriteLine($"Existing additional gallery previews to replace: {existingExtraPreviews}");
     }
 
@@ -119,7 +136,7 @@ try {
     }
 
     if (updatePreview) {
-        if (!File.Exists(previewFile)) throw new Exception($"Preview file missing: {previewFile}");
+        if (!File.Exists(previewFile)) throw new Exception("Workshop preview file missing.");
         if (!SteamUGC.SetItemPreview(handle, previewFile)) throw new Exception("SetItemPreview failed");
     }
 
@@ -127,12 +144,13 @@ try {
         // Remove in descending index order so indices don't shift
         for (int idx = (int)existingExtraPreviews - 1; idx >= 0; idx--) {
             bool rem = SteamUGC.RemoveItemPreview(handle, (uint)idx);
-            Console.WriteLine($"  RemoveItemPreview({idx}) => {rem}");
+            if (!rem) throw new Exception("RemoveItemPreview failed");
         }
         var galleryFiles = Directory.GetFiles(galleryDir, "*.jpg").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        if (galleryFiles.Count == 0) throw new Exception("Refusing to replace with an empty gallery");
         foreach (var g in galleryFiles) {
             bool okG = SteamUGC.AddItemPreviewFile(handle, g, EItemPreviewType.k_EItemPreviewType_Image);
-            Console.WriteLine($"  AddItemPreviewFile({Path.GetFileName(g)}) => {okG}");
+            if (!okG) throw new Exception("AddItemPreviewFile failed");
         }
     }
 

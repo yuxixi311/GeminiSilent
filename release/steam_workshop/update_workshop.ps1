@@ -1,49 +1,89 @@
-<#
-.SYNOPSIS
-  Safe incremental Steam Workshop update wrapper for GeminiSilent (AppID 2868840, Item 3856169758).
-  Defaults to DRY-RUN mode. Pass -ConfirmUpload to publish a clean SteamPipe delta update so
-  all subscribers automatically receive the new minor version in Steam Downloads.
-
-  Best practices enforced automatically:
-    - Always updates the existing publishedfileid (3856169758), never creates a duplicate item.
-    - Default mode updates ONLY content/ + changenote (zero duplicate gallery images, minimal re-moderation).
-    - Pass -UpdateMetadata / -UpdatePreview / -ReplaceGallery ONLY when those actually changed.
-#>
+# Update the existing item from a reviewed payload only. Default is completely offline.
+[CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)]
-  [string]$Version,
-  [Parameter(Mandatory=$true)]
-  [string]$ChangeNote,
-  [switch]$UpdateMetadata,
-  [switch]$UpdatePreview,
-  [switch]$ReplaceGallery,
+  [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')][string]$Version,
+  [Parameter(Mandatory=$true)][ValidatePattern('\A[a-zA-Z0-9-]{1,64}\z')][string]$RunId,
+  [Parameter(Mandatory=$true)][ValidatePattern('\A[a-fA-F0-9]{64}\z')][string]$ReviewSha256,
   [switch]$ConfirmUpload
 )
 
-$ErrorActionPreference = "Stop"
-$RepoRoot = "E:\WorkSpace\GeminiSilent"
-$WsRoot   = Join-Path $RepoRoot "release\steam_workshop"
-$PubProj  = Join-Path $RepoRoot "tools\SteamWorkshopPublisher\SteamWorkshopPublisher.csproj"
-$Sts2Dir  = "D:\SteamLibrary\steamapps\common\Slay the Spire 2\data_sts2_windows_x86_64"
+$ErrorActionPreference = 'Stop'
+$RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$PubProj = Join-Path $RepoRoot 'tools\SteamWorkshopPublisher\SteamWorkshopPublisher.csproj'
+$Sts2Dir = 'D:\SteamLibrary\steamapps\common\Slay the Spire 2\data_sts2_windows_x86_64'
+$Run = Join-Path $RepoRoot "work\builds\$RunId"
+$Receipt = Join-Path $Run 'review.json'
+if ((Get-FileHash -LiteralPath $Receipt -Algorithm SHA256).Hash -ne $ReviewSha256) {
+    throw 'Review receipt changed.'
+}
+$Review = Get-Content -LiteralPath $Receipt -Encoding UTF8 -Raw | ConvertFrom-Json
+if ($Review.version -cne $Version -or $Review.build -cne $RunId -or
+    $Review.bundle -cnotmatch '\Aworkshop-[a-zA-Z0-9-]{1,64}\z') { throw 'Wrong version, build or bundle.' }
+$Bundle = Join-Path $Run $Review.bundle
+$Content = Join-Path $Bundle 'content'
+$Notes = "changelog-$Version.txt"
+$Expected = @('GeminiSilent.dll','GeminiSilent.json','GeminiSilent.pck','GeminiSilentIcons.pck',
+              'GeminiSilentCards.pck','GeminiSilentText.pck','mod_image.png')
 
-$env:DOTNET_ROOT = Join-Path $RepoRoot "work\tools\dotnet-9"
+function Assert-ReviewedPayload {
+    foreach ($folder in @($Run, $Bundle, $Content)) {
+        $item = Get-Item -LiteralPath $folder -Force
+        if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Unexpected or redirected bundle directory.'
+        }
+    }
+    $actual = @(Get-ChildItem -LiteralPath $Content -Force)
+    if ($actual.Count -ne 7 -or (Compare-Object $Expected $actual.Name -CaseSensitive)) {
+        throw 'The bundle must contain exactly the seven approved files.'
+    }
+    foreach ($name in ($Expected + @('workshop_item.vdf','preview_cover.jpg',$Notes))) {
+        if ($Expected -ccontains $name) {
+            $file = Join-Path $Content $name
+            $sha = $Review.workshop_content.$name
+        } else {
+            $file = Join-Path $Bundle $name
+            $sha = $Review.workshop_metadata.$name
+        }
+        $item = Get-Item -LiteralPath $file -Force
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $item.Length -eq 0 -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $sha) {
+            throw "Review mismatch for $name"
+        }
+    }
+    $meta = Get-Content -LiteralPath (Join-Path $Content 'GeminiSilent.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($meta.id -cne 'GeminiSilent' -or $meta.version -cne $Version -or $meta.affects_gameplay -isnot [bool] -or $meta.affects_gameplay) {
+        throw 'Unexpected manifest.'
+    }
+    $vdf = Get-Content -LiteralPath (Join-Path $Bundle 'workshop_item.vdf') -Raw -Encoding UTF8
+    foreach ($pair in @{appid='2868840'; publishedfileid='3856169758'; contentfolder='content'; previewfile='preview_cover.jpg'}.GetEnumerator()) {
+        $fields = [regex]::Matches($vdf,'(?im)^[ \t]*"'+$pair.Key+'"[ \t]+"([^"]*)"[ \t]*\r?$')
+        if ($fields.Count -ne 1 -or $fields[0].Groups[1].Value -cne $pair.Value) { throw 'Unexpected Workshop target.' }
+    }
+}
+Assert-ReviewedPayload
+$ChangeNote = Get-Content -LiteralPath (Join-Path $Bundle $Notes) -Encoding UTF8 -Raw
+if ([string]::IsNullOrWhiteSpace($ChangeNote) -or !$ChangeNote.Contains("v$Version")) { throw 'Wrong notes.' }
+Write-Host "Reviewed Workshop payload verified (7 files, version $Version)."
+if (!$ConfirmUpload) {
+    Write-Host 'Offline preflight only. No upload.'
+    return
+}
+
+. (Join-Path $RepoRoot 'tools\local_toolchain.ps1')
+$env:DOTNET_ROOT = Join-Path (Get-GeminiToolchain).Tools 'dotnet-9'
 $env:DOTNET_ROLL_FORWARD = "Major"
 $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
-
-Write-Host "=== [1/3] Rebuilding clean Workshop content/ folder for v$Version ==="
-& (Join-Path $WsRoot "prepare_workshop_bundle.ps1") -Version $Version
-
 Write-Host "=== [2/3] Checking current live Workshop manifest before update ==="
 $before = $null
 try {
   $before = (Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
   Write-Host "  Live Item 3856169758: hcontent_file=$($before.hcontent_file) time_updated=$($before.time_updated) subs=$($before.subscriptions)"
 } catch {
-  Write-Warning "Steam Web API pre-check skipped (transient network): $_"
+  Write-Warning "Steam Web API pre-check skipped (transient network)."
 }
 
 Write-Host "=== [3/3] Compiling official ISteamUGC incremental updater ==="
-dotnet build $PubProj -c Release -v q
+dotnet build $PubProj -c Release -v q -p:NuGetAudit=false
 if ($LASTEXITCODE -ne 0) { throw "Failed to build SteamWorkshopPublisher!" }
 $binDir = Join-Path $RepoRoot "tools\SteamWorkshopPublisher\bin\Release\net9.0"
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -51,25 +91,14 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 Copy-Item (Join-Path $Sts2Dir "steam_api64.dll") $binDir -Force
 Copy-Item (Join-Path $Sts2Dir "Steamworks.NET.dll") $binDir -Force
 
-$pubArgs = @("--confirm-upload", "--vdf", (Join-Path $WsRoot "workshop_item.vdf"), "--gallery", (Join-Path $WsRoot "gallery"), "--changenote", $ChangeNote)
-if ($UpdateMetadata) { $pubArgs += "--update-metadata" }
-if ($UpdatePreview)  { $pubArgs += "--update-preview" }
-if ($ReplaceGallery) { $pubArgs += "--replace-gallery" }
+Assert-ReviewedPayload
+$pubArgs = @("--confirm-upload", "--vdf", (Join-Path $Bundle "workshop_item.vdf"), "--changenote", $ChangeNote)
 
-if (-not $ConfirmUpload) {
-  Write-Host ""
-  Write-Host "[DRY-RUN ONLY] Ready to push incremental SteamPipe delta update to Workshop ID 3856169758:"
-  Write-Host "  Version     : $Version"
-  Write-Host "  ChangeNote  : $ChangeNote"
-  Write-Host "  Flags       : UpdateMetadata=$UpdateMetadata UpdatePreview=$UpdatePreview ReplaceGallery=$ReplaceGallery"
-  Write-Host "  To execute  : re-run with -ConfirmUpload"
-  exit 0
-}
-
-Push-Location $binDir
-& (Join-Path $binDir "SteamWorkshopPublisher.exe") @pubArgs
-$ec = $LASTEXITCODE
-Pop-Location
+Push-Location -LiteralPath $binDir
+try {
+  & (Join-Path $binDir "SteamWorkshopPublisher.exe") @pubArgs
+  $ec = $LASTEXITCODE
+} finally { Pop-Location }
 if ($ec -ne 0) { throw "SteamWorkshopPublisher failed with exit code $ec" }
 
 Start-Sleep -Seconds 3
@@ -77,12 +106,18 @@ try {
   $after = (Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/" -Body @{ itemcount = 1; "publishedfileids[0]" = "3856169758" }).response.publishedfiledetails[0]
   $beforeContent = if ($before) { $before.hcontent_file } else { "(unknown)" }
   $beforeTime    = if ($before) { $before.time_updated } else { "(unknown)" }
-  Write-Host "VERIFIED LIVE MANIFEST UPDATE:"
+  if (-not $before -or $before.result -ne 1 -or $after.result -ne 1 -or
+      $after.publishedfileid -ne '3856169758' -or -not $after.hcontent_file -or
+      $beforeContent -eq $after.hcontent_file) {
+    Write-Warning 'Submission returned. Live manifest change is not verified.'
+    return
+  }
+  Write-Host "Live manifest change verified."
   Write-Host "  hcontent_file : $beforeContent -> $($after.hcontent_file)"
   Write-Host "  time_updated  : $beforeTime -> $($after.time_updated)"
   Write-Host "  file_size     : $($after.file_size) B"
   Write-Host "  Workshop URL  : https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758"
 } catch {
-  Write-Warning "Steam Web API post-check skipped (transient network): $_"
+  Write-Warning "Steam Web API post-check skipped (transient network)."
   Write-Host "  Workshop URL  : https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758"
 }

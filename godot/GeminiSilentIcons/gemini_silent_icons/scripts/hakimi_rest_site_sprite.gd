@@ -64,15 +64,15 @@ func set_pose_index(idx: int) -> void:
 func _apply_pose_transform() -> void:
 	if not is_instance_valid(_sprite):
 		return
-	# Calibrated strictly to vanilla SilentRestSite hitbox (154px screen width, ground y≈+275) & 188x125px campfire logs:
-	# Pose #1 (sitting crouched, 949x938 opaque): 0.45 -> 427x422 local (162x160 screen px), feet resting cleanly at y≈+267!
-	# Pose #3 (prone cat-loaf, 959x804 opaque):   0.46 -> 441x370 local (168x141 screen px), body resting lower at y≈+268!
+	# Calibrated to STS2 rest-site ground (y≈+267 for pose 0, y≈+284 for pose 1) with boosted presence (~1.38x, ~220 screen px):
+	# Pose #1 (1024x1024, opaque bottom y=989 -> +477 from center): 0.62 -> feet stay grounded at y=-29 + 477*0.62 = +266.7!
+	# Pose #3 (1024x1024, opaque bottom y=991 -> +479 from center): 0.63 -> body stays grounded at y=-18 + 479*0.63 = +283.8!
 	if _pose_idx == 0:
-		_sprite.position = Vector2(-32.0, 52.0)
-		_sprite.scale = Vector2(0.45, 0.45)
+		_sprite.position = Vector2(-48.0, -29.0)
+		_sprite.scale = Vector2(0.62, 0.62)
 	else:
-		_sprite.position = Vector2(-30.0, 64.0)
-		_sprite.scale = Vector2(0.46, 0.46)
+		_sprite.position = Vector2(-46.0, -18.0)
+		_sprite.scale = Vector2(0.63, 0.63)
 
 
 func _available_poses() -> Array[String]:
@@ -120,10 +120,10 @@ func _build_visual() -> void:
 	_fg_fx.is_fg = true
 	add_child(_fg_fx)
 
-	# 4) Blue-violet starlight motes rising from her twin planted crystal daggers (scaled 0.66x for campfire harmony)
+	# 4) Blue-violet starlight motes rising from her twin planted crystal daggers (scaled for 0.62x campfire presence)
 	_dagger_motes = CPUParticles2D.new()
 	_dagger_motes.name = "DaggerNightlightMotes"
-	_dagger_motes.position = Vector2(-150.0, 76.0)
+	_dagger_motes.position = Vector2(-210.0, 42.0)
 	_dagger_motes.amount = 20
 	_dagger_motes.lifetime = 2.8
 	_dagger_motes.preprocess = 1.4
@@ -142,7 +142,7 @@ func _build_visual() -> void:
 	# 5) Warm golden campfire embers drifting from the right
 	_ember_motes = CPUParticles2D.new()
 	_ember_motes.name = "CampfireWarmEmbers"
-	_ember_motes.position = Vector2(88.0, 130.0)
+	_ember_motes.position = Vector2(128.0, 118.0)
 	_ember_motes.amount = 18
 	_ember_motes.lifetime = 2.5
 	_ember_motes.preprocess = 1.2
@@ -161,12 +161,12 @@ func _build_visual() -> void:
 	# 6) Shimmering iridescent orchid-cyan dream stardust encircling her sleeping silhouette
 	_dream_motes = CPUParticles2D.new()
 	_dream_motes.name = "StarlitDreamStardust"
-	_dream_motes.position = Vector2(-30.0, 62.0)
+	_dream_motes.position = Vector2(-46.0, -14.0)
 	_dream_motes.amount = 30
 	_dream_motes.lifetime = 3.4
 	_dream_motes.preprocess = 1.7
 	_dream_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_dream_motes.emission_rect_extents = Vector2(180.0, 96.0)
+	_dream_motes.emission_rect_extents = Vector2(240.0, 138.0)
 	_dream_motes.direction = Vector2(0.0, -1.0)
 	_dream_motes.spread = 36.0
 	_dream_motes.gravity = Vector2(0.0, -4.0)
@@ -229,13 +229,13 @@ func _draw_dream_fx(c: Node2D, is_fg: bool) -> void:
 		]
 		for k in range(4):
 			var p := t * (0.72 + float(k) * 0.18) + float(k) * 1.4
-			var rx := 162.0 + float(k) * 25.0 + sin(p) * 10.0
-			var ry := 50.0 + float(k) * 9.0 + cos(p) * 4.0
+			var rx := 214.0 + float(k) * 30.0 + sin(p) * 12.0
+			var ry := 62.0 + float(k) * 10.0 + cos(p) * 5.0
 			var pts := PackedVector2Array()
 			for i in range(37):
 				var a := float(i) / 36.0 * TAU
-				pts.append(Vector2(-30.0 + cos(a) * rx, 198.0 + sin(a) * ry))
-			c.draw_polyline(pts, ring_cols[k], 3.2 - float(k) * 0.3, true)
+				pts.append(Vector2(-46.0 + cos(a) * rx, 208.0 + sin(a) * ry))
+			c.draw_polyline(pts, ring_cols[k], 3.4 - float(k) * 0.3, true)
 
 		# 2) Sweeping iridescent aurora dream ribbons curving behind her back & tail
 		for ri in range(2):
@@ -243,16 +243,16 @@ func _draw_dream_fx(c: Node2D, is_fg: bool) -> void:
 			for i in range(32):
 				var u := float(i) / 31.0
 				var ang := lerpf(PI * 0.88, PI * 2.12, u) + sin(t * 1.1 + float(ri) * 2.0) * 0.08
-				var rad := (152.0 + float(ri) * 28.0) + sin(u * PI * 3.0 + t * 2.0 + float(ri)) * 12.0
-				rpts.append(Vector2(-30.0 + cos(ang) * rad, 86.0 + sin(ang) * rad * 0.62))
+				var rad := (204.0 + float(ri) * 34.0) + sin(u * PI * 3.0 + t * 2.0 + float(ri)) * 14.0
+				rpts.append(Vector2(-46.0 + cos(ang) * rad, 18.0 + sin(ang) * rad * 0.62))
 			var rc := Color(0.32, 0.92, 1.0, 0.36) if ri == 0 else Color(0.88, 0.54, 0.96, 0.32)
-			c.draw_polyline(rpts, rc, 4.2 - float(ri) * 0.9, true)
+			c.draw_polyline(rpts, rc, 4.4 - float(ri) * 0.9, true)
 	else:
 		# 1) HAKIMI'S TWO SIGNATURE FLOATING 4-POINT GEMINI STARS (DYNAMIC ON BOTH POSE #1 & POSE #3!)
-		# Proportionally calibrated to 0.45/0.46 campfire scale so stars orbit cleanly around her without clutter!
-		var orbit_center := Vector2(-32.0, 26.0) if _pose_idx == 0 else Vector2(-30.0, 42.0)
-		var orbit_rx := 188.0 if _pose_idx == 0 else 196.0
-		var orbit_ry := 110.0 if _pose_idx == 0 else 102.0
+		# Proportionally calibrated to 0.62/0.63 campfire scale so stars orbit cleanly around her without clutter!
+		var orbit_center := Vector2(-48.0, -56.0) if _pose_idx == 0 else Vector2(-46.0, -24.0)
+		var orbit_rx := 248.0 if _pose_idx == 0 else 258.0
+		var orbit_ry := 148.0 if _pose_idx == 0 else 136.0
 		var orbit_speed := 0.42
 		var base_ang_a := t * orbit_speed - 2.35
 		var base_ang_b := base_ang_a + PI
@@ -269,8 +269,8 @@ func _draw_dream_fx(c: Node2D, is_fg: bool) -> void:
 			var tc: Color = Color(0.24, 0.96, 1.0, 0.46) if si == 0 else Color(1.0, 0.84, 0.44, 0.46)
 			c.draw_polyline(tpts, tc, 3.2, true)
 
-		var pulse_a := 24.0 + sin(t * 2.4) * 3.0
-		var pulse_b := 22.0 + cos(t * 2.2) * 2.8
+		var pulse_a := 28.0 + sin(t * 2.4) * 3.2
+		var pulse_b := 26.0 + cos(t * 2.2) * 3.0
 		_draw_signature_gemini_star(c, star_a_pos, pulse_a, Color(0.21, 0.97, 1.0), Color(0.58, 0.62, 0.98), sin(t * 0.85) * 0.20)
 		_draw_signature_gemini_star(c, star_b_pos, pulse_b, Color(1.0, 0.82, 0.40), Color(0.92, 0.54, 0.94), -cos(t * 0.80) * 0.20)
 
@@ -280,25 +280,25 @@ func _draw_dream_fx(c: Node2D, is_fg: bool) -> void:
 			Color(0.88, 0.56, 0.98, 1.0),
 			Color(1.00, 0.88, 0.48, 1.0),
 		]
-		var z_base_x := 68.0 if _pose_idx == 0 else 28.0
-		var z_base_y := -88.0 if _pose_idx == 0 else -42.0
+		var z_base_x := 88.0 if _pose_idx == 0 else 38.0
+		var z_base_y := -212.0 if _pose_idx == 0 else -138.0
 		for zi in range(3):
 			var u := fmod(t * 0.34 + float(zi) * 0.333, 1.0)
 			var alpha := sin(u * PI) * 0.95
-			var zx := z_base_x + float(zi) * 20.0 + sin(u * TAU + float(zi)) * 12.0
-			var zy := z_base_y - u * 108.0
-			var zsz := lerpf(13.0, 26.0, u)
+			var zx := z_base_x + float(zi) * 24.0 + sin(u * TAU + float(zi)) * 14.0
+			var zy := z_base_y - u * 130.0
+			var zsz := lerpf(16.0, 31.0, u)
 			var zc := Color(z_cols[zi].r, z_cols[zi].g, z_cols[zi].b, alpha)
-			_draw_z_rune(c, Vector2(zx, zy), zsz, Color(zc.r, zc.g, zc.b, alpha * 0.42), 6.2)
-			_draw_z_rune(c, Vector2(zx, zy), zsz, zc, 2.4)
-			_draw_star4(c, Vector2(zx + zsz * 0.72, zy - zsz * 0.52), 6.5 * (0.7 + 0.3 * sin(t * 5.0 + float(zi))), Color(1.0, 0.96, 0.78, alpha))
+			_draw_z_rune(c, Vector2(zx, zy), zsz, Color(zc.r, zc.g, zc.b, alpha * 0.42), 6.8)
+			_draw_z_rune(c, Vector2(zx, zy), zsz, zc, 2.8)
+			_draw_star4(c, Vector2(zx + zsz * 0.72, zy - zsz * 0.52), 7.5 * (0.7 + 0.3 * sin(t * 5.0 + float(zi))), Color(1.0, 0.96, 0.78, alpha))
 
 		# 3) 6 floating translucent iridescent dream bubbles drifting peacefully around her
 		for bi in range(6):
 			var u := fmod(t * (0.22 + float(bi) * 0.035) + float(bi) * 0.17, 1.0)
 			var al := sin(u * PI) * 0.72
-			var bx := -145.0 + float(bi) * 56.0 + sin(u * TAU + float(bi) * 1.7) * 18.0
-			var by := 160.0 - u * 200.0
+			var bx := -196.0 + float(bi) * 76.0 + sin(u * TAU + float(bi) * 1.7) * 22.0
+			var by := 156.0 - u * 290.0
 			var br := 8.5 + float(bi % 3) * 4.8
 			var bcol: Color = z_cols[bi % 3]
 			var bpts := PackedVector2Array()
