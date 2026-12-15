@@ -38,7 +38,7 @@ void Case(string label, Creature target, DamageResult result, string impact = ""
     if (!ok) failed++;
     Console.WriteLine($"{(ok ? "OK" : "FAIL")} {label} => {actualImpact} {actualPopup} peerCalls={stale.Calls.Count}");
 }
-const string full = "trigger_block_impact/12", light = "trigger_hurt_impact/14/False", deep = "trigger_hurt_impact/15/True";
+const string full = "trigger_block_impact/12", light = "trigger_hurt_impact/14/False/False", deep = "trigger_hurt_impact/15/True/False";
 var me = local.Creature;
 foreach (bool only in new[] { true, false })
 {
@@ -68,13 +68,18 @@ Case("pet", new Creature { PetOwner = local }, heavy);
 Case("zero damage", me, new());
 Case("zero full", me, new() { WasFullyBlocked = true });
 Case("no attack on block gain", me, new() { BlockedDamage = 12 });
-Case("ordinary", me, new() { UnblockedDamage = 1 }, "trigger_hurt_impact/1/False");
+Case("ordinary", me, new() { UnblockedDamage = 1 }, "trigger_hurt_impact/1/False/False");
 me.CurrentHp = 19;
 Case("above 30%", me, hit, light);
 me.CurrentHp = 18;
-Case("30% exactly", me, hit, "trigger_hurt_impact/14/True");
+Case("30% exactly", me, hit, "trigger_hurt_impact/14/True/True");
 me.CurrentHp = 17;
-Case("below 30%", me, new() { UnblockedDamage = 1 }, "trigger_hurt_impact/1/True");
+Case("below 30%", me, new() { UnblockedDamage = 1 }, "trigger_hurt_impact/1/True/True");
+Case("critical overrides large hit", me, heavy, "trigger_hurt_impact/15/True/True");
+Case("lethal result keeps death animation", me, new() { WasTargetKilled = true, UnblockedDamage = 25 });
+me.CurrentHp = 0;
+Case("dead target does not react", me, heavy);
+me.CurrentHp = 17;
 me.MaxHp = 0;
 Case("no max hp", me, hit, light);
 me.MaxHp = 60; me.CurrentHp = 40;

@@ -2,7 +2,7 @@
   "id": "GeminiSilent",
   "name": "哈基米 / Gemini猫娘（静默猎手全替换皮肤）",
   "author": "yuxixi311; Gemini (Antigravity) 协作制作; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
-  "description": "将静默猎手替换为星夜双子猫娘「哈基米 / Hakimi」的免费非商业同人全套皮肤（含全 92 张满血卡面、55 动画 Spine 4.2.43 剧场骨骼与 23 常驻星辉光环、小刀连斩与星云毒爆高燃斩杀演出、14 格战斗 Cut-in、选人动态立绘、50/50 双睡姿篝火、真假商人统一立绘、炫彩星辉退场动画、联机四手、五层能量球、10 枚静默遗物与中英双语文本）。零玩法侵入（affects_gameplay: false）。原设致敬 ZipZipPipe（胖次狐）《大AI和小AI们》，非 Google / Mega Crit 官方。",
+  "description": "把静默猎手换成星夜猫娘哈基米。92 张卡面、59 个角色动作、23 种常驻光环和 14 款战斗表情。看她迎击、招架，在营火边歇脚。仅改变外观与演出，支持中英文。角色原案致敬 ZipZipPipe（胖次狐）《大AI和小AI们》。免费非商业同人作品，非 Google 或 Mega Crit 官方。",
   "version": "1.0.4",
   "has_pck": true,
   "has_dll": true,

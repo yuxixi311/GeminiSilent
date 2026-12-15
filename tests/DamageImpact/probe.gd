@@ -79,7 +79,7 @@ func _test() -> void:
 	var original := actor.transform
 	check(ground.rotation == 0.0 and ground.position == base, "initial zone A anchor")
 	for fps in [15, 24, 30, 60, 120, 144, 240]:
-		for event in ["block", "hurt", "hurt_heavy"]:
+		for event in ["block", "hurt", "hurt_heavy", "hurt_critical"]:
 			var expected := 0.0
 			var shake_dur := 0.0
 			var fx_dur := 0.0
@@ -89,7 +89,7 @@ func _test() -> void:
 					d.call("trigger_block_impact", 12)
 					expected = 6.88
 					shake_dur = 0.16
-					fx_dur = 0.32
+					fx_dur = 0.58
 					flash = 0.44
 				"hurt":
 					d.call("trigger_hurt_impact", 8, false)
@@ -97,8 +97,8 @@ func _test() -> void:
 					shake_dur = 0.20
 					fx_dur = 0.28
 					flash = 0.68
-				"hurt_heavy":
-					d.call("trigger_hurt_impact", 18, true)
+				"hurt_heavy", "hurt_critical":
+					d.call("trigger_hurt_impact", 18, true, event == "hurt_critical")
 					expected = 19.90
 					shake_dur = 0.28
 					fx_dur = 0.40
@@ -116,7 +116,7 @@ func _test() -> void:
 				var offset := front.position - base
 				if i == 0:
 					first = offset
-					check(canvas.visible and float(d.get("_impact_fx_t")) == 0.0, "first ring at zero")
+					check(canvas.visible and float(d.get("_impact_fx_t")) == 0.0, "first impact at zero")
 					check(is_equal_approx(float(mat.get_shader_parameter("impact_flash")), flash), "first flash")
 					if fps == 60:
 						await process_frame

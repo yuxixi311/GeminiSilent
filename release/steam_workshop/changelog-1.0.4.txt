@@ -1,10 +1,12 @@
 GeminiSilent v1.0.4  |  这一击，挡住了吗？
 
-看哈基米怎么接下这一击。全挡时，身前亮起一道蓝白色的弧光。掉血时，她会往后一缩，身上闪过一抹红。挨了重重的一下，或是血量已经很低，她的反应也会更明显。
+挡住了！哈基米撑起星晶盾，耳朵一竖，冲你眨眼笑了。
 
-我们用同一场战斗对齐了每次命中。回看时才发现，哈基米想说句话，刚好把自己的脸挡住了。现在表情条移到左上，头像和文字保持原来的大小，给战斗和伤害数字留出空间。
+挨上一下，她会侧身一缩。挨得重了，她会猛地后仰，再屈身撑住，慢慢站稳。血量很低时，还有个小动作让我们有点心疼。她压低身子，气还没喘匀，就先抬起了眼。
 
-想把画面调得更安静？在 BaseLib 里关闭「启用战斗扩展粒子与星晶刀气」，就可以关掉这组新反馈。表情弹窗的概率仍然可以单独调节。卡牌效果、伤害和格挡数值不变。
+收牌和洗牌时，绿色拖尾换成了缀着白星的紫色光带。中、高画质开启扩展特效时，抽到手里的牌也会带上一小截星光。表情条也挪到了左上角，给哈基米的脸和伤害数字让出位置。
+
+想用原来的受击反应？在 BaseLib 里关闭「启用战斗扩展粒子与星晶刀气」即可。表情弹窗的概率仍可单独调节。卡牌效果、伤害和格挡数值不变。
 
 角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
 
@@ -14,11 +16,13 @@ https://github.com/yuxixi311/GeminiSilent/issues
 
 GeminiSilent v1.0.4  |  Did that hit get through?
 
-Watch how Hakimi reacts. A blue-white arc marks a full block. When she loses HP, she recoils with a flash of red. Hard hits and hits at low health get a stronger reaction.
+Blocked! Hakimi braces a hand against her crystal shield. Her ears perk up, and she flashes you a wink and a grin.
 
-While comparing the same fight frame by frame, we noticed her dialogue sometimes covered her face. We moved the ribbon to the upper left, keeping the portrait and text at their original size and leaving room for damage numbers.
+A glancing hit makes her flinch to one side. A heavy blow rocks her back. She buckles, then slowly finds her footing. At low HP, there’s one little gesture that gets us every time. Still crouching, she looks up before she’s even caught her breath.
 
-Prefer a quieter screen? Turn off “Enable Extended Combat Particles & Trails” in BaseLib to disable the new feedback. Cut-in frequency is still a separate setting. Card effects, damage and block values are unchanged.
+Violet trails flecked with white stars replace the green glow as cards fly to the discard pile or shuffle back into your deck. On Medium and High with extended effects on, newly drawn cards leave a little starlight of their own. We also moved the dialogue ribbon to the upper left to give Hakimi’s face and the damage numbers more room.
+
+Prefer the original reactions? Turn off “Enable Extended Combat Particles & Trails” in BaseLib. Cut-in frequency is still a separate setting. Card effects, damage and block values are unchanged.
 
 Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.
 

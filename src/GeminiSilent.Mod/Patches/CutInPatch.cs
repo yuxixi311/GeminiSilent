@@ -215,7 +215,7 @@ public static class CutInPatch
         }
     }
 
-    private static void NotifyDirectorDamageImpact(Creature target, int damage, bool fullyBlocked, bool isHeavy = false)
+    private static void NotifyDirectorDamageImpact(Creature target, int damage, bool fullyBlocked, bool isHeavy = false, bool lowHp = false)
     {
         try
         {
@@ -231,7 +231,7 @@ public static class CutInPatch
             }
             else if (director.HasMethod("trigger_hurt_impact"))
             {
-                director.Call("trigger_hurt_impact", damage, isHeavy);
+                director.Call("trigger_hurt_impact", damage, isHeavy, lowHp);
             }
         }
         catch (Exception ex)
@@ -242,7 +242,7 @@ public static class CutInPatch
 
     internal static void OnAfterDamageReceived(Creature? target, DamageResult? result)
     {
-        if (target == null || result == null) return;
+        if (target == null || result == null || result.WasTargetKilled || target.CurrentHp <= 0) return;
         // A teammate skin preference must never opt a peer into local impacts or block streaks.
         if (!CreatureVisualsPatch.IsLocalSilentOwner(target.Player)) return;
 
@@ -268,9 +268,9 @@ public static class CutInPatch
             _tookUnblockedDamageThisCombat = true;
             _consecutiveFullBlocks = 0;
 
-            var lowHp = target.MaxHp > 0 && (target.CurrentHp * 100 <= target.MaxHp * 30);
+            var lowHp = target.MaxHp > 0 && (target.CurrentHp * 100L <= target.MaxHp * 30L);
             var isHeavy = result.UnblockedDamage >= 15 || lowHp;
-            NotifyDirectorDamageImpact(target, result.UnblockedDamage, fullyBlocked: false, isHeavy: isHeavy);
+            NotifyDirectorDamageImpact(target, result.UnblockedDamage, fullyBlocked: false, isHeavy: isHeavy, lowHp: lowHp);
             if (isHeavy)
             {
                 // cutin_06_hurt_pout (P3)

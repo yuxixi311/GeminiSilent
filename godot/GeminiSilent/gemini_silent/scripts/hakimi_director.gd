@@ -131,6 +131,9 @@ var _impact_shake_dur: float = 0.0
 var _impact_shake_amp: float = 0.0
 var _impact_shake_dir: Vector2 = Vector2.LEFT
 var _impact_canvas: Node2D = null
+var _ward: Sprite2D
+var _impact_glint: Texture2D
+var _impact_shard: Texture2D
 var _impact_fx_kind: String = ""
 var _impact_fx_t: float = 0.0
 var _impact_fx_dur: float = 0.0
@@ -304,6 +307,7 @@ func _setup_vfx_layer() -> void:
 	_impact_canvas.material = _add_canvas_mat
 	_impact_canvas.visible = false
 	_stage_vfx_front.add_child(_impact_canvas)
+	_setup_impact_art()
 
 	var tex_star := _make_star4_texture(32)
 	var tex_needle := _make_needle_texture(24, 8)
@@ -579,6 +583,8 @@ func set_cinema_options(fullscreen_finisher: bool, persistent_auras: bool, exten
 	_fullscreen_finisher_enabled = fullscreen_finisher
 	_persistent_auras_enabled = persistent_auras
 	_extended_combat_vfx_enabled = extended_combat_vfx
+	if not extended_combat_vfx:
+		_cancel_reaction()
 	if not extended_combat_vfx and _impact_fx_kind != "":
 		_end_damage_impact()
 		_sync_vfx_layer_transform()
@@ -838,31 +844,88 @@ func _apply_reversible_shake(new_offset: Vector2) -> void:
 	_applied_shake_offset = new_offset
 
 
+# A damage callback arrives after the game's Hit transition. Keep the queued
+# idle selected by the game (including its own 25% low-health threshold).
+func _entry_name(entry) -> String:
+	if entry == null or not entry.has_method("get_animation"):
+		return ""
+	var anim = entry.call("get_animation")
+	return str(anim.call("get_name")) if anim != null else ""
+
+
+func _play_reaction(clip: String) -> void:
+	if not is_instance_valid(_spine_sprite) or not _spine_sprite.has_method("get_animation_state"):
+		return
+	var state = _spine_sprite.call("get_animation_state")
+	var skel = _spine_sprite.call("get_skeleton")
+	if state == null or skel == null:
+		return
+	var data = skel.call("get_data")
+	if data == null or data.call("find_animation", clip) == null:
+		return
+	var current = state.call("get_current", 0)
+	var playing := _entry_name(current)
+	if playing == "die":
+		return
+	var next = current.call("get_next") if current != null and current.has_method("get_next") else null
+	var rest := _entry_name(next) if next != null else playing
+	if rest not in ["idle_loop", "low_health_loop", "relaxed_loop"]:
+		rest = "idle_loop"
+	var entry = state.call("set_animation", clip, false, 0)
+	if entry != null and entry.has_method("set_mix_duration"):
+		entry.call("set_mix_duration", 0.035)
+	# When returning to the game's low stance, blend out before the last rise.
+	# A regular idle still needs the full recovery and the default transition.
+	if clip == "react_critical" and rest == "low_health_loop":
+		var queued = state.call("add_animation", rest, 0.95, true, 0)
+		if queued != null and queued.has_method("set_mix_duration"):
+			queued.call("set_mix_duration", 0.24)
+	else:
+		state.call("add_animation", rest, 0.0, true, 0)
+
+
+func _cancel_reaction() -> void:
+	if not is_instance_valid(_spine_sprite) or not _spine_sprite.has_method("get_animation_state"):
+		return
+	var state = _spine_sprite.call("get_animation_state")
+	if state == null:
+		return
+	var current = state.call("get_current", 0)
+	if not _entry_name(current).begins_with("react_"):
+		return
+	var rest := _entry_name(current.call("get_next")) if current.has_method("get_next") else ""
+	state.call("set_animation", rest if rest in ["low_health_loop", "relaxed_loop"] else "idle_loop", true, 0)
+
+
 func trigger_block_impact(blocked_damage: int = 1) -> void:
-	if not _extended_combat_vfx_enabled:
+	if not _extended_combat_vfx_enabled or _last_anim_name == "die":
 		return
 	var dmg := maxi(1, blocked_damage)
 	_impact_shake_dur = 0.16
 	_impact_shake_amp = clampf(4.0 + float(dmg) * 0.24, 4.5, 11.5)
 	_impact_shake_dir = Vector2(-1.0, 0.14).normalized()
 	_impact_tint = Color(0.86, 0.96, 1.0)
-	_start_damage_impact("block", dmg >= 15, 0.32)
+	_play_reaction("react_guard")
+	_start_damage_impact("block", dmg >= 15, 0.58)
 	trigger_rim_preset("gold", 0.34)
-	trigger_particle_burst("burst_shield_sparks|118,395|%.2f" % (1.35 if _impact_fx_heavy else 1.15))
+	trigger_particle_burst("burst_shield_sparks|356,415|%.2f" % (1.35 if _impact_fx_heavy else 1.15))
 	if _quality_tier >= 2:
-		trigger_particle_burst("burst_starlight_prismatic|92,400|0.78")
+		trigger_particle_burst("burst_starlight_prismatic|332,418|0.78")
 
 
-func trigger_hurt_impact(unblocked_damage: int = 1, is_heavy: bool = false) -> void:
-	if not _extended_combat_vfx_enabled:
+func trigger_hurt_impact(unblocked_damage: int = 1, is_heavy: bool = false, low_hp: bool = false) -> void:
+	if not _extended_combat_vfx_enabled or _last_anim_name == "die":
 		return
 	var dmg := maxi(1, unblocked_damage)
-	var heavy := is_heavy or dmg >= 15
+	var heavy := low_hp or is_heavy or dmg >= 15
+	_play_reaction("react_critical" if low_hp else ("react_heavy" if heavy else "react_hit"))
 	_impact_shake_dur = 0.28 if heavy else 0.20
 	_impact_shake_amp = clampf(10.0 + float(dmg) * 0.55, 11.0, 26.0) if heavy else clampf(6.5 + float(dmg) * 0.42, 7.0, 15.0)
 	_impact_shake_dir = Vector2(-1.0, 0.24).normalized()
 	_impact_tint = Color(1.0, 0.46, 0.68) if heavy else Color(1.0, 0.62, 0.78)
 	_start_damage_impact("hurt", heavy, 0.40 if heavy else 0.28)
+	if low_hp:
+		_last_impact_kind = "hurt_critical"
 	trigger_rim_preset("impact", 0.46 if heavy else 0.32)
 	trigger_particle_burst("burst_shatter_shards|58,412|%.2f" % (1.65 if heavy else 1.18))
 	if heavy and _quality_tier >= 2:
@@ -876,6 +939,7 @@ func _start_damage_impact(kind: String, heavy: bool, duration: float) -> void:
 	_impact_fx_dur = duration
 	_impact_fx_t = 0.0
 	_impact_first_sample = true
+	_step_ward()
 	if is_instance_valid(_impact_canvas):
 		_impact_canvas.visible = true
 		_impact_canvas.queue_redraw()
@@ -883,6 +947,7 @@ func _start_damage_impact(kind: String, heavy: bool, duration: float) -> void:
 
 func _end_damage_impact() -> void:
 	_impact_fx_kind = ""
+	_step_ward()
 	if is_instance_valid(_impact_canvas):
 		_impact_canvas.visible = false
 
@@ -897,51 +962,94 @@ func _visible_flash() -> float:
 	return maxf(0.0, peak - _impact_fx_t * 3.4)
 
 
+# Reuse the painted ward, jewels and four-point glints from the card effects.
+# Only the sheen is additive in the artwork. Opaque facets retain their color.
+func _setup_impact_art() -> void:
+	const LIB := "res://gemini_silent/vfx_hd/"
+	const SHINE := "res://gemini_silent/shaders/vfx_prism_shine.gdshader"
+	var shield_path := LIB + "vfx_hd_03_star_prism_shield.png"
+	var glint_path := LIB + "vfx_hd_08a_starburst_impact.png"
+	var shard_path := LIB + "vfx_hd_08c_crystal_shard.png"
+	if ResourceLoader.exists(glint_path):
+		_impact_glint = load(glint_path)
+	if ResourceLoader.exists(shard_path):
+		_impact_shard = load(shard_path)
+	if not ResourceLoader.exists(shield_path):
+		return
+	_ward = Sprite2D.new()
+	_ward.name = "ParryPrism"
+	_ward.texture = load(shield_path)
+	_ward.show_behind_parent = true
+	_ward.visible = false
+	if ResourceLoader.exists(SHINE):
+		var mat := ShaderMaterial.new()
+		mat.shader = load(SHINE)
+		mat.set_shader_parameter("u_pulse_intensity", 0.065)
+		mat.set_shader_parameter("u_shine_speed", 1.0)
+		mat.set_shader_parameter("u_shine_width", 0.085)
+		_ward.material = mat
+	_impact_canvas.add_child(_ward)
+
+
+func _step_ward() -> void:
+	if not is_instance_valid(_ward):
+		return
+	_ward.visible = _impact_fx_kind == "block"
+	if not _ward.visible:
+		return
+	var t := _impact_fx_t
+	var open := 1.0 - pow(1.0 - minf(t / 0.105, 1.0), 3.0)
+	var settle := smoothstep(0.105, 0.26, t)
+	var release := smoothstep(0.285, 0.52, t)
+	var alpha := (0.82 + 0.18 * open) * (1.0 - release)
+	var h := (485.0 + 148.0 * open - 57.0 * settle) * (1.095 if _impact_fx_heavy else 1.0)
+	_ward.position = Vector2(342.0 - 50.0 * open + 41.0 * settle + 66.0 * release, -413.0 - 32.0 * release)
+	_ward.rotation = 0.11 - 0.17 * open + 0.14 * settle + 0.10 * release
+	_ward.scale = Vector2(0.63 + 0.15 * open - 0.52 * release, 1.0 - 0.18 * release) * h / float(_ward.texture.get_height())
+	if _ward.material is ShaderMaterial:
+		_ward.material.set_shader_parameter("u_time", 0.26 + t * 1.32)
+		_ward.material.set_shader_parameter("u_alpha_scale", alpha)
+	else:
+		_ward.modulate.a = alpha
+
+
+func _facet(c: Node2D, tex: Texture2D, at: Vector2, size: float, rad: float, tint: Color) -> void:
+	if tex == null or tint.a < 0.01 or size < 1.0:
+		return
+	c.draw_set_transform(at, rad)
+	c.draw_texture_rect(tex, Rect2(-0.5 * size, -0.5 * size, size, size), false, tint)
+
+
 func _draw_impact_fx(c: Node2D) -> void:
 	if _impact_fx_kind == "" or _impact_fx_dur <= 0.001:
 		return
-	var u := clampf(_impact_fx_t / _impact_fx_dur, 0.0, 1.0)
-	if u >= 1.0:
-		return
-	var ease_u := 1.0 - pow(1.0 - u, 3.0)
-	var fade := (1.0 - u) * (1.0 - u)
-	var sc := 1.38 if _impact_fx_heavy else 1.0
-	if _impact_fx_kind == "block":
-		var ctr := Vector2(102.0, -395.0)
-		var r_hex := lerpf(62.0, 205.0, ease_u) * sc
-		var pts := PackedVector2Array()
-		for i in range(7):
-			var ang := float(i) * TAU / 6.0 - PI * 0.5
-			pts.append(ctr + Vector2(cos(ang) * r_hex * 0.78, sin(ang) * r_hex * 1.12))
-		c.draw_polyline(pts, Color(0.32, 0.96, 1.0, fade * 0.92), lerpf(11.0, 2.0, u), true)
-		c.draw_arc(ctr, lerpf(48.0, 175.0, ease_u) * sc, -1.35, 1.35, 22, Color(1.0, 0.90, 0.54, fade * 0.96), lerpf(9.0, 2.0, u), true)
-		c.draw_arc(ctr, lerpf(32.0, 130.0, ease_u) * sc, -1.65, 1.65, 20, Color(1.0, 1.0, 1.0, fade * 0.88), lerpf(5.0, 1.5, u), true)
-		for i in range(6):
-			var ang := -1.15 + float(i) * (2.30 / 5.0)
-			var p0 := ctr + Vector2(cos(ang), sin(ang)) * (lerpf(36.0, 145.0, ease_u) * sc)
-			var p1 := ctr + Vector2(cos(ang), sin(ang)) * (lerpf(84.0, 245.0, ease_u) * sc)
-			var sc_col := Color(1.0, 0.92, 0.58, fade * 0.94) if i % 2 == 0 else Color(0.36, 0.98, 1.0, fade * 0.94)
-			c.draw_line(p0, p1, sc_col, lerpf(6.5, 1.5, u), true)
-	elif _impact_fx_kind == "hurt":
-		var ctr := Vector2(46.0, -408.0)
-		c.draw_arc(ctr, lerpf(36.0, 225.0, ease_u) * sc, 0.0, TAU, 28, Color(1.0, 0.24, 0.48, fade * 0.94), lerpf(13.0, 2.0, u), true)
-		c.draw_arc(ctr, lerpf(24.0, 165.0, ease_u) * sc, 0.0, TAU, 24, Color(0.84, 0.46, 1.0, fade * 0.82), lerpf(7.5, 1.5, u), true)
-		var ray_n := 10 if _impact_fx_heavy else 6
-		for i in range(ray_n):
-			var ang := float(i) * TAU / float(ray_n) + 0.28
-			var r0 := lerpf(22.0, 128.0, ease_u) * sc
-			var r1 := lerpf(98.0, 285.0, ease_u) * sc * (1.18 if i % 2 == 0 else 0.86)
-			var p0 := ctr + Vector2(cos(ang), sin(ang)) * r0
-			var p1 := ctr + Vector2(cos(ang), sin(ang)) * r1
-			var rc := Color(1.0, 0.94, 0.98, fade * 0.96) if i % 2 == 0 else Color(1.0, 0.28, 0.56, fade * 0.90)
-			c.draw_line(p0, p1, rc, lerpf(8.5, 1.8, u), true)
-		var cr := lerpf(74.0, 195.0, ease_u) * sc
-		var cs := lerpf(16.0, 3.0, u) * sc
-		c.draw_colored_polygon(PackedVector2Array([
-			ctr + Vector2(-cr, 0.0), ctr + Vector2(-cs, -cs), ctr + Vector2(0.0, -cr * 0.72),
-			ctr + Vector2(cs, -cs), ctr + Vector2(cr, 0.0), ctr + Vector2(cs, cs),
-			ctr + Vector2(0.0, cr * 0.72), ctr + Vector2(-cs, cs),
-		]), Color(1.0, 0.82, 0.90, fade * 0.82))
+	var t := _impact_fx_t
+	var u := clampf(t / _impact_fx_dur, 0.0, 1.0)
+	var guard := _impact_fx_kind == "block"
+	var travel := 1.0 - pow(1.0 - u, 3.0)
+	var fade := 1.0 - smoothstep(0.23, 1.0, u)
+	var ctr := Vector2(398.0, -413.0) if guard else Vector2(92.0, -392.0)
+	var power := 1.35 if _impact_fx_heavy else 1.0
+	var flare := pow(1.0 - minf(t / (0.24 if guard else 0.19), 1.0), 1.65)
+	var hue := Color.WHITE if guard else Color(1.0, 0.45, 0.68)
+	hue.a = flare * (0.62 if _quality_tier == 0 else 0.97)
+	_facet(c, _impact_glint, ctr, power * (82.0 + 144.0 * flare), t * 1.7, hue)
+	# Two gold glints climb the rim as she springs back from the block.
+	if guard:
+		for i in 2:
+			var beat := sin(PI * clampf((t - 0.14 - i * 0.11) / 0.25, 0.0, 1.0))
+			var p := Vector2(238.0 - i * 92.0, -642.0 - i * 51.0 - t * 94.0)
+			_facet(c, _impact_glint, p, beat * (86.0 - i * 23.0), -t * 1.7, Color(1.0, 0.91, 0.58, beat))
+	if _quality_tier > 0:
+		var count := (7 if _impact_fx_heavy or guard else 4) if _quality_tier == 2 else 3
+		for i in count:
+			var a := lerpf(-1.24, 1.18, float(i) / (count - 1))
+			var ray := Vector2(cos(a), sin(a))
+			var spread := (170.0 if guard else 214.0 * power) * (0.7 + 0.15 * (i % 3))
+			var p := ctr + ray * (34.0 + travel * spread) + Vector2(0.0, 78.0 * u * u)
+			var tint := Color(0.88, 0.96, 1.0, fade) if guard else Color(1.0, 0.52, 0.75, fade)
+			_facet(c, _impact_shard, p, (28.0 + 12.0 * (i % 3)) * power * fade, a + 0.8 + u * (2.4 if i % 2 else -1.7), tint)
+	c.draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _cancel_fullscreen_ultimate() -> void:
@@ -1187,7 +1295,9 @@ func _on_animation_started(_sprite, _state, track_entry) -> void:
 	if aname == "":
 		return
 	_last_anim_name = aname
-	if aname == "hurt" or aname == "die":
+	if aname == "die" or aname.begins_with("card_"):
+		_end_damage_impact()
+	if aname == "hurt" or aname == "die" or aname.begins_with("react_"):
 		_cancel_fullscreen_ultimate()
 		if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("clear_active"):
 			_stage_vfx.call("clear_active")
@@ -1388,6 +1498,7 @@ func _step_damage_impact(dt: float) -> Vector2:
 		return Vector2.ZERO
 	if is_instance_valid(_impact_canvas):
 		_impact_canvas.queue_redraw()
+	_step_ward()
 	if _impact_fx_t >= _impact_shake_dur:
 		return Vector2.ZERO
 	var u := _impact_fx_t / _impact_shake_dur
