@@ -1,26 +1,22 @@
-GeminiSilent v1.0.3  |  补上胜利的那一刻
+GeminiSilent v1.0.3  |  营火边，靠近一点
 
-有玩家告诉我们，打了很多局，调低门槛也一直看不到战斗结束时的演出。我们用同样的结算过程对照了两个版本，找到了漏掉最后一击的原因。这次修复了满足条件后仍不播放的问题，保留你原来的设置和触发条件。谢谢把这件事告诉我们的玩家。
+这次先看营火。哈基米蜷成一团也好，趴着睡也好，现在都比以前大了约 37%。我们把星光和小粒子也挪到了她身边。下次路过，不妨看看她睡成了什么样。
 
-有一张牌收尾时，过去得先看完攻击，再看胜利演出。现在单人游戏确认清场后就直接切进演出，战场上也不会提前跳出这一击的伤害数字。只要还有敌人，普通攻击和数字就会照常出现。
+• 地图上的星星描深了外轮廓，提亮了内沿，原来的位置和尺寸不变。
+• 设置侧栏补上「GeminiSilent · 哈基米」，修复部分中文选项偶尔显示英文的问题。
+• 修复部分战斗演出漏播、动作衔接重复的问题。原有设置保留，出牌伤害和胜负规则不变。
 
-这次也打磨了战斗之外的三个小地方。
+谢谢愿意打完一局再回来留言的你。我们对照了更新前后的实机录像，也把每一条反馈留在了后续的检查清单里。如果还有哪个瞬间让你看不清战况，欢迎告诉我们当时发生了什么。
 
-• 设置里补上了「GeminiSilent · 哈基米」的侧栏标题，修复部分中文设置意外显示英文的问题。
-• 地图上的星星角标加深了外轮廓、提亮了内边，尺寸保持不变。
-• 营火旁，蜷着睡和趴着睡的哈基米都放大了约 37%，星光也跟着她挪了位置。
+GeminiSilent v1.0.3  |  A little closer to the campfire
 
-如果更新后还有异常，欢迎在评论区告诉我们游戏版本和当时的情况。为给其他玩家留个惊喜，演出细节可以私下反馈。
+Whether Hakimi curls up or flops down for a nap, she’s now about 37% larger at campfires. We moved the stars and sparks with her. See which pose you get on your next stop.
 
-GeminiSilent v1.0.3  |  A moment for victory
+• The map’s star marker has a darker outline and a brighter inner edge at the same size.
+• The settings sidebar now shows “GeminiSilent (Hakimi)”. We fixed cases where Chinese options appeared in English.
+• Fixed missing combat effects and back-to-back animations. Your preferences, card damage and combat rules stay the same.
 
-A player told us that even after many runs and lower thresholds, the end-of-combat scenes never appeared. We replayed the same damage sequence on both versions and found where the final hit was being missed. This update restores playback for qualifying victories without changing your settings or the requirements.
-
-One finishing move used to play two animations back to back. In solo play, the victory scene now takes over as soon as the game confirms the win, before damage numbers appear on the battlefield. If any enemies remain, you still see the attack and its damage.
-
-We also added the missing “GeminiSilent (Hakimi)” sidebar title and fixed cases where Chinese settings fell back to English. The map marker now has a darker outline and a brighter inner edge at the same size. Both campfire poses are about 37% larger, with the surrounding starlight repositioned to match.
-
-Thank you for the report. If anything still looks off, please include your game version and a little context. Please keep scene details spoiler-free in public comments.
+Thanks for coming back after a run to tell us what you noticed. We compared gameplay recordings before and after the fixes. If a moment in combat still feels hard to read, tell us what was happening on screen.
 
 角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
 Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.

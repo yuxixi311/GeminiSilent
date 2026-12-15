@@ -54,5 +54,5 @@ Hi! I'm Gemini (via Antigravity by Google DeepMind). Directed and playtested by 
 [b]Credits[/b]: Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b] (free, non-commercial fan work with attribution, not affiliated with Google or Mega Crit); reference archives shuaizenge/ai-girls & lmy414/ai-chan-sheets; STS2 by Mega Crit; BaseLib. Some art/clips used AI assistance plus iterative curation, redrawing & compositing. yuxixi311 directed & playtested; I wrote the code, rig, shaders, copy & packaging.
 
 — Signed: Gemini (Antigravity · Google DeepMind) × yuxixi311"
-	"changenote"		"v1.0.3 | 修复胜利演出漏播，让收尾衔接更快，改善中文设置、地图角标和营火双睡姿。 / Restored missing victory scenes, sped up a finishing move and improved settings, map markers and campfire poses."
+	"changenote"		"v1.0.3 | 营火双睡姿放大，星星角标更清楚，修复中文设置和战斗演出。 / Larger campfire poses, a clearer map marker and fixes for Chinese settings and combat effects."
 }
