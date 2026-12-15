@@ -2,6 +2,8 @@ GeminiSilent v1.0.3  |  补上胜利的那一刻
 
 有玩家告诉我们，打了很多局，调低门槛也一直看不到战斗结束时的演出。我们用同样的结算过程对照了两个版本，找到了漏掉最后一击的原因。这次修复了满足条件后仍不播放的问题，保留你原来的设置和触发条件。谢谢把这件事告诉我们的玩家。
 
+有一张牌收尾时，过去得先看完攻击，再看胜利演出。现在单人游戏确认清场后就直接切进演出，战场上也不会提前跳出这一击的伤害数字。只要还有敌人，普通攻击和数字就会照常出现。
+
 这次也打磨了战斗之外的三个小地方。
 
 • 设置里补上了「GeminiSilent · 哈基米」的侧栏标题，修复部分中文设置意外显示英文的问题。
@@ -13,6 +15,8 @@ GeminiSilent v1.0.3  |  补上胜利的那一刻
 GeminiSilent v1.0.3  |  A moment for victory
 
 A player told us that even after many runs and lower thresholds, the end-of-combat scenes never appeared. We replayed the same damage sequence on both versions and found where the final hit was being missed. This update restores playback for qualifying victories without changing your settings or the requirements.
+
+One finishing move used to play two animations back to back. In solo play, the victory scene now takes over as soon as the game confirms the win, before damage numbers appear on the battlefield. If any enemies remain, you still see the attack and its damage.
 
 We also added the missing “GeminiSilent (Hakimi)” sidebar title and fixed cases where Chinese settings fell back to English. The map marker now has a darker outline and a brighter inner edge at the same size. Both campfire poses are about 37% larger, with the surrounding starlight repositioned to match.
 

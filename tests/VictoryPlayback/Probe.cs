@@ -87,6 +87,7 @@ public partial class Probe : Node
         LocalContext.NetId = 7;
         var h = new Harmony("local.qaprobe.dispatch");
         h.CreateClassProcessor(typeof(KillShowHookPatches)).Patch();
+        if (Env("PROBE_EXPECT") == "1") h.CreateClassProcessor(typeof(CardActionPatch)).Patch();
         h.CreateClassProcessor(typeof(PoisonPowerTriggerKillShowPatch)).Patch();
         h.Patch(AccessTools.Method(typeof(Hook), nameof(Hook.AfterDamageGiven)), prefix: new HarmonyMethod(typeof(Probe), nameof(ObserveGiven)));
         h.Patch(AccessTools.Method(typeof(Hook), nameof(Hook.AfterDamageReceived)), prefix: new HarmonyMethod(typeof(Probe), nameof(ObserveReceived)));

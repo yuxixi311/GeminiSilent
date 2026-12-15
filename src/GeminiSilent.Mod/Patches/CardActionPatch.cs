@@ -1,18 +1,24 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
+using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
 
 namespace GeminiSilent.Patches;
 
@@ -28,6 +34,25 @@ namespace GeminiSilent.Patches;
 [HarmonyPatch]
 public static class CardActionPatch
 {
+    // Hold only presentation data. The game still owns the card, damage and victory sequence.
+    // Target nodes may already be gone once a multi-target attack resolves.
+    private sealed record FinaleCue(CombatId? Combat, Node Director, string Key,
+        Godot.Collections.Array Targets, Godot.Collections.Array Enemies)
+    {
+        public readonly HashSet<DamageResult> Hits = new(ReferenceEqualityComparer.Instance);
+        public readonly List<NDamageNumVfx> Numbers = new();
+    }
+
+    private static readonly ConditionalWeakTable<CardPlay, FinaleCue> Finales = new();
+
+    // The kill tracker releases the exact play on turn change, interruption or combat reset.
+    private static FinaleCue? ActiveFinale()
+    {
+        var play = KillShowPatch.ResolvingFinale;
+        return play != null && Finales.TryGetValue(play, out var cue)
+            && CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ? cue : null;
+    }
+
     private static string ToSnakeCase(string name)
     {
         if (string.IsNullOrEmpty(name)) return string.Empty;
@@ -191,18 +216,164 @@ public static class CardActionPatch
                 GD.PushWarning($"[{ModEntry.ModId}] Safe enemy position collection skipped: {ex.Message}");
             }
 
-            if (director.HasMethod("trigger_card_action_ex"))
+            if (cardPlay.Card is GrandFinale && GeminiSilentConfig.EnableKillShow
+                && CreatureVisualsPatch.IsLocalSilentOwner(cardPlay.Player)
+                && ResourceLoader.Exists(KillShowPatch.OverlayScriptPath))
             {
-                director.Call("trigger_card_action_ex", cardKey, targetPositions, allEnemyPositions);
+                Finales.AddOrUpdate(cardPlay, new FinaleCue(CombatManager.Instance.CurrentCombatId,
+                    director, cardKey, targetPositions, allEnemyPositions));
+                return;
             }
-            else
-            {
-                director.Call("trigger_card_action", cardKey);
-            }
+
+            PlayAction(director, cardKey, targetPositions, allEnemyPositions);
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] Safe card action trigger skipped: {ex.Message}");
+        }
+    }
+
+    private static void PlayAction(Node director, string key, Godot.Collections.Array targets,
+        Godot.Collections.Array enemies)
+    {
+        if (director.HasMethod("trigger_card_action_ex"))
+            director.Call("trigger_card_action_ex", key, targets, enemies);
+        else
+            director.Call("trigger_card_action", key);
+    }
+
+    // OnPlay has finished here. Decide before post-play effects can deal unrelated damage.
+    // A kill alone is insufficient: the game may keep the fight alive (phases, other enemies).
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardPlayed))]
+    [HarmonyPrefix]
+    public static void ResolveFinalePrefix(CardPlay cardPlay)
+    {
+        if (cardPlay == null || !ReferenceEquals(cardPlay, KillShowPatch.ResolvingFinale)) return;
+        try
+        {
+            var cue = ActiveFinale();
+            Finales.Remove(cardPlay);
+            // Clear partial kills even when the player disabled the card director.
+            if (KillShowPatch.HasPendingFinale)
+            {
+                if (GeminiSilentConfig.EnableKillShow && CombatManager.Instance.IsOverOrEnding)
+                    return; // Only AfterCombatVictory is allowed to launch the actual finisher.
+                KillShowPatch.ClearPending();
+            }
+
+            // Ordinary hits keep their original number, tween, RNG consumption and lifetime.
+            if (cue != null)
+            {
+                foreach (var number in cue.Numbers)
+                    if (GodotObject.IsInstanceValid(number) && !number.IsQueuedForDeletion())
+                        number.Visible = true;
+            }
+
+            if (cue == null || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                !GeminiSilentConfig.EnableCardDirector || !GodotObject.IsInstanceValid(cue.Director) ||
+                !ReferenceEquals(cue.Director, CreatureVisualsPatch.TryFindLocalSilentDirector(cardPlay.Player.Creature)))
+                return;
+
+            PlayAction(cue.Director, cue.Key, cue.Targets, cue.Enemies);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Deferred card action skipped: {ex.Message}");
+        }
+    }
+
+    // Null is the game's existing "no intro" path. Omit only the optional 1.625 s
+    // visual windup for single-player. Never skip OnPlay, the attack, or win checks.
+    [HarmonyPatch(typeof(NGrandFinaleVfx), nameof(NGrandFinaleVfx.Create), new[] { typeof(Creature) })]
+    [HarmonyPrefix]
+    public static bool BeginSingleplayerFinalePrefix(Creature creature, ref NGrandFinaleVfx? __result)
+    {
+        try
+        {
+            if (ActiveFinale() == null || !ReferenceEquals(KillShowPatch.ResolvingFinale?.Player.Creature, creature)
+                || RunManager.Instance.NetService?.Type != NetGameType.Singleplayer) return true;
+            __result = null;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Default card timing retained: {ex.Message}");
+            return true;
+        }
+    }
+
+    // Tag only the result objects the game already computed for this play. No second
+    // damage preview or damage modification. The floating number precedes AfterDamageGiven.
+    [HarmonyPatch(typeof(CreatureCmd), "GetDamageResults")]
+    [HarmonyPostfix]
+    public static void IdentifyFinaleHitsPostfix(CardModel? cardSource, DamagePreviewTiming timing,
+        DamageResults __result)
+    {
+        if (cardSource is not GrandFinale || timing != DamagePreviewTiming.None ||
+            !ReferenceEquals(cardSource, KillShowPatch.ResolvingFinale?.Card)) return;
+        try
+        {
+            var cue = ActiveFinale();
+            if (cue != null)
+                foreach (var hit in __result.AllResults()) cue.Hits.Add(hit);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Could not identify card hit: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch(typeof(NDamageNumVfx), nameof(NDamageNumVfx.Create),
+        new[] { typeof(Creature), typeof(DamageResult) })]
+    [HarmonyPostfix]
+    public static void HoldFinaleNumberPostfix(DamageResult result, NDamageNumVfx? __result)
+    {
+        if (KillShowPatch.ResolvingFinale == null || __result == null) return;
+        try
+        {
+            var cue = ActiveFinale();
+            if (cue == null || !cue.Hits.Remove(result) || !GodotObject.IsInstanceValid(__result)
+                || !__result.Visible) return;
+            cue.Numbers.Add(__result);
+            __result.Visible = false;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Original damage number retained: {ex.Message}");
+        }
+    }
+
+    // Multiplayer retains the native timing and spotlight. Suppress the duplicate effects.
+    [HarmonyPatch(typeof(NGrandFinaleVfx), nameof(NGrandFinaleVfx._Ready))]
+    [HarmonyPrefix]
+    public static void PrepareFinalePrefix(NGrandFinaleVfx __instance)
+    {
+        try
+        {
+            if (ActiveFinale() == null) return;
+            foreach (var name in new[] { "_anticipationParticles", "_slashParticles", "_endParticles" })
+            {
+                if (__instance.Get(name).AsGodotObject() is CanvasItem particles)
+                    particles.Visible = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Native windup retained: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch(typeof(NGrandFinaleImpactVfx), nameof(NGrandFinaleImpactVfx._Ready))]
+    [HarmonyPrefix]
+    public static void PrepareFinaleImpactPrefix(NGrandFinaleImpactVfx __instance)
+    {
+        try
+        {
+            if (ActiveFinale() != null) __instance.Visible = false;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Native impact retained: {ex.Message}");
         }
     }
 
@@ -225,6 +396,10 @@ public static class CardActionPatch
 
             var director = CreatureVisualsPatch.TryFindDirector(__instance);
             if (director == null) return true;
+
+            // The native Attack trigger occurs about 1.6 s into this card, beyond the usual lock.
+            if (trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)
+                && ReferenceEquals(director, ActiveFinale()?.Director)) return false;
 
             bool locked = director.Call("is_card_action_locked").AsBool();
             return !locked;

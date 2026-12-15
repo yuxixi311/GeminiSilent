@@ -69,7 +69,7 @@ public static class KillShowPatch
     private static readonly List<PoisonScope> ActivePoisonScopes = new();
     private static int _sameTurnShivCount;
     private static int _sameTurnShivDamage;
-    private static bool _resolvingLocalGrandFinale;
+    internal static CardPlay? ResolvingFinale { get; private set; }
     private static int _grandFinaleBatchDamage;
     private static int _grandFinaleBatchOverkill;
     private static bool _firedThisCombat;
@@ -102,7 +102,7 @@ public static class KillShowPatch
     {
         _sameTurnShivCount = 0;
         _sameTurnShivDamage = 0;
-        _resolvingLocalGrandFinale = false;
+        ResolvingFinale = null;
         _grandFinaleBatchDamage = 0;
         _grandFinaleBatchOverkill = 0;
         _firedThisCombat = false;
@@ -116,7 +116,7 @@ public static class KillShowPatch
         if (_damageWindowClosed) return;
         _sameTurnShivCount = 0;
         _sameTurnShivDamage = 0;
-        _resolvingLocalGrandFinale = false;
+        ResolvingFinale = null;
         _grandFinaleBatchDamage = 0;
         _grandFinaleBatchOverkill = 0;
         ClearPending();
@@ -127,7 +127,7 @@ public static class KillShowPatch
         _damageWindowClosed = true;
         // Called at Hook.AfterCombatEnd (which runs strictly BEFORE Hook.AfterCombatVictory!).
         // Never wipe _pendingKind here, otherwise AfterCombatVictory cannot read the latched finisher!
-        _resolvingLocalGrandFinale = false;
+        ResolvingFinale = null;
         _grandFinaleBatchDamage = 0;
         _grandFinaleBatchOverkill = 0;
         ActivePoisonScopes.Clear();
@@ -144,7 +144,7 @@ public static class KillShowPatch
         {
             // Runs strictly BEFORE enemy-turn PoisonPower.AfterSideTurnStart,
             // clearing any stale mid-combat player-turn latch without touching incoming Poison kills.
-            _resolvingLocalGrandFinale = false;
+            ResolvingFinale = null;
             ClearPending();
         }
     }
@@ -154,9 +154,11 @@ public static class KillShowPatch
         if (_damageWindowClosed) return;
         // Runs before end-of-turn relics/cards (Stone Calendar, Bomb, etc.) so a mid-combat
         // Grand Finale or Shiv kill cannot leak into an end-of-turn relic lethal blow.
-        _resolvingLocalGrandFinale = false;
+        ResolvingFinale = null;
         ClearPending();
     }
+
+    internal static bool HasPendingFinale => _pendingKind == KillShowKind.GrandFinale;
 
     internal static void ClearPending()
     {
@@ -275,7 +277,7 @@ public static class KillShowPatch
         }
         else if (cardPlay.Card is GrandFinale)
         {
-            _resolvingLocalGrandFinale = true;
+            ResolvingFinale = cardPlay;
             _grandFinaleBatchDamage = 0;
             _grandFinaleBatchOverkill = 0;
         }
@@ -287,9 +289,9 @@ public static class KillShowPatch
 
         // [v1.0.1] Live sts2.dll calls Hook.AfterCardPlayed BEFORE ActionExecutor.CheckWinCondition()!
         // Only clear the transient resolving flag here — NEVER clear _pendingKind before AfterCombatVictory!
-        if (cardPlay.Card is GrandFinale)
+        if (ReferenceEquals(ResolvingFinale, cardPlay))
         {
-            _resolvingLocalGrandFinale = false;
+            ResolvingFinale = null;
         }
     }
 
@@ -325,7 +327,7 @@ public static class KillShowPatch
         {
             var gfSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
             if ((gfSource != null && CreatureVisualsPatch.IsLocalSilentOwner(gfSource.Player))
-                || (_resolvingLocalGrandFinale && gfSource == null))
+                || (ReferenceEquals(ResolvingFinale?.Card, cardSource) && gfSource == null))
             {
                 isLocalGrandFinale = true;
                 _grandFinaleBatchDamage += fullHitDamage;
