@@ -27,18 +27,18 @@ namespace GeminiSilent.Patches;
 ///    同时修复低血量敌人毒爆被截断导致的阈值漏判，并精准提取 lethalDamage / overkillDamage / comboDamage；
 /// 3. [W2-A1] PoisonPower.Trigger() 为 async Task，严禁使用 [HarmonyFinalizer]！
 ///    通过 Prefix + Postfix(ref Task __result) 异步续体包装，跨全部 Accelerant 多次连跳累加单次结算总毒伤与溢出伤；
-/// 4. [v1.0.1 实机 IL 时序根治] 经 live sts2.dll IL 实测验证真实执行顺序：
-///    - 出牌路径：BeforeCardPlayed -> OnPlay -> AfterDamageReceived -> AfterCardPlayed -> ActionExecutor.CheckWinCondition -> EndCombatInternal -> AfterCombatEnd(@410) -> AfterCombatVictory(@635)；
-///    - 毒杀路径：BeforeSideTurnStart -> AfterSideTurnStart -> PoisonPower.Trigger -> AfterDamageReceived -> Trigger 结束 -> StartTurn.CheckWinCondition(@3030) -> EndCombatInternal -> AfterCombatEnd(@410) -> AfterCombatVictory(@635)；
+/// 4. [v1.0.3] 只观察能包含致命伤的 AfterDamageGiven，胜利后再消费记录。
+///    - 出牌路径：BeforeCardPlayed -> OnPlay -> AfterDamageGiven -> AfterCardPlayed -> ActionExecutor.CheckWinCondition -> EndCombatInternal -> AfterCombatEnd -> AfterCombatVictory；
+///    - 毒杀路径：BeforeSideTurnStart -> AfterSideTurnStart -> PoisonPower.Trigger -> AfterDamageGiven -> Trigger 结束 -> StartTurn.CheckWinCondition -> EndCombatInternal -> AfterCombatEnd -> AfterCombatVictory；
 ///    因此严禁在 AfterCardPlayed / WrapPoisonTriggerTask.finally / AfterCombatEnd 提前清空 _pendingKind！
 ///    改由以下 4 道精确边界防残留误触：
 ///      (a) BeforeCardPlayed 入口立即 ClearPending()（出下一张牌说明前动作未结束战斗）；
 ///      (b) BeforeSideTurnStart / BeforeSideTurnEnd 立即 ClearPending()（跨回合/回合末结算前清零）；
-///      (c) AfterDamageReceived 遇任何非合格击杀（普攻/药水/荆棘/未达阈值小刀等）立即 ClearPending()；
-///      (d) AfterCombatVictory 消费后立即 _firedThisCombat=true + ClearPending()，BeforeCombatStart 全量 ResetCombatState()。
+///      (c) AfterDamageGiven 遇非合格击杀时清除旧记录，同一毒结算内已达标的记录保留；
+///      (d) AfterCombatEnd 冻结记录，AfterCombatVictory 消费一次，播放层确认后才标记成功。新战斗清空状态。
 /// 5. 纯视觉非阻塞 CanvasLayer(90) 挂载 res://gemini_silent_icons/scripts/hakimi_killshow_overlay.gd，
 ///    向 play_kill_show(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage) 传递全量遥测，
-///    资源未打包时静默跳过，try/catch 全覆盖，绝不阻塞奖励界面与联机同步。
+///    资源缺失或播放失败时告警并跳过，不阻塞奖励界面与联机同步。
 /// </summary>
 public static class KillShowPatch
 {
@@ -73,6 +73,9 @@ public static class KillShowPatch
     private static int _grandFinaleBatchDamage;
     private static int _grandFinaleBatchOverkill;
     private static bool _firedThisCombat;
+    // Freeze the finishing hit at AfterCombatEnd. Later callbacks must not create or
+    // replace a candidate between combat teardown and the victory notification.
+    private static bool _damageWindowClosed;
 
     private static KillShowKind _pendingKind = KillShowKind.None;
     private static int _pendingPrimaryMetric;
@@ -103,12 +106,14 @@ public static class KillShowPatch
         _grandFinaleBatchDamage = 0;
         _grandFinaleBatchOverkill = 0;
         _firedThisCombat = false;
+        _damageWindowClosed = false;
         ClearPending();
         ActivePoisonScopes.Clear();
     }
 
     internal static void ResetPlayerTurnState()
     {
+        if (_damageWindowClosed) return;
         _sameTurnShivCount = 0;
         _sameTurnShivDamage = 0;
         _resolvingLocalGrandFinale = false;
@@ -119,7 +124,8 @@ public static class KillShowPatch
 
     internal static void ClearTransientScopesOnly()
     {
-        // Called at Hook.AfterCombatEnd (which runs at IL @410 strictly BEFORE Hook.AfterCombatVictory at IL @635!).
+        _damageWindowClosed = true;
+        // Called at Hook.AfterCombatEnd (which runs strictly BEFORE Hook.AfterCombatVictory!).
         // Never wipe _pendingKind here, otherwise AfterCombatVictory cannot read the latched finisher!
         _resolvingLocalGrandFinale = false;
         _grandFinaleBatchDamage = 0;
@@ -129,6 +135,7 @@ public static class KillShowPatch
 
     internal static void OnBeforeSideTurnStart(CombatSide side)
     {
+        if (_damageWindowClosed) return;
         if (side == CombatSide.Player)
         {
             ResetPlayerTurnState();
@@ -144,6 +151,7 @@ public static class KillShowPatch
 
     internal static void OnBeforeSideTurnEnd(CombatSide side)
     {
+        if (_damageWindowClosed) return;
         // Runs before end-of-turn relics/cards (Stone Calendar, Bomb, etc.) so a mid-combat
         // Grand Finale or Shiv kill cannot leak into an end-of-turn relic lethal blow.
         _resolvingLocalGrandFinale = false;
@@ -239,7 +247,7 @@ public static class KillShowPatch
             foreach (var p in cs.Players)
             {
                 var c = p?.Creature;
-                if (c != null && c.IsAlive && CreatureVisualsPatch.IsEligibleLocalSilent(c))
+                if (c != null && c.IsAlive && CreatureVisualsPatch.IsLocalSilentOwner(c.Player))
                 {
                     return true;
                 }
@@ -254,11 +262,12 @@ public static class KillShowPatch
 
     internal static void OnBeforeCardPlayed(CardPlay? cardPlay)
     {
+        if (_damageWindowClosed) return;
         // Any subsequent card being played proves the previous action did NOT end combat -> clear stale latch!
         ClearPending();
 
         if (cardPlay?.Card == null) return;
-        if (!CreatureVisualsPatch.IsEligibleLocalSilent(cardPlay.Player?.Creature)) return;
+        if (!CreatureVisualsPatch.IsLocalSilentOwner(cardPlay.Player)) return;
 
         if (cardPlay.Card is Shiv)
         {
@@ -284,7 +293,7 @@ public static class KillShowPatch
         }
     }
 
-    internal static void OnAfterDamageReceived(
+    internal static void OnAfterDamageGiven(
         ICombatState? combatState,
         Creature? target,
         DamageResult? result,
@@ -292,7 +301,7 @@ public static class KillShowPatch
         Creature? dealer,
         CardModel? cardSource)
     {
-        if (target == null || !target.IsEnemy || result == null || _firedThisCombat) return;
+        if (_damageWindowClosed || target == null || !target.IsEnemy || result == null) return;
 
         var fullHitDamage = FullHitDamage(result);
         var overkillDamage = Math.Max(0, result.OverkillDamage);
@@ -302,7 +311,7 @@ public static class KillShowPatch
         if (cardSource is Shiv)
         {
             var shivSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
-            if (CreatureVisualsPatch.IsEligibleLocalSilent(shivSource))
+            if (CreatureVisualsPatch.IsLocalSilentOwner(shivSource?.Player))
             {
                 isLocalShiv = true;
                 _sameTurnShivDamage += fullHitDamage;
@@ -315,7 +324,7 @@ public static class KillShowPatch
         if (cardSource is GrandFinale)
         {
             var gfSource = dealer ?? (!cardSource.IsCanonical ? cardSource.Owner?.Creature : null);
-            if ((gfSource != null && CreatureVisualsPatch.IsEligibleLocalSilent(gfSource))
+            if ((gfSource != null && CreatureVisualsPatch.IsLocalSilentOwner(gfSource.Player))
                 || (_resolvingLocalGrandFinale && gfSource == null))
             {
                 isLocalGrandFinale = true;
@@ -406,6 +415,7 @@ public static class KillShowPatch
 
     internal static void OnAfterCombatVictory()
     {
+        _damageWindowClosed = true;
         if (_firedThisCombat || _pendingKind == KillShowKind.None) return;
 
         if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableKillShow)
@@ -420,7 +430,6 @@ public static class KillShowPatch
         var overkillDamage = _pendingOverkillDamage;
         var comboDamage = _pendingComboDamage;
 
-        _firedThisCombat = true;
         ClearPending();
 
         var killShowId = kind switch
@@ -432,10 +441,10 @@ public static class KillShowPatch
         };
 
         if (killShowId == null) return;
-        TryLaunchKillShowOverlay(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
+        _firedThisCombat = TryLaunchKillShowOverlay(killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
     }
 
-    private static void TryLaunchKillShowOverlay(
+    private static bool TryLaunchKillShowOverlay(
         string killShowId,
         int primaryMetric,
         int lethalDamage,
@@ -444,17 +453,20 @@ public static class KillShowPatch
     {
         try
         {
-            if (!ResourceLoader.Exists(OverlayScriptPath)) return;
+            if (!ResourceLoader.Exists(OverlayScriptPath))
+                return ReportSkipped("overlay resource missing");
 
             var tree = Engine.GetMainLoop() as SceneTree;
             var root = tree?.Root;
-            if (root == null || !GodotObject.IsInstanceValid(root)) return;
+            if (root == null || !GodotObject.IsInstanceValid(root))
+                return ReportSkipped("scene root unavailable");
 
             var overlay = root.GetNodeOrNull<CanvasLayer>(OverlayNodeName);
             if (overlay == null || !GodotObject.IsInstanceValid(overlay))
             {
                 var script = ResourceLoader.Load<Script>(OverlayScriptPath);
-                if (script == null || !GodotObject.IsInstanceValid(script)) return;
+                if (script == null || !GodotObject.IsInstanceValid(script))
+                    return ReportSkipped("overlay script unavailable");
 
                 overlay = new CanvasLayer
                 {
@@ -465,20 +477,28 @@ public static class KillShowPatch
                 root.AddChild(overlay);
             }
 
-            if (overlay != null && GodotObject.IsInstanceValid(overlay) && overlay.HasMethod("play_kill_show"))
-            {
-                if (overlay.HasMethod("set_locale"))
-                {
-                    overlay.Call("set_locale", LocalizationPatch.GetActiveLocaleCode());
-                }
-                GD.Print($"[{ModEntry.ModId}] KillShow triggered: {killShowId} (metric={primaryMetric}, lethal={lethalDamage}, overkill={overkillDamage}, combo={comboDamage}).");
-                overlay.Call("play_kill_show", killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage);
-            }
+            if (!GodotObject.IsInstanceValid(overlay) || !overlay.HasMethod("play_kill_show"))
+                return ReportSkipped("playback method unavailable");
+
+            if (overlay.HasMethod("set_locale"))
+                overlay.Call("set_locale", LocalizationPatch.GetActiveLocaleCode());
+
+            if (!overlay.Call("play_kill_show", killShowId, primaryMetric, lethalDamage, overkillDamage, comboDamage).AsBool())
+                return ReportSkipped("playback rejected");
+
+            GD.Print($"[{ModEntry.ModId}] KillShow playback started.");
+            return true;
         }
         catch (Exception ex)
         {
-            GD.PushWarning($"[{ModEntry.ModId}] KillShow overlay launch skipped ({killShowId}): {ex.Message}");
+            return ReportSkipped(ex.GetType().Name);
         }
+    }
+
+    private static bool ReportSkipped(string reason)
+    {
+        GD.PushWarning($"[{ModEntry.ModId}] KillShow skipped: {reason}.");
+        return false;
     }
 }
 
@@ -524,7 +544,7 @@ public static class KillShowHookPatches
     {
         try
         {
-            // [v1.0.1] Hook.AfterCombatEnd runs at IL @410 BEFORE Hook.AfterCombatVictory at IL @635!
+            // [v1.0.1] Hook.AfterCombatEnd runs BEFORE Hook.AfterCombatVictory!
             // Only clear transient scopes here; AfterCombatVictory consumes & clears _pendingKind,
             // and BeforeCombatStart resets full combat state on the next fight.
             KillShowPatch.ClearTransientScopesOnly();
@@ -608,23 +628,26 @@ public static class KillShowHookPatches
         }
     }
 
-    [HarmonyPatch(nameof(Hook.AfterDamageReceived))]
+    // CreatureCmd.Damage reports every combat hit here, including poison with a null dealer.
+    // AfterDamageReceived is skipped when WasTargetKilled && target.IsDead. Never subscribe to
+    // both: surviving hits would inflate the combo and poison totals. Harmony binds "results" by name.
+    [HarmonyPatch(nameof(Hook.AfterDamageGiven))]
     [HarmonyPostfix]
-    public static void AfterDamageReceivedPostfix(
+    public static void AfterDamageGivenPostfix(
         ICombatState combatState,
         Creature target,
-        DamageResult result,
+        DamageResult results,
         ValueProp props,
-        Creature dealer,
-        CardModel cardSource)
+        Creature? dealer,
+        CardModel? cardSource)
     {
         try
         {
-            KillShowPatch.OnAfterDamageReceived(combatState, target, result, props, dealer, cardSource);
+            KillShowPatch.OnAfterDamageGiven(combatState, target, results, props, dealer, cardSource);
         }
         catch (Exception ex)
         {
-            GD.PushWarning($"[{ModEntry.ModId}] KillShow AfterDamageReceived skipped: {ex.Message}");
+            GD.PushWarning($"[{ModEntry.ModId}] KillShow AfterDamageGiven skipped: {ex.Message}");
         }
     }
 

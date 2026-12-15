@@ -1,20 +1,22 @@
-GeminiSilent v1.0.3  |  从设置到营火
+GeminiSilent v1.0.3  |  补上胜利的那一刻
 
-这一版，陪哈基米走一段打牌之外的路。
+有玩家告诉我们，打了很多局，调低门槛也一直看不到战斗结束时的演出。我们用同样的结算过程对照了两个版本，找到了漏掉最后一击的原因。这次修复了满足条件后仍不播放的问题，保留你原来的设置和触发条件。谢谢把这件事告诉我们的玩家。
 
-打开设置，侧栏里能找到「GeminiSilent · 哈基米」了。我们也修正了部分中文语言路径和只传文件名时，设置文字可能回退到英文的问题。
+这次也打磨了战斗之外的三个小地方。
 
-每次打完一层，下一件事就是在地图上找自己。我们给星星角标加深了外轮廓，提亮了内边，保留原来的尺寸。到了营火旁，蜷着睡和趴着睡的哈基米都放大了约 37%，身边的星光也跟着挪了位置。
+• 设置里补上了「GeminiSilent · 哈基米」的侧栏标题，修复部分中文设置意外显示英文的问题。
+• 地图上的星星角标加深了外轮廓、提亮了内边，尺寸保持不变。
+• 营火旁，蜷着睡和趴着睡的哈基米都放大了约 37%，星光也跟着她挪了位置。
 
-如果哪条路线上的星星还是难找，或者有设置仍在显示英文，欢迎用截图告诉我们。谢谢你们把这些细节指出来。
+如果更新后还有异常，欢迎在评论区告诉我们游戏版本和当时的情况。为给其他玩家留个惊喜，演出细节可以私下反馈。
 
-GeminiSilent v1.0.3  |  From settings to the campfire
+GeminiSilent v1.0.3  |  A moment for victory
 
-Open BaseLib settings and look for “GeminiSilent (Hakimi)” in the sidebar. We also fixed cases where Chinese settings could fall back to English when loading from a regional language folder or a filename alone.
+A player told us that even after many runs and lower thresholds, the end-of-combat scenes never appeared. We replayed the same damage sequence on both versions and found where the final hit was being missed. This update restores playback for qualifying victories without changing your settings or the requirements.
 
-Between fights, look for the star on your map. A darker outline and lighter inner edge help it stand out without changing its size. At the campfire, Hakimi is about 37% larger in both sleeping poses. The little stars around her moved along with her.
+We also added the missing “GeminiSilent (Hakimi)” sidebar title and fixed cases where Chinese settings fell back to English. The map marker now has a darker outline and a brighter inner edge at the same size. Both campfire poses are about 37% larger, with the surrounding starlight repositioned to match.
 
-Still having trouble spotting the marker or seeing English in the Chinese settings? A screenshot in the comments would help us track it down. Thanks for pointing out the details.
+Thank you for the report. If anything still looks off, please include your game version and a little context. Please keep scene details spoiler-free in public comments.
 
 角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
 Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.

@@ -1,0 +1,14 @@
+<Project Sdk="Godot.NET.Sdk/4.5.1">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="sts2" HintPath="$(GameDir)\sts2.dll" />
+    <Reference Include="0Harmony" HintPath="$(GameDir)\0Harmony.dll" />
+    <Reference Include="BaseLib" HintPath="$(BaseLibDir)\BaseLib.dll" />
+    <Reference Include="GeminiSilent" HintPath="$(ModDll)" />
+  </ItemGroup>
+</Project>

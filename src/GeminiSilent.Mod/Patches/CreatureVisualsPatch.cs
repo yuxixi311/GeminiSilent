@@ -5,6 +5,7 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -46,6 +47,10 @@ public static class CreatureVisualsPatch
         }
         ActiveDirectors.Add(new WeakReference<Node>(director));
     }
+
+    // Teammate skins may be enabled, but the local finisher must never use their card plays.
+    internal static bool IsLocalSilentOwner(Player? player) =>
+        player?.Character is Silent && LocalContext.NetId.HasValue && LocalContext.IsMe(player);
 
     public static bool IsEligibleLocalSilent(Creature? creature)
     {
