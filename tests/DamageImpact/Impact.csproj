@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <ModDir>../../src/GeminiSilent.Mod</ModDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Run the production handlers against deterministic in-memory doubles. -->
+    <Compile Include="$(ModDir)/GeminiSilentConfig.cs" />
+    <Compile Include="$(ModDir)/Patches/CreatureVisualsPatch.cs" />
+    <Compile Include="$(ModDir)/Patches/CutInPatch.cs" />
+  </ItemGroup>
+</Project>

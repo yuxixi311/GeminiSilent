@@ -1,0 +1,18 @@
+GeminiSilent v1.0.4  |  这一击，挡住了吗？
+
+看哈基米怎么接下这一击。全挡时，身前亮起一道蓝白色的弧光。掉血时，她会往后一缩，身上闪过一抹红。挨了重重的一下，或是血量已经很低，她的反应也会更明显。
+
+我们用同一场战斗对齐了每次命中。回看时才发现，哈基米想说句话，刚好把自己的脸挡住了。现在表情条移到左上，头像和文字保持原来的大小，给战斗和伤害数字留出空间。
+
+想把画面调得更安静？在 BaseLib 里关闭「启用战斗扩展粒子与星晶刀气」，就可以关掉这组新反馈。表情弹窗的概率仍然可以单独调节。卡牌效果、伤害和格挡数值不变。
+
+GeminiSilent v1.0.4  |  Did that hit get through?
+
+Watch how Hakimi reacts. A blue-white arc marks a full block. When she loses HP, she recoils with a flash of red. Hard hits and hits at low health get a stronger reaction.
+
+While comparing the same fight frame by frame, we noticed her dialogue sometimes covered her face. We moved the ribbon to the upper left, keeping the portrait and text at their original size and leaving room for damage numbers.
+
+Prefer a quieter screen? Turn off “Enable Extended Combat Particles & Trails” in BaseLib to disable the new feedback. Cut-in frequency is still a separate setting. Card effects, damage and block values are unchanged.
+
+角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
+Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.

@@ -8,6 +8,16 @@ const BASE_RES_DIR := "res://gemini_silent_icons/cutins"
 const COOLDOWN_SEC := 3.50
 const DISPLAY_DUR_SEC := 2.65
 
+# 1080p design units. Leave a strip below the top HUD for the relics.
+# The portrait is taller than the ribbon; align their upper edges so the
+# caption stays above incoming damage numbers without shrinking the art.
+const HUD_BOTTOM := 148.0
+const RIBBON_TOP_INSET := 90.0
+var _hud_bottom := HUD_BOTTOM
+var _layout_viewport := Vector2.ZERO
+var _relic_inventory: Node
+var _relic_count := -1
+
 const CUTIN_CATALOG := {
 	"cutin_01_smile":            {"zh": "自然微笑",   "prio": 1, "caption": "牌序不错嘛，交给我吧～",                         "caption_en": "Nice draw order—leave it to me~",         "accent": Color(0.208, 0.969, 1.000, 1.0)},
 	"cutin_02_serious":          {"zh": "认真盯敌",   "prio": 3, "caption": "……安静一下。最优解，找到了。",                    "caption_en": "...Quiet. Found the optimal line.",       "accent": Color(0.949, 0.812, 0.420, 1.0)},
@@ -175,6 +185,7 @@ func show_cutin(cutin_id: String, caption_override: String = "", priority: int =
 	else:
 		_caption_lbl.text = String(meta["caption"]) if is_zh else String(meta["caption_en"])
 
+	_layout_viewport = Vector2.ZERO
 	_update_layout()
 	return true
 
@@ -212,6 +223,27 @@ func step_overlay(delta: float) -> void:
 		dismiss_cutin()
 
 
+# Recalculate on entry, viewport resize or a relic list change. Avoid a full
+# tree walk on each animation frame.
+func _relic_bottom(vp: Vector2) -> float:
+	if not is_instance_valid(_relic_inventory) or not _relic_inventory.is_inside_tree():
+		_relic_inventory = get_tree().root.find_child("RelicInventory", true, false)
+	_relic_count = _relic_inventory.get_child_count() if _relic_inventory != null else 0
+	var bottom := HUD_BOTTOM
+	if _relic_inventory != null:
+		for holder in _relic_inventory.get_children():
+			if not holder is Control or not holder.is_visible_in_tree():
+				continue
+			var icon := holder.get_node_or_null("Relic/Icon") as Control
+			if not is_instance_valid(icon) or not icon.is_visible_in_tree():
+				continue
+			var bounds: Rect2 = icon.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, icon.size)
+			if bounds.position.x < vp.x * 0.46 and bounds.end.y > 0.0:
+				bottom = maxf(bottom, bounds.end.y * 1080.0 / vp.y)
+	# A modded HUD must not push the ribbon back over the player.
+	return minf(bottom, 260.0)
+
+
 func _update_layout() -> void:
 	if not is_instance_valid(_root_ctrl):
 		return
@@ -226,16 +258,19 @@ func _update_layout() -> void:
 	var off_x := (1.0 - _slide_spring) * (-480.0 * sx)
 	var breath := sin(_elapsed * 3.0) * 5.0 * s
 
-	# Lower-left Starlit P5 diagonal cut-in ribbon (strictly out of hand-card & enemy-intent zones!)
+	var count := _relic_inventory.get_child_count() if is_instance_valid(_relic_inventory) else 0
+	if vp != _layout_viewport or count != _relic_count:
+		_layout_viewport = vp
+		_hud_bottom = _relic_bottom(vp)
 	var pw := 320.0 * s
 	var ph := 240.0 * s
 	var px := 22.0 * sx + off_x
-	var py := vp.y * 0.50 + breath
-	_portrait_rect.position = Vector2(px, py - ph * 0.56)
+	var py := (_hud_bottom + RIBBON_TOP_INSET) * sy + breath
+	_portrait_rect.position = Vector2(px, (_hud_bottom + 10.0) * sy + breath)
 	_portrait_rect.size = Vector2(pw, ph)
 
 	var tx := px + pw * 0.96
-	var ty := py - 18.0 * sy
+	var ty := py - 29.0 * sy
 	_tag_lbl.position = Vector2(tx, ty - 24.0 * sy)
 	_tag_lbl.add_theme_font_size_override("font_size", maxi(12, int(round(15.0 * s))))
 	_caption_lbl.position = Vector2(tx, ty + 2.0 * sy)
@@ -253,18 +288,24 @@ func _draw_ribbon(c: Control) -> void:
 	var sy := vp.y / 1080.0
 	var s := minf(sx, sy)
 	var off_x := (1.0 - _slide_spring) * (-480.0 * sx)
-	var py := vp.y * 0.50
+	var py := (_hud_bottom + RIBBON_TOP_INSET) * sy
 	var x0 := -24.0 * sx + off_x
 	var x1 := 840.0 * sx + off_x
 	var y0 := py - 68.0 * sy
+	# Keep the full-height tail behind the portrait. Lift only the exposed lower
+	# edge beneath the text to clear the apex of the game's floating damage.
 	var y1 := py + 64.0 * sy
+	var text_edge := py + 19.0 * sy
+	var shoulder := off_x + 303.0 * sx
 	var skew := 36.0 * sx
 
 	# Outer neon Starlit P5 slanted accent rail (ZERO draw_rect!)
 	c.draw_colored_polygon(PackedVector2Array([
 		Vector2(x0, y0 - 5.0 * sy),
 		Vector2(x1 + skew + 8.0 * sx, y0 - 16.0 * sy),
-		Vector2(x1 + 6.0 * sx, y1 - 8.0 * sy),
+		Vector2(x1 + 6.0 * sx, text_edge - 3.0 * sy),
+		Vector2(shoulder, text_edge + 5.0 * sy),
+		Vector2(shoulder - 39.0 * sx, y1 + 5.0 * sy),
 		Vector2(x0, y1 + 5.0 * sy),
 	]), Color(_accent.r, _accent.g, _accent.b, 0.88))
 
@@ -272,7 +313,9 @@ func _draw_ribbon(c: Control) -> void:
 	c.draw_colored_polygon(PackedVector2Array([
 		Vector2(x0, y0),
 		Vector2(x1 + skew, y0 - 11.0 * sy),
-		Vector2(x1, y1 - 11.0 * sy),
+		Vector2(x1, text_edge - 7.0 * sy),
+		Vector2(shoulder - 2.0 * sx, text_edge),
+		Vector2(shoulder - 41.0 * sx, y1),
 		Vector2(x0, y1),
 	]), Color(0.051, 0.067, 0.188, 0.90))
 

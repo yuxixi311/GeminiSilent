@@ -124,6 +124,18 @@ var _fullscreen_finisher_enabled: bool = true
 var _persistent_auras_enabled: bool = true
 var _extended_combat_vfx_enabled: bool = true
 
+var _applied_impact_offset := Vector2.ZERO
+var _impact_first_sample := false
+var _impact_tint := Color.WHITE
+var _impact_shake_dur: float = 0.0
+var _impact_shake_amp: float = 0.0
+var _impact_shake_dir: Vector2 = Vector2.LEFT
+var _impact_canvas: Node2D = null
+var _impact_fx_kind: String = ""
+var _impact_fx_t: float = 0.0
+var _impact_fx_dur: float = 0.0
+var _impact_fx_heavy: bool = false
+var _last_impact_kind: String = ""
 var _applied_shake_offset: Vector2 = Vector2.ZERO
 var _stage_vfx_latched_anim: String = ""
 var _manual_step_mode: bool = false
@@ -133,6 +145,13 @@ var _ghost_cursor: int = 0
 var _particle_emitters: Dictionary = {}
 var _ambient_emitter: CPUParticles2D = null
 var _add_canvas_mat: CanvasItemMaterial = null
+
+
+class DirectorImpactCanvas extends Node2D:
+	var owner_director: Node = null
+	func _draw() -> void:
+		if is_instance_valid(owner_director):
+			owner_director.call("_draw_impact_fx", self)
 
 
 func setup_director(visuals_node: Node, quality_tier: int = 2) -> void:
@@ -277,6 +296,14 @@ func _setup_vfx_layer() -> void:
 
 	_add_canvas_mat = CanvasItemMaterial.new()
 	_add_canvas_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+	_impact_canvas = DirectorImpactCanvas.new()
+	_impact_canvas.name = "DirectorImpactFxCanvas"
+	_impact_canvas.owner_director = self
+	_impact_canvas.z_index = 0
+	_impact_canvas.material = _add_canvas_mat
+	_impact_canvas.visible = false
+	_stage_vfx_front.add_child(_impact_canvas)
 
 	var tex_star := _make_star4_texture(32)
 	var tex_needle := _make_needle_texture(24, 8)
@@ -449,13 +476,25 @@ func _make_shard_texture(w: int, h: int) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _sync_vfx_layer_transform() -> void:
+# Keep impact recoil off the floor and out of the independent fullscreen shake.
+func _sync_vfx_layer_transform(impact_offset: Vector2 = Vector2.ZERO) -> void:
 	if not is_instance_valid(_spine_sprite) or not (_spine_sprite is Node2D):
 		return
 	var s2d := _spine_sprite as Node2D
-	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_a_layer, _aura_zone_b_layer, _stage_vfx_front, _particles_root]:
+	# The host owns the Node2D transform. Offset only the rendering of this sprite
+	# so relative movement and absolute teleports both remain authoritative.
+	if impact_offset != Vector2.ZERO or _applied_impact_offset != Vector2.ZERO:
+		var canvas_transform := s2d.transform
+		canvas_transform.origin += impact_offset
+		RenderingServer.canvas_item_set_transform(s2d.get_canvas_item(), canvas_transform)
+		_applied_impact_offset = impact_offset
+	if is_instance_valid(_aura_zone_a_layer):
+		_aura_zone_a_layer.position = s2d.position
+		_aura_zone_a_layer.rotation = 0.0
+		_aura_zone_a_layer.scale = s2d.scale
+	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_b_layer, _stage_vfx_front, _particles_root]:
 		if is_instance_valid(layer):
-			(layer as Node2D).position = s2d.position
+			(layer as Node2D).position = s2d.position + impact_offset
 			(layer as Node2D).rotation = s2d.rotation
 			(layer as Node2D).scale = s2d.scale
 	for g in _ghost_pool:
@@ -540,6 +579,10 @@ func set_cinema_options(fullscreen_finisher: bool, persistent_auras: bool, exten
 	_fullscreen_finisher_enabled = fullscreen_finisher
 	_persistent_auras_enabled = persistent_auras
 	_extended_combat_vfx_enabled = extended_combat_vfx
+	if not extended_combat_vfx and _impact_fx_kind != "":
+		_end_damage_impact()
+		_sync_vfx_layer_transform()
+		_apply_rim_uniforms()
 	if not fullscreen_finisher:
 		_cancel_fullscreen_ultimate()
 	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("set_auras_enabled"):
@@ -624,7 +667,9 @@ func trigger_rim_preset(preset_name: String, hold_sec: float = 0.34) -> void:
 	_active_rim_preset = key
 	var p: Array = RIM_PRESETS[key]
 	_cur_dir = p[0]; _cur_rim = p[1]; _cur_bounce = p[2]; _cur_intensity = float(p[3])
-	_cur_flash = maxf(_cur_flash, float(p[4]))
+	# The hurt animation may send its generic flash before or after the damage hook.
+	if _impact_fx_kind == "":
+		_cur_flash = maxf(_cur_flash, float(p[4]))
 	_target_dir = p[0]; _target_rim = p[1]; _target_bounce = p[2]; _target_intensity = float(p[3])
 	_burst_hold_timer = maxf(_burst_hold_timer, hold_sec)
 	_apply_rim_uniforms()
@@ -791,6 +836,112 @@ func _apply_reversible_shake(new_offset: Vector2) -> void:
 	if is_instance_valid(_fullscreen_ult_layer):
 		_fullscreen_ult_layer.offset = new_offset
 	_applied_shake_offset = new_offset
+
+
+func trigger_block_impact(blocked_damage: int = 1) -> void:
+	if not _extended_combat_vfx_enabled:
+		return
+	var dmg := maxi(1, blocked_damage)
+	_impact_shake_dur = 0.16
+	_impact_shake_amp = clampf(4.0 + float(dmg) * 0.24, 4.5, 11.5)
+	_impact_shake_dir = Vector2(-1.0, 0.14).normalized()
+	_impact_tint = Color(0.86, 0.96, 1.0)
+	_start_damage_impact("block", dmg >= 15, 0.32)
+	trigger_rim_preset("gold", 0.34)
+	trigger_particle_burst("burst_shield_sparks|118,395|%.2f" % (1.35 if _impact_fx_heavy else 1.15))
+	if _quality_tier >= 2:
+		trigger_particle_burst("burst_starlight_prismatic|92,400|0.78")
+
+
+func trigger_hurt_impact(unblocked_damage: int = 1, is_heavy: bool = false) -> void:
+	if not _extended_combat_vfx_enabled:
+		return
+	var dmg := maxi(1, unblocked_damage)
+	var heavy := is_heavy or dmg >= 15
+	_impact_shake_dur = 0.28 if heavy else 0.20
+	_impact_shake_amp = clampf(10.0 + float(dmg) * 0.55, 11.0, 26.0) if heavy else clampf(6.5 + float(dmg) * 0.42, 7.0, 15.0)
+	_impact_shake_dir = Vector2(-1.0, 0.24).normalized()
+	_impact_tint = Color(1.0, 0.46, 0.68) if heavy else Color(1.0, 0.62, 0.78)
+	_start_damage_impact("hurt", heavy, 0.40 if heavy else 0.28)
+	trigger_rim_preset("impact", 0.46 if heavy else 0.32)
+	trigger_particle_burst("burst_shatter_shards|58,412|%.2f" % (1.65 if heavy else 1.18))
+	if heavy and _quality_tier >= 2:
+		trigger_particle_burst("burst_starlight_prismatic|42,418|1.05")
+
+
+func _start_damage_impact(kind: String, heavy: bool, duration: float) -> void:
+	_last_impact_kind = "hurt_heavy" if kind == "hurt" and heavy else kind
+	_impact_fx_kind = kind
+	_impact_fx_heavy = heavy
+	_impact_fx_dur = duration
+	_impact_fx_t = 0.0
+	_impact_first_sample = true
+	if is_instance_valid(_impact_canvas):
+		_impact_canvas.visible = true
+		_impact_canvas.queue_redraw()
+
+
+func _end_damage_impact() -> void:
+	_impact_fx_kind = ""
+	if is_instance_valid(_impact_canvas):
+		_impact_canvas.visible = false
+
+
+func _visible_flash() -> float:
+	if _impact_fx_kind == "":
+		return _cur_flash
+	# Keep the low-tier peaks separate from the base animation's 0.68 preset.
+	var peak := 0.44 if _quality_tier >= 1 else 0.16
+	if _impact_fx_kind == "hurt":
+		peak = (0.95 if _impact_fx_heavy else 0.68) if _quality_tier >= 1 else (0.55 if _impact_fx_heavy else 0.36)
+	return maxf(0.0, peak - _impact_fx_t * 3.4)
+
+
+func _draw_impact_fx(c: Node2D) -> void:
+	if _impact_fx_kind == "" or _impact_fx_dur <= 0.001:
+		return
+	var u := clampf(_impact_fx_t / _impact_fx_dur, 0.0, 1.0)
+	if u >= 1.0:
+		return
+	var ease_u := 1.0 - pow(1.0 - u, 3.0)
+	var fade := (1.0 - u) * (1.0 - u)
+	var sc := 1.38 if _impact_fx_heavy else 1.0
+	if _impact_fx_kind == "block":
+		var ctr := Vector2(102.0, -395.0)
+		var r_hex := lerpf(62.0, 205.0, ease_u) * sc
+		var pts := PackedVector2Array()
+		for i in range(7):
+			var ang := float(i) * TAU / 6.0 - PI * 0.5
+			pts.append(ctr + Vector2(cos(ang) * r_hex * 0.78, sin(ang) * r_hex * 1.12))
+		c.draw_polyline(pts, Color(0.32, 0.96, 1.0, fade * 0.92), lerpf(11.0, 2.0, u), true)
+		c.draw_arc(ctr, lerpf(48.0, 175.0, ease_u) * sc, -1.35, 1.35, 22, Color(1.0, 0.90, 0.54, fade * 0.96), lerpf(9.0, 2.0, u), true)
+		c.draw_arc(ctr, lerpf(32.0, 130.0, ease_u) * sc, -1.65, 1.65, 20, Color(1.0, 1.0, 1.0, fade * 0.88), lerpf(5.0, 1.5, u), true)
+		for i in range(6):
+			var ang := -1.15 + float(i) * (2.30 / 5.0)
+			var p0 := ctr + Vector2(cos(ang), sin(ang)) * (lerpf(36.0, 145.0, ease_u) * sc)
+			var p1 := ctr + Vector2(cos(ang), sin(ang)) * (lerpf(84.0, 245.0, ease_u) * sc)
+			var sc_col := Color(1.0, 0.92, 0.58, fade * 0.94) if i % 2 == 0 else Color(0.36, 0.98, 1.0, fade * 0.94)
+			c.draw_line(p0, p1, sc_col, lerpf(6.5, 1.5, u), true)
+	elif _impact_fx_kind == "hurt":
+		var ctr := Vector2(46.0, -408.0)
+		c.draw_arc(ctr, lerpf(36.0, 225.0, ease_u) * sc, 0.0, TAU, 28, Color(1.0, 0.24, 0.48, fade * 0.94), lerpf(13.0, 2.0, u), true)
+		c.draw_arc(ctr, lerpf(24.0, 165.0, ease_u) * sc, 0.0, TAU, 24, Color(0.84, 0.46, 1.0, fade * 0.82), lerpf(7.5, 1.5, u), true)
+		var ray_n := 10 if _impact_fx_heavy else 6
+		for i in range(ray_n):
+			var ang := float(i) * TAU / float(ray_n) + 0.28
+			var r0 := lerpf(22.0, 128.0, ease_u) * sc
+			var r1 := lerpf(98.0, 285.0, ease_u) * sc * (1.18 if i % 2 == 0 else 0.86)
+			var p0 := ctr + Vector2(cos(ang), sin(ang)) * r0
+			var p1 := ctr + Vector2(cos(ang), sin(ang)) * r1
+			var rc := Color(1.0, 0.94, 0.98, fade * 0.96) if i % 2 == 0 else Color(1.0, 0.28, 0.56, fade * 0.90)
+			c.draw_line(p0, p1, rc, lerpf(8.5, 1.8, u), true)
+		var cr := lerpf(74.0, 195.0, ease_u) * sc
+		var cs := lerpf(16.0, 3.0, u) * sc
+		c.draw_colored_polygon(PackedVector2Array([
+			ctr + Vector2(-cr, 0.0), ctr + Vector2(-cs, -cs), ctr + Vector2(0.0, -cr * 0.72),
+			ctr + Vector2(cs, -cs), ctr + Vector2(cr, 0.0), ctr + Vector2(cs, cs),
+			ctr + Vector2(0.0, cr * 0.72), ctr + Vector2(-cs, cs),
+		]), Color(1.0, 0.82, 0.90, fade * 0.82))
 
 
 func _cancel_fullscreen_ultimate() -> void:
@@ -1167,7 +1318,8 @@ func _apply_rim_uniforms() -> void:
 	if _quality_tier >= 1 and is_instance_valid(_persistent_auras) and _persistent_auras.has_method("get_wraith_rim_pulse"):
 		wraith_boost = float(_persistent_auras.call("get_wraith_rim_pulse"))
 	_rim_mat.set_shader_parameter("rim_intensity", clampf(_cur_intensity + wraith_boost, 0.0, 1.35))
-	_rim_mat.set_shader_parameter("impact_flash", _cur_flash)
+	_rim_mat.set_shader_parameter("impact_flash", _visible_flash())
+	_rim_mat.set_shader_parameter("flash_color", _impact_tint if _impact_fx_kind != "" else Color(1.0, 0.94, 1.0))
 	_rim_mat.set_shader_parameter("prismatic_overdrive", prism_strength)
 	_rim_mat.set_shader_parameter("prismatic_phase", fposmod(_prismatic_phase, TAU))
 
@@ -1222,12 +1374,33 @@ func _process(delta: float) -> void:
 	step_director(delta)
 
 
+func _step_damage_impact(dt: float) -> Vector2:
+	if _impact_fx_kind == "":
+		return Vector2.ZERO
+	# The first update's delta predates the hit. Sample the same t=0 pose at
+	# every frame rate, then advance recoil, ring and flash on one clock.
+	if _impact_first_sample:
+		_impact_first_sample = false
+	else:
+		_impact_fx_t += dt
+	if _impact_fx_t >= _impact_fx_dur:
+		_end_damage_impact()
+		return Vector2.ZERO
+	if is_instance_valid(_impact_canvas):
+		_impact_canvas.queue_redraw()
+	if _impact_fx_t >= _impact_shake_dur:
+		return Vector2.ZERO
+	var u := _impact_fx_t / _impact_shake_dur
+	var kick := exp(-4.2 * u) * cos(u * PI * 3.5)
+	return _impact_shake_dir * (_impact_shake_amp * kick)
+
+
 func step_director(delta: float) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
 	var dt: float = clampf(delta, 0.0, 0.10)
 
-	_sync_vfx_layer_transform()
+	_sync_vfx_layer_transform(_step_damage_impact(dt))
 	_update_ghost_pool(dt)
 	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("update_stage_vfx"):
 		_stage_vfx.call("update_stage_vfx", dt)
@@ -1307,7 +1480,9 @@ func get_fps_audit_snapshot() -> Dictionary:
 		"eye_look": [_look_current_norm.x, _look_current_norm.y],
 		"rim_intensity": _cur_intensity,
 		"rim_color": [_cur_rim.r, _cur_rim.g, _cur_rim.b],
-		"impact_flash": _cur_flash,
+		"impact_flash": _visible_flash(),
+		"last_impact_kind": _last_impact_kind,
+		"impact_offset": [_applied_impact_offset.x, _applied_impact_offset.y],
 		"lock_timer": _card_action_lock_timer,
 		"is_locked": is_card_action_locked(),
 		"applied_shake": [_applied_shake_offset.x, _applied_shake_offset.y],
@@ -1321,6 +1496,9 @@ func get_fps_audit_snapshot() -> Dictionary:
 
 
 func _exit_tree() -> void:
+	_end_damage_impact()
+	if _applied_impact_offset != Vector2.ZERO:
+		_sync_vfx_layer_transform()
 	_clear_active_card_rim_latch()
 	_cancel_fullscreen_ultimate()
 	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_a_layer, _aura_zone_b_layer, _stage_vfx_front, _ghost_layer, _vfx_layer, _fullscreen_ult_layer]:
@@ -1334,6 +1512,7 @@ func _exit_tree() -> void:
 	_aura_zone_a_layer = null
 	_aura_zone_b_layer = null
 	_stage_vfx_front = null
+	_impact_canvas = null
 	_ghost_layer = null
 	_vfx_layer = null
 	_fullscreen_ult_layer = null

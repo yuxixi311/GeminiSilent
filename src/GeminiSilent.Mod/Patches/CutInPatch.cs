@@ -215,13 +215,40 @@ public static class CutInPatch
         }
     }
 
+    private static void NotifyDirectorDamageImpact(Creature target, int damage, bool fullyBlocked, bool isHeavy = false)
+    {
+        try
+        {
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                !GeminiSilentConfig.EnableExtendedCombatVfx) return;
+            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);
+            if (director == null || !GodotObject.IsInstanceValid(director) || director.IsQueuedForDeletion()) return;
+
+            if (fullyBlocked)
+            {
+                if (director.HasMethod("trigger_block_impact"))
+                    director.Call("trigger_block_impact", damage);
+            }
+            else if (director.HasMethod("trigger_hurt_impact"))
+            {
+                director.Call("trigger_hurt_impact", damage, isHeavy);
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Director damage impact notify skipped: {ex.Message}");
+        }
+    }
+
     internal static void OnAfterDamageReceived(Creature? target, DamageResult? result)
     {
         if (target == null || result == null) return;
-        if (!CreatureVisualsPatch.IsEligibleLocalSilent(target)) return;
+        // A teammate skin preference must never opt a peer into local impacts or block streaks.
+        if (!CreatureVisualsPatch.IsLocalSilentOwner(target.Player)) return;
 
         if (result.WasFullyBlocked && result.BlockedDamage > 0)
         {
+            NotifyDirectorDamageImpact(target, result.BlockedDamage, fullyBlocked: true);
             _consecutiveFullBlocks++;
             if (_consecutiveFullBlocks >= 2)
             {
@@ -242,7 +269,9 @@ public static class CutInPatch
             _consecutiveFullBlocks = 0;
 
             var lowHp = target.MaxHp > 0 && (target.CurrentHp * 100 <= target.MaxHp * 30);
-            if (result.UnblockedDamage >= 15 || lowHp)
+            var isHeavy = result.UnblockedDamage >= 15 || lowHp;
+            NotifyDirectorDamageImpact(target, result.UnblockedDamage, fullyBlocked: false, isHeavy: isHeavy);
+            if (isHeavy)
             {
                 // cutin_06_hurt_pout (P3)
                 TryShowCutIn("cutin_06_hurt_pout", "呜……少算了一层易伤……下回合加倍打回来！", 3);
