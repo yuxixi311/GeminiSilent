@@ -324,6 +324,41 @@
   3. **BaseLib Mod 设置面板全 17 项中英双语化（`LocalizationPatch.cs` + `[ConfigHoverTipsByDefault]`）**：在 `LoadTablePostfix` 与 `RefreshActiveTable` 中无条件向 `settings_ui` 注入 `GEMINISILENT-*` 专属前缀全部 40 键中/英标签与悬停说明（0 触碰原版键、0 隐藏彩蛋剧透、0 `.pck` 改动），关闭 `EnableMod` 或 `EnableTextOverride` 时设置界面依旧清晰可读；
   4. **纯 DLL 增量发布指纹**：4 枚 `.pck` 保持 100% 比特级不变（SteamPipe 增量 ~109 KB），`GeminiSilent.dll` `FileVersion=1.0.2.0`（`108,544 B`, SHA `274EA1C43B33E17A`），`GeminiSilent-v1.0.2.zip`（`201.43 MB`, SHA `7ADF66F24C1CE2DB`）。
 
+### D-032：`v1.1.0` 社区评价驱动标准里程碑 — 方案三通透水彩卡面首波（6 张）+ 柔化 `v10` 四段式斩杀整合（已由 `D-033` 暂缓出货）+ 七分区常驻光环 + 受击/格挡反馈 + 图标/篝火/双语打磨
+- **状态**：`CONFIRMED`（`2026-12-15` 回应 Steam 创意工坊 9 条实机评价与 AI 味/演出戏剧性反馈，按用户确认的标准路线图 `v1.1.0` 推进；**`v1.2.0` 延后项**：`card_backflip` IK 僵硬修复、轻/重/连击/毒/格挡 5 动作拆分 + 卡面 Wave 1B/1C 12 张）
+- **核心决策与落地**：
+  1. **锁定卡面新主画风 = 方案三（米山舞 / *Granblue Fantasy* 通透冷压水彩厚涂）**：全面替代生硬黑边与高对比度平涂，采用柔彩手绘线稿 + 满血非白非城堡通透水彩背景 + 视线锁动作（0 盯镜头）；Wave 1A 使用内置 `image-generator`（0 付费 API Token）完成 **6 张核心卡**（`strike_silent`、`defend_silent`、`neutralize`、`survivor`、`shiv` + 复用已验金锚点 `deadly_poison`），纯 Lanczos 导出 `1000×760` HD + `500×380` Atlas（保留全部 `.png.import` 不变），原版备份于 `work/backups/cards_v1_0_2/`；
+  2. **Direction A `v10` 四段式剧场斩杀演出整合（包体大幅瘦身）**：将 9 段已验本地 3s `v10` 片段经 FFmpeg 0-Usage 柔化对比度（`eq=brightness=0.024:contrast=0.90:saturation=0.98` + 轻微暖纸偏移）转码为 `1280×720 30fps` Theora `.ogv`（`lockin/vfx/turn` × 3）+ `-14 LUFS` 立体声 `.wav` + `shatter_frame/poster/stamp.png`；重写 `hakimi_killshow_overlay.gd`（实机视口黑白网点定格 `p5_manga_freeze.gdshader` → 斜切侧颜锁定 `p5_diagonal_cutin.gdshader` → 纯手绘 2D 特效爆裂 → 21 块 UV 映射倒角碎玻璃爆炸 → 回眸直视 `turn.ogv` + 无缝 `poster.png` 定格 → `p5_brush_reveal.gdshader` 干笔印章 → 斜切退场，0.35s 防误触跳过）；移除旧 `v4.7` 冗余视频与 12 枚孤立 `.ctex`，`GeminiSilentIcons.pck` 从 `80.18 MiB` 骤降至 **`34.44 MiB`（`-45.74 MiB` / `-57.0%`）**；公开文案严格对隐藏演出留白；
+  3. **常驻状态光环七分区防重叠重排（`hakimi_cinema_auras.gd`）**：在完整保留 `serpent_form`、`wraith_form`、`noxious_fumes` 三大旗舰光环基础上，将 23 种光环映射至 7 个身体锚定分区，次级多 Buff 柔化下限从 `0.58` 提至 `0.76`；`well_laid_plans` 迁至左翼高位 `(-325, -488)`（距 `serpent_form` `357px` 零重叠）+ 双卡签轮廓；`tracking` 升级为右眼平视 `(335, -525)` 星盘准星；`shadowmeld` 新增角色本体 `SpineSprite` 半透明潜行相位（退场/`clear_active_powers` 即刻恢复 `alpha=1.0`）；`afterimage` 升至 3 道速度滞后零泄漏实时残影；`blur` 新增双侧 3 组冰蓝风痕弧线；
+  4. **受击/满格挡实时反馈与跨职业/无色卡兜底（`CutInPatch.cs` / `CardActionPatch.cs` / `hakimi_director.gd`）**：`OnAfterDamageReceived` 独立于 `CutInTriggerChance` 转发满格挡（六角星晶护盾波纹 + 火花 + 可逆架盾震动）与掉血（绯紫冲击波 + 碎晶 + 闪光 + 可逆后仰震动，重击 `≥15`/低血强化）；`_card_action_lock_timer` 改为动态读取 Spine 真实动画时长 `clampf(dur - 0.08, 0.30, 1.35)`（受击/死亡即时清零）；为无色与跨职业牌按攻击/技能/能力提供纯视觉语义兜底路由（`enemy_hit_allowed=false` 严格守护）；
+  5. **零消耗体验打磨**：`LocalizationPatch.cs` 补齐 `GEMINISILENT.mod_title`（`41/41` 键）并同步刷新 `docs/steam-workshop-description.md` 与 `release/steam_workshop/workshop_item.vdf`；`map_marker_silent_49x64/46x60.png` 加深紫罗兰高对比度外描边与暖奶油内亮边（`a>10` 填充满度 `40.3% → 53.0%`，`a>0` `58.3%`，`a>127` `46.3%`）；`hakimi_rest_site_sprite.gd` 篝火双睡姿比例由 `0.45/0.46` 升至 `0.62/0.63` 并同步重锚双子星/极光环/`Zzz` 符文（脚底稳贴原地面高度）；全仓库版本号同步升至 `1.1.0`（永久零版本硬锁）。
+
+---
+
+### D-033：`v1.1.0` 斩杀动画暂不替换 — 保留 `v1.0.2`（`v4.7`），`v10` 四段式仅作讨论方案归档
+- **状态**：`CONFIRMED`（`2026-12-15` 用户审阅 `v1.1.0` RC2 实机录屏后明确拍板：「斩杀动画暂时不予以替换，这是我们一个讨论方案，不再新版本中替换」）
+- **核心决策与落地**：
+  1. **完整归档 `v10` 讨论方案（零丢失）**：将此前合入的 49 份 `v10` 资产（`kill_show/` 下 `lockin/vfx/turn.ogv`、`shatter_frame/poster/stamp.png`、2-pass `.wav`、`.import/.uid`、`hakimi_killshow_overlay.gd` 与 3 枚 `p5_*.gdshader`）全部归档至 `work/backups/kill_show_v10_proposal/` 备后续继续打磨；
+  2. **100% 恢复 `v1.0.2`（`v4.7`）斩杀资产与脚本**：从 `work/backups/kill_show_v4_7/` 恢复全部 30 份原版 `v4.7` 文件（含 gitignored `action.ogv` / `loop.ogv`），并通过 `git checkout HEAD` 逐字节核验 `hakimi_killshow_overlay.gd` 及全部受追踪 `kill_show/` 文件；清理 6 枚 `p5_*.gdshader*` 与 `.godot/imported/` 中的 `v10` 缓存，仅保留 `v1.1.0` 地图角标、篝火 `0.62×/0.63×` 双睡姿与 `1.1.0` 清单版本号；
+  3. **公开文案同步**：同步更新 `docs/steam-workshop-description.md` 与 `release/steam_workshop/workshop_item.vdf`，移除 `v10` 四段式与包体瘦身表述，明确 `v1.1.0` 沿用既有 `v1.0.2` 斩杀大片（保持零剧透、零 `U+2726`）；`GeminiSilentIcons.pck` 重新导入打包并通过 `verify_pck.py` 与 `5/5` True PCK-Only 冒烟复验。
+
+---
+
+### D-034：24 种常驻能力特效全语义重塑（废除 5 个重复脚底圆环 + 新增「触媒 / Accelerant」）& 大更新合并发布策略
+- **状态**：`IN_PROGRESS — REDO`（`2026-12-15` **初版已遭用户打回**：初版违规用纯色 `draw_colored_polygon` / `draw_polyline` 线条凑合核心特效，与既有 `vfx_hd/` 手绘星夜彩玻精绘零部件画风严重割裂，直接违反 `AGENTS.md` §4 `D-020` 铁律；现全面推翻初版纯代码几何图形，改为严格走 **手绘 `image-generator` 独立透明 RGBA8 `vfx_hd/*.png` 精绘零部件 + GLSL Shader（零 `draw_polygon` 主体图形）**，先出 4 件旗舰零部件打桩并配 Godot 实机 Shader 渲染供用户验收，通过后再补齐其余全部能力）
+- **核心决策与落地**：
+  1. **合并大更新策略**：暂停零散小版本发布（线上 Steam 创意工坊、GitHub 与本地 `mods/` 继续维持 `v1.0.2`），先完成全部特效重塑验收，再按用户后续拍板的卡面范围推进水彩 × `P-004` 卡面，齐活后一次性发布完整大版本；
+  2. **彻底废除 5 个重复脚底换色圆环（全游戏仅保留 `wraith_form` 唯一水平脚底星盘）**：
+     - `footwork`（灵动步法 / 敏捷）：实时锚定 `leg_l/r_foot` 骨骼，改为翠青双踝三羽轻风翼 + 螺旋上升气流缎带 + 上升 `^` 箭簇；
+     - `abrasive`（磨蚀 / +1 敏捷 +4 荆棘）：移至周身外廓（Zone B），改为光滑曲线荆棘藤弧 + 12 枚炽橙/柠绿朝外锯齿结晶棘刺 + 暖色发光晕；
+     - `sneaky`（鬼祟 / 联机队友攻击获格挡）：移至前下侧（`292, -142`），改为暗石板×暖金斜切结晶掩体棱壁 + 探头眨眼异色瞳小猫耳；
+     - `shadow_step`（暗影步 / 下回合攻击双倍伤）：改为脚底分层紫黑/霓虹洋红影焰触须 + 双刃尖 `dagger_l/r` 绯红双裂 `×2` 蓄力印记（配深紫衬底）；
+     - `dodge_and_roll`（闪躲翻滚 / 下回合获格挡）：移至右前防区（`372, -430`），改为游动虚线冰蓝预约菱盾 + 6 格暖金旋转倒计时弧；
+  3. **9 项偏弱/意义不明能力语义重塑**：`noxious_fumes`（加宽深翠紫雾池，严格 `u_alpha_scale ≤ 0.45` + 14 枚上升毒泡）、`corrosive_wave`（酸黄绿×焦橙沸腾前涌波纹 + 酸滴）、`envenom`（实时锚定 `dagger_l/r` 双刃翠绿淬毒 + 滴落摔散液珠）、`accuracy`（实时锚定 `dagger_l/r` 刃尖炽金十字星芒 + 刃缘流光 + 前指瞄准线）、`fan_of_knives`（7 把冰青晶刃 150° 折扇弧 + 扫射扇骨）、`infinite_blades`（左腰 `(-342, -365)` 竖直星蓝空间刀匣裂隙 + `∞` 符文 + 常驻吞吐出鞘晶刃）、`tools_of_the_trade`（右上 `(315, -720)` 亮金 `+` 抽 / 幽紫 `-` 弃循环转轮）、`master_planner`（头顶 `(52, -870)` 高空暗紫金蓝图拱 + 4 枚迷你巧具徽章）、`nightmare`（左上 `(-275, -730)` 猩红幽影爪月蚀茧 `1→3` 裂变幽绿分身牌）；
+  4. **新增第 24 种常驻能力 `#24 触媒 / Accelerant`**（`sts2.dll` 实证 `AccelerantPower` → `accelerant_power` / `accelerantpower` / `accelerant` / `catalyst_power` / `catalyst`，零 C# DLL 改动）：右腰前侧 `(362, -270)` 悬浮金框六面晶砂漏毒瓶（呼应原卡），内含翻涌翠绿毒液、顶部周期滴落金液与扩散涟漪，以及随层数提速的金/翠双色 `>>` 反向加速环；
+  5. **纯手绘 `vfx_hd/` + 纯 `u_time` GLSL Shader 返工架构（2026-12-15）**：彻底删除初版 `A_EX_MIX` / `B_EX_MIX` / `C_EX_MIX` 与 4 个几何道具绘制函数（`_draw_teardrop` / `_draw_chevron` / `_draw_dashed_poly` / `_draw_hex_badge`），严守 `AGENTS.md` §4 `D-020`（零纯色 `draw_polygon` / `draw_polyline` 主体特效）；在 v2 被指出「扁平 2D 纸带转角消失、发箍意义不明、刀扇飞刀墙、腐蚀波过大、精准缩过头」后，按用户拍板的 4 项方向 + 3 项微调推进至 **`v3`（`2.3-3d-volume-pilot`）**：① **`毒雾` 与 `鬼祟`** 按用户认可保持现状不动；② **`触媒`** 保留腰间 `potion_flask_hip` 玻璃球心锚点与 `1/2/3/4+` 层递进（独立 `flask` 通道、4 枚直数晶粒、双反旋环、色温与毒雾联动火花），整体尺寸与亮度微幅提清晰；③ **`磨蚀`** 保留 `+0.36 rad` 斜向旋转，撤掉扁平 A4 纸带，改为 **`normal_extrude` 法线拉伸 + `u_tube_mode=1` 3D 圆柱明暗古铜绞藤/薄荷脉络细管（带有机起伏，拐角绝不折扁消失）+ 10 枚独立外凸 3D 切面晶刺（`vfx_hd_14c/14d`，重度叠层减半为 5 枚）**；④ **`灵动步法`** 启用 `normal_extrude` + 三段幻彩渐变（冰青 → 薄荷翠 → 星紫/淡金）+ 阵风强弱律动与彩色晶屑/星点；⑤ **`闪躲翻滚`** 撤掉发箍纸带，改为复用零泄漏 `_update_live_clone_group` 的**单道极淡冰蓝垫步轻残影**（`alpha=0.46`、`-0.055 rad` 微倾，与 `残影` 3 道亮粉青明显区分）+ 8 枚细碎微风尘；⑥ **`腐蚀波`** 回调浪高与宽幅至 `v1`/`v2` 之间的贴地翻涌（主浪 `0.92×0.58`）；⑦ **`刀扇` 双端联动**——常驻撤掉飞刀墙，改为在哈基米**手持双匕首**直接叠加 8 枚源自自身 `dagger_l` 的半透明扇形残刃影（`vfx_hd_12b_blade_echo.png`，重度叠层保留内层 4 枚）+ 寒光微星；实机打出 `shiv` 时，`hakimi_cinema_stage_vfx.gd` 检测 `is_aura_active("fan_of_knives")` 自动升级为 **`shiv_fan_aoe`** 柔边渐变新月扇斩 + 6 刃扇形散射横扫全体敌人（零 C# DLL 改动）；⑧ **`精准`** 恢复 `v1` 饱满金色 `vfx_hd_08a` 星芒与 4 枚金晶，将左侧外移至头发外暗区与右侧等高对齐并附极细淡金锐光连回刃尖。*注：因 `gemini-nano-banana-3` 先前连续 2 次 `HTTP 503`，本次新增的 `vfx_hd_14c/14d/12b` 同样由既有自研手绘母版（`vfx_hd_14b` 与只读 `hakimi.png`）经 32 位浮点预乘光学提取制得，零付费 API 调用；并保留 9 项已过审光环（`wraith_form` 唯一脚底星盘）与 6 项 Wave 2 轻量占位（待用户签收 `v3` 后再按同一规范重做 Wave 2）。* `smoke_b3_full_rollout_pck.gd` 与 180 帧 Vulkan 实机压测均 `0` 报错（`27/27` Power、`Adv#2 PASS`、`Sole Floor Ring = 1/1`、`neg_z=0`、`leaked=0`）。
+  6. **卡面打桩记录（仍维持「卡面稍后」，待特效签收后推进）**：`2026-12-15` 用户对 `v1_1_pilot_p004_3way_compare.jpg` 反馈——**新版 `致命毒药`（方案 A）**与 **新版 `生存者`** 可采纳；**新版 `打击 v2` 驳回**，主因是原设星晶短匕被画成**巨刃/巨剑**且用户更偏爱中间 RC2 水彩版的清透质感与短匕比例。后续重启卡面须追加硬性武器尺幅检查（短匕刃长约等于 `1.0–1.3×` 前臂，严禁膨胀为阔剑/巨剑）。
+
 ---
 
 ### P-001：发布范围与免费非商业同人合规边界

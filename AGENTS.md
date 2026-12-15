@@ -2,6 +2,8 @@
 
 本文件约束所有在 `yuxixi311/GeminiSilent`（本机笔记本与远程 N 卡 PC）上工作的 AI 代理。
 
+> **协作入口指针**：后续开发路径见 [ROADMAP.md](ROADMAP.md)，三轮 Teamwork 全量踩坑/优化点/未解难题与「硬红线 vs 软假设」见 [RETROSPECTIVE.md](RETROSPECTIVE.md)，当前最新接手快照与未提交 WIP 清单见 [HANDOFF.md](HANDOFF.md)（下文部分早期 Teamwork 1/2 章节仍保留历史表述如 `v0.114.0` / `118+ 张`，实际卡池为 `92` 张且已永久移除版本硬锁，以 `DECISIONS.md` / `HANDOFF.md` 及实际代码为准）。
+
 ## 1. 不可违反的硬性不变量（Hard Invariants）
 1. **零玩法侵入**：所有模组清单必须声明 `"affects_gameplay": false`。禁止修改任何卡牌数值、抽牌顺序、随机种子、伤害结算或多人联机同步逻辑。
 2. **免费非商业同人合规与零资产/代码抄袭**：
@@ -69,3 +71,8 @@
          - **气体通透虚幻 + 脚下纯水平星盘**：一切毒雾/烟幕/薄雾必须通透半透明（施放 `≤ 0.54`、常驻 `≤ 0.46`）+ 柔和 FBM 雾霭与焦外微光，严禁硬边绿贴纸与单线条泼水柱；一切脚下地面法阵（Zone A）必须双层父子节点锁死 `parent.rotation = 0.0` 与 `pos_y_drift = 0.0`，仅在水平面内中心自转与外圈轻盈呼吸律动。
          - **华丽度三档克制分级（核心准则 100% 不降格）**：其余 33 套专属与 20 套常驻按 **Tier S（先锋 5 卡 + 极少数标志金卡，唯独《华丽收场》独享全屏暗场大招）/ Tier A（其余金卡与主力高频卡：复用精品 `vfx_hd/` + 1–2 层克制通透特效）/ Tier B（轻量高频与通用路由：极简敏捷猫科身法 + 清脆短光弧与星芒）** 克制分层，杜绝全卡过度堆料与返工。
 5. **3-Reject 升级与只读锁保护**：单资产连续 3 次被审核 `REJECT` 必须暂停并向用户上报根因与方案；未经用户明确授权，严禁修改已封版资产（Gate #2A 母版、Phase 1 v2 10 卡、Gate #2B+/#2C v3 锁定拆件与图集）以及受保护规范/门禁脚本（`tools/art_qc.py`、`tools/verify_pck.py`、`docs/color-and-style-spec.md` §§2–4）；严禁打印、记录或提交 `GEMINI_API_KEY`。
+6. **Teamwork 3 补充的持久工程与协作不变量（`D-026 ~ D-034`）**：
+   - **永久零版本硬锁**：所有模组清单与 Workshop 模板省略 `min_game_version` 与依赖 `min_version`（`D-027`）。
+   - **禁止过早封版/自批**：在用户显式视觉签收前，严禁将任何进行中决策标为 `CONFIRMED` / `SEALED`，严禁覆盖 Steam `mods/`、发 GitHub Release 或上传 Steam 创意工坊；新特效/卡面视觉隐喻须先通过多选确认门再动工。
+   - **Godot 4 & Spine 运行时防坑**：`canvas_item` `fragment()` 禁止直接 `* COLOR`（一律 `varying` 从 `vertex()` 传入）；非纹理线性调制色勿误加 `: source_color`；`time_scale=0.0` Spine 残影克隆严禁每帧 `set_animation()`（同动画仅 `set_track_time()`，切换前 `clear_track(0)` + `set_to_setup_pose()` + `set_mix_duration(0.0)`，防 `TrackEntry.mixingFrom` 内存与 FPS 泄漏）；2.5D 环绕丝带不得采用无厚度/转角压扁的纯平面条带；时间/淡出类 GPU 验证必加 `--fixed-fps 60`。
+   - **字体、生图韧性与分支卫生**：Windows `msyhbd.ttc` 缺失 `U+2726`（四芒星）会出豆腐块，一律用矢量星形或 `★`（`U+2605`）；外部生图遇到 `HTTP 503` 立即停手上报，禁止重试风暴或擅自切回付费 API；多 Agent 并行改代码/贴图一律走 `wip/*` 分支，切勿在 `main` 上盲跑 `git add -A` 混入未签收 WIP。

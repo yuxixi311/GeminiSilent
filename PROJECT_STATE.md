@@ -4,8 +4,12 @@
 为《杀戮尖塔 2》（*Slay the Spire 2*，不绑定硬性版本限制）的静默猎手（The Silent）制作对标 `Claude大小姐（愚者皮肤）` 体验的全套二次元外观与高燃演出 Mod（免费非商业 Steam 创意工坊同人项目），游戏内角色名替换为「哈基米」，忠实还原 ZipZipPipe（胖次狐）原版「四角星猫耳」Gemini 娘设定，零玩法侵入（`affects_gameplay: false`）。
 
 ## Current Status
-- **阶段**：**🚀 `v1.0.2` 交互与配置体验升级上线（Steam 创意工坊 `3856169758` 增量推送 + GitHub Release `v1.0.2` + 本地 Steam `mods/` `9/9` 实装，`2026-12-15`，详见 `D-031`）**：
-  - **`v1.0.2` 升级亮点**：① 左侧对话弹窗升级为 `0%–100%` 概率滑块 `CutInTriggerChance`（步长 `5%`，默认 `100%`，`0%` 关闭，使用 `Random.Shared` 零玩法侵入且未抽中不误触冷却）；② 保留斩杀一键关闭 `EnableKillShow` 与小刀门槛滑块（`2–8`，默认 `4`），单次毒爆门槛滑块扩至 `10–120` 并默认上调至 **`40`**，双重保障未截断理论毒伤含溢出计算（36 血小怪挂 50 毒按 50 触发），华丽收场触发规则不变；③ BaseLib 设置面板全 17 项选项、分组与画质下拉升级为中/英双语标签与悬停说明（`GEMINISILENT-*`，零剧透）；4 枚 `.pck` 保持 100% 比特不变，SteamPipe 增量更新仅 ~109 KB。
+- **阶段**：**🧪 大更新暂缓零散发布（当前线上 Steam 创意工坊 `3856169758`、GitHub 与本地 `mods/` 仍维持 `v1.0.2`，`2026-12-15`；详见 `D-032` / `D-033` / `D-034`）**：
+  - **返工进行中（`D-034` `IN_PROGRESS — REDO`，24 能力 `vfx_hd/` 立体体积重构 `v3`）**：初版纯色 `draw_polygon` / `draw_polyline` 线条已彻底清除；现已按用户拍板方向完成 **9 项先锋能力 `v3`（`2.3-3d-volume-pilot`）实机构建与 60fps 录屏**：`毒雾` 与 `鬼祟` 保持认可现状；`触媒` 腰间毒瓶微幅提清晰；`磨蚀` 升级为法线拉伸 3D 圆柱明暗古铜绞藤 + 10 枚独立外凸切面晶刺（`vfx_hd_14c/14d`，拐角不压扁）；`灵动步法` 升级为三段幻彩渐变 + 阵风律动；`闪躲翻滚` 改为单道极淡冰蓝垫步轻残影（复用零泄漏实时克隆）+ 微风尘；`腐蚀波` 回调为贴地翻涌；`刀扇` 同步落地**双匕首叠扇残刃影（`vfx_hd_12b`）+ 打出小刀自动升级 6 刃群体扇射 `shiv_fan_aoe`（零 C# 改动）**；`精准` 恢复 `v1` 饱满金色 `vfx_hd_08a` 星芒并将左侧外移至头发外暗区等高对齐。保留 9 项已过审光环（`wraith_form` 唯一脚底星盘），其余 6 项 Wave 2 暂以轻量占位过渡，待用户显式签收 `v3` 后再推进。**严禁在用户显式签收前标注 `CONFIRMED` 或封版。**
+  - **已保留 / 暂缓项**：斩杀动画按 `D-033` 维持 `v1.0.2`（`v4.7`），`v10` 四段式归档于 `work/backups/kill_show_v10_proposal/`；卡面水彩 × `P-004` 3 张打桩已于 `2026-12-15` 收到用户最新反馈（仍维持**「卡面稍后」**，暂不改动仓库卡面）：① **新版 `致命毒药`（方案 A）**与 **新版 `生存者`** 均认可可采纳；② **新版 `打击 v2` 驳回**（匕首比例严重画大成「巨刃/巨剑」，且用户偏好旧 RC2 水彩版的清透氛围与短匕尺幅，后续重启卡面时须严锁星晶短匕尺幅比例并对照旧版重绘）。待特效验收后再推进全量/批次卡面并合并发布大更新。
+  - **`v1.1.0` RC3 升级亮点（回应 Steam 创意工坊 9 条实机评价）**：① 锁定卡面新主画风「方案三（米山舞 / GBF 通透冷压水彩厚涂）」，首批重绘 **6 张核心卡**（`打击 / 防御 / 中和 / 生存者 / 致命毒药 / 小刀`，`1000×760` + `500×380` 无损）；② **斩杀动画暂不替换**（按 `D-033` 完整沿用 `v1.0.2` 既有 `v4.7` 斩杀大片与双语 Atlus 结算面板，`Direction A v10` 四段式作为讨论方案完整归档于 `work/backups/kill_show_v10_proposal/`）；③ 23 种常驻状态光环升级为 **7 分区防重叠**（次级亮度下限 `0.58 → 0.76`，`well_laid_plans` 迁至 `(-325,-488)` 距群蛇 `357px`，`tracking` 星盘准星，`shadowmeld` 本体半透明潜行相位与即时复原，`afterimage` 3 道零泄漏残影，`blur` 双侧冰蓝风痕弧线）；④ `DamageResult` 实时驱动满格挡/受击冲击反馈 + 动态 Spine 动作锁（`0.30s–1.35s`）+ 无色/跨职业卡兜底路由；⑤ 高对比度深紫描边地图角标、篝火双睡姿 `0.45 → 0.62` 放大并重锚、`GEMINISILENT.mod_title` 补齐（`41/41` 双语设置键）与全仓库零版本锁 `1.1.0` 同步。
+  - **延后规划**：`v1.2.0`（`card_backflip` IK 修复 + 轻/重/连击/毒/格挡 5 动作模板 + 卡面 Wave 1B/1C 12 张）；`v1.3.0+`（剩余 ~74 张卡面小批迭代 + 15 套高抓取专属动作 + 篝火互动姿态）。
+  - **`v1.0.2` 线上基线（Steam 创意工坊 `3856169758` manifest `6410380621373727197` + GitHub Release `v1.0.2`，详见 `D-031`）**：① 左侧对话弹窗升级为 `0%–100%` 概率滑块 `CutInTriggerChance`（步长 `5%`，默认 `100%`，`0%` 关闭，使用 `Random.Shared` 零玩法侵入且未抽中不误触冷却）；② 保留斩杀一键关闭 `EnableKillShow` 与小刀门槛滑块（`2–8`，默认 `4`），单次毒爆门槛滑块扩至 `10–120` 并默认上调至 **`40`**，双重保障未截断理论毒伤含溢出计算（36 血小怪挂 50 毒按 50 触发），华丽收场触发规则不变；③ BaseLib 设置面板全 17 项选项、分组与画质下拉升级为中/英双语标签与悬停说明（`GEMINISILENT-*`，零剧透）；4 枚 `.pck` 保持 100% 比特不变，SteamPipe 增量更新仅 ~109 KB。
   - **`v1.0.1` 热修复基线（`D-030`）**：① 根治全部 3 套致死斩杀动画结算时序 Bug（`AfterCardPlayed` / `WrapPoisonTriggerTask.finally` / `AfterCombatEnd`）；② 静默猎手地图作画线条升级为鲜明亮紫 **`#7E3BFF`**（同步联机名牌 `#C59BFF` 与瞄准线 `#9B6BFF`）。
   - **Steam 创意工坊正式主页**：**https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758**（已过审上线，含 v2 1:1 高饱和无黑边主封面与 5 张无框杂志画廊图、前置 **BaseLib `3737335127`**）。
   - **公开上线基线（`v1.0.0` GA）**：仓库 `yuxixi311/GeminiSilent` 已公开，**`v1.0.0`**（`D-029`，`work/qa/audit_v1_0_0_ga_workshop_gate_b_r02.md` `✅ APPROVE`）已 1:1 实装本地 Steam `mods/`（`9/9` SHA-256 精确匹配）并发布公开 GitHub Release `v1.0.0`（含 `GeminiSilent-v1.0.0.zip` `201.43 MB`，`GeminiSilent.dll` `FileVersion=1.0.0.0`，永久无版本限制）：
@@ -21,7 +25,7 @@
   - **Gate #2A 战斗母版（Round 40 用户正式终签锁定，详见 `D-006`）**：已晋升锁定 `work/previews/gate2a_combat_master/hakimi_combat_3q_right_master.png`（`2304×2304`, SHA `ba0e9d6582db8471`）与 `hakimi_combat_3q_right_master_4k.png`（`4096×4096`, SHA `13e70b327456f88a`），并留存参考预览 `docs/approved-previews/combat_master_3q_preview.jpg`；正式淘汰本地 SDXL 核心制图管线，锁定云端官方 Gemini API 主生产管线（0% RealESRGAN）。
   - **Gate #2B+ & D-008 75 件纯净原画双系统解剖拆件 + 双页无损图集（100% 零漂移锁定）**：主图集 `hakimi.png`（`4096×2048`, SHA `108444f05dca543e`）、1:1 切线空间法线 `hakimi_normal.png`（`cc6774d3bab8c1df`, 19/19 面部纯平 `(128,128,255)`）、无损 `VP8L` `hakimi_parts_atlas.webp`（`5b54a73f5173f62a`, `max_diff=0`）与 Page-2 26 枚原生炫彩特效图集 `hakimi_vfx.png`（`2048×2048`, SHA `e7fff513df67fd80`, 含 `7.7:1` 针尖冰晶飞刀、`vfx2_sonic_star_ring` 与 `vfx2_blade_summon_rune`）。
   - **Gate #2C v3 + Module B-2 / B-3 哈基米剧场版战斗全栈（100% SEALED & LIVE，详见 `D-008`/`D-016`/`D-019`–`D-022`/`P-005`–`P-006`）**：完成 **`110` 骨骼 / `96` 槽 / `16` 零翻转加权网格 / `55` 套完整动画（`17` 封版 + `5` 先锋 v2.2 + `33` B-3 38 骨二级物理升级，954 万三角形 `0` 翻转）**、`12` 枚过审无损 RGBA8 `vfx_hd/` 精绘组件（含 3 层空间纵深纯 2D 彩玻三灵龙、折光星夜棱镜斗篷、星晶小刀与通透星云毒雾）、`12` 个全新纯 `u_time` GLSL Shader（30/60/144fps `0.0%` 偏差）、`23` 套三分区防遮脸常驻状态光环（`26` 个 IL 验真 `*_POWER`、6 套严格水平脚下星盘、8 态并发自动柔化 `0.0%` 遮脸）、`92` 路由机制边界引擎（`50` 纯技能 0 敌伤 / `42` 敌方坐标互动）、`2.35s` 全屏《华丽收场》（0 躯干光带 · 双臂挥刃 4 次元斩 + 12 月华晶刃 + 响指超新星 + 单帧熔断）以及 `PowerStatusSyncPatch.cs` / `CardActionPatch.cs` / `NSerpentFormVfx` 本地静默与 BaseLib 3 项热开关。
-- **决策状态**：`D-001 ~ D-031`、`P-001 ~ P-006` **全部 `CONFIRMED / SEALED`**。
+- **决策状态**：`D-001 ~ D-033`、`P-001 ~ P-006` 为 `CONFIRMED / SEALED`；**`D-034` 为 `IN_PROGRESS — REDO`（尚未签收/未封版）**。
 
 ## Architecture / Structure
 - 四包解耦架构（全 4 包已永久移除 `min_game_version` 与依赖 `min_version` 硬限制，当前正式版 `v1.0.2`）：
@@ -29,7 +33,7 @@
   - `GeminiSilentCards`（纯 PCK，`105.99 MiB` / `369` 文件）：**100% 封版实装 `92 / 92 张` 活跃静默卡面**（`184 / 184` 无损贴图，全 89 横版卡已完成 `v1.1-zero-loss` 主体比例放大重平衡 + 2 张先古牌原生 `5:7` 竖版 + `shiv` Token）；
   - `GeminiSilentIcons`（纯 PCK，`80.18 MiB` / `196` 文件）：**Wave 1（`47/47` 原版尺幅标定）+ Wave 2 全量升级实装**（地图图腾 Concept D、14 格无损双语 Cut-in、右半屏大幅悬浮动态选人立绘 v3 + 11 局部特效锚点、炫彩多丝带消散 & 非对称交错双刃 + 永久双彗星死亡动画 v3、双睡姿动态双星篝火、真/假商人统一 3/4 下蹲全周双星炫彩立绘，以及斩杀动画 `v4.7` 异色瞳与厚底短靴全统一三部曲 + 双语 Atlus 结算面板）；
   - `GeminiSilentText`（纯 PCK，`29.9 KB` / `12` 文件）：**中/英双语全量上线**（`6 zhs` `哈基米` + `6 eng` `Hakimi` = `214` 键 + 静默限定 `YUMMY_COOKIE.SILENT.flavor` + 双语创意工坊发布页 `docs/steam-workshop-description.md`）。
-- 核心文档：`README.md`、`AGENTS.md`、`DECISIONS.md`、`HANDOFF.md`、`docs/animation-and-vfx-constitution.md`、`docs/character-bible.md`、`docs/teamwork2-optimization-and-governance-plan.md`、`docs/color-and-style-spec.md`、`docs/card-and-action-design-guide.md`、`docs/feasibility-and-architecture.md`、`docs/approved-previews/`。
+- 核心文档：`README.md`、`ROADMAP.md`、`RETROSPECTIVE.md`、`HANDOFF.md`、`AGENTS.md`、`DECISIONS.md`、`docs/animation-and-vfx-constitution.md`、`docs/character-bible.md`、`docs/teamwork2-optimization-and-governance-plan.md`、`docs/color-and-style-spec.md`、`docs/card-and-action-design-guide.md`、`docs/feasibility-and-architecture.md`、`docs/approved-previews/`。
 
 ## Important Decisions
 - **`P-001`（`CONFIRMED`）**：Steam 创意工坊免费非商业同人 Mod；忠实还原 ZipZipPipe（胖次狐）公开允许非商业再创作的 Gemini 娘原设，显式署名原作者并声明非 Google / 非 Mega Crit 官方，全部 Mod 资产与代码独立制作。
@@ -90,10 +94,16 @@
 - 装入 20 张无损 `VP8L` 卡面至 `godot/GeminiSilentCards/`，完成 `tools/build_and_deploy.ps1` 全链路编译、Godot `4.5.1` 导入、PCK v3 校验、无头 Godot 冒烟验证并部署四包至本地 `Slay the Spire 2\mods\`。
 
 ## Current Problems
-- 无工程阻塞；`v1.0.0` 正式版已完成 Steam 创意工坊（`3856169758`）、GitHub Release `v1.0.0` 与本地 Steam `mods/` 全渠道同步上线。
+- **`D-034 v3` 待用户视觉签收**：9 项先锋常驻能力 `v3` 已完成构建与技术冒烟，但尚未获得用户显式签收（禁止标 `CONFIRMED` 或封版）；同时本地暂留 7 组未用 `vfx_hd` 与 1 份未用 Shader 待签收后清理。
+- **外部生图后端中断**：`image-generator`（`gemini-nano-banana-3`）于 `2026-12-15` 连续 2 次 `HTTP 503 UNAVAILABLE`（无容量），已停止盲目重试。
+- **本地 65 份未提交 WIP**：`v1.1.0` 未签收代码/着色器/卡面/贴图保留在本地工作区，未合入 `main`；`origin/main` 代码、Steam `mods/`、GitHub Release 与 Steam 创意工坊均维持 `v1.0.2`。
+- **深层未解议题与未测平台**：去“AI 味”、下一代斩杀演出、92 卡重绘范围与 24 Buff 视觉预算等 10 大悬案详见 [RETROSPECTIVE.md](RETROSPECTIVE.md) §4；Steam Deck 与多人联机多静默尚未实机验证。
 
 ## Next Steps
-1. **社区与玩家实机反馈维护（`v1.0.x`）**：收集 Steam 创意工坊与 GitHub Issue 反馈，随时通过已绑定的 `publishedfileid = 3856169758` 增量推送热修复与后续视觉迭代。
+1. **协同评审 `D-034 v3` 或研讨 `RETROSPECTIVE.md` §4 核心难题**：待用户签收 `v3` 后清理废弃残留（`ROADMAP.md` `T2-B2`），并对 Wave 2 剩余 6 项能力先走视觉意象多选确认门再实现。
+2. **重启卡面范围拍板**：特效验收后确定 `v1.1.0` 卡面范围（`6 / 12 / 29 / 92`），保留新版 `致命毒药 (A)` 与 `生存者`，按 `1.0–1.3×` 前臂短匕比例重绘 `打击 v2`。
+3. **`v1.1.0` 封版发布（严格门禁）**：完成全包 `.NET 9 Release` + 4-Pack 打包 + `verify_pck.py` + `5/5` 冒烟 + `VerifyWave2Harmony` + GPU 压测 + Layer 3 Gate B + 公开文案防剧透复核，**获用户显式签收后**再同步 Steam `mods/`、推 `main`、发 GitHub Release `v1.1.0` 与增量更新 Steam 创意工坊 `3856169758`。
+4. **中长期规划**：详见 [ROADMAP.md](ROADMAP.md)（`v1.2.0`、`v1.3.0+` 与独立 R&D 轨）。
 
 ## Important Constraints
 - 零玩法侵入（`affects_gameplay: false`）；严禁抄袭 `ClaudeFool` 或任何第三方 Mod 资产/代码；严禁将 Mega Crit 版权文件、大模型权重、下载的参考原图（`work/`）提交至 Git。

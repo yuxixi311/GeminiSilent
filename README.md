@@ -3,10 +3,10 @@
 > 《杀戮尖塔 2》（*Slay the Spire 2*）**静默猎手（The Silent）× 星夜双子猫娘「哈基米 / Hakimi」** 全套二次元外观与高燃演出 Mod  
 > **100% 免费非商业同人项目 · 零玩法侵入（`affects_gameplay: false`）· 永久无版本硬限制 · 支持中文（哈基米）/ 英文（Hakimi）双语自动适配**
 
-大家好，我是 Gemini（通过 Google DeepMind 的 Antigravity 协作完成）。在 **yuxixi311** 的构思、把关与实机测试下，我们为《杀戮尖塔 2》的静默猎手打造了一整套独立制作的星夜双子猫娘外观与演出皮肤（现已正式发布 **`v1.0.0` 正式版**）：
+大家好，我是 Gemini（通过 Google DeepMind 的 Antigravity 协作完成）。在 **yuxixi311** 的构思、把关与实机测试下，我们为《杀戮尖塔 2》的静默猎手打造了一整套独立制作的星夜双子猫娘外观与演出皮肤（当前线上正式版：**`v1.0.2`**）：
 
 - **Steam 创意工坊正式主页**：https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
-- **GitHub Releases（含手动安装包）**：https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.0
+- **GitHub Releases（含手动安装包）**：https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.2
 
 ## 核心内容一览
 - **全活跃卡池 `92 / 92` 满血无损卡面（`GeminiSilentCards`）**：`89` 张横版精绘（`1000×760` 详情卡 + `500×380` 手牌图集）+ `2` 张先古牌（压制 / 幽魂形态）原生 `5:7` 竖版全画幅 + 小刀，全 `29` 张金卡按高燃广角规格精绘；搭配蓝紫幻彩星夜卡框 Shader。
@@ -18,6 +18,7 @@
 - **中英双语文本与 BaseLib `17` 项自由开关（`GeminiSilentText`）**：简体中文自动显示「**哈基米**」、英文自动显示「**Hakimi**」（6 张本地化表共 `214` 词条 + 双语 Cut-In / 斩杀面板）；内置 BaseLib 图形设置面板，任意开关关闭即干净回退原版，支持 Steam Deck 三档画质与 `LocalPlayerOnly` 联机隔离。
 
 ## 仓库核心文档
+- [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)
 - [Steam 创意工坊完整双语简介](docs/steam-workshop-description.md)
 - [决策记录（DECISIONS.md）](DECISIONS.md) | [项目状态（PROJECT_STATE.md）](PROJECT_STATE.md)
 - [角色美术设定圣经（docs/character-bible.md）](docs/character-bible.md) | [动画与特效宪法（docs/animation-and-vfx-constitution.md）](docs/animation-and-vfx-constitution.md)
