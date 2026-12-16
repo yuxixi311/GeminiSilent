@@ -13,10 +13,10 @@ using Steamworks;
 //   2. Default mode (--update-content) ONLY updates content/ + changenote (never appends duplicate gallery images,
 //      never churns description/links/preview unnecessarily, minimizing Steam automated re-moderation latency).
 //   3. Opt-in flags: --update-metadata, --update-preview, --replace-gallery (deletes old previews before adding new ones).
-//   4. --update-showcase <absolute path> adds or refreshes the single 07_update image only.
+//   4. --update-showcase <absolute path> adds or refreshes 07_update, or 2-4 consecutive GIFs with --showcase-count.
 
 if (!args.Contains("--confirm-upload")) {
-    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path>]");
+    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path> [--showcase-count 2|3|4]]");
     Console.WriteLine("Default when updating existing item: content/ + changenote ONLY (fast SteamPipe delta, zero duplicate screenshots).");
     return 1;
 }
@@ -75,14 +75,14 @@ if (Encoding.UTF8.GetByteCount(title) >= 128 || Encoding.UTF8.GetByteCount(descr
     return 5;
 }
 
-ShowcaseImage? image;
+ShowcaseBatch? batch;
 try {
-    image = ShowcaseImage.Open(args);
+    batch = ShowcaseBatch.Open(args);
 } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or PlatformNotSupportedException) {
     Console.Error.WriteLine($"ERROR: {ex.Message}");
     return 2;
 }
-using var showcase = image;
+using var showcase = batch;
 
 if (!SteamAPI.Init()) {
     Console.Error.WriteLine("ERROR: SteamAPI.Init() failed! Ensure Steam desktop client is running and logged into the creator account.");
@@ -99,7 +99,6 @@ try {
     // Default content updates do not issue a gallery query. Resolve any target
     // before creating the update handle so failures leave the item untouched.
     uint existingExtraPreviews = 0;
-    uint? showcaseIndex = null;
     if (replaceGallery || showcase != null) {
         if (showcase != null && SteamUtils.GetAppID() != appId)
             throw new InvalidOperationException("Wrong Steam application for showcase update.");
@@ -126,7 +125,7 @@ try {
             if (showcase != null) {
                 if (qRes.m_handle != q || qRes.m_bCachedData || entry.m_nConsumerAppID != appId ||
                     entry.m_ulSteamIDOwner == 0 || entry.m_ulSteamIDOwner != SteamUser.GetSteamID().m_SteamID ||
-                    existingExtraPreviews is not (6 or 7))
+                    !showcase.CanCover(existingExtraPreviews))
                     throw new InvalidOperationException("Unverified gallery, owner or application. Cancelled.");
                 var previews = new List<(string Name, bool IsImage)>();
                 for (uint i = 0; i < existingExtraPreviews; i++) {
@@ -135,14 +134,12 @@ try {
                         throw new InvalidOperationException($"Could not identify gallery preview {i}. Cancelled.");
                     previews.Add((name, type == EItemPreviewType.k_EItemPreviewType_Image));
                 }
-                showcaseIndex = showcase.ResolveSlot(previews);
+                showcase.ResolveSlots(previews);
             }
         } finally {
             SteamUGC.ReleaseQueryUGCRequest(q);
         }
-        if (showcase != null)
-            Console.WriteLine($"Showcase {showcase.FileName}: {(showcaseIndex is uint index ? $"update slot {index}" : "append one")}");
-        else
+        if (replaceGallery)
             Console.WriteLine($"Existing additional gallery previews to replace: {existingExtraPreviews}");
     }
 
@@ -175,10 +172,12 @@ try {
     }
 
     if (showcase != null) {
-        bool ok = showcaseIndex is uint slot
-            ? SteamUGC.UpdateItemPreviewFile(handle, slot, showcase.FilePath)
-            : SteamUGC.AddItemPreviewFile(handle, showcase.FilePath, EItemPreviewType.k_EItemPreviewType_Image);
-        if (!ok) throw new InvalidOperationException("Showcase preview rejected. Submission cancelled.");
+        showcase.Stage((index, path) => {
+            Console.WriteLine($"Showcase {Path.GetFileName(path)}: {(index is uint i ? $"update slot {i}" : "append one")}");
+            return index is uint slot
+                ? SteamUGC.UpdateItemPreviewFile(handle, slot, path)
+                : SteamUGC.AddItemPreviewFile(handle, path, EItemPreviewType.k_EItemPreviewType_Image);
+        });
     } else if (replaceGallery) {
         // Remove in descending index order so indices don't shift
         for (int idx = (int)existingExtraPreviews - 1; idx >= 0; idx--) {

@@ -4,72 +4,104 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
-// The current six Workshop images are never addressed by the single-file update.
-// Fail closed if the gallery we reviewed cannot be identified by its original names.
-internal sealed class ShowcaseImage : IDisposable
+// Only these version-specific images may be updated. The six original previews
+// have to be identifiable in order, even if an update image has moved.
+internal sealed class ShowcaseBatch : IDisposable
 {
     private const string Option = "--update-showcase";
+    private const string CountOption = "--showcase-count";
     private static readonly string[] History = {
         "01_hakimi.jpg", "02_cards.jpg", "03_combat.jpg",
         "04_expressions.jpg", "05_relics.jpg", "06_campfire.jpg"
     };
-    private readonly FileStream lease;
-    public string FilePath => lease.Name;
-    public string FileName => Path.GetFileName(FilePath);
+    private readonly List<FileStream> files = new();
+    private uint?[]? slots;
 
-    private ShowcaseImage(FileStream file) => lease = file;
-    public void Dispose() => lease.Dispose();
-
-    // Keep the reviewed bytes read-locked until the async Steam submission completes.
-    public static ShowcaseImage? Open(string[] args)
+    private ShowcaseBatch() { }
+    public void Dispose()
     {
-        if (args.Any(a => a.StartsWith(Option, StringComparison.OrdinalIgnoreCase) && a != Option))
-            throw new ArgumentException("Expected --update-showcase <absolute image path>.");
+        foreach (var file in files) file.Dispose();
+    }
+
+    // Keep every reviewed image read-locked through the async Steam submission.
+    public static ShowcaseBatch? Open(string[] args)
+    {
+        foreach (string option in new[] { Option, CountOption }) {
+            if (args.Any(a => a.StartsWith(option, StringComparison.OrdinalIgnoreCase) && a != option) ||
+                Array.IndexOf(args, option) != Array.LastIndexOf(args, option))
+                throw new ArgumentException($"Malformed or duplicate {option}.");
+        }
         int i = Array.IndexOf(args, Option);
-        if (i < 0) return null;
-        if (i != Array.LastIndexOf(args, Option) || args.Contains("--replace-gallery") ||
+        int j = Array.IndexOf(args, CountOption);
+        if (i < 0 && j < 0) return null;
+        if (i < 0 || args.Contains("--replace-gallery") ||
             i + 1 >= args.Length || !Path.IsPathFullyQualified(args[i + 1]))
             throw new ArgumentException("Supply exactly one absolute showcase path without --replace-gallery.");
+        if (j >= 0 && (j + 1 >= args.Length || args[j + 1] is not ("2" or "3" or "4")))
+            throw new ArgumentException("--showcase-count must be 2, 3 or 4. Omit it for one image.");
+        int count = j < 0 ? 1 : int.Parse(args[j + 1], System.Globalization.CultureInfo.InvariantCulture);
+        string first = Path.GetFullPath(args[i + 1]);
+        string name = Path.GetFileName(first);
+        if (name != "07_update.gif" && (count != 1 || name is not ("07_update.jpg" or "07_update.png")))
+            throw new ArgumentException("Expected 07_update.gif. Single images may also use .jpg or .png.");
 
-        string path = Path.GetFullPath(args[i + 1]);
-        string name = Path.GetFileName(path);
-        if (name is not ("07_update.gif" or "07_update.jpg" or "07_update.png"))
-            throw new ArgumentException("Expected 07_update.gif, 07_update.jpg or 07_update.png.");
-        if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
-            throw new InvalidDataException("Showcase must be a regular file.");
-
-        var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var batch = new ShowcaseBatch();
         try {
-            if (stream.Length is <= 0 or >= 1_000_000)
-                throw new InvalidDataException("Showcase must be nonempty and smaller than 1,000,000 bytes.");
-            ImageCheck.Validate(stream, Path.GetExtension(name));
-            return new ShowcaseImage(stream);
+            batch.OpenImage(first);
+            for (int n = 8; n < 7 + count; n++)
+                batch.OpenImage(Path.Combine(Path.GetDirectoryName(first)!, $"{n:D2}_update.gif"));
+            return batch;
         } catch {
-            stream.Dispose();
+            batch.Dispose();
             throw;
         }
     }
 
-    // Return null only when the complete six-image history is present with no update.
-    // A future update may move in the list, so use the returned index, never a constant.
-    public uint? ResolveSlot(IReadOnlyList<(string Name, bool IsImage)> entries)
+    private void OpenImage(string path)
     {
-        uint? slot = null;
+        if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new InvalidDataException("Showcase must be a regular file.");
+        var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        files.Add(stream);
+        if (stream.Length is <= 0 or >= 1_000_000)
+            throw new InvalidDataException("Showcase must be nonempty and smaller than 1,000,000 bytes.");
+        ImageCheck.Validate(stream, Path.GetExtension(path));
+    }
+
+    public bool CanCover(uint count) => count >= History.Length && count <= History.Length + files.Count;
+
+    // A null index means append. Reject any remote slot not covered by this batch,
+    // including an older version with more images or a different file extension.
+    public void ResolveSlots(IReadOnlyList<(string Name, bool IsImage)> entries)
+    {
+        slots = null;
+        var resolved = new uint?[files.Count];
         int seen = 0;
         for (int i = 0; i < entries.Count; i++) {
             var (name, isImage) = entries[i];
             if (!isImage) throw new InvalidDataException("Unexpected non-image Workshop preview.");
-            if (name == FileName && slot is null) {
-                slot = (uint)i;
-            } else if (seen < History.Length && name == History[seen]) {
+            if (seen < History.Length && name == History[seen]) {
                 seen++;
-            } else {
-                throw new InvalidDataException("Unknown, reordered or duplicate Workshop preview. Cancelled.");
+                continue;
             }
+            int target = files.FindIndex(file => Path.GetFileName(file.Name) == name);
+            if (target < 0 || resolved[target].HasValue)
+                throw new InvalidDataException("Unknown, reordered or duplicate Workshop preview. Cancelled.");
+            resolved[target] = (uint)i;
         }
         if (seen != History.Length)
             throw new InvalidDataException("Incomplete Workshop preview list. Cancelled.");
-        return slot;
+        slots = resolved;
+    }
+
+    // Stage indexed replacements before any appends. Never submit a partial batch.
+    public void Stage(Func<uint?, string, bool> setPreview)
+    {
+        var indices = slots ?? throw new InvalidOperationException("Showcase gallery not verified.");
+        foreach (int i in Enumerable.Range(0, files.Count).OrderBy(i => indices[i] is null)) {
+            if (!setPreview(indices[i], files[i].Name))
+                throw new InvalidOperationException("Showcase preview rejected. Submission cancelled.");
+        }
     }
 
     // The Windows publisher targets plain net9.0. Use the OS image decoder directly,

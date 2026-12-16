@@ -25,16 +25,22 @@ $Notes = "changelog-$Version.txt"
 $Expected = @('GeminiSilent.dll','GeminiSilent.json','GeminiSilent.pck','GeminiSilentIcons.pck',
               'GeminiSilentCards.pck','GeminiSilentText.pck','mod_image.png')
 
-# A reviewed update preview lives beside the VDF, never inside the mod.
-# Omitting the receipt field preserves the original content-only workflow.
-$Showcase = $Review.workshop_showcase
-$ShowcaseFile = $null
-if ($null -ne $Showcase) {
-    if ($Showcase.name -isnot [string] -or $Showcase.name -cnotmatch '\A07_update\.(gif|jpg|png)\z' -or
-        $Showcase.sha256 -isnot [string] -or $Showcase.sha256 -notmatch '\A[a-fA-F0-9]{64}\z') {
-        throw 'Invalid showcase receipt.'
+# Previews live beside the VDF, never inside the mod. Old single-image
+# receipts remain valid. An absent field retains content-only publishing.
+$Showcases = @()
+if ($Review.PSObject.Properties['workshop_showcase']) {
+    $Showcases = @($Review.workshop_showcase)
+    if ($Showcases.Count -lt 1 -or $Showcases.Count -gt 4) { throw 'Invalid showcase count.' }
+    for ($i = 0; $i -lt $Showcases.Count; $i++) {
+        $image = $Showcases[$i]
+        $expectedName = '{0:D2}_update.gif' -f (7 + $i)
+        if ($image.name -isnot [string] -or $image.sha256 -isnot [string] -or
+            $image.sha256 -notmatch '\A[a-fA-F0-9]{64}\z' -or
+            ($Showcases.Count -eq 1 -and $image.name -cnotmatch '\A07_update\.(gif|jpg|png)\z') -or
+            ($Showcases.Count -gt 1 -and $image.name -cne $expectedName)) {
+            throw 'Invalid showcase receipt.'
+        }
     }
-    $ShowcaseFile = Join-Path $Bundle $Showcase.name
 }
 
 function Assert-ReviewedPayload {
@@ -44,11 +50,12 @@ function Assert-ReviewedPayload {
             throw 'Unexpected or redirected bundle directory.'
         }
     }
-    if ($ShowcaseFile) {
+    foreach ($image in $Showcases) {
+        $ShowcaseFile = Join-Path $Bundle $image.name
         $media = Get-Item -LiteralPath $ShowcaseFile -Force
         if ($media.PSIsContainer -or ($media.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            $media.Length -eq 0 -or $media.Length -ge 1000000 -or $media.Name -cne $Showcase.name -or
-            (Get-FileHash -LiteralPath $ShowcaseFile -Algorithm SHA256).Hash -ne $Showcase.sha256) {
+            $media.Length -eq 0 -or $media.Length -ge 1000000 -or $media.Name -cne $image.name -or
+            (Get-FileHash -LiteralPath $ShowcaseFile -Algorithm SHA256).Hash -ne $image.sha256) {
             throw 'Showcase size, path or digest mismatch.'
         }
     }
@@ -101,7 +108,7 @@ if ([version]$Version -ge [version]'1.0.4') {
     }
 }
 Write-Host "Reviewed Workshop payload verified (7 files, version $Version)."
-if ($ShowcaseFile) { Write-Host "Reviewed gallery preview verified ($($Showcase.name))." }
+if ($Showcases.Count) { Write-Host "Reviewed gallery previews verified ($($Showcases.Count))." }
 if (!$ConfirmUpload) {
     Write-Host 'Offline preflight only. No upload.'
     return
@@ -130,26 +137,29 @@ Copy-Item (Join-Path $Sts2Dir "steam_api64.dll") $binDir -Force
 Copy-Item (Join-Path $Sts2Dir "Steamworks.NET.dll") $binDir -Force
 
 # Keep the reviewed media read-locked from the final hash through submission.
-$lease = $null
+$leases = @()
 try {
-    if ($ShowcaseFile) {
-        $lease = [IO.File]::Open($ShowcaseFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    foreach ($image in $Showcases) {
+        $leases += [IO.File]::Open((Join-Path $Bundle $image.name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     }
     Assert-ReviewedPayload
     $pubArgs = @("--confirm-upload", "--vdf", (Join-Path $Bundle "workshop_item.vdf"), "--changenote", $ChangeNote)
-    if ($ShowcaseFile) { $pubArgs += @("--update-showcase", $ShowcaseFile) }
+    if ($Showcases.Count) {
+        $pubArgs += @("--update-showcase", (Join-Path $Bundle $Showcases[0].name))
+        if ($Showcases.Count -gt 1) { $pubArgs += @("--showcase-count", [string]$Showcases.Count) }
+    }
     Push-Location -LiteralPath $binDir
     try {
         & (Join-Path $binDir "SteamWorkshopPublisher.exe") @pubArgs
         $ec = $LASTEXITCODE
     } finally { Pop-Location }
 } finally {
-    if ($lease) { $lease.Dispose() }
+    foreach ($lease in $leases) { $lease.Dispose() }
 }
 if ($ec -ne 0) { throw "SteamWorkshopPublisher failed with exit code $ec" }
 
-if ($ShowcaseFile) {
-    Write-Host 'Gallery verification pending. Check both languages and the first six images before marking the preview live.'
+if ($Showcases.Count) {
+    Write-Host 'Gallery verification pending. Check both languages and the first six images before marking the previews live.'
 }
 Start-Sleep -Seconds 3
 try {

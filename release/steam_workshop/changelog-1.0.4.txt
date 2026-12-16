@@ -2,9 +2,14 @@ GeminiSilent v1.0.4  |  这一击，挡住了吗？
 
 挡住了！和《防御》卡面一样的金星在盾心亮了起来。哈基米把青蓝色的盾往前一撑，耳朵一竖，冲你眨眼笑了。
 
+想看她挡住攻击后的那一眨眼？四支短片，每支 8 秒，点开版本页就能按编号挑着看。
+01 完美格挡　02 轻伤与重伤　03 低血时的眼神　04 收发牌的紫色星轨
+配乐和提示音仅用于短片。
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.4
+
 挨上一下，她会侧身一缩。挨得重了，她会猛地后仰，再屈身撑住，慢慢站稳。血量很低时，还有个小动作让我们有点心疼。她压低身子，气还没喘匀，就先抬起了眼。
 
-收牌和洗牌时，绿色拖尾换成了缀着白星的紫色光带。中、高画质开启扩展特效时，抽到手里的牌也会带上一小截星光。表情条也挪到了左上角，给哈基米的脸和伤害数字让出位置。
+开启幻彩卡框后，收牌和洗牌时的绿色拖尾换成了缀着白星的紫色光带。再打开战斗扩展特效，选择中或高画质，抽到手里的牌也会带上一小截星光。表情条也挪到了左上角，给哈基米的脸和伤害数字让出位置。
 
 想用原来的受击反应？在 BaseLib 里关闭「启用战斗扩展粒子与星晶刀气」即可。表情弹窗的概率仍可单独调节。卡牌效果、伤害和格挡数值不变。
 
@@ -18,9 +23,14 @@ GeminiSilent v1.0.4  |  Did that hit get through?
 
 Blocked! The gold star from the Defend artwork gleams at the heart of Hakimi’s blue crystal shield. Her ears perk up, and she flashes you a wink and a grin.
 
+Catch that wink? Pick an eight-second clip on the release page.
+01 Perfect block · 02 Light and heavy hits · 03 Low HP · 04 Violet card trails
+Music and sound cues are exclusive to the clips.
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.4
+
 A glancing hit makes her flinch to one side. A heavy blow rocks her back. She buckles, then slowly finds her footing. At low HP, there’s one little gesture that gets us every time. Still crouching, she looks up before she’s even caught her breath.
 
-Violet trails flecked with white stars replace the green glow as cards fly to the discard pile or shuffle back into your deck. On Medium and High with extended effects on, newly drawn cards leave a little starlight of their own. We also moved the dialogue ribbon to the upper left to give Hakimi’s face and the damage numbers more room.
+With the Starlit Prismatic Card Frame on, violet trails flecked with white stars replace the green glow as cards fly to the discard pile or shuffle back into your deck. On Medium and High with extended combat effects enabled, newly drawn cards leave a little starlight of their own. We also moved the dialogue ribbon to the upper left to give Hakimi’s face and the damage numbers more room.
 
 Prefer the original reactions? Turn off “Enable Extended Combat Particles & Trails” in BaseLib. Cut-in frequency is still a separate setting. Card effects, damage and block values are unchanged.
 
