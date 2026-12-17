@@ -6,6 +6,7 @@ thumbs and shoulders follow the baked motion independently.
 
 import math
 
+import attack_projection
 from attack_expression import CLIPS, grid
 
 # Camera left is her rose (right) eye, camera right her gold (left) eye.
@@ -143,7 +144,9 @@ def bind(rig):
                     [ids[n], round(d.real, 5), round(d.imag, 5), round(a / total, 6)]
                 )
         prefix = (
-            "turn8_"
+            "turn9_"
+            if art in (*attack_projection.VIEWS, "reach", "elbow", "cuff", "trail")
+            else "turn8_"
             if art.startswith(("band_", "drape_", "half", "closed"))
             else "turn7_"
             if art in ("ear", "knot", "puff", "bell", "far", "curl", "pin")
@@ -599,6 +602,7 @@ def bind(rig):
     lower = rows[ids["hair_back_c4"]]
     weights[lower] = round(weights[lower] + weights[upper] - 0.76, 8)
     weights[upper] = 0.76
+    attack_projection.bind(rig, mesh, complex_rotation)
 
 
 def anchor_arms(b, length, channel, signal, index):
@@ -721,14 +725,14 @@ def support(b, length, channel, signal):
 
 
 REST_ART = {
-    "torso_waist_belt": "turn4_waist",
+    "torso_waist_belt": attack_projection.REST["torso_waist_belt"],
     "skirt_front_apron": "turn4_pleat",
-    "leg_r_thigh": "turn4_load_r",
-    "leg_l_thigh": "turn4_load_l",
-    "arm_r_upper": "turn8_band_r",
-    "arm_l_upper": "turn8_band_l",
-    "arm_r_forearm_sleeve": "turn8_drape_r",
-    "arm_l_forearm_sleeve": "turn8_drape_l",
+    "leg_r_thigh": attack_projection.REST["leg_r_thigh"],
+    "leg_l_thigh": attack_projection.REST["leg_l_thigh"],
+    "arm_r_upper": attack_projection.REST["arm_r_upper"],
+    "arm_l_upper": attack_projection.REST["arm_l_upper"],
+    "arm_r_forearm_sleeve": attack_projection.REST["arm_r_forearm_sleeve"],
+    "arm_l_forearm_sleeve": attack_projection.REST["arm_l_forearm_sleeve"],
     "head_face_base": "turn5_focus_a",
     "ear_cat_r": "turn7_ear",
     "ear_cat_l": "turn7_far",
@@ -741,11 +745,14 @@ REST_ART = {
     "hand_r_back": None,
     "hand_l_back": None,
     "hair_bun_r": "turn7_knot",
-    "torso_chest_bodice": "turn6_body_turn",
+    "torso_chest_bodice": attack_projection.REST["torso_chest_bodice"],
     "neck": None,
     "hair_back_main": "turn7_mane",
     "hair_back_lower_l": None,
     "tail_cat_full": "turn7_tail",
+    "pelvis_skirt_ruffle": attack_projection.REST["pelvis_skirt_ruffle"],
+    "leg_l_shin_sock": attack_projection.REST["leg_l_shin_sock"],
+    "leg_r_shin_sock": attack_projection.REST["leg_r_shin_sock"],
 }
 
 
@@ -824,6 +831,7 @@ def animate(rig, channel, signal):
     bones["turn4_hem_r"] = {"translate": bones["hand_r"]["translate"]}
     anchor_arms(bones, 2.8, channel, signal, -1)
     support(bones, 2.8, channel, signal)
+    attack_projection.animate(rig, channel, signal)
 
 
 def _bind_clip(rig, ix, name, channel, signal):
@@ -954,7 +962,4 @@ def _bind_clip(rig, ix, name, channel, signal):
     b["turn4_hem_r"] = {"translate": b["hand_r"]["translate"]}
     for slot, art in REST_ART.items():
         if slot != "head_face_base":
-            show(
-                slot,
-                "turn6_body_front" if slot == "torso_chest_bodice" and ix == 3 else art,
-            )
+            show(slot, art)

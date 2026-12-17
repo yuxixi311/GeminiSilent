@@ -4,6 +4,7 @@ import json
 import math
 import sys
 from copy import deepcopy
+from itertools import pairwise
 from pathlib import Path
 
 import attack_expression
@@ -21,14 +22,14 @@ bones = {q["name"]: q for q in rig["bones"]}
 def channel(times, values, typ):
     names = ("value",) if typ == "rotate" else ("x", "y")
     vals = [(v,) if typ == "rotate" else v for v in values]
-    assert len(times) == len(vals) and all(b > a for a, b in zip(times, times[1:]))
+    assert len(times) == len(vals) and all(b > a for a, b in pairwise(times))
     lines = [
         dict(time=round(t, 5), **{n: round(v, 4) for n, v in zip(names, vs)}) for t, vs in zip(times, vals)
     ]
     for col in range(len(names)):
         q = [vs[col] for vs in vals]
         d = [(b - a) / (v - u) for a, b, u, v in zip(q, q[1:], times, times[1:])]
-        slopes = [0] + [0 if a * b <= 0 else (2 * a * b) / (a + b) for a, b in zip(d, d[1:])] + [0]
+        slopes = [0] + [0 if a * b <= 0 else (2 * a * b) / (a + b) for a, b in pairwise(d)] + [0]
         for i, fr in enumerate(lines[:-1]):
             dt = (times[i + 1] - times[i]) / 3
             fr.setdefault("curve", []).extend(
@@ -416,7 +417,7 @@ def envelope(t, L, an, side):
     loc, _dirs, tx = axes(t, an)
     star = tx(f"ribbon_{side}_3", (3 if side == "l" else -2) - 40j)
     pivot = [loc[k] for k in keys] + [star]
-    vec = [j - i for i, j in zip(pivot, pivot[1:])]
+    vec = [j - i for i, j in pairwise(pivot)]
     weights = [0.25, 0.56, 1.0]
 
     def rotate(a):
@@ -425,14 +426,22 @@ def envelope(t, L, an, side):
     def pos(a):
         return pivot[0] + sum(z * rotate(math.radians(a * sgn * w)) for z, w in zip(vec, weights))
 
-    # The right ribbon travels on the same side as the advancing shoe.
-    bound = (
-        221 if sgn < 0 else 209 + signal(t, an["bones"]["ik_foot_l"]["translate"], "translate")[0] * 0.929
-    )
+    # Keep the front clasp beyond the moving shoe. On a deep lunge
+    # the rear hip outruns a fixed stage-space target and the ribbon
+    # would flip up behind the shoulder. Let it travel partway with
+    # the pelvis, still trailing above the planted heel.
+    advance = signal(t, an["bones"]["body_root"]["translate"], "translate")[0]
+    step = signal(t, an["bones"]["ik_foot_l"]["translate"], "translate")[0]
+    if sgn < 0:
+        bound = 221 - 0.45 * max(0.0, advance - 95)
+        height = 56 + 0.38 * max(0.0, advance - 95)
+    else:
+        bound = 209 + step * 0.929
+        height = 56 + 0.14 * max(0.0, step - 110)
 
     def clear(a):
         p = pos(a)
-        return min(sgn * p.real - bound, p.imag - 56)
+        return min(sgn * p.real - bound, p.imag - height)
 
     if clear(0) >= 0:
         return 0

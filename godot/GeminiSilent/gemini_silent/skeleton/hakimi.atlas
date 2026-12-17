@@ -375,3 +375,45 @@ turn8_half
   bounds: 47, 52, 800, 793
 turn8_closed
   bounds: 934, 52, 801, 793
+
+hakimi_pivot.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn9_ready
+  bounds: 162, 45, 347, 551
+turn9_open
+  bounds: 774, 48, 332, 548
+turn9_bank
+  bounds: 166, 668, 387, 544
+turn9_pierce
+  bounds: 756, 688, 394, 524
+
+hakimi_flex.png
+size: 1024, 1536
+filter: Linear, Linear
+pma: false
+turn9_support
+  bounds: 132, 66, 325, 1421
+turn9_lead
+  bounds: 555, 65, 316, 1421
+
+hakimi_brace.png
+size: 1536, 1024
+filter: Linear, Linear
+pma: false
+turn9_reach
+  bounds: 76, 131, 556, 263
+turn9_elbow
+  bounds: 890, 62, 424, 413
+turn9_cuff
+  bounds: 68, 524, 618, 470
+turn9_trail
+  bounds: 805, 548, 660, 434
+
+hakimi_cinch.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn9_midriff
+  bounds: 210, 117, 810, 1014
