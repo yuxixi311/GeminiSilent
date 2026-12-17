@@ -3,6 +3,7 @@ import json
 import re
 import struct
 import unittest
+from itertools import pairwise
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +16,7 @@ def text(path):
 
 
 def constant(script, key):
-    line = re.search(r"^const " + key + r"\s*:=\s*", script, re.M)
+    line = re.search(r"^const " + key + r"\s*:=\s*", script, re.MULTILINE)
     if not line:
         raise AssertionError(f"Missing constant {key}")
     return json.JSONDecoder().raw_decode(script[line.end():])[0]
@@ -64,7 +65,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for slot, attachments in skin.items():
             for key, mesh in attachments.items():
-                if not key.startswith(("action_", "turn4_", "turn5_", "turn6_")) or (key.startswith("turn4_") and "type" not in mesh):
+                if not key.startswith(("action_", "turn4_", "turn5_", "turn6_", "turn7_")) or (key.startswith("turn4_") and "type" not in mesh):
                     continue
                 self.assertIn(mesh["path"], atlas, slot)
                 self.assertEqual(mesh["type"], "mesh")
@@ -109,29 +110,31 @@ class StatusEffects(unittest.TestCase):
                 else:
                     self.assertTrue(any(row["y"] > 1 for row in xy))
                 self.assertEqual((xy[-1]["x"], xy[-1]["y"]), (0,0))
-            for side, cuff, grip in (("r", "sleeve", "knuckle"), ("l", "cuff_long", "palm")):
+            for side, cuff, grip in (("r", "bell", "knuckle"), ("l", "cuff_long", "palm")):
                 sleeve = "arm_" + side + "_forearm_sleeve"
                 fingers = "hand_" + side + "_fingers_front"
                 for slot, key in [(sleeve, cuff), (fingers, grip)]:
                     frames = clip["slots"][slot]["attachment"]
-                    expected = [("turn6_" if key == "sleeve" else "turn4_") + key, slot]
+                    expected = [("turn7_" if key == "bell" else "turn4_") + key] * 2
                     self.assertGreater(frames[-1]["time"], 0.425)
                     self.assertEqual([f["name"] for f in frames], expected)
                     self.assertEqual(frames[0]["time"], 0)
-                    self.assertTrue(all(a["time"] < b["time"] for a, b in zip(frames, frames[1:])))
+                    self.assertTrue(all(a["time"] < b["time"] for a, b in pairwise(frames)))
 
     def test_turn_views(self):
         skins = self.rig["skins"][0]["attachments"]
         setup = {slot["name"]: slot.get("attachment") for slot in self.rig["slots"]}
-        faces = dict(card_light_strike="aAbBcBCa", card_heavy_predator="dDeEfEeDdFa",
-                     card_combo_skewer="aGhFDd", card_combo_return="dHgHd", card_combo_drive="dDeIiIedFha")
+        faces = {
+            "card_light_strike": "aAbBcBCa", "card_heavy_predator": "dDeEfEeDdFa",
+            "card_combo_skewer": "aGhFDd", "card_combo_return": "dHgHd", "card_combo_drive": "dDeIiIedFha",
+        }
         self.assertEqual(set("".join(faces.values())), set("abcdefghiABCDEFGHI"))
         for name, clip in self.rig["animations"].items():
             for slot, tracks in clip.get("slots", {}).items():
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
-                    if art.startswith(("turn4_", "turn5_", "turn6_")):
-                        self.assertIn(name, faces)
+                    if art.startswith(("turn4_", "turn5_", "turn6_", "turn7_")):
+                        self.assertIn(name, {*faces, "idle_loop"})
                         self.assertIn(art, skins[slot])
             if name not in faces:
                 continue
@@ -145,7 +148,7 @@ class StatusEffects(unittest.TestCase):
                 self.assertEqual(pose["name"], "turn5_focus_" + impact)
             self.assertIsNone(slots["neck"]["attachment"][0]["name"])
             self.assertTrue(slots["torso_chest_bodice"]["attachment"][0]["name"].startswith("turn6_body_"))
-            self.assertEqual(slots["arm_r_upper"]["attachment"][0]["name"], "turn6_arm")
+            self.assertEqual(slots["arm_r_upper"]["attachment"][0]["name"], "turn7_puff")
             bones = clip["bones"]
             wrist = bones["hand_r"]["translate"]
             self.assertEqual(wrist, bones["turn4_hem_r"]["translate"])
@@ -155,15 +158,15 @@ class StatusEffects(unittest.TestCase):
             ts = [f["time"] for f in head]
             self.assertEqual(ts[0], 0)
             self.assertGreater(ts[-1], .425)
-            self.assertTrue(all(y - x >= .0299 for x, y in zip(ts, ts[1:])))
+            self.assertTrue(all(y - x >= .0299 for x, y in pairwise(ts)))
             self.assertEqual([0, ts[-1]], [f["time"] for f in clip["drawOrder"]])
             self.assertFalse(clip["drawOrder"][-1]["offsets"])
-            for slot in setup:
+            for slot, default in setup.items():
                 if slot.startswith(("eye_", "brow_")) or slot in (
                     "face_native_expr", "face_micro_base", "mouth_rig", "hair_bangs_front"
                 ):
                     self.assertEqual(slots[slot]["attachment"],
-                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": setup[slot]}])
+                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": default}])
             for side in "rl":
                 link = clip["bones"]["turn4_socket_" + side]
                 # The setup elbow is further out. Hold its exact position at
@@ -173,10 +176,46 @@ class StatusEffects(unittest.TestCase):
                 self.assertGreater(len(active), 30)
                 self.assertTrue(all(key["x"] < 1.25 for key in active))
                 angles = [frame["value"] for frame in link["rotate"]]
-                self.assertTrue(all(abs(x - y) < 90 for x, y in zip(angles, angles[1:])))
+                self.assertTrue(all(abs(x - y) < 90 for x, y in pairwise(angles)))
             for bone, tracks in clip["bones"].items():
                 for rows in tracks.values():
-                    self.assertTrue(all(a["time"] < b["time"] for a, b in zip(rows, rows[1:])), bone)
+                    self.assertTrue(all(a["time"] < b["time"] for a, b in pairwise(rows)), bone)
+
+    def test_attack_cloth_and_crown(self):
+        clips = self.rig["animations"]
+        skin = self.rig["skins"][0]["attachments"]
+        idle = clips["idle_loop"]["slots"]
+        shared = {"hair_back_main": "turn7_mane", "hair_bun_r": "turn7_knot",
+                  "hair_back_lower_l": None, "tail_cat_full": "turn7_tail",
+                  "arm_r_forearm_sleeve": "turn7_bell", "hand_r_back": None,
+                  "hand_r_fingers_front": "turn4_knuckle", "hand_l_fingers_front": "turn4_palm"}
+        for slot, key in {**shared, "arm_r_upper": "turn7_puff_rest"}.items():
+            self.assertEqual(idle[slot]["attachment"], [{"time": 0, "name": key}])
+        self.assertEqual(skin["arm_r_upper"]["turn7_puff_rest"]["path"], "turn7_puff")
+        setup = {s["name"]: s.get("attachment") for s in self.rig["slots"]}
+        for name in ("card_light_strike", "card_heavy_predator", "card_combo_skewer",
+                     "card_combo_return", "card_combo_drive"):
+            slots = clips[name]["slots"]
+            stop = slots["head_face_base"]["attachment"][-1]["time"]
+            for slot, art in {**shared, "arm_r_upper": "turn7_puff", "ear_cat_l": "turn7_far",
+                              "ear_cat_r": "turn7_ear", "ahoge": "turn7_curl",
+                              "hairpin_star_l": "turn7_pin"}.items():
+                rest = idle[slot]["attachment"][0]["name"] if slot in idle else setup[slot]
+                self.assertEqual(slots[slot]["attachment"],
+                                 [{"time": 0, "name": art}, {"time": stop, "name": rest}])
+        # Lower edges of both ears stay on the skull as the ear tips flex.
+        for side, key in (("r", "turn7_ear"), ("l", "turn7_far")):
+            part = skin["ear_cat_" + side][key]
+            stream = iter(part["vertices"])
+            for v in part["uvs"][1::2]:
+                weights = {}
+                for _ in range(next(stream)):
+                    joint, _, _, w = (next(stream) for _ in range(4))
+                    weights[self.rig["bones"][joint]["name"]] = w
+                if v == 1:
+                    self.assertGreater(weights["head"], 0.60)
+                if v == 0:
+                    self.assertGreater(weights["action_tip_" + side], 0.90)
 
     def test_probe_and_finish(self):
         for beat in ("skewer", "return", "drive"):
@@ -196,23 +235,23 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for row in self.rig["skins"][0]["attachments"].values():
             for item in row.values():
-                if item.get("path", "").startswith(("turn4_", "turn5_", "turn6_")):
+                if item.get("path", "").startswith(("turn4_", "turn5_", "turn6_", "turn7_")):
                     used.add(item["path"])
         declared = set()
         pages = text(base / "hakimi.atlas").strip().split("\n\n")
         for page in pages:
             filename = page.splitlines()[0]
-            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form")}:
+            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane")}:
                 continue
             width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
             self.assertIn(f"size: {width}, {height}", page)
             self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
-            for art, x, y, w, h in re.findall(r"(turn[456]_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+            for art, x, y, w, h in re.findall(r"(turn[4567]_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
                 self.assertLessEqual(int(x) + int(w), width)
                 self.assertLessEqual(int(y) + int(h), height)
                 self.assertNotIn(art, declared)
                 declared.add(art)
-        self.assertEqual(len(declared), 34)
+        self.assertEqual(len(declared), 43)
         self.assertEqual(used, declared)
 
 
@@ -249,7 +288,7 @@ class StatusEffects(unittest.TestCase):
             keys = tracks[slot]["attachment"]
             self.assertIsNone(keys[0]["name"], slot)
             self.assertIsNone(keys[-1]["name"], slot)
-            self.assertTrue(all(a["time"] < b["time"] for a, b in zip(keys, keys[1:])), slot)
+            self.assertTrue(all(a["time"] < b["time"] for a, b in pairwise(keys)), slot)
         for side in ("l", "r"):
             slot = f"hand_{side}_swap"
             mesh = self.rig["skins"][0]["attachments"][slot]["flip_" + slot]

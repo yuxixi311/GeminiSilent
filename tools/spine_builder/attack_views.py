@@ -132,10 +132,18 @@ def bind(rig):
             vertices.append(len(weights))
             for n, a in weights:
                 b = bones[ids[n]]
-                d = p if n == parent else p - complex(b["x"], b["y"])
+                # Ear and hair roots share the cranial frame. The pinna and
+                # tips are grandchildren. Compose only unrotated bind offsets.
+                d = p
+                while b["name"] != parent:
+                    assert not b.get("rotation")
+                    d -= complex(b["x"], b["y"])
+                    b = bones[ids[b["parent"]]]
                 vertices.extend([ids[n], round(d.real, 5), round(d.imag, 5), round(a / total, 6)])
         prefix = (
-            "turn6_"
+            "turn7_"
+            if art in ("ear", "knot", "puff", "bell", "far", "curl", "pin")
+            else "turn6_"
             if art.startswith(("link_", "body_", "arm", "sleeve"))
             else "turn5_"
             if art.startswith("focus_")
@@ -315,6 +323,118 @@ def bind(rig):
     )
 
 
+    # Keep the pale gathers between the dark armhole and the bell. Do not let
+    # the elbow overlap swallow the whole armband on the reverse grip.
+    mesh(
+        "arm_r_upper",
+        "puff",
+        "turn4_socket_r",
+        27 + 1j,
+        95,
+        48,
+        0,
+        [("turn4_cap_r", lambda u, v: 0.52 * math.sin(math.pi * u) * math.sin(math.pi * v))],
+    )
+    mesh(
+        "arm_r_forearm_sleeve",
+        "bell",
+        "arm_r_forearm",
+        complex_rotation(-51.34) * 22,
+        70,
+        67,
+        -51.34,
+        [("turn4_hem_r", lambda u, v: min(1, max(0, (u - 0.15) / 0.72)))],
+    )
+
+    def blend(x):
+        x = min(1.0, max(0.0, x))
+        return x * x * (3 - 2 * x)
+
+    # Painted fur and hair share a single lock. Leave the root attached to
+    # the crown, with articulation confined to the triangular part of the ear.
+    mesh(
+        "ear_cat_r",
+        "ear",
+        "head",
+        -27 + 87j,
+        111,
+        140,
+        0,
+        [
+            ("ear_cat_r", lambda u, v: blend((0.56 - v) / 0.28) * blend((v - 0.14) / 0.22)),
+            ("action_pinna_r", lambda u, v: blend((0.36 - v) / 0.22) * blend((v + 0.01) / 0.18)),
+            ("action_tip_r", lambda u, v: blend((0.17 - v) / 0.18)),
+            ("hair_side_lock_near_1", lambda u, v: 0.33 * blend((v - 0.65) / 0.35)),
+        ],
+    )
+    mesh(
+        "hair_bun_r",
+        "knot",
+        "head",
+        -93 + 34j,
+        170,
+        169,
+        0,
+        [
+            ("hair_bun_r", lambda u, v: 0.32 * u * (1 - v)),
+            ("hair_back_root", lambda u, v: 0.82 * v * (1 - 0.36 * u)),
+        ],
+    )
+
+    # Far ear, cowlick and star are separate clean silhouettes. The old
+    # regions contain pieces of the idle hairline around their edges.
+    mesh(
+        "ear_cat_l",
+        "far",
+        "head",
+        40 + 103j,
+        52,
+        61,
+        -2,
+        [
+            ("ear_cat_l", lambda u, v: blend((0.90 - v) / 0.32) * blend((v - 0.19) / 0.38)),
+            ("action_pinna_l", lambda u, v: blend((0.57 - v) / 0.38) * blend(v / 0.25)),
+            ("action_tip_l", lambda u, v: blend((0.25 - v) / 0.25)),
+        ],
+    )
+    mesh(
+        "ahoge", "curl", "head", 17 + 118j, 46, 57, 15,
+        [("ahoge", lambda u, v: 0.74 * blend((1 - v) / 0.80))],
+    )
+    mesh("hairpin_star_l", "pin", "hairpin_star_l", 0j, 35, 39, 0, [])
+
+    # Idle uses its original shoulder joint. The same puff follows that
+    # shorter route without importing the attack socket curves into idle.
+    mesh(
+        "arm_r_upper", "puff", "arm_r_upper", -24 - 12j,
+        110, 51, -173, [], alias="puff_rest",
+    )
+
+    # Retain the existing hair and tail chains.
+    # Use the same two regions at rest and while attacking.
+    for slot, source, art in (
+        ("hair_back_main", "hair_back_main", "turn7_mane"),
+        ("tail_cat_full", "action_tail", "turn7_tail"),
+    ):
+        skin[slot][art] = {**skin[slot][source], "path": art}
+
+    # At the outer curl, triangle 281 inverted as the two hair chains
+    # separated on the downswing. Share the load at the outer-edge vertex
+    # with c4, preserving the vertex position, c3 and the original idle art.
+    mane = skin["hair_back_main"]["turn7_mane"]
+    weights = mane["vertices"] = mane["vertices"].copy()
+    outer = next(i for i, uv in enumerate(zip(mane["uvs"][::2], mane["uvs"][1::2]))
+                 if uv == (0, 0.71429))
+    start = 0
+    for _ in range(outer):
+        start += 1 + 4 * weights[start]
+    rows = {weights[j]: j + 3 for j in range(start + 1, start + 1 + 4 * weights[start], 4)}
+    upper = rows[ids["hair_back_u2"]]
+    lower = rows[ids["hair_back_c4"]]
+    weights[lower] = round(weights[lower] + weights[upper] - 0.76, 8)
+    weights[upper] = 0.76
+
+
 def anchor_arms(b, length, channel, signal, index):
     # The shoulder opening follows the rib cage, even when the original
     # shoulder controller pulls away in anticipation. Reconstruct the segment
@@ -355,8 +475,29 @@ def anchor_arms(b, length, channel, signal, index):
         }
 
 
+REST_ART = {
+    "arm_r_upper": "turn7_puff_rest",
+    "arm_r_forearm_sleeve": "turn7_bell",
+    "arm_l_forearm_sleeve": "turn4_cuff_long",
+    "hand_r_fingers_front": "turn4_knuckle",
+    "hand_l_fingers_front": "turn4_palm",
+    "hand_r_back": None,
+    "hand_l_back": None,
+    "hair_bun_r": "turn7_knot",
+    "torso_chest_bodice": "turn6_body_turn",
+    "neck": None,
+    "hair_back_main": "turn7_mane",
+    "hair_back_lower_l": None,
+    "tail_cat_full": "turn7_tail",
+}
+
+
 def animate(rig, channel, signal):
     bind(rig)
+    # Keep the clean back hair and the white upper sleeve through the idle mix.
+    # Preserve the blink and expression tracks of the resting pose.
+    for slot, art in REST_ART.items():
+        rig["animations"]["idle_loop"]["slots"][slot] = {"attachment": [{"time": 0, "name": art}]}
     for ix, name in enumerate(CLIPS):
         _bind_clip(rig, ix, name, channel, signal)
 
@@ -368,6 +509,7 @@ def _bind_clip(rig, ix, name, channel, signal):
     stop = round(length - 0.028, 5)
     anchor_arms(b, length, channel, signal, ix)
     setup = {slot["name"]: slot.get("attachment") for slot in rig["slots"]}
+    setup.update(REST_ART)
 
     def show(slot, art):
         slots[slot] = {"attachment": [{"time": 0, "name": art}, {"time": stop, "name": setup[slot]}]}
@@ -426,12 +568,11 @@ def _bind_clip(rig, ix, name, channel, signal):
 
     seat("head", -14, 9)
     seat("hair_side_lock_near_1", -1, 16)
-    seat("hairpin_star_l", -5, -2)
+    seat("hairpin_star_l", -10, 0)
     seat("earring_star_l", 15, 6)
-    seat("ear_cat_r", 2, 2)
-    seat("ear_cat_l", -6, -6)
-    seat("hair_bun_r", 6, 4)
-    seat("hair_back_root", 14, 0)
+
+    seat("hair_bun_r", 1, 1)
+    seat("hair_back_root", 2, 0)
 
     # Counter the torso lean so both eyes stay on the opponent.
     lift = (0, 9, 3, 0, 10)[ix]
@@ -468,8 +609,16 @@ def _bind_clip(rig, ix, name, channel, signal):
     b["turn4_hem_r"] = {"translate": b["hand_r"]["translate"]}
     show("neck", None)
     show("torso_chest_bodice", "turn6_body_front" if ix == 3 else "turn6_body_turn")
-    show("arm_r_upper", "turn6_arm")
-    show("arm_r_forearm_sleeve", "turn6_sleeve")
+    show("arm_r_upper", "turn7_puff")
+    show("ear_cat_r", "turn7_ear")
+    show("hair_bun_r", "turn7_knot")
+    show("hair_back_main", "turn7_mane")
+    show("hair_back_lower_l", None)
+    show("tail_cat_full", "turn7_tail")
+    show("ear_cat_l", "turn7_far")
+    show("hairpin_star_l", "turn7_pin")
+    show("ahoge", "turn7_curl")
+    show("arm_r_forearm_sleeve", "turn7_bell")
     for slot, art in (
         ("arm_l_upper", "shoulder_far"),
         ("arm_l_forearm_sleeve", "cuff_long"),
@@ -483,6 +632,6 @@ def _bind_clip(rig, ix, name, channel, signal):
         slots[slot] = {
             "attachment": [
                 {"time": 0, "name": "turn4_" + art if art else None},
-                {"time": round(length - 0.028, 5), "name": slot},
+                {"time": round(length - 0.028, 5), "name": setup[slot]},
             ]
         }

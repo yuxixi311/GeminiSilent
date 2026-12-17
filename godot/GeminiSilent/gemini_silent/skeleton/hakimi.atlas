@@ -320,3 +320,36 @@ turn6_arm
   bounds: 53, 843, 511, 221
 turn6_sleeve
   bounds: 631, 778, 581, 393
+
+hakimi_weave.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn7_puff
+  bounds: 46, 185, 539, 252
+turn7_bell
+  bounds: 652, 97, 574, 428
+turn7_ear
+  bounds: 63, 620, 481, 602
+turn7_knot
+  bounds: 646, 624, 581, 606
+
+hakimi_crest.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn7_far
+  bounds: 85, 65, 466, 504
+turn7_curl
+  bounds: 783, 153, 328, 363
+turn7_pin
+  bounds: 100, 709, 435, 467
+turn7_tail
+  bounds: 624, 758, 604, 380
+
+hakimi_mane.png
+size: 1122, 1402
+filter: Linear, Linear
+pma: false
+turn7_mane
+  bounds: 15, 35, 1105, 1348
