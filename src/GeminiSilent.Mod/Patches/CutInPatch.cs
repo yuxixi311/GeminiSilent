@@ -331,7 +331,7 @@ public static class CutInPatch
         if (!_triggeredBigHandCutInThisTurn && handCount >= 8)
         {
             _triggeredBigHandCutInThisTurn = true;
-            TryShowCutIn("cutin_09_thinking_silent", "嗯……先弃这张再抽三张的话……", 1);
+            TryShowCutIn("cutin_09_thinking_silent", "嗯……下一手，让我想想……", 1);
         }
     }
 

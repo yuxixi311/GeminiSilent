@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Context;
@@ -51,6 +53,47 @@ public static class CardActionPatch
         var play = KillShowPatch.ResolvingFinale;
         return play != null && Finales.TryGetValue(play, out var cue)
             && CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ? cue : null;
+    }
+
+    // A card can be cancelled before AfterCardPlayed, and teammates may
+    // overlap. Bind the pose to one play and its native attack, never a timer.
+    private sealed record SkewerCue(CombatId? Combat, Node Director,
+        Godot.Collections.Array Targets, Godot.Collections.Array Enemies)
+    {
+        public int Beat;
+    }
+
+    private static readonly ConditionalWeakTable<CardPlay, SkewerCue> Skewers = new();
+    private static readonly AsyncLocal<SkewerCue?> Swing = new();
+
+    // The original async command captures its own scope across awaits.
+    // Nested attacks must not consume a stroke belonging to the caller.
+    [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
+    [HarmonyPrefix]
+    private static void EnterAttack(AttackCommand __instance, out SkewerCue? __state)
+    {
+        __state = Swing.Value;
+        try
+        {
+            if (__state != null) Swing.Value = null;
+            if (__instance.CardPlay is not { Card: Skewer } play
+                || !Skewers.TryGetValue(play, out var cue)
+                || !ReferenceEquals(__instance.ModelSource, play.Card)
+                || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
+                || !ReferenceEquals(__instance.SingleTarget, play.Target)) return;
+            Swing.Value = cue;
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Native attack retained: {ex.Message}");
+        }
+    }
+
+    [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
+    [HarmonyFinalizer]
+    private static void LeaveAttack(SkewerCue? __state)
+    {
+        if (!ReferenceEquals(Swing.Value, __state)) Swing.Value = __state;
     }
 
     private static string ToSnakeCase(string name)
@@ -225,6 +268,13 @@ public static class CardActionPatch
                 return;
             }
 
+            if (cardPlay.Card is Skewer && director.HasMethod("trigger_skewer_beat"))
+            {
+                Skewers.AddOrUpdate(cardPlay, new SkewerCue(CombatManager.Instance.CurrentCombatId,
+                    director, targetPositions, allEnemyPositions));
+                return;
+            }
+
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
         }
         catch (Exception ex)
@@ -248,6 +298,7 @@ public static class CardActionPatch
     [HarmonyPrefix]
     public static void ResolveFinalePrefix(CardPlay cardPlay)
     {
+        if (cardPlay?.Card is Skewer) Skewers.Remove(cardPlay);
         if (cardPlay == null || !ReferenceEquals(cardPlay, KillShowPatch.ResolvingFinale)) return;
         try
         {
@@ -414,6 +465,13 @@ public static class CardActionPatch
             // The native Attack trigger occurs about 1.6 s into this card, beyond the usual lock.
             if (trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)
                 && ReferenceEquals(director, ActiveFinale()?.Director)) return false;
+
+            if (trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)
+                && Swing.Value is { } swing && ReferenceEquals(swing.Director, director)
+                && CombatManager.Instance.IsCurrentLiveCombat(swing.Combat))
+            {
+                return !director.Call("trigger_skewer_beat", swing.Beat++, swing.Targets, swing.Enemies).AsBool();
+            }
 
             bool locked = director.Call("is_card_action_locked").AsBool();
             return !locked;

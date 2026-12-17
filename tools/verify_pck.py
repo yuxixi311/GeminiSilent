@@ -4,6 +4,26 @@ import struct
 import sys
 
 
+KILL_CLIPS = {
+    f"gemini_silent_icons/kill_show/kill_{kind}/{phase}.ogv"
+    for kind in ("grand_finale", "poison", "shiv")
+    for phase in ("action", "loop")
+}
+
+
+def verify_kill_clips(f, clips, base, dir_off):
+    # A .ogv.uid sidecar or an unexpanded Git LFS pointer cannot play a movie.
+    missing = KILL_CLIPS.difference(clips)
+    if missing:
+        raise ValueError("Missing kill-show videos: " + ", ".join(sorted(missing)))
+    for name, (off, size) in clips.items():
+        if size < 4 or base + off + size > dir_off:
+            raise ValueError(f"Empty or out-of-bounds kill-show video: {name}")
+        f.seek(base + off)
+        if f.read(4) != b"OggS":
+            raise ValueError(f"Missing Ogg signature: {name}")
+
+
 def verify_dir(stage_root: pathlib.Path) -> None:
     pcks = sorted(stage_root.rglob("*.pck"))
     assert pcks, f"No .pck files found in {stage_root}"
@@ -16,6 +36,7 @@ def verify_dir(stage_root: pathlib.Path) -> None:
             f.seek(dir_off)
             cnt = struct.unpack("<I", f.read(4))[0]
             entries = []
+            clips = {}
             for _ in range(cnt):
                 plen = struct.unpack("<I", f.read(4))[0]
                 raw = f.read(plen).rstrip(b"\x00").decode("utf-8", "replace")
@@ -23,6 +44,10 @@ def verify_dir(stage_root: pathlib.Path) -> None:
                 f.read(16)
                 f.read(4)
                 entries.append(raw)
+                if raw in KILL_CLIPS:
+                    clips[raw] = (off, sz)
+            if pck.name.casefold() == "geminisilenticons.pck":
+                verify_kill_clips(f, clips, base, dir_off)
         print(f"  OK {pck.name:24s} magic={magic.decode()} PCK=v{ver} Godot={maj}.{min_}.{pat} files={cnt:3d} size={pck.stat().st_size/1024:.1f}KB")
         for e in entries:
             print(f"       - {e}")

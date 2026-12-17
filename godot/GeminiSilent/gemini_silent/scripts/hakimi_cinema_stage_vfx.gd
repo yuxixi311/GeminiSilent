@@ -90,6 +90,8 @@ const ANIM_DURATIONS := {
 	"card_leading_strike": 1.25, "card_deflect": 1.20, "card_hidden_daggers": 1.25,
 	"card_footwork": 1.30, "card_dodge_and_roll": 1.30, "card_prepared": 1.20,
 	"card_master_planner": 1.30, "card_tracking": 1.25, "card_flanking": 1.30, "card_sneaky": 1.25,
+	"card_light_strike": 0.66, "card_heavy_predator": 0.96,
+	"card_combo_skewer": 0.51, "card_combo_return": 0.52, "card_combo_drive": 0.61,
 	"card_strike": 0.90, "card_defend": 0.90, "card_neutralize": 0.95, "card_survivor": 0.95,
 	"card_shiv": 0.85, "card_blade_dance": 1.05, "card_deadly_poison": 1.00,
 	"card_acrobatics": 0.95, "card_backflip": 0.95, "card_backflip_star": 0.96, "card_after_image": 1.05,
@@ -610,7 +612,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 
 func trigger_for_animation(anim_name: String, target_world_positions: Array = [], use_fullscreen_finale: bool = true) -> void:
 	var fallback_card := anim_name.substr(5) if anim_name.begins_with("card_") else anim_name
-	var hit_ok := (anim_name in ["card_grand_finale", "card_noxious_fumes", "card_strike", "card_shiv", "card_neutralize", "card_deadly_poison", "attack"])
+	var hit_ok := (anim_name in ["card_grand_finale", "card_noxious_fumes", "card_strike", "card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive", "card_shiv", "card_neutralize", "card_deadly_poison", "attack"])
 	var tmode := "all_enemies" if anim_name in ["card_grand_finale", "card_noxious_fumes"] else ("single_enemy" if hit_ok else "none")
 	trigger_for_route({
 		"card_key": fallback_card, "anim": anim_name, "rim": "cyan",
@@ -1092,13 +1094,28 @@ func _update_self_power_buff(_t:float) -> void:
 	pass
 
 # --- SINGLE & AoE ENEMY ATTACKS (`suppress`, `the_hunt`, `knife_trap`, `assassinate`, `murder`, `leg_sweep`, `leading_strike`, `shiv`, `strike_silent`, `memento_mori`, `ricochet`, `dagger_spray`...) ---
+const CONTACT_LEADS := {
+	"card_light_strike": 0.02,
+	"card_heavy_predator": 0.035,
+	"card_combo_skewer": 0.0,
+	"card_combo_return": 0.0,
+	"card_combo_drive": 0.0,
+}
+
 func _update_attack_enemies(t: float) -> void:
 	if _targets_local.is_empty():
 		return
 	var dur := maxf(0.80, _duration_sec)
 	var n_t := _targets_local.size()
 	var tint := _rim_tint_color()
-	var is_heavy := (_active_tier != "tier_b")
+	var is_heavy := (_active_tier != "tier_b" or _active_anim == "card_heavy_predator")
+	# Match the contact poses. Keep one hit per target, including Skewer,
+	# whose subsequent strokes each start a separate real attack.
+	var lead: float = CONTACT_LEADS.get(_active_anim, dur * 0.30)
+	# Keep these five knife poses below the native rising damage numbers.
+	# Other attacks retain their own entry angle, height and timing.
+	var close_cut := CONTACT_LEADS.has(_active_anim)
+	var contact_y := -48.0 if close_cut else -275.0
 
 	# Dual-purpose attack+block cards (`leg_sweep`, `dash`) ALSO pop crisp `vfx_hd_03` shield on recovery!
 	if SHIELD_CARDS.has(_active_card_key):
@@ -1115,7 +1132,7 @@ func _update_attack_enemies(t: float) -> void:
 
 	for ei in range(mini(n_t, _burst_pool.size())):
 		var tgt: Vector2 = _targets_local[ei]
-		var t_strike := dur * 0.30 + float(ei) * 0.07
+		var t_strike := lead + float(ei) * 0.07
 		var t_imp := t_strike + 0.16
 
 		# Independent enemy-space diagonal crystal blade plunge (ZERO torso-attached ribbons!)
@@ -1128,9 +1145,11 @@ func _update_attack_enemies(t: float) -> void:
 			if is_instance_valid(sp) and sp.visible:
 				var fu := clampf((t - t_strike) / 0.16, 0.0, 1.0)
 				var ang := deg_to_rad(52.0 if ei % 2 == 0 else 44.0)
+				if close_cut:
+					ang = deg_to_rad(18.0 if is_heavy else 10.0)
 				var dir := Vector2(cos(ang), sin(ang))
-				var land := tgt + Vector2(0.0, -245.0)
-				var start_p := land - dir * 480.0
+				var land := tgt + Vector2(0.0, contact_y if close_cut else -245.0)
+				var start_p := land - dir * (205.0 if close_cut else 480.0)
 				sp.position = start_p.lerp(land, fu * fu)
 				sp.rotation = ang + PI * 0.5
 				var sc := 0.44 if is_heavy else 0.36
@@ -1146,7 +1165,7 @@ func _update_attack_enemies(t: float) -> void:
 		bs.visible = (burst_a > 0.005)
 		if bs.visible:
 			var bu := clampf((t - (t_imp - 0.02)) / 0.42, 0.0, 1.0)
-			bs.position = tgt + Vector2(0.0, -275.0)
+			bs.position = tgt + Vector2(0.0, contact_y)
 			# A warm four-point flare from the same painted night as the character.
 			# Keep the hit center fixed while the glint unfurls along the stroke.
 			var spin:=smoothstep(.06,.78,bu)
@@ -1162,10 +1181,10 @@ func _update_attack_enemies(t: float) -> void:
 			_fire_hit_once("atk_e%d" % ei, ei, _active_rim if _active_rim in ["cyan", "gold", "emerald"] else "violet")
 
 	# Bursting prism shards at primary enemy impact
-	var sh_t0 := dur * 0.42
+	var sh_t0 := lead + minf(dur * 0.12, 0.16) if close_cut else dur * 0.42
 	var sh_a := _env_alpha(t, sh_t0, sh_t0 + 0.06, sh_t0 + 0.24, sh_t0 + 0.46)
 	var sh_n := mini(8 if is_heavy else 5, _shard_pool.size())
-	var tgt0: Vector2 = _targets_local[0] + Vector2(0.0, -275.0)
+	var tgt0: Vector2 = _targets_local[0] + Vector2(0.0, contact_y)
 	for si in range(sh_n):
 		var sh := _shard_pool[si]
 		sh.visible = (sh_a > 0.005)
@@ -1173,7 +1192,7 @@ func _update_attack_enemies(t: float) -> void:
 			var su := clampf((t - sh_t0) / 0.46, 0.0, 1.0)
 			var ang := float(si) * TAU / float(sh_n) + .28 + .27*sin(2.63*si)
 			var rad := lerpf(37., 224.+31.*sin(7.4*si),1.-pow(1.-su,2.2))
-			sh.position = tgt0 + Vector2(cos(ang) * rad, sin(ang) * rad * 0.85)
+			sh.position = tgt0 + Vector2(cos(ang) * rad, sin(ang) * rad * (0.32 if close_cut else 0.85))
 			sh.rotation = ang + t * 5.0
 			var sc := 0.22 * (1.0 - su * 0.35)
 			sh.scale = Vector2(sc, sc)
@@ -1302,6 +1321,10 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		return
 	var t := _elapsed_sec
 	var dur := maxf(0.80, _duration_sec)
+	# Dedicated contact cues already supply the glint. A delayed generic
+	# slash here would cross the number and imply an extra swing.
+	if CONTACT_LEADS.has(_active_anim):
+		return
 	if _active_anim.begins_with("card_brew_") and layer_id=="front":
 		_brew28(c,t)
 		return

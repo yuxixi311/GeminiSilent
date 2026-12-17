@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>哈基米 · 模组加载检查</title>
+<style>
+:root{color-scheme:dark}body{font:17px/1.75 "Microsoft YaHei",system-ui,sans-serif;color:#efeefb;background:#11101f;padding:8vh 6vw;margin:auto;max-width:860px}h1{font-size:clamp(26px,4vw,43px);margin:.2em 0}small{color:#dcb47f;letter-spacing:.11em}code{overflow-wrap:anywhere;color:#cec3f7}p{color:#bdbbd2}article{background:#211f32;border:1px dashed #70648f;border-radius:16px;padding:24px;margin:25px 0}input{font:inherit;width:100%}h2{font-size:24px;color:#f8d89b}li{padding:5px 0}strong{color:#8fdfca}section{border-top:1px solid #595274;margin-top:26px}
+</style>
+<small>GEMINISILENT　 /　STEAM</small><h1>卡面换了，角色也加载了吗？</h1>
+<p>选一次用静默猎手进过战斗的启动日志。整个检查只在当前页面运行，不上传日志，不读取存档，也不会修改游戏。页面可单独复制到另一台电脑。</p>
+<article id="drop"><label for="file">选择或拖入一个 <b>godot.log</b> 文件</label><p><code>%APPDATA%\SlayTheSpire2\logs\godot.log</code></p><input type="file" id="file"></article>
+<section id="result" aria-live="polite"></section>
+<p>只进入主菜单、使用其他角色、关闭骨骼或老版本没有写入对应日志，均可能显示证据不足。若加载成功后又消失，请以画面为准。此检查无法判断所有特效或安装包是否完整。</p>
+<script>
+function inspectLog(log){
+ const lines=log.split(/\r?\n/), init=log.match(/\[GeminiSilent\] Initialized cleanly \(v([^,\s)]+)/i);
+ const fail=/\[GeminiSilent\] Initialization failed/i.test(log);
+ const model=/\[GeminiSilent\] Applied Hakimi Spine [^\r\n]*?to Silent creature [^\r\n]*remote=False/i.test(log);
+ const packs=['GeminiSilent','GeminiSilentCards','GeminiSilentIcons','GeminiSilentText'].filter(p=>lines.some(l=>/Loading (extra )?Godot PCK/i.test(l)&&l.toLowerCase().trimEnd().endsWith(p.toLowerCase()+'.pck')));
+ const manifests=lines.filter(l=>/Found mod manifest file.*[\\/]GeminiSilent\.json\s*$/i.test(l));
+ const workshop=manifests.some(l=>/[\\/]workshop[\\/]content[\\/]2868840[\\/]3856169758[\\/]/i.test(l));
+ const manual=manifests.some(l=>/[\\/]mods[\\/]/i.test(l));
+ const both=manual&&workshop;
+ const msg=fail?'主模组报告初始化失败，卡面可能仍然可见。':model&&init?'主模组已初始化，本机静默猎手也已换上哈基米骨骼。':init?'主模组已初始化，尚无本机角色替换记录。':packs.includes('GeminiSilentCards')?'找到卡图加载记录，缺少主模组初始化成功的证据。':'日志证据不足，无法确认角色已加载。';
+ const items=[/Steamworks initialization succeeded/i.test(log)?'检测到 Steamworks 初始化成功。':'未找到 Steamworks 成功记录。',both?'同时发现手装与工坊清单。请先核对实际启用的来源，保留备份。':workshop?'发现此项目的工坊订阅清单。':manual?'发现游戏 mods 目录下的清单。':'未识别来源。','资源包加载记录共 '+packs.length+' / 4 个。'+(packs.length?packs.join('、'):''),
+ init?'有初始化成功记录，版本为 '+init[1].slice(0,32)+'。':'未检测到初始化成功标记。',model?'已记录本机静默猎手骨骼替换。':'缺少本机静默猎手骨骼替换标记。'];
+ if(fail)items.push('启动日志中含有 Initialization failed。请保留错误附近的几行以便定位。');
+ return {msg,items,model,fail,both,packs,ready:!!init&&model&&!fail};
+}
+async function run(f){
+ if(!f)return;
+ const r=document.getElementById('result'); r.replaceChildren();
+ try{
+  const report=inspectLog(await f.text());const h=document.createElement('h2'); h.textContent=report.msg;
+  const list=document.createElement('ul');for(const text of report.items){const li=document.createElement('li');li.textContent=text;list.append(li)}
+  r.append(h,list);
+ }catch(e){r.textContent='无法读取，请选择一个可读的文本日志。'}
+}
+document.getElementById('file').onchange=e=>run(e.target.files[0]);
+window.ondragover=e=>e.preventDefault();
+window.ondrop=e=>{e.preventDefault();run(e.dataTransfer.files[0])};
+</script></html>

@@ -522,7 +522,7 @@
       "target_mode": "single_enemy"
     },
     "predator": {
-      "anim": "card_strike",
+      "anim": "card_heavy_predator",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -594,7 +594,7 @@
       "target_mode": "none"
     },
     "skewer": {
-      "anim": "card_strike",
+      "anim": "card_combo_skewer",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -650,7 +650,7 @@
       "target_mode": "single_enemy"
     },
     "strike_silent": {
-      "anim": "card_strike",
+      "anim": "card_light_strike",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",

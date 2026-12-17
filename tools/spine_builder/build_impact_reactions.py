@@ -316,11 +316,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     raw = args.rig.read_bytes()
     model = json.loads(raw)
-    if len(model["animations"]) == 75:
+    if len(model["animations"]) in (75, 80):
         if not args.check:
             sys.exit("Promoted rig is read-only here. Use --check to verify the approved reactions.")
         check_promoted(model)
-        print("Verified the four promoted reaction clips in the 75-track rig")
+        print("Verified the four promoted reaction clips in the promoted rig")
         sys.exit(0)
     generated = render(raw)
     if args.check and generated != raw:

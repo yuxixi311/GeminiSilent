@@ -9,7 +9,7 @@ using MegaCrit.Sts2.Core.Nodes.Vfx;
 
 namespace GeminiSilent.Patches;
 
-// A power's native yellow proc flash is independent of the status icon, the
+// The native proc flash (including No Draw) is independent of the status icon, the
 // acquisition badge and the enemy debuff. Keep its original sprite and tween.
 [HarmonyPatch(typeof(NPowerFlashVfx), nameof(NPowerFlashVfx._Ready))]
 internal static class PoisonFlashPatch
@@ -38,7 +38,7 @@ internal static class PoisonFlashPatch
         try
         {
             if (!Live(__instance) || Source?.GetValue(__instance) is not PowerModel power ||
-                power is not (CorrosiveWavePower or NoxiousFumesPower) || power.Amount <= 0 ||
+                power is not (CorrosiveWavePower or NoxiousFumesPower or NoDrawPower) || power.Amount <= 0 ||
                 !GeminiSilentConfig.EnablePersistentStatusAuras || !PoisonImpactPatch.CanArrange(
                     GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableSkeleton,
                     GeminiSilentConfig.EnableCardDirector, GeminiSilentConfig.EnableExtendedCombatVfx,
@@ -91,7 +91,12 @@ internal static class PoisonFlashPatch
                 if (!free) continue;
                 __instance.Scale = Vector2.One * scale;
                 __instance.Position = spot;
-                PoisonImpactPatch.Log("proc_flash", power is CorrosiveWavePower ? "corrosive_wave" : "noxious_fumes",
+                PoisonImpactPatch.Log("proc_flash", power switch
+                {
+                    CorrosiveWavePower => "corrosive_wave",
+                    NoDrawPower => "no_draw",
+                    _ => "noxious_fumes"
+                },
                     FormattableString.Invariant($"slot={i} dx={seats[i].X:F0} dy={seats[i].Y:F0} scale={scale:F3}"));
                 return;
             }

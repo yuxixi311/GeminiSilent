@@ -31,7 +31,7 @@ class StatusEffects(unittest.TestCase):
 
     def test_rig(self):
         self.assertEqual(self.rig["skeleton"]["spine"], "4.2.43")
-        self.assertEqual(len(self.rig["animations"]), 75)
+        self.assertEqual(len(self.rig["animations"]), 80)
         bones = {b["name"] for b in self.rig["bones"]}
         slots = {s["name"] for s in self.rig["slots"]}
         for key, clip in self.rig["animations"].items():
@@ -39,6 +39,20 @@ class StatusEffects(unittest.TestCase):
             self.assertFalse(set(clip.get("slots", {})) - slots, key)
         for key in ("react_guard", "react_hit", "react_heavy", "react_critical"):
             self.assertFalse(self.rig["animations"][key].get("events"), key)
+
+    def test_attack_poses(self):
+        clips = self.rig["animations"]
+        opening = {"strike_silent": "card_light_strike", "predator": "card_heavy_predator",
+                   "skewer": "card_combo_skewer"}
+        for card, name in opening.items():
+            self.assertEqual(self.routes[card]["anim"], name)
+            self.assertEqual(self.routes[card]["target_mode"], "single_enemy")
+        for name in [*opening.values(), "card_combo_return", "card_combo_drive"]:
+            pose = clips[name]
+            self.assertTrue({"body_root", "hip", "chest", "head", "eye_l_lid", "eye_r_lid",
+                             "arm_r_upper", "arm_l_upper", "hand_r", "hand_l"} <= pose["bones"].keys())
+            self.assertTrue(all(e["name"] in {"rim_cyan_slash", "vfx_ghost_snapshot"}
+                                for e in pose["events"]))
 
     def test_routes(self):
         self.assertEqual(len(self.routes), 92)

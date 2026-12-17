@@ -45,7 +45,7 @@ const GHOST_PRESETS := {
 }
 
 const FALLBACK_PHASE1_ROUTES := {
-	"strike_silent": {"card_key": "strike_silent", "anim": "card_strike", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
+	"strike_silent": {"card_key": "strike_silent", "anim": "card_light_strike", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
 	"defend_silent": {"card_key": "defend_silent", "anim": "card_defend", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
 	"neutralize":    {"card_key": "neutralize", "anim": "card_neutralize", "rim": "cyan", "luxury_tier": "tier_b", "mechanic_boundary_class": "attack_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
 	"survivor":      {"card_key": "survivor", "anim": "card_survivor", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
@@ -112,6 +112,7 @@ var _stage_vfx_back: Node2D = null
 var _aura_zone_a_layer: Node2D = null
 var _ghost_layer: Node2D = null
 var _vfx_layer: Node2D = null
+var _worn_layer: Node2D = null
 var _aura_zone_b_layer: Node2D = null
 var _stage_vfx_front: Node2D = null
 var _particles_root: Node2D = null
@@ -245,6 +246,13 @@ func _setup_vfx_layer() -> void:
 	_vfx_layer.z_index = 0
 	host.add_child(_vfx_layer)
 
+	# Draw worn trim after the sprite by sibling order, at actor depth.
+	# The combat HUD and modal dimmer must cover the complete costume.
+	_worn_layer = Node2D.new()
+	_worn_layer.name = "HakimiWornLayer"
+	_worn_layer.z_index = 0
+	_vfx_layer.add_child(_worn_layer)
+
 	_aura_zone_b_layer = Node2D.new()
 	_aura_zone_b_layer.name = "HakimiAuraZoneBLayer"
 	_aura_zone_b_layer.z_index = 3
@@ -348,7 +356,7 @@ func _setup_vfx_layer() -> void:
 	amb_grad.colors = PackedColorArray([Color(0.55, 0.75, 1.0, 0.0), Color(0.55, 0.88, 1.0, 0.38), Color(1.0, 0.65, 0.96, 0.30), Color(1.0, 0.88, 0.50, 0.0)])
 	_ambient_emitter.color_ramp = amb_grad
 	_ambient_emitter.emitting = (_quality_tier >= 2)
-	_particles_root.add_child(_ambient_emitter)
+	_worn_layer.add_child(_ambient_emitter)
 
 	if ResourceLoader.exists(PERSISTENT_AURAS_SCRIPT_PATH):
 		var pa_script = ResourceLoader.load(PERSISTENT_AURAS_SCRIPT_PATH)
@@ -357,7 +365,7 @@ func _setup_vfx_layer() -> void:
 			_persistent_auras.name = "HakimiCinemaAuras"
 			_persistent_auras.set_script(pa_script)
 			add_child(_persistent_auras)
-			_persistent_auras.call("setup_auras", _aura_zone_a_layer, _aura_zone_b_layer, _aura_zone_c_layer, _ghost_layer, _spine_sprite, _quality_tier)
+			_persistent_auras.call("setup_auras", _aura_zone_a_layer, _worn_layer, _aura_zone_c_layer, _ghost_layer, _spine_sprite, _quality_tier)
 			_persistent_auras.call("set_auras_enabled", _persistent_auras_enabled)
 
 	if ResourceLoader.exists(STAGE_VFX_SCRIPT_PATH):
@@ -500,7 +508,7 @@ func _sync_vfx_layer_transform(impact_offset: Vector2 = Vector2.ZERO) -> void:
 		_aura_zone_a_layer.position = s2d.position
 		_aura_zone_a_layer.rotation = 0.0
 		_aura_zone_a_layer.scale = s2d.scale
-	for layer in [_aura_zone_c_layer, _stage_vfx_back, _aura_zone_b_layer, _stage_vfx_front, _particles_root]:
+	for layer in [_aura_zone_c_layer, _stage_vfx_back, _worn_layer, _aura_zone_b_layer, _stage_vfx_front, _particles_root]:
 		if is_instance_valid(layer):
 			(layer as Node2D).position = s2d.position + impact_offset
 			(layer as Node2D).rotation = s2d.rotation
@@ -1269,7 +1277,7 @@ func resolve_card_animation(card_id: String) -> String:
 
 func _default_rim_for_anim_name(anim_name: String) -> String:
 	match anim_name:
-		"attack", "card_strike", "card_neutralize", "card_shiv": return "cyan"
+		"attack", "card_strike", "card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive", "card_neutralize", "card_shiv": return "cyan"
 		"card_blade_dance", "card_after_image": return "prismatic"
 		"cast", "card_deadly_poison": return "emerald"
 		"card_defend", "card_survivor", "card_acrobatics", "card_backflip", "card_backflip_star": return "gold"
@@ -1310,7 +1318,23 @@ func trigger_card_action(card_id: String, target_world_positions: Array = []) ->
 func trigger_card_action_ex(card_id: String, target_world_positions: Array = [], all_enemy_world_positions: Array = []) -> bool:
 	if not is_instance_valid(_spine_sprite):
 		return false
-	var route := resolve_card_route(card_id)
+	return _play_card_route(card_id, resolve_card_route(card_id), target_world_positions, all_enemy_world_positions)
+
+
+# One pose per native Attack. An interrupted or zero-energy Skewer never
+# anticipates a blow. Repeated attacks alternate the return and driving hands.
+func trigger_skewer_beat(beat: int, targets: Array, enemies: Array) -> bool:
+	if beat < 0 or not is_instance_valid(_spine_sprite):
+		return false
+	var route := resolve_card_route("skewer").duplicate()
+	if route.get("anim", "") != "card_combo_skewer":
+		return false
+	if beat > 0:
+		route["anim"] = "card_combo_return" if beat % 2 == 1 else "card_combo_drive"
+	return _play_card_route("skewer", route, targets, enemies)
+
+
+func _play_card_route(card_id: String, route: Dictionary, target_world_positions: Array, all_enemy_world_positions: Array) -> bool:
 	var anim_name := str(route.get("anim", ""))
 	if anim_name == "":
 		return false
@@ -1359,7 +1383,20 @@ func trigger_card_action_ex(card_id: String, target_world_positions: Array = [],
 	if is_instance_valid(_persistent_auras):
 		_persistent_auras.call("discard_reaction")
 		_persistent_auras.call("drop_old_opening",card_id)
-	state.call("set_animation", anim_name, false, 0)
+	# Crossfade the inverted silhouette into the poison pose. Keep both
+	# clips on the game clock and finish mixing before the blade coats.
+	var flip_weight := 0.0
+	if anim_name in ["card_brew_poisoned_stab", "card_brew_deadly_poison"]:
+		var previous = state.call("get_current", 0)
+		if _entry_name(previous) == "card_backflip_star" and previous.has_method("get_track_time"):
+			var t := float(previous.call("get_track_time"))
+			# Release before the descending left wrist crosses the torso.
+			flip_weight = smoothstep(0.21, 0.34, t) * (1.0 - smoothstep(0.42, 0.48, t))
+	var action = state.call("set_animation", anim_name, false, 0)
+	if flip_weight > 0.0 and action != null and action.has_method("set_mix_duration") and action.has_method("get_mix_duration"):
+		var original := float(action.call("get_mix_duration"))
+		if original < 0.14:
+			action.call("set_mix_duration", lerpf(original, 0.14, flip_weight))
 	state.call("add_animation", "idle_loop", 0.0, true, 0)
 	_card_action_lock_timer = 0.30
 
@@ -1376,7 +1413,7 @@ func _trigger_rim_for_anim_name(anim_name: String) -> void:
 	if is_instance_valid(_ambient_emitter):
 		_ambient_emitter.emitting = (_quality_tier >= 2 and (anim_name == "idle_loop" or anim_name == "relaxed_loop"))
 	match anim_name:
-		"attack", "card_strike", "card_neutralize", "card_shiv": trigger_rim_preset("cyan", 0.40)
+		"attack", "card_strike", "card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive", "card_neutralize", "card_shiv": trigger_rim_preset("cyan", 0.40)
 		"card_blade_dance", "card_after_image": trigger_prismatic_overdrive(0.62)
 		"cast", "card_deadly_poison": trigger_rim_preset("emerald", 0.48)
 		"card_defend", "card_survivor", "card_acrobatics", "card_backflip", "card_backflip_star": trigger_rim_preset("gold", 0.45)
@@ -1796,6 +1833,7 @@ func _exit_tree() -> void:
 	_aura_zone_c_layer = null
 	_stage_vfx_back = null
 	_aura_zone_a_layer = null
+	_worn_layer = null
 	_aura_zone_b_layer = null
 	_stage_vfx_front = null
 	_impact_canvas = null

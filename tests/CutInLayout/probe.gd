@@ -190,6 +190,38 @@ func _observations() -> void:
 		overlay.call("dismiss_cutin")
 
 
+func _mentor_layout() -> void:
+	label = "mentor"
+	view.size = Vector2i(1920, 1080)
+	_inventory(0)
+	var layer := CanvasLayer.new()
+	layer.name = "SpireMentorHudLayer"
+	layer.layer = 99
+	root.add_child(layer)
+	var panel := Control.new()
+	panel.name = "SpireMentorAdvicePanel"
+	layer.add_child(panel)
+	panel.position = Vector2(15, 162)
+	panel.size = Vector2(470, 225)
+	overlay.call("set_locale", "eng")
+	overlay.call("show_cutin", "cutin_09_thinking_silent", "", 1, true)
+	for i in 45: overlay.call("step_overlay", DT)
+	var bar := overlay.get_node("CutInRoot") as Control
+	check(bar.position.x > panel.position.x + panel.size.x and bar.clip_contents, "Mentor overlap")
+	check(bar.position.x + 884.0 < view.size.x, "ribbon overflow")
+	check("draw three" not in caption.text, "incorrect card advice")
+	panel.position.x = 1430
+	overlay.call("step_overlay", DT)
+	check(bar.position.x == 0.0 and not bar.clip_contents, "right panel displaced ribbon")
+	panel.position.x = 15
+	panel.visible = false
+	overlay.call("step_overlay", DT)
+	check(bar.position.x == 0.0, "hidden panel displaced ribbon")
+	layer.free()
+	overlay.call("dismiss_cutin")
+	print("MENTOR_LAYOUT left/right/hidden failures=", failures)
+
+
 func _run() -> void:
 	gpu = "--gpu" in OS.get_cmdline_user_args()
 	previous_layout = "--previous-layout" in OS.get_cmdline_user_args()
@@ -228,6 +260,7 @@ func _run() -> void:
 				for id in IDS:
 					await _case(id, locale, rows)
 	await _observations()
+	if not previous_layout: _mentor_layout()
 	label = "cooldown"
 	overlay.call("reset_cooldown")
 	check(overlay.call("show_cutin", IDS[0]), "first trigger")

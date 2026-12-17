@@ -27,7 +27,7 @@ const CUTIN_CATALOG := {
 	"cutin_06_hurt_pout":        {"zh": "委屈破防",   "prio": 3, "caption": "呜……少算了一层易伤……下回合加倍打回来！",        "caption_en": "Ugh... paying that back double!",         "accent": Color(0.847, 0.306, 0.659, 1.0)},
 	"cutin_07_happy_wink_laugh": {"zh": "闭眼轻笑",   "prio": 2, "caption": "一把、两把、三把——家里有矿，管够哦♪",            "caption_en": "One, two, three—plenty of shivs♪",        "accent": Color(0.949, 0.812, 0.420, 1.0)},
 	"cutin_08_sly_wink":         {"zh": "狡黠眨眼",   "prio": 2, "caption": "只是一点点会自己翻倍的星光小调料而已～",          "caption_en": "Just a dash of stardust spice~",          "accent": Color(0.220, 0.941, 0.706, 1.0)},
-	"cutin_09_thinking_silent":  {"zh": "思考链静默", "prio": 1, "caption": "嗯……先弃这张再抽三张的话……",                    "caption_en": "Hmm... discard this, draw three...",      "accent": Color(0.620, 0.533, 0.863, 1.0)},
+	"cutin_09_thinking_silent":  {"zh": "思考链静默", "prio": 1, "caption": "嗯……下一手，让我想想……",                    "caption_en": "Hmm... let me think a step ahead.",      "accent": Color(0.620, 0.533, 0.863, 1.0)},
 	"cutin_10_headhold_panic":   {"zh": "抱头大破防", "prio": 2, "caption": "我是高塔的耻辱！！刚才明明能斩杀的！！",          "caption_en": "Nooo!! I literally had lethal!!",         "accent": Color(0.949, 0.520, 0.680, 1.0)},
 	"cutin_11_twin_holo":        {"zh": "双子全息分身","prio": 3, "caption": "一个线程不够？那就双开一起上！",                  "caption_en": "One thread? Let's run dual-core!",        "accent": Color(0.208, 0.969, 1.000, 1.0)},
 	"cutin_12_overclock_wraith": {"zh": "星光超频态", "prio": 3, "caption": "量子星辉超频启动——三回合内，速战速决。",          "caption_en": "Starlight Overclock—3 turns to win.",     "accent": Color(0.839, 0.816, 1.000, 1.0)},
@@ -244,6 +244,21 @@ func _relic_bottom(vp: Vector2) -> float:
 	return minf(bottom, 260.0)
 
 
+# Spire Mentor's draggable advice panel is drawn above our canvas. Use its
+# actual bounds, never the text/language, and leave its input and layout alone.
+func _advice_inset(vp: Vector2) -> float:
+	var panel := get_tree().root.get_node_or_null("SpireMentorHudLayer/SpireMentorAdvicePanel") as Control
+	if not is_instance_valid(panel) or not panel.is_visible_in_tree():
+		return 0.0
+	var bounds: Rect2 = panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, panel.size)
+	var y := _hud_bottom * vp.y / 1080.0
+	if not bounds.intersects(Rect2(0.0, y, vp.x * 0.47, vp.y * 0.24)):
+		return 0.0
+	var inset := bounds.end.x + vp.x * 0.012
+	# An unusually wide or central panel cannot leave room on the right.
+	return inset if inset <= vp.x * 0.50 else 0.0
+
+
 func _update_layout() -> void:
 	if not is_instance_valid(_root_ctrl):
 		return
@@ -262,6 +277,12 @@ func _update_layout() -> void:
 	if vp != _layout_viewport or count != _relic_count:
 		_layout_viewport = vp
 		_hud_bottom = _relic_bottom(vp)
+	var inset := _advice_inset(vp)
+	# Move the entire canvas, including the accent rail and both labels.
+	# Keep the 1920x1080 reference grid and do not cover the advice on entry.
+	if not is_equal_approx(_root_ctrl.position.x, inset):
+		_root_ctrl.position.x = inset
+		_root_ctrl.clip_contents = inset > 0.0
 	var pw := 320.0 * s
 	var ph := 240.0 * s
 	var px := 22.0 * sx + off_x

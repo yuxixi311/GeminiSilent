@@ -485,7 +485,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 			_elbow = _bone(sk,"arm_l_forearm",_elbow)
 			_belt = _bone(sk,"hip",_belt)
 			_pinbone=_bone(sk,"coat_l_1",_belt+Vector2(-15,-16))
-			if _cast in ["accuracy","phantom_blades"] or ((_alpha.has("envenom") or _alpha.has("accuracy")) and _chapter=="idle_loop"):
+			if _cast in ["accuracy","phantom_blades"] or ((_alpha.has("envenom") or _alpha.has("accuracy")) and _gear_rest()):
 				_read_silver(sk,"dagger_l",Vector2(27.,20.),Vector2(146.,110.),0)
 				_read_silver(sk,"dagger_r",Vector2(-43.,-17.),Vector2(-191.,-70.),2)
 			if _major[2]>.004 and not _packed_party():
@@ -2667,10 +2667,15 @@ func _phantom25(at:Vector2,power:float,flare:float,forge:float) -> void:
 	_stamp(_trim,_light,root.lerp(tip,track),Vector2(8.+4.*flare,27.),angle,light*p*.91,Color("fff4ca"))
 	_ink(_trim,7,root.lerp(tip,.6+.32*track),12.+7.*flare,angle,p*light,Color(1.14,1.07,.74))
 
+# Both standing loops can carry equipment. Keep the low-health pose
+# out of the separate idle reaction scheduler and its body offsets.
+func _gear_rest() -> bool:
+	return _chapter=="idle_loop" or _chapter=="low_health_loop"
+
 func _wear_knives() -> void:
 	var a:=_show(3)*_case_fold
 	if a<.005 or _packed_party():return
-	if _chapter!="idle_loop":return
+	if not _gear_rest():return
 	a*=smoothstep(.0,.11,_time)
 	var lift:=_accent(3)
 	var at:=_hip_socket()
@@ -2729,7 +2734,7 @@ func _wear_knives() -> void:
 func _seat_flask(sk:Object) -> void:
 	var peg:=_bone(sk,"potion_flask_hip",_belt+Vector2(19.,-12.))
 	_flask_clasp=peg+Vector2(.8,3.2)
-	if _chapter!="idle_loop":
+	if not _gear_rest():
 		_glass_socket=peg+Vector2(-.31,8.46)
 		return
 	var knee:=_bone(sk,"leg_l_shin",_belt+Vector2(32.,53.))
@@ -2739,7 +2744,7 @@ func _seat_flask(sk:Object) -> void:
 	_glass_socket=_flask_clasp+Vector2(reach-14.*sway,49.-.18*(reach-29.)+.88*_basil)
 
 func _flask_opacity() -> float:
-	if _packed_party() or _chapter!="idle_loop":return 0.
+	if _packed_party() or not _gear_rest():return 0.
 	return _case_fold*_show(2)*smoothstep(.0,.11,_time)
 
 # The clasp and the poison on the steel stay in front. The textile and
@@ -3974,7 +3979,7 @@ func _prepare_fold() -> void:
 			_fold_u.append(Vector2((4.+1225.*(1.-d))/1254.,(3.+462.*float(j)/FOLD_ROWS)/1254.))
 
 func _mantle_fold(front:bool) -> void:
-	var gate:=smoothstep(.015,.22,_time) if _chapter=="idle_loop" else 0.
+	var gate:=smoothstep(.015,.22,_time) if _gear_rest() else 0.
 	var canvas:Node2D=_trim if front else self
 	var pin:=_pinbone+Vector2(-2.,3.)
 	var a:=_chart*(gate if front else (1.-_close_silk))
@@ -4060,7 +4065,7 @@ func _g24_flow(layer:Node2D,p:Vector2,c1:Vector2,c2:Vector2,q:Vector2,r:float,in
 	RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(),_grid_index(n,5),points,paint)
 
 func _g24_origin() -> Vector2:
-	if _chapter=="idle_loop" and _show(2)>.01:
+	if _gear_rest() and _show(2)>.01:
 		return _flask_clasp
 	# The uncharged flask stays on its original belt, with no extra bottle.
 	return _belt+Vector2(20.,-6.)
@@ -4122,7 +4127,7 @@ func _g31_reflux(layer:Node2D,p:Vector2,a:float,s:float,rest:=0.) -> void:
 	var kick:=smoothstep(.0,.072,age)*(1.-smoothstep(.44,.74,age))
 	var swing:=rest+.047*sin(2.34*_clock)+.109*kick*sin(TAU*lift)
 	var axis:=Vector2(0.,1.).rotated(swing)*s
-	if _chapter=="idle_loop":
+	if _gear_rest():
 		# Rock around the cork rather than pulling it off the belt.
 		p+=(axis-Vector2(0.,s).rotated(rest))*35.
 	var out:=Vector2(axis.y,-axis.x)
@@ -4232,7 +4237,7 @@ func _prescription() -> void:
 	_g25_mist(bank,fog)
 	# _hang_flask owns the rear only in idle. Preserve a genuine tick
 	# through a main action, without placing a second glass on the belt.
-	if _chapter!="idle_loop" and amber>.004 and _answer("accelerant")>.004:
+	if not _gear_rest() and amber>.004 and _answer("accelerant")>.004:
 		var p:=_glass_socket
 		if p.distance_to(_eyes)>86. and p.y< -41.:
 			_g31_reflux(self,p,amber,.74)
@@ -4241,7 +4246,7 @@ func _prescription() -> void:
 	# the target. Each confirmed draw sends just one short spray out.
 	var idle:=_glass_socket
 	var source:=idle+Vector2((19.+6.*amber)*side,17.+6.*amber)
-	if _chapter!="idle_loop":
+	if not _gear_rest():
 		source=_g24_origin().lerp(bank+Vector2(-31.,-46.),_turn_fade)+Vector2(31.*side,11.)
 	source.y=clampf(source.y,minf(-41.,_eyes.y+53.),-41.)
 	var shoal:=bank+Vector2(29.*side,-3.+1.7*sin(_clock*2.1))
