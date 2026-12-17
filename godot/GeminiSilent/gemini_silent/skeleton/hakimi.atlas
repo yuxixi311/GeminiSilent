@@ -417,3 +417,36 @@ filter: Linear, Linear
 pma: false
 turn9_midriff
   bounds: 210, 117, 810, 1014
+
+hakimi_meridian.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn10_guard
+  bounds: 194, 42, 286, 543
+turn10_lift
+  bounds: 778, 51, 301, 534
+turn10_coil
+  bounds: 190, 663, 306, 549
+turn10_dive
+  bounds: 802, 668, 267, 543
+
+hakimi_scapula.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn10_brace
+  bounds: 48, 152, 517, 371
+turn10_stretch
+  bounds: 644, 190, 556, 238
+turn10_pull
+  bounds: 48, 684, 539, 454
+turn10_tuck
+  bounds: 696, 661, 463, 491
+
+hakimi_lunge.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn10_lunge
+  bounds: 0, 0, 1254, 1254

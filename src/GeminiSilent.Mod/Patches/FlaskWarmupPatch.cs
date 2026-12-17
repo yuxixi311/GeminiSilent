@@ -91,7 +91,7 @@ internal static class FlaskWarmupPatch
         private readonly HashSet<(ulong,ulong,ulong)> seen = new();
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
-        private int ticks, submitted;
+        private int ticks, submitted, iconPass;
         public void Start()
         {
             tree.ProcessFrame += Step;
@@ -148,7 +148,16 @@ internal static class FlaskWarmupPatch
                     Stop();
                     return;
                 }
-                if (ticks % 2 != 0) return;
+                if (ticks % 2 != 0)
+                {
+                    // Use only the empty ticks between native particle passes.
+                    if (scope != Scope.Pair && iconPass < 2 && view != null)
+                    {
+                        try { PowerIconWarmup.TryDraw(view, ++iconPass); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Power icon preparation skipped: {ex.Message}"); }
+                    }
+                    return;
+                }
                 foreach (var path in scope == Scope.Stage ? Scenes : NativeBuff)
                 {
                     if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;

@@ -145,7 +145,7 @@ def bind(rig):
                 )
         prefix = (
             "turn9_"
-            if art in (*attack_projection.VIEWS, "reach", "elbow", "cuff", "trail")
+            if art in ("cuff", "trail")
             else "turn8_"
             if art.startswith(("band_", "drape_", "half", "closed"))
             else "turn7_"
