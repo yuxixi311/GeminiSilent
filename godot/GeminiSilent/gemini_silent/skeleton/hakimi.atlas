@@ -209,3 +209,16 @@ vfx2_impact_fracture_burst
   bounds: 10, 1260, 300, 300
 vfx2_speedlines_burst
   bounds: 984, 1260, 440, 248
+
+hakimi_turn.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+flip_glance
+  bounds: 5, 5, 617, 617
+flip_watch
+  bounds: 632, 5, 617, 617
+flip_profile
+  bounds: 5, 632, 617, 617
+flip_cheer
+  bounds: 632, 632, 617, 617

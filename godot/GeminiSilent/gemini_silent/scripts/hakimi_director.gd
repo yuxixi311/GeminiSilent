@@ -9,7 +9,7 @@ extends Node
 ##       [4] Visuals (SpineSprite, z=0) -> [5] HakimiAuraZoneBLayer (z=+3) ->
 ##       [6] CombatTargetVfxLayer (z=+5) -> [7] ParticlesRoot (z=+6)
 ##       + Space 3 FullScreenUltimateLayer (CanvasLayer 60, follow_viewport_enabled=false)
-##  3) ALL 23 Persistent Status Card Auras / 26 STS2 v0.114.0 PowerModel IDs (`hakimi_cinema_auras.gd`)
+##  3) Power snapshot and bone-bound status wardrobe (`hakimi_cinema_auras.gd`)
 ##     with N >= 4 exponential multi-buff auto-softening & bullet_time NO_DRAW_POWER turn-latch guard
 ##  4) ALL 92 active Silent card routes + 3 aliases (`card_action_routes.json` + `hakimi_cinema_stage_vfx.gd`)
 ##     strictly enforcing P-006 Law 1 mechanic boundary (`enemy_hit_count == 0` on all 50 pure skills!)
@@ -53,7 +53,7 @@ const FALLBACK_PHASE1_ROUTES := {
 	"blade_dance":   {"card_key": "blade_dance", "anim": "card_blade_dance", "rim": "prismatic", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_conjure_shiv", "enemy_hit_allowed": false, "target_mode": "none"},
 	"deadly_poison": {"card_key": "deadly_poison", "anim": "card_deadly_poison", "rim": "emerald", "luxury_tier": "tier_b", "mechanic_boundary_class": "poison_single", "enemy_hit_allowed": true, "target_mode": "single_enemy"},
 	"acrobatics":    {"card_key": "acrobatics", "anim": "card_acrobatics", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_draw_cycle", "enemy_hit_allowed": false, "target_mode": "none"},
-	"backflip":      {"card_key": "backflip", "anim": "card_backflip", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
+	"backflip":      {"card_key": "backflip", "anim": "card_backflip_star", "rim": "gold", "luxury_tier": "tier_b", "mechanic_boundary_class": "skill_defense_cloak", "enemy_hit_allowed": false, "target_mode": "none"},
 	"afterimage":    {"card_key": "afterimage", "anim": "card_after_image", "rim": "prismatic", "luxury_tier": "tier_s", "mechanic_boundary_class": "skill_power_buff", "enemy_hit_allowed": false, "target_mode": "none"},
 }
 const FALLBACK_PHASE1_ALIASES := {
@@ -68,6 +68,7 @@ var _visuals: Node = null
 var _spine_sprite: Node = null
 var _rim_mat: ShaderMaterial = null
 var _quality_tier: int = 2
+var _ward_wait:=0.
 
 # Dynamic lighting & prismatic overdrive state
 var _cur_dir: Vector3 = Vector3(0.45, -0.78, 0.42)
@@ -143,6 +144,7 @@ var _impact_fx_heavy: bool = false
 var _last_impact_kind: String = ""
 var _applied_shake_offset: Vector2 = Vector2.ZERO
 var _stage_vfx_latched_anim: String = ""
+var _cue_card_key := ""
 var _manual_step_mode: bool = false
 var _enemy_hit_callback: Callable = Callable()
 var _ghost_pool: Array[Dictionary] = []
@@ -554,6 +556,7 @@ func _apply_quality_to_vfx() -> void:
 
 
 func _clear_all_ghosts() -> void:
+	_ward_wait=0.
 	for g in _ghost_pool:
 		g["active"] = false
 		var gs = g["sprite"]
@@ -611,6 +614,7 @@ func sync_active_powers(active_powers: Dictionary) -> void:
 
 
 func clear_active_powers() -> void:
+	_ward_wait=0.
 	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("clear_active_powers"):
 		_persistent_auras.call("clear_active_powers")
 
@@ -713,6 +717,14 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 		preset_key = "cyan"
 	var start_alpha := float(parts[1]) if parts.size() >= 2 else 0.78
 	var fade_sec := float(parts[2]) if parts.size() >= 3 else 0.52
+	# One echo of the conjuring gesture. Let the fan, rather than an opaque
+	# second silhouette, carry the peak. This is limited to this card.
+	if _cue_card_key == "fan_of_knives":
+		start_alpha *= 0.18
+		fade_sec *= 0.68
+	if _persistent_auras_enabled and _cue_card_key in ["blur", "tracking", "well_laid_plans", "burst"]:
+		start_alpha *= 0.34 if _cue_card_key == "blur" else 0.54
+		fade_sec *= 0.74
 	var drift_x := float(parts[3]) if parts.size() >= 4 else -24.0
 
 	var anim_name := _last_anim_name
@@ -776,6 +788,7 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 		gmat.set_shader_parameter("ghost_alpha", clampf(start_alpha, 0.05, 0.92))
 
 	g["active"] = true
+	g["from_ward"]=false
 	g["age"] = 0.0
 	g["fade_sec"] = maxf(0.10, fade_sec)
 	g["start_alpha"] = clampf(start_alpha, 0.05, 0.92)
@@ -837,6 +850,56 @@ func is_card_action_locked() -> bool:
 	return _card_action_lock_timer > 0.0
 
 
+# A generic PowerUp may arrive after our action starts. Only protect the exact
+# power card + successful routed pose during the existing 300ms action lock.
+const POWER_POSES := {
+	"abrasive": "card_abrasive",
+	"accuracy": "card_wear_accuracy",
+	"afterimage": "card_after_image",
+	"accelerant": "card_brew_accelerant",
+	"envenom": "card_envenom",
+	"fan_of_knives": "card_fan_of_knives",
+	"footwork": "card_footwork",
+	"infinite_blades": "card_infinite_blades",
+	"master_planner": "card_master_planner",
+	"noxious_fumes": "card_noxious_fumes",
+	"phantom_blades": "card_wear_phantom_blades",
+	"serpent_form": "card_wear_serpent_form",
+	"sneaky": "card_sneaky",
+	"speedster": "card_backflip",
+	"tools_of_the_trade": "card_tools_of_the_trade",
+	"tracking": "card_wear_tracking",
+	"well_laid_plans": "card_wear_well_laid_plans",
+	"wraith_form": "card_wraith_form"
+}
+# Only a successful, current card pose owns the track. A stale latch must
+# never swallow the native animation of a later card.
+func is_shiv_pose_locked() -> bool:
+	if not is_card_action_locked() or _cue_card_key != "shiv" or _last_anim_name != "card_shiv":
+		return false
+	if not is_instance_valid(_spine_sprite) or not _spine_sprite.has_method("get_animation_state"):
+		return false
+	var state = _spine_sprite.call("get_animation_state")
+	if state == null or not state.has_method("get_current"):
+		return false
+	var entry = state.call("get_current", 0)
+	if entry == null or not entry.has_method("get_animation"):
+		return false
+	var clip = entry.call("get_animation")
+	return clip != null and clip.has_method("get_name") and str(clip.call("get_name")) == "card_shiv"
+
+
+func is_power_pose_locked() -> bool:
+	return is_card_action_locked() and POWER_POSES.get(_cue_card_key,null)==_last_anim_name
+
+func notify_power_flash(raw_key: String) -> void:
+	if _persistent_auras_enabled and _quality_tier>0 and is_instance_valid(_persistent_auras):
+		_persistent_auras.call("notify_power_flash",raw_key)
+		# Only the real Afterimage block callback can spend this one-shot echo.
+		if _persistent_auras.call("claim_ward_echo",raw_key):
+			_ward_wait=.74
+
+
 func _apply_reversible_shake(new_offset: Vector2) -> void:
 	var delta_off := new_offset - _applied_shake_offset
 	if is_instance_valid(_vfx_layer):
@@ -873,6 +936,11 @@ func _play_reaction(clip: String) -> void:
 	var rest := _entry_name(next) if next != null else playing
 	if rest not in ["idle_loop", "low_health_loop", "relaxed_loop"]:
 		rest = "idle_loop"
+	# Do not let a frozen pre-impact attack silhouette remain under a hurt pose.
+	_clear_all_ghosts()
+	if is_instance_valid(_persistent_auras):
+		_persistent_auras.call("discard_reaction")
+		_persistent_auras.call("drop_old_opening","")
 	var entry = state.call("set_animation", clip, false, 0)
 	if entry != null and entry.has_method("set_mix_duration"):
 		entry.call("set_mix_duration", 0.035)
@@ -1074,7 +1142,7 @@ func _draw_impact_fx(c: Node2D) -> void:
 	if _quality_tier > 0:
 		var count := (7 if _impact_fx_heavy or guard else 4) if _quality_tier == 2 else 3
 		for i in count:
-			var a := lerpf(-1.24, 1.18, float(i) / (count - 1))
+			var a := lerpf(-1.24 if guard else -.48, 1.18, float(i) / (count - 1))
 			var ray := Vector2(cos(a), sin(a))
 			var spread := (170.0 if guard else 214.0 * power) * (0.7 + 0.15 * (i % 3))
 			var p := ctr + ray * (34.0 + travel * spread) + Vector2(0.0, 78.0 * u * u)
@@ -1204,7 +1272,7 @@ func _default_rim_for_anim_name(anim_name: String) -> String:
 		"attack", "card_strike", "card_neutralize", "card_shiv": return "cyan"
 		"card_blade_dance", "card_after_image": return "prismatic"
 		"cast", "card_deadly_poison": return "emerald"
-		"card_defend", "card_survivor", "card_acrobatics", "card_backflip": return "gold"
+		"card_defend", "card_survivor", "card_acrobatics", "card_backflip", "card_backflip_star": return "gold"
 		"hurt", "die": return "impact"
 		_: return ""
 
@@ -1274,6 +1342,7 @@ func trigger_card_action_ex(card_id: String, target_world_positions: Array = [],
 			_persistent_auras.call("notify_bullet_time_cast")
 
 	_last_anim_name = anim_name
+	_cue_card_key = str(route.get("card_key", ""))
 	_stage_vfx_latched_anim = anim_name
 
 	# Space 3 EXCLUSIVE to GRAND_FINALE when EnableFullScreenFinisherEffects == true!
@@ -1287,6 +1356,9 @@ func trigger_card_action_ex(card_id: String, target_world_positions: Array = [],
 	else:
 		_cancel_fullscreen_ultimate()
 
+	if is_instance_valid(_persistent_auras):
+		_persistent_auras.call("discard_reaction")
+		_persistent_auras.call("drop_old_opening",card_id)
 	state.call("set_animation", anim_name, false, 0)
 	state.call("add_animation", "idle_loop", 0.0, true, 0)
 	_card_action_lock_timer = 0.30
@@ -1307,13 +1379,36 @@ func _trigger_rim_for_anim_name(anim_name: String) -> void:
 		"attack", "card_strike", "card_neutralize", "card_shiv": trigger_rim_preset("cyan", 0.40)
 		"card_blade_dance", "card_after_image": trigger_prismatic_overdrive(0.62)
 		"cast", "card_deadly_poison": trigger_rim_preset("emerald", 0.48)
-		"card_defend", "card_survivor", "card_acrobatics", "card_backflip": trigger_rim_preset("gold", 0.45)
+		"card_defend", "card_survivor", "card_acrobatics", "card_backflip", "card_backflip_star": trigger_rim_preset("gold", 0.45)
 		"hurt", "die":
 			trigger_rim_preset("impact", 0.24)
 			if anim_name == "die":
 				_clear_all_ghosts()
 				clear_active_powers()
 		_: pass
+
+
+# Use the additive treatment only while the primary shiv animation is playing.
+var _sonic_ink: ShaderMaterial
+var _sonic_previous: Material
+var _sonic_bound := false
+
+func _sync_sonic_shiv(active: bool) -> void:
+	if active == _sonic_bound or not is_instance_valid(_spine_sprite):
+		return
+	if not _spine_sprite.has_method("get_additive_material") or not _spine_sprite.has_method("set_additive_material"):
+		return
+	if active:
+		if not is_instance_valid(_sonic_ink):
+			_sonic_ink = ShaderMaterial.new()
+			_sonic_ink.shader = preload("res://gemini_silent/shaders/hakimi_sonic_ink.gdshader")
+		_sonic_previous = _spine_sprite.call("get_additive_material")
+		_spine_sprite.call("set_additive_material", _sonic_ink)
+	else:
+		if _spine_sprite.call("get_additive_material") == _sonic_ink:
+			_spine_sprite.call("set_additive_material", _sonic_previous)
+		_sonic_previous = null
+	_sonic_bound = active
 
 
 func _on_animation_started(_sprite, _state, track_entry) -> void:
@@ -1325,7 +1420,22 @@ func _on_animation_started(_sprite, _state, track_entry) -> void:
 	var aname := str(anim.call("get_name")) if anim.has_method("get_name") else ""
 	if aname == "":
 		return
+	if track_entry.has_method("get_track_index") and int(track_entry.call("get_track_index")) == 0:
+		_sync_sonic_shiv(aname == "card_shiv" or aname == "shiv")
+	# On track 0 a new hand supersedes its predecessor, even if the clip
+	# and sampled time are identical. Keep the current card's own echoes.
+	if (aname.begins_with("card_") or aname in ["attack", "cast", "shiv"]) and track_entry.has_method("get_track_index") and int(track_entry.call("get_track_index")) == 0:
+		for ghost in _ghost_pool:
+			if bool(ghost["active"]):
+				_clear_all_ghosts()
+				break
+		# Director-routed starts already discarded the old reaction before
+		# set_animation. Cover direct starts from other mods as well.
+		if aname != _stage_vfx_latched_anim and is_instance_valid(_persistent_auras):
+			_persistent_auras.call("discard_reaction")
 	_last_anim_name = aname
+	if aname != _stage_vfx_latched_anim:
+		_cue_card_key = ""
 	if aname == "die" or aname.begins_with("card_"):
 		_end_damage_impact()
 	if aname == "hurt" or aname == "die" or aname.begins_with("react_"):
@@ -1371,6 +1481,7 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 	if payload == "" and edata.has_method("get_string_value"):
 		payload = str(edata.call("get_string_value"))
 
+	if _last_anim_name=="cast" and (ename=="rim_emerald_cast" or payload.begins_with("stream_poison_droplets|")) and is_instance_valid(_persistent_auras) and _persistent_auras.call("neutral_card_cast"):return
 	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
 	match ename:
 		"rim_cyan_slash", "rim_emerald_cast", "rim_gold_ward", "rim_gold_guard", "rim_prismatic_overdrive", "rim_prismatic_burst":
@@ -1393,6 +1504,18 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
+		return
+	# Only one fan on the five shared conjuration routes. Spine reapplies
+	# its keyed colours next tick. The low-quality/disabled path keeps its own fan.
+	if _last_anim_name=="card_blade_dance" and is_instance_valid(_stage_vfx) and _stage_vfx.call("uses_woven_fan"):
+		var rig=_spine_sprite.call("get_skeleton")
+		if is_instance_valid(rig):
+			for slot_name in ["vfx_blade_01","vfx_blade_02","vfx_blade_03","vfx_blade_04"]:
+				var piece=rig.call("find_slot",slot_name)
+				if is_instance_valid(piece) and piece.has_method("set_color"):
+					piece.call("set_color",Color(1,1,1,0))
+	# Pupil aim is keyed in these three clips. Resume cursor offsets with idle.
+	if _last_anim_name.begins_with("card_brew_") or _last_anim_name in ["card_wear_accuracy","card_wear_phantom_blades","card_wear_serpent_form"]:
 		return
 	if not _eye_tracking_enabled and _look_current_norm.length_squared() < 0.0001:
 		return
@@ -1459,11 +1582,28 @@ func _apply_rim_uniforms() -> void:
 	if _quality_tier >= 1 and is_instance_valid(_persistent_auras) and _persistent_auras.has_method("get_wraith_rim_pulse"):
 		wraith_boost = float(_persistent_auras.call("get_wraith_rim_pulse"))
 	_rim_mat.set_shader_parameter("rim_intensity", clampf(_cur_intensity + wraith_boost, 0.0, 1.35))
+	if is_instance_valid(_persistent_auras):
+		_persistent_auras.call("light_costume", _rim_mat)
 	_rim_mat.set_shader_parameter("impact_flash", _visible_flash())
 	_rim_mat.set_shader_parameter("flash_color", _impact_tint if _impact_fx_kind != "" else Color(1.0, 0.94, 1.0))
 	_rim_mat.set_shader_parameter("prismatic_overdrive", prism_strength)
 	_rim_mat.set_shader_parameter("prismatic_phase", fposmod(_prismatic_phase, TAU))
 
+
+# Damage and card poses always take priority. The ward itself responds at once.
+# Hold one body echo briefly, cancel it if the source expired or the next pose arrived.
+func _spend_ward_echo(delta:float) -> void:
+	if _ward_wait<=0.:return
+	_ward_wait=maxf(0.,_ward_wait-delta)
+	if _ward_wait<=0. or is_card_action_locked() or _last_anim_name!="idle_loop":return
+	if _quality_tier<1 or not _persistent_auras_enabled or not is_instance_valid(_persistent_auras) or not _persistent_auras.call("ward_at_rest"):
+		return
+	for echo in _ghost_pool:
+		if bool(echo["active"]):return
+	_ward_wait=0.
+	var n:=_ghost_cursor%maxi(1,mini(2 if _quality_tier==1 else GHOST_POOL_SIZE,_ghost_pool.size()))
+	if spawn_ghost_snapshot("cyan|0.40|0.39|-139"):
+		_ghost_pool[n]["from_ward"]=true
 
 func _update_ghost_pool(delta: float) -> void:
 	if _ghost_pool.is_empty():
@@ -1481,6 +1621,8 @@ func _update_ghost_pool(delta: float) -> void:
 		var age := float(g["age"]) + delta
 		var fade_sec := float(g["fade_sec"])
 		g["age"] = age
+		if g.get("from_ward",false) and (is_card_action_locked() or _last_anim_name!="idle_loop" or not _persistent_auras_enabled or _quality_tier<1):
+			age=fade_sec
 		if age >= fade_sec:
 			g["active"] = false
 			(gs as Node2D).visible = false
@@ -1544,6 +1686,7 @@ func step_director(delta: float) -> void:
 
 	_sync_vfx_layer_transform(_step_damage_impact(dt))
 	_update_ghost_pool(dt)
+	_spend_ward_echo(dt)
 	if is_instance_valid(_stage_vfx) and _stage_vfx.has_method("update_stage_vfx"):
 		_stage_vfx.call("update_stage_vfx", dt)
 	if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("update_auras"):
@@ -1638,6 +1781,7 @@ func get_fps_audit_snapshot() -> Dictionary:
 
 
 func _exit_tree() -> void:
+	_sync_sonic_shiv(false)
 	_end_damage_impact()
 	if _applied_impact_offset != Vector2.ZERO:
 		_sync_vfx_layer_transform()
@@ -1669,3 +1813,11 @@ func _exit_tree() -> void:
 	_visuals = null
 	_spine_sprite = null
 	_rim_mat = null
+
+func notify_power_cast(card_id:String) -> void:
+	if _persistent_auras_enabled and _quality_tier>0 and is_instance_valid(_persistent_auras):
+		_persistent_auras.call("notify_power_cast",card_id)
+
+func set_party_layout(rear_gap:float,front_gap:float) -> void:
+	if is_instance_valid(_persistent_auras):
+		_persistent_auras.call("set_party_layout",rear_gap,front_gap)

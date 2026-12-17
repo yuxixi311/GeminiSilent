@@ -18,7 +18,7 @@
       "target_mode": "none"
     },
     "accelerant": {
-      "anim": "cast",
+      "anim": "card_brew_accelerant",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_power_buff",
@@ -26,7 +26,7 @@
       "target_mode": "none"
     },
     "accuracy": {
-      "anim": "card_blade_dance",
+      "anim": "card_wear_accuracy",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_power_buff",
@@ -74,7 +74,7 @@
       "target_mode": "single_enemy"
     },
     "backflip": {
-      "anim": "card_backflip",
+      "anim": "card_backflip_star",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_draw_cycle",
@@ -114,7 +114,7 @@
       "target_mode": "none"
     },
     "blur": {
-      "anim": "card_after_image",
+      "anim": "card_wear_blur",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_defense_cloak",
@@ -122,7 +122,7 @@
       "target_mode": "none"
     },
     "bouncing_flask": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_bouncing_flask",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_aoe_debuff",
@@ -130,7 +130,7 @@
       "target_mode": "all_enemies"
     },
     "bubble_bubble": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_bubble_bubble",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_single",
@@ -146,7 +146,7 @@
       "target_mode": "none"
     },
     "burst": {
-      "anim": "card_burst",
+      "anim": "card_wear_burst",
       "rim": "prismatic",
       "luxury_tier": "tier_s",
       "mechanic_boundary_class": "skill_power_buff",
@@ -210,7 +210,7 @@
       "target_mode": "single_enemy"
     },
     "deadly_poison": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_deadly_poison",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_single",
@@ -354,7 +354,7 @@
       "target_mode": "none"
     },
     "haze": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_haze",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_aoe_debuff",
@@ -474,7 +474,7 @@
       "target_mode": "all_enemies"
     },
     "phantom_blades": {
-      "anim": "card_blade_dance",
+      "anim": "card_wear_phantom_blades",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_conjure_shiv",
@@ -498,7 +498,7 @@
       "target_mode": "single_enemy"
     },
     "poisoned_stab": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_poisoned_stab",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_single",
@@ -554,7 +554,7 @@
       "target_mode": "single_enemy"
     },
     "serpent_form": {
-      "anim": "card_serpent_form",
+      "anim": "card_wear_serpent_form",
       "rim": "prismatic",
       "luxury_tier": "tier_s",
       "mechanic_boundary_class": "skill_power_buff",
@@ -610,7 +610,7 @@
       "target_mode": "single_enemy"
     },
     "snakebite": {
-      "anim": "card_deadly_poison",
+      "anim": "card_brew_snakebite",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "poison_single",
@@ -706,7 +706,7 @@
       "target_mode": "none"
     },
     "tracking": {
-      "anim": "card_tracking",
+      "anim": "card_wear_tracking",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_power_buff",
@@ -730,7 +730,7 @@
       "target_mode": "none"
     },
     "well_laid_plans": {
-      "anim": "card_well_laid_plans",
+      "anim": "card_wear_well_laid_plans",
       "rim": "prismatic",
       "luxury_tier": "tier_a",
       "mechanic_boundary_class": "skill_power_buff",

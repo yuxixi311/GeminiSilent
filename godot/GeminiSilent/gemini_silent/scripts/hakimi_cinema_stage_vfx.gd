@@ -30,7 +30,7 @@ const TEX_ROSE_PETAL    := "res://gemini_silent/vfx_hd/vfx_hd_08b_rose_petal.png
 const TEX_CRYSTAL_SHARD := "res://gemini_silent/vfx_hd/vfx_hd_08c_crystal_shard.png"
 const TEX_TOXIC_FOG     := "res://gemini_silent/vfx_hd/vfx_hd_10_toxic_fog_plume.png"
 const TEX_PRISM_CLOAK   := "res://gemini_silent/vfx_hd/vfx_hd_11_refractive_prism_cloak.png"
-const TEX_CRYSTAL_SHIV  := "res://gemini_silent/vfx_hd/vfx_hd_12_star_crystal_shiv.png"
+const PARADE_STEEL := preload("res://gemini_silent/vfx_hd/hakimi_moonsteel.png")
 
 const SHD_POLAR_RING    := "res://gemini_silent/shaders/vfx_polar_aurora_ring.gdshader"
 const SHD_TOXIC_FOG     := "res://gemini_silent/shaders/vfx_toxic_fog_bank.gdshader"
@@ -56,7 +56,7 @@ const CLOAK_STEALTH_CARDS := {
 const CONJURE_SHIV_COUNTS := {
 	"fan_of_knives": 4, "storm_of_steel": 5, "blade_of_ink": 3,
 	"infinite_blades": 2, "hidden_daggers": 2, "blade_dance": 3,
-	"blade_symphony": 3, "phantom_blades": 3, "up_my_sleeve": 2, "accuracy": 2,
+	"blade_symphony": 3, "up_my_sleeve": 2,
 }
 
 # Exact poison-mist enemy-interacting cards (hazy translucent <= 0.50, 0 hose; NEVER flanking!)
@@ -70,6 +70,16 @@ const POISON_ENEMY_CARDS := {
 const ANIM_DURATIONS := {
 	"card_grand_finale": 2.35, "card_serpent_form": 1.65, "card_wraith_form": 1.60,
 	"card_noxious_fumes": 1.45, "card_cloak_and_dagger": 1.50,
+	"card_brew_accelerant": 1.28,
+	"card_brew_poisoned_stab": 1.04,
+	"card_brew_deadly_poison": 1.32,
+	"card_brew_bouncing_flask": 1.2,
+	"card_brew_bubble_bubble": 1.4,
+	"card_brew_haze": 1.32,
+	"card_brew_snakebite": 1.22,
+	"card_wear_accuracy": 1.25, "card_wear_phantom_blades": 1.42, "card_wear_serpent_form": 1.72,
+	"card_wear_tracking": 1.25, "card_wear_well_laid_plans": 1.45,
+	"card_wear_burst": 1.50, "card_wear_blur": 1.14,
 	"card_bullet_time": 1.65, "card_burst": 1.50, "card_nightmare": 1.65, "card_fan_of_knives": 1.60,
 	"card_adrenaline": 1.35, "card_suppress": 1.45, "card_well_laid_plans": 1.45,
 	"card_tools_of_the_trade": 1.35, "card_blade_of_ink": 1.45, "card_the_hunt": 1.50,
@@ -82,7 +92,7 @@ const ANIM_DURATIONS := {
 	"card_master_planner": 1.30, "card_tracking": 1.25, "card_flanking": 1.30, "card_sneaky": 1.25,
 	"card_strike": 0.90, "card_defend": 0.90, "card_neutralize": 0.95, "card_survivor": 0.95,
 	"card_shiv": 0.85, "card_blade_dance": 1.05, "card_deadly_poison": 1.00,
-	"card_acrobatics": 0.95, "card_backflip": 0.95, "card_after_image": 1.05,
+	"card_acrobatics": 0.95, "card_backflip": 0.95, "card_backflip_star": 0.96, "card_after_image": 1.05,
 	"attack": 0.85, "cast": 0.95,
 }
 
@@ -139,7 +149,7 @@ var _cloak_mesh: MeshInstance2D = null
 var _cloak_mat: ShaderMaterial = null
 var _shield_sprite: Sprite2D = null
 var _shield_mat: ShaderMaterial = null
-var _conjured_shivs: Array[Dictionary] = []  # 5 pooled vfx_hd_12 Shivs + tip glints!
+var _conjured_shivs: Array[Dictionary] = []  # 5 pooled moonsteel props + tip glints!
 
 # Front: Ethereal Haze Veil + 6 Translucent Toxic Fog Banks + 6 Flying Strike Blades + 6 Bursts + 26 Shards + 18 Petals
 var _toxic_haze_veil: MeshInstance2D = null
@@ -188,7 +198,7 @@ func _load_assets() -> void:
 	var tmap := {
 		"shield": TEX_PRISM_SHIELD, "poison_wave": TEX_POISON_WAVE, "circle": TEX_MAGIC_CIRCLE,
 		"burst": TEX_STARBURST, "petal": TEX_ROSE_PETAL, "shard": TEX_CRYSTAL_SHARD,
-		"toxic_fog": TEX_TOXIC_FOG, "cloak": TEX_PRISM_CLOAK, "shiv": TEX_CRYSTAL_SHIV,
+		"toxic_fog": TEX_TOXIC_FOG, "cloak": TEX_PRISM_CLOAK,
 	}
 	for k in tmap.keys():
 		if ResourceLoader.exists(tmap[k]):
@@ -305,7 +315,7 @@ func setup_stage_vfx(back_layer: Node2D, zone_b_layer: Node2D, front_layer: Node
 			_cloak_mat.set_shader_parameter("u_alpha_scale", 0.0)
 			_cloak_mat.set_shader_parameter("u_quality_tier", _quality_tier)
 			_cloak_mesh.material = _cloak_mat
-			_zone_b_root.add_child(_cloak_mesh)
+			_back_root.add_child(_cloak_mesh)
 
 		# Genuine Shield/Block cards ONLY (`vfx_hd_03_star_prism_shield.png`)!
 		if _tex.has("shield") and _shd.has("prism"):
@@ -314,19 +324,19 @@ func setup_stage_vfx(back_layer: Node2D, zone_b_layer: Node2D, front_layer: Node
 			_shield_sprite.texture = _tex["shield"]
 			_shield_sprite.visible = false
 			_shield_mat = _make_prism_mat(Color(0.94, 0.96, 1.0, 0.94), 1.05)
+			_shield_mat.set_shader_parameter("u_pulse_intensity",.078)
+			_shield_mat.set_shader_parameter("u_shine_width",.082)
 			_shield_sprite.material = _shield_mat
 			_zone_b_root.add_child(_shield_sprite)
 
-		# 5 Pooled Conjured Ice-Crystal Shivs (`vfx_hd_12`) + Tip-Glint Starbursts!
+		# 5 Pooled Conjured moonsteel props + Tip-Glint Starbursts!
 		_conjured_shivs.clear()
-		if _tex.has("shiv") and _shd.has("prism"):
+		if is_instance_valid(PARADE_STEEL):
 			for si in range(5):
 				var sp := Sprite2D.new()
 				sp.name = "ConjuredCrystalShiv_%d" % (si + 1)
-				sp.texture = _tex["shiv"]
+				_moon_view(sp, 0.0)
 				sp.visible = false
-				var smat := _make_prism_mat(Color(0.92, 0.99, 1.0, 1.0), 1.35 if si % 2 == 0 else -1.25)
-				sp.material = smat
 				_zone_b_root.add_child(sp)
 				var glint: Sprite2D = null
 				if _tex.has("burst"):
@@ -336,7 +346,7 @@ func setup_stage_vfx(back_layer: Node2D, zone_b_layer: Node2D, front_layer: Node
 					glint.material = _add_mat
 					glint.visible = false
 					_zone_b_root.add_child(glint)
-				_conjured_shivs.append({"sprite": sp, "mat": smat, "glint": glint})
+				_conjured_shivs.append({"sprite": sp, "glint": glint})
 
 	# 3) FRONT LAYER (CombatTargetVfxLayer, z=+5)
 	if is_instance_valid(_front_root):
@@ -380,19 +390,17 @@ func setup_stage_vfx(back_layer: Node2D, zone_b_layer: Node2D, front_layer: Node
 				_front_root.add_child(sp)
 				_fog_banks.append({"sprite": sp, "mat": fmat, "is_crest": (fi >= 4)})
 
-		# 6 Pooled Independent Enemy-Space Crystal Strike Blades (`vfx_hd_12`)
+		# 6 Pooled Independent Enemy-Space moonsteel props
 		_attack_blades.clear()
-		if _tex.has("shiv") and _shd.has("prism"):
+		if is_instance_valid(PARADE_STEEL):
 			for ai in range(6):
 				var ab := Sprite2D.new()
 				ab.name = "EnemySpaceCrystalBlade_%d" % (ai + 1)
-				ab.texture = _tex["shiv"]
-				ab.offset = Vector2(0.0, 448.0)  # Razor crystal tip at local (0,0)!
+				_moon_view(ab, 0.0)
+				ab.offset = Vector2(0.0, 302.0)  # Tile center 320 minus tip 18. Position is the tip.
 				ab.visible = false
-				var am := _make_prism_mat(Color(0.86, 0.98, 1.0, 1.0), 1.45)
-				ab.material = am
 				_front_root.add_child(ab)
-				_attack_blades.append({"sprite": ab, "mat": am})
+				_attack_blades.append({"sprite": ab})
 
 		_burst_pool.clear()
 		if _tex.has("burst"):
@@ -498,6 +506,9 @@ func _hide_all_nodes() -> void:
 	for bs in _burst_pool:
 		if is_instance_valid(bs):
 			bs.visible = false
+			if bs.region_enabled:
+				bs.region_enabled = false
+				bs.texture = _tex["burst"]
 	for sh in _shard_pool:
 		if is_instance_valid(sh):
 			sh.visible = false
@@ -507,6 +518,8 @@ func _hide_all_nodes() -> void:
 
 
 func clear_active() -> void:
+	if _active_anim == "card_brew_snakebite" and is_instance_valid(_front_canvas):
+		_front_canvas.material = _add_mat
 	_active_card_key = ""
 	_active_anim = ""
 	_active_mode = ""
@@ -538,10 +551,22 @@ func _select_visual_mode() -> String:
 			return "poison_aoe" if _active_target_mode == "all_enemies" else "poison_single"
 		return "attack_enemies"
 	# STRICT PURE SELF / DEFENSE / CONJURE / DRAW / POWER CARDS (enemy_hit_count == 0!)
+	# Fade shares After Image: its Spine barrier is already visible during the crouch.
+	# Skip both the foreground sprite and its Zone B outline for this route only.
+	if _active_card_key == "backflip" and _active_anim == "card_backflip_star":
+		# The native track supplies the guard and the two cards. Keep the face clear.
+		return "flip_native"
+	if _active_card_key == "fade" and _active_anim == "card_after_image":
+		return "fade_native"
+	if _active_card_key == "blur":
+		return "blur_echo"
 	if SHIELD_CARDS.has(_active_card_key):
 		return "self_shield"
 	if CLOAK_STEALTH_CARDS.has(_active_card_key):
 		return "self_stealth_cloak"
+	# These two powers enhance an existing blade; neither creates Shivs.
+	if _active_anim in ["card_wear_accuracy","card_wear_phantom_blades"]:
+		return "edge_native"
 	if CONJURE_SHIV_COUNTS.has(_active_card_key) or _active_class == "skill_conjure_shiv":
 		return "self_conjure_shivs"
 	if _active_class == "skill_draw_cycle":
@@ -571,6 +596,11 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	_noxious_fog_peak_alpha = 0.0
 	_shield_visible_ever = false
 	_active_mode = _select_visual_mode()
+	# Keep refracted shadows on bright backgrounds, isolated to this cast.
+	if _active_anim == "card_brew_snakebite" and is_instance_valid(_front_canvas):
+		_front_canvas.material = null
+	elif _active_anim == "card_brew_bouncing_flask":
+		_launch28 = Vector2(326., -567.)
 	_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
 
 	if _active_mode == "serpent_form" and is_instance_valid(_auras_ctrl) and _auras_ctrl.has_method("trigger_serpent_cast_flare"):
@@ -644,12 +674,21 @@ func _update_nodes_for_time() -> void:
 		"grand_finale":
 			if not _use_fullscreen_finale:
 				_update_grand_finale_local_fallback(t)
+		"blur_echo", "fade_native", "edge_native": pass
 		"self_shield":        _update_self_shield(t)
 		"self_stealth_cloak": _update_self_stealth_cloak(t)
 		"self_conjure_shivs": _update_self_conjure_shivs(t)
 		"self_draw_cycle":    _update_self_draw_cycle(t)
 		"self_power_buff":    _update_self_power_buff(t)
-		"poison_aoe":         _update_noxious_halfscreen_fog(t)
+		"poison_aoe":
+			if not _active_anim.begins_with("card_brew_"):
+				_update_noxious_halfscreen_fog(t)
+			else:
+				# Keep the existing stage callback; changing a painted plume must
+				# never suppress a route's normal combat presentation signal.
+				for ei in range(_targets_local.size()):
+					if t>=(.42+.09*ei)*maxf(.95,_duration_sec)/1.45:
+						_fire_hit_once("nox_e%d" % ei,ei,"emerald" if ei%2==0 else "violet")
 		"poison_single":      _update_poison_single(t)
 		"flanking_reticle":   _update_flanking_reticle(t)
 		"attack_enemies":     _update_attack_enemies(t)
@@ -660,7 +699,7 @@ func _update_nodes_for_time() -> void:
 
 # --- LOCKED v2.2 #01 SERPENT FORM ---
 func _update_serpent_cast(t: float) -> void:
-	var a := _env_alpha(t, 0.22, 0.42, 1.15, 1.58)
+	var a := _env_alpha(t, 0.22, 0.42, 0.88, 1.29)
 	if is_instance_valid(_back_circle_a):
 		_back_circle_a.visible = (a > 0.005)
 		if _back_circle_a.visible:
@@ -670,7 +709,7 @@ func _update_serpent_cast(t: float) -> void:
 			_back_circle_a.rotation = t * 0.72
 			_back_circle_mat_a.set_shader_parameter("u_time", t)
 			_back_circle_mat_a.set_shader_parameter("u_tint_color", Color(0.72, 0.96, 1.0, 0.84))
-			_back_circle_mat_a.set_shader_parameter("u_alpha_scale", a * 0.78)
+			_back_circle_mat_a.set_shader_parameter("u_alpha_scale", a * 0.46)
 	for ri in range(_cast_rings.size()):
 		var t0 := 0.34 + float(ri) * 0.16
 		var ru := clampf((t - t0) / 0.85, 0.0, 1.0)
@@ -682,7 +721,7 @@ func _update_serpent_cast(t: float) -> void:
 			rm.position = Vector2(14.0, -555.0)
 			rmat.set_shader_parameter("u_time", t + float(ri) * 0.6)
 			rmat.set_shader_parameter("u_progress", 1.0 - pow(1.0 - ru, 2.0))
-			rmat.set_shader_parameter("u_alpha_scale", sin(ru * PI) * 0.78)
+			rmat.set_shader_parameter("u_alpha_scale", sin(ru * PI) * 0.13)
 
 
 # --- LOCKED v2.2 #02 WRAITH FORM ---
@@ -777,6 +816,7 @@ func _update_poison_single(t: float) -> void:
 	var tgt: Vector2 = _targets_local[0]
 	var dur := maxf(0.85, _duration_sec)
 	var a := _env_alpha(t, dur * 0.22, dur * 0.38, dur * 0.74, dur - 0.04)
+	if _active_anim.begins_with("card_brew_"):a*=.44
 	if is_instance_valid(_toxic_haze_veil) and is_instance_valid(_toxic_haze_mat):
 		_toxic_haze_veil.visible = (a > 0.005)
 		if _toxic_haze_veil.visible:
@@ -831,7 +871,7 @@ func _update_cloak_and_dagger_pure_skill(t: float) -> void:
 		_cloak_mesh.visible = (cloak_a > 0.005 and diss_u < 0.995)
 		if _cloak_mesh.visible:
 			var sc := lerpf(0.86, 1.02, 1.0 - pow(1.0 - rev_u, 2.4))
-			_cloak_mesh.position = Vector2(46.0 - 20.0 * (1.0 - rev_u), -420.0 + sin(t * 4.5) * 6.0)
+			_cloak_mesh.position = Vector2(-91.0 - 20.0 * (1.0 - rev_u), -420.0 + sin(t * 4.5) * 6.0)
 			_cloak_mesh.scale = Vector2(sc, sc)
 			_cloak_mat.set_shader_parameter("u_time", t)
 			_cloak_mat.set_shader_parameter("u_reveal", 1.0 - pow(1.0 - rev_u, 2.2))
@@ -860,15 +900,77 @@ func _update_cloak_and_dagger_pure_skill(t: float) -> void:
 	_update_conjured_shiv_list(t, shiv_cfgs, 1.28, 1.48, 0.36)
 
 
+# The visible blade rotates from the same clasp as the status embroidery.
+# Departure and return use separate trajectories. The recovery follows the
+# current silk position, including during a concurrent power update.
+func _moon_view(blade:Sprite2D, roll:float) -> void:
+	if not is_instance_valid(blade):
+		return
+	if blade.texture!=PARADE_STEEL:
+		blade.texture=PARADE_STEEL
+		blade.region_enabled=true
+		blade.region_filter_clip_enabled=true
+		blade.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var frame:=clampi(roundi(7.+7.*roll),0,14)
+	blade.region_rect=Rect2((frame%4)*256.,floorf(frame*.25)*640.,256.,640.)
+
+func _parade_blade(sp:Sprite2D, glint:Sprite2D, cfg:Dictionary, idx:int, t:float, spawn:float, release:float, end:float, scale_limit:float) -> void:
+	if not is_instance_valid(sp):
+		return
+	var span:=maxf(.065,release-spawn)
+	var open:=smoothstep(0.,minf(.19,span*.85),t-spawn)
+	var close:=smoothstep(release,end,t)
+	var u:=clampf((t-spawn)/maxf(.001,end-spawn),0.,1.)
+	var leave:=open*(1.-close)
+	var visible_alpha:=smoothstep(0.,.086,t-spawn)*(1.-smoothstep(.44,1.,close))
+	sp.visible=visible_alpha>.005
+	if not sp.visible:
+		return
+	var theta:=float(cfg["rot"])
+	var room:=float(cfg["room"])
+	var beat:=sin(PI*u)
+	var orient:=theta-.06+.135*sin((t-spawn)*5.2+idx*.88)
+	var sheet:=lerpf(-1.52,orient,leave)-.10*sin(PI*close)
+	var phase:=(t-spawn)*6.8+idx*.73
+	var aim:=cfg["base"] as Vector2
+	aim+=Vector2(11.*sin(phase),13.*cos(phase*.92))
+	var start:=Vector2(maxf(_mouth.x,-876.*room),_mouth.y)
+	var hinge:=start.lerp(aim,leave)
+	hinge+=Vector2((-41.*sin(PI*open)-62.*sin(PI*close))*room,-42.*sin(PI*open)+49.*sin(PI*close))
+	var roll:=sin(phase-1.18)*(.87+.11*beat)
+	var length_px:=(294. if scale_limit>.21 else 266.)*(.61+.39*leave)*(.38+.62*room)
+	var scale_factor:=length_px/640.
+	_moon_view(sp,roll)
+	sp.scale=Vector2.ONE*scale_factor
+	sp.position=hinge+Vector2(0.,-85.*scale_factor).rotated(sheet)
+	sp.rotation=sheet
+	sp.modulate=Color(1.,1.,1.,visible_alpha)
+	if is_instance_valid(glint):
+		var shine:=_env_alpha(u,.08,.2,.25,.54)
+		glint.visible=shine>.005
+		if glint.visible:
+			glint.position=hinge+Vector2(0.,-length_px*lerpf(.11,.56,smoothstep(.05,.46,u))).rotated(sheet)
+			glint.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			glint.scale=Vector2.ONE*(.044+.044*shine)
+			glint.rotation=sheet+.38+u
+			glint.modulate=Color(1.,.89,.76,shine*.32)
+
 func _update_conjured_shiv_list(t: float, shiv_cfgs: Array, t_hold_end: float, t_end: float, max_sc: float) -> void:
 	var cur_vis := 0
+	var fan := _active_mode == "self_conjure_shivs"
 	for si in range(mini(_conjured_shivs.size(), shiv_cfgs.size())):
 		var sd: Dictionary = _conjured_shivs[si]
 		var cfg: Dictionary = shiv_cfgs[si]
 		var sp: Sprite2D = sd["sprite"]
-		var smat: ShaderMaterial = sd["mat"]
 		var glint: Sprite2D = sd["glint"]
 		var t0 := float(cfg["t0"])
+		if fan:
+			_parade_blade(sp,glint,cfg,si,t,t0,t_hold_end,t_end,max_sc)
+			if is_instance_valid(sp) and sp.visible:
+				cur_vis+=1
+			continue
+		if not is_instance_valid(sp):
+			continue
 		var sa := _env_alpha(t, t0, t0 + 0.12, t_hold_end, t_end)
 		sp.visible = (sa > 0.005)
 		if sp.visible:
@@ -877,23 +979,31 @@ func _update_conjured_shiv_list(t: float, shiv_cfgs: Array, t_hold_end: float, t
 			var bob := sin((t - t0) * 6.0 + float(si) * 1.8) * 14.0
 			sp.position = (cfg["base"] as Vector2) + Vector2(0.0, lerpf(42.0, 0.0, pop_e) + bob)
 			sp.rotation = float(cfg["rot"]) + sin((t - t0) * 4.2 + float(si)) * 0.06
+			# Keep the two opposing cloak angles, birth times, hover path and glint.
 			var sc := lerpf(0.14, max_sc, pop_e)
-			sp.scale = Vector2(sc, sc)
-			smat.set_shader_parameter("u_time", t)
-			smat.set_shader_parameter("u_alpha_scale", sa)
+			_moon_view(sp, (.83 if si==0 else -.83)*sin((t-t0)*6.4-.84))
+			sp.scale=Vector2(1.31,1.46)*sc
+			sp.modulate=Color(.91,.97,1.,sa)
 			if is_instance_valid(glint):
 				var ga := _env_alpha(t, t0, t0 + 0.06, t0 + 0.18, t0 + 0.42)
 				glint.visible = (ga > 0.005)
 				if glint.visible:
 					glint.position = sp.position + Vector2(0.0, -440.0 * sc).rotated(sp.rotation)
 					var gsc := lerpf(0.18, 0.56, sin(clampf((t - t0) / 0.42, 0.0, 1.0) * PI))
-					glint.scale = Vector2(gsc, gsc)
+					glint.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+					glint.scale = Vector2(gsc,gsc)*.47
 					glint.rotation = t * 2.2
-					glint.modulate = Color(0.84, 0.99, 1.0, ga)
+					glint.modulate=Color(.92,.96,1.,ga*.68)
 	_shiv_conjure_peak_count = maxi(_shiv_conjure_peak_count, cur_vis)
 
 
 # --- PURE SELF SHIELD CARDS (`vfx_hd_03_star_prism_shield.png`, enemy_hit == 0!) ---
+func _ward_at(t:float) -> Vector2:
+	var step:=0.0
+	if _active_anim=="card_backflip" or _active_card_key=="dash":
+		step = 194.0*smoothstep(.04,.31,t)*(1.0-smoothstep(.78,1.12,t))
+	return Vector2(278.+step,-440.+sin(t*5.)*6.+step*.23)
+
 func _update_self_shield(t: float) -> void:
 	var dur := maxf(0.85, _duration_sec)
 	var sa := _env_alpha(t, dur * 0.14, dur * 0.28, dur * 0.74, dur - 0.04)
@@ -903,8 +1013,11 @@ func _update_self_shield(t: float) -> void:
 			_shield_visible_ever = true
 			var u := clampf((t - dur * 0.14) / (dur * 0.24), 0.0, 1.0)
 			var sc := lerpf(0.36, 0.72 if _active_tier != "tier_b" else 0.64, 1.0 - pow(1.0 - u, 2.6))
-			_shield_sprite.position = Vector2(248.0, -455.0 + sin(t * 5.0) * 6.0)
-			_shield_sprite.scale = Vector2(sc * 0.72, sc)
+			_shield_sprite.position = _ward_at(t)
+			var settle:=smoothstep(.25,.65,u)
+			var drift:=sin(PI*clampf(t/dur,0.,1.))
+			_shield_sprite.scale = Vector2(sc*(.49+.36*settle),sc)*(.91+.09*drift)
+			_shield_sprite.rotation = lerpf(-.22,.043,settle)-.055*drift
 			_shield_mat.set_shader_parameter("u_time", t)
 			_shield_mat.set_shader_parameter("u_tint_color", _rim_tint_color().lerp(Color.WHITE, 0.45))
 			_shield_mat.set_shader_parameter("u_alpha_scale", sa * 0.94)
@@ -928,20 +1041,39 @@ func _update_self_stealth_cloak(t: float) -> void:
 
 
 # --- PURE SELF SHIV CONJURE CARDS (`fan_of_knives`, `storm_of_steel`, `blade_of_ink`, `infinite_blades`, `hidden_daggers`, `blade_dance`..., enemy_hit == 0!) ---
+func uses_woven_fan() -> bool:
+	return (_active_mode=="self_conjure_shivs" and _active_anim=="card_blade_dance"
+			and _extended_vfx_enabled and _quality_tier>0 and _conjured_shivs.size()>=3)
+
 func _update_self_conjure_shivs(t: float) -> void:
 	var dur := maxf(0.95, _duration_sec)
 	var cnt := int(CONJURE_SHIV_COUNTS.get(_active_card_key, 2))
-	var presets := [
-		{"t0": dur * 0.28, "base": Vector2(-215.0, -415.0), "rot": -0.34},
-		{"t0": dur * 0.33, "base": Vector2( 255.0, -435.0), "rot":  0.38},
-		{"t0": dur * 0.38, "base": Vector2(  22.0, -760.0), "rot":  0.08},
-		{"t0": dur * 0.42, "base": Vector2(-150.0, -680.0), "rot": -0.22},
-		{"t0": dur * 0.46, "base": Vector2( 185.0, -695.0), "rot":  0.26},
-	]
-	_update_conjured_shiv_list(t, presets.slice(0, mini(cnt, presets.size())), dur * 0.82, dur - 0.04, 0.34 if _active_tier == "tier_s" else 0.29)
+	# Each blade unfolds towards the outside of the mantle, never over the face.
+	# One origin per cast, even while the character completes her own pose.
+	if (t<dur*.28 or t>dur*.76) and is_instance_valid(_auras_ctrl):
+		_mouth = _auras_ctrl.call("scabbard_at")
+	var room:=1.
+	if is_instance_valid(_auras_ctrl):
+		var screen=_auras_ctrl.get("_constellation")
+		if is_instance_valid(screen):
+			var gap:=float(screen.get("_rear"))
+			if gap>0.:
+				room=clampf((gap-87.)/382.,.32,1.)
+	var plume:=[]
+	for i in cnt:
+		var u:=float(i)/maxf(1.,cnt-1)
+		var theta:=lerpf(-1.02,.79,u)*(.67 if cnt<3 else 1.)
+		var end:=Vector2(-699.,-136.)+Vector2(sin(theta)*294.,-cos(theta)*103.)
+		end.x*=room
+		end.y+=float(i%2)*44.*(1.-room)
+		var t0:=dur*(.266+.048*i)
+		if _active_card_key in ["fan_of_knives","infinite_blades"]:
+			t0=maxf(t0,.427+.039*i)
+		plume.append({"t0":t0,"base":end,"rot":minf(theta*.88,.45),"room":room})
+	_update_conjured_shiv_list(t,plume,dur*.82,dur-.04,.226 if cnt<4 else .199)
 
+var _mouth:=Vector2(-487,-401)
 
-# --- PURE SELF DRAW / CYCLE CARDS (`nightmare`, `adrenaline`, `tools_of_the_trade`, `prepared`, `acrobatics`..., enemy_hit == 0!) ---
 func _update_self_draw_cycle(t: float) -> void:
 	var dur := maxf(0.90, _duration_sec)
 	var a := _env_alpha(t, dur * 0.16, dur * 0.34, dur * 0.74, dur - 0.04)
@@ -951,43 +1083,13 @@ func _update_self_draw_cycle(t: float) -> void:
 			_back_wraith_veil.scale = Vector2(0.92, 0.92)
 			_back_wraith_veil_mat.set_shader_parameter("u_time", t)
 			_back_wraith_veil_mat.set_shader_parameter("u_alpha_scale", a * 0.48)
-	if is_instance_valid(_back_circle_a):
-		_back_circle_a.visible = (a > 0.005)
-		if _back_circle_a.visible:
-			_back_circle_a.position = Vector2(20.0, -490.0)
-			var sc := lerpf(0.24, 0.62 if _active_tier == "tier_s" else 0.48, clampf((t - dur * 0.16) / (dur * 0.30), 0.0, 1.0))
-			_back_circle_a.scale = Vector2(sc, sc)
-			_back_circle_a.rotation = t * 0.85
-			_back_circle_mat_a.set_shader_parameter("u_time", t)
-			_back_circle_mat_a.set_shader_parameter("u_tint_color", _rim_tint_color())
-			_back_circle_mat_a.set_shader_parameter("u_alpha_scale", a * 0.68)
 
 
 # --- PURE SELF POWER / BUFF CARDS (`bullet_time`, `burst`, `well_laid_plans`, `envenom`, `abrasive`, `footwork`, `master_planner`, `tracking`, `afterimage`..., enemy_hit == 0!) ---
-func _update_self_power_buff(t: float) -> void:
-	var dur := maxf(0.90, _duration_sec)
-	var a := _env_alpha(t, dur * 0.16, dur * 0.34, dur * 0.74, dur - 0.04)
-	if is_instance_valid(_back_circle_a):
-		_back_circle_a.visible = (a > 0.005)
-		if _back_circle_a.visible:
-			_back_circle_a.position = Vector2(18.0, -520.0)
-			var sc := lerpf(0.26, 0.68 if _active_tier == "tier_s" else 0.52, clampf((t - dur * 0.16) / (dur * 0.32), 0.0, 1.0))
-			_back_circle_a.scale = Vector2(sc, sc)
-			_back_circle_a.rotation = t * (0.16 if _active_card_key == "bullet_time" else 0.65)
-			_back_circle_mat_a.set_shader_parameter("u_time", t)
-			_back_circle_mat_a.set_shader_parameter("u_tint_color", _rim_tint_color())
-			_back_circle_mat_a.set_shader_parameter("u_alpha_scale", a * (0.72 if _active_tier == "tier_s" else 0.56))
-	if _active_tier != "tier_b" and _cast_rings.size() > 0:
-		var rm: MeshInstance2D = _cast_rings[0]["mesh"]
-		var rmat: ShaderMaterial = _cast_rings[0]["mat"]
-		var ru := clampf((t - dur * 0.22) / (dur * 0.58), 0.0, 1.0)
-		rm.visible = (t >= dur * 0.22 and t <= dur * 0.80)
-		if rm.visible:
-			rm.position = Vector2(18.0, -520.0)
-			rmat.set_shader_parameter("u_time", t)
-			rmat.set_shader_parameter("u_progress", 1.0 - pow(1.0 - ru, 2.0))
-			rmat.set_shader_parameter("u_alpha_scale", sin(ru * PI) * 0.64)
-
+func _update_self_power_buff(_t:float) -> void:
+	# The constellation owns the authored per-card opening.
+	# Keep the body animation even if the player has disabled its ornaments.
+	pass
 
 # --- SINGLE & AoE ENEMY ATTACKS (`suppress`, `the_hunt`, `knife_trap`, `assassinate`, `murder`, `leg_sweep`, `leading_strike`, `shiv`, `strike_silent`, `memento_mori`, `ricochet`, `dagger_spray`...) ---
 func _update_attack_enemies(t: float) -> void:
@@ -1005,7 +1107,7 @@ func _update_attack_enemies(t: float) -> void:
 			_shield_sprite.visible = (sh_a > 0.005)
 			if _shield_sprite.visible:
 				_shield_visible_ever = true
-				_shield_sprite.position = Vector2(215.0, -455.0)
+				_shield_sprite.position = Vector2(363., -398.) if _active_card_key=="dash" else Vector2(215., -455.)
 				_shield_sprite.scale = Vector2(0.32, 0.52)
 				_shield_mat.set_shader_parameter("u_time", t)
 				_shield_mat.set_shader_parameter("u_tint_color", Color(1.0, 0.92, 0.62, 1.0))
@@ -1020,10 +1122,10 @@ func _update_attack_enemies(t: float) -> void:
 		if ei < _attack_blades.size():
 			var ab_d: Dictionary = _attack_blades[ei]
 			var sp: Sprite2D = ab_d["sprite"]
-			var sm: ShaderMaterial = ab_d["mat"]
 			var ba := _env_alpha(t, t_strike, t_strike + 0.04, t_imp + 0.10, t_imp + 0.24)
-			sp.visible = (ba > 0.005)
-			if sp.visible:
+			if is_instance_valid(sp):
+				sp.visible = (ba > 0.005)
+			if is_instance_valid(sp) and sp.visible:
 				var fu := clampf((t - t_strike) / 0.16, 0.0, 1.0)
 				var ang := deg_to_rad(52.0 if ei % 2 == 0 else 44.0)
 				var dir := Vector2(cos(ang), sin(ang))
@@ -1032,10 +1134,11 @@ func _update_attack_enemies(t: float) -> void:
 				sp.position = start_p.lerp(land, fu * fu)
 				sp.rotation = ang + PI * 0.5
 				var sc := 0.44 if is_heavy else 0.36
-				sp.scale = Vector2(sc * 0.85, sc * (1.35 if fu < 1.0 else 1.0))
-				sm.set_shader_parameter("u_time", t)
-				sm.set_shader_parameter("u_tint_color", tint.lerp(Color.WHITE, 0.4))
-				sm.set_shader_parameter("u_alpha_scale", ba)
+				# Roll about the tip. Land, time, direction and hit callbacks stay the same.
+				var roll:=sin(4.56*fu-.91+.57*ei+3.*maxf(0.,t-t_imp))
+				_moon_view(sp,.94*roll)
+				sp.scale=Vector2(sc*1.31,sc*1.5*(1.35 if fu<1. else 1.))
+				sp.modulate=Color(tint.lerp(Color.WHITE,.75),ba)
 
 		# Blazing `vfx_hd_08a` cross-slash starburst directly on target!
 		var bs := _burst_pool[ei]
@@ -1044,10 +1147,16 @@ func _update_attack_enemies(t: float) -> void:
 		if bs.visible:
 			var bu := clampf((t - (t_imp - 0.02)) / 0.42, 0.0, 1.0)
 			bs.position = tgt + Vector2(0.0, -275.0)
-			var sc := lerpf(0.36, 1.12 if is_heavy else 0.82, 1.0 - pow(1.0 - bu, 2.4))
-			bs.scale = Vector2(sc, sc)
-			bs.rotation = float(ei) * 0.7 + bu * 0.9
-			bs.modulate = Color(minf(1.5, tint.r * 1.35 + 0.22), minf(1.5, tint.g * 1.35 + 0.22), minf(1.5, tint.b * 1.35 + 0.22), burst_a)
+			# A warm four-point flare from the same painted night as the character.
+			# Keep the hit center fixed while the glint unfurls along the stroke.
+			var spin:=smoothstep(.06,.78,bu)
+			var sc:=lerpf(.43,.97 if is_heavy else .76,1.-pow(1.-bu,3.))
+			bs.texture=FOLIO_INK
+			bs.region_enabled=true
+			bs.region_rect=FOLIO_CLIPS[6 if ei%2==0 else 7]
+			bs.scale=Vector2(sc*(.71+.28*spin),sc)
+			bs.rotation=.42-.53*spin+.43*float(ei)
+			bs.modulate=Color(Color("fff0e1").lerp(tint,.19),burst_a*(.83-.23*spin))
 
 		if t >= t_imp:
 			_fire_hit_once("atk_e%d" % ei, ei, _active_rim if _active_rim in ["cyan", "gold", "emerald"] else "violet")
@@ -1055,20 +1164,20 @@ func _update_attack_enemies(t: float) -> void:
 	# Bursting prism shards at primary enemy impact
 	var sh_t0 := dur * 0.42
 	var sh_a := _env_alpha(t, sh_t0, sh_t0 + 0.06, sh_t0 + 0.24, sh_t0 + 0.46)
-	var sh_n := mini(12 if is_heavy else 6, _shard_pool.size())
+	var sh_n := mini(8 if is_heavy else 5, _shard_pool.size())
 	var tgt0: Vector2 = _targets_local[0] + Vector2(0.0, -275.0)
 	for si in range(sh_n):
 		var sh := _shard_pool[si]
 		sh.visible = (sh_a > 0.005)
 		if sh.visible:
 			var su := clampf((t - sh_t0) / 0.46, 0.0, 1.0)
-			var ang := float(si) * TAU / float(sh_n) + 0.3
-			var rad := lerpf(24.0, 265.0, 1.0 - pow(1.0 - su, 2.2))
+			var ang := float(si) * TAU / float(sh_n) + .28 + .27*sin(2.63*si)
+			var rad := lerpf(37., 224.+31.*sin(7.4*si),1.-pow(1.-su,2.2))
 			sh.position = tgt0 + Vector2(cos(ang) * rad, sin(ang) * rad * 0.85)
 			sh.rotation = ang + t * 5.0
 			var sc := 0.22 * (1.0 - su * 0.35)
 			sh.scale = Vector2(sc, sc)
-			sh.modulate = Color(tint.r, tint.g, tint.b, sh_a)
+			sh.modulate=Color(Color("c7aedb").lerp(Color("f8ddc0"),.5+.5*sin(4.*si)),sh_a*.66)
 
 
 # --- GRAND FINALE LOCAL FALLBACK (when EnableFullScreenFinisherEffects == false) ---
@@ -1107,26 +1216,109 @@ func _update_grand_finale_local_fallback(t: float) -> void:
 			pt.modulate = Color(1.0, 0.96, 0.94, a * 0.90)
 
 
+# Each stroke has a broad, quiet shoulder and a narrow, moving gleam.
+# The strip ends fade into the painted texture, even at low sampling rates.
+const FOLIO_INK := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
+const FOLIO_CLIPS := [Rect2(8,24,411,380),Rect2(439,31,395,355),Rect2(869,38,362,356),Rect2(8,451,399,319),Rect2(413,434,421,361),Rect2(858,435,374,361),Rect2(26,833,387,387),Rect2(444,833,367,387),Rect2(865,831,348,370)]
+func _fleck(c:CinemaStageCanvas,idx:int,center:Vector2,span:Vector2,angle:float,light:float,tint:=Color.WHITE) -> void:
+	if light<.003:return
+	c.draw_set_transform(center,angle)
+	c.draw_texture_rect_region(FOLIO_INK,Rect2(-span*.5,span),FOLIO_CLIPS[idx],Color(tint,light))
+	c.draw_set_transform(Vector2.ZERO)
+
+func _wash(c:CinemaStageCanvas,start:Vector2,bend:Vector2,finish:Vector2,width:float,weight:float,ink:Color,pearl:Color) -> void:
+	if weight<.003:return
+	var n:=10 if _quality_tier>1 else 6
+	var xy:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var order:=PackedInt32Array()
+	for i in range(n+1):
+		var q:=float(i)/n
+		var edge:=maxf(0.,sin(PI*q))
+		var mid:=start.lerp(bend,q).lerp(bend.lerp(finish,q),q)
+		var norm:=(bend-start).lerp(finish-bend,q).normalized().orthogonal()
+		var shoulder:=norm*(width*edge*(1.22-.54*q))
+		var pigment:=ink.lerp(pearl,q)
+		xy.append(mid-shoulder)
+		xy.append(mid-shoulder*.12)
+		xy.append(mid+shoulder*.21)
+		xy.append(mid+shoulder)
+		colors.append(Color(ink,0.))
+		colors.append(Color(pigment,weight*edge*.59))
+		colors.append(Color(pearl,weight*edge*.91))
+		colors.append(Color(ink,0.))
+		if i<n:
+			for j in 3:
+				var k:=i*4+j
+				order.append_array(PackedInt32Array([k,k+1,k+4,k+1,k+5,k+4]))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),order,xy,colors)
+
+func _page_turn(c:CinemaStageCanvas,t:float,dur:float) -> void:
+	var beat:=clampf(t/dur,.0,1.)
+	var a:=_env_alpha(beat,.14,.30,.61,.92)
+	if a<.005:return
+	var surge:=_active_card_key=="adrenaline"
+	var dark:=_active_card_key=="nightmare"
+	var pull:=_active_card_key in ["prepared","tactician","reflex","tools_of_the_trade"]
+	var fold:=_active_card_key=="calculated_gamble"
+	var way:=1. if pull else -1.
+	var count:=2 if pull or _quality_tier<2 else 3
+	var tint:=Color("ddb6ff") if dark else Color("f6c78f") if surge else Color("b5c9ef")
+	var moon:=Color("ede6ff")
+	var origin:=Vector2(-136.,-279.)
+	var summit:=Vector2(-355.,-620. if surge else -504.)
+	var far:=Vector2(-248.,-713. if surge else -580.)
+	_wash(c,origin,summit,far,31.,a*.49,tint,moon)
+	for i in count:
+		var v:=clampf((beat-.14-.068*i)*1.57,0.,1.)
+		var phase:=1.-v if pull else v
+		var center:=origin.lerp(summit,phase).lerp(summit.lerp(far,phase),phase)
+		center+=Vector2((i-.9)*76.,(i-1)*34.)*sin(PI*phase)
+		var tilt:=(.78-phase*1.85+.23*i)*way
+		var flip:=.21+.79*absf(cos(PI*(v+.20*i))) if fold else .87+.11*sin(5.*v+i)
+		var size:=(121. if surge else 107.)*(.66+.44*sin(PI*v))
+		_fleck(c,8,center,Vector2(flip,1.16)*size,tilt,a*(.46+.32*sin(PI*v)),tint)
+		_fleck(c,6 if surge else 7,center+Vector2(28.,-38.).rotated(tilt),Vector2.ONE*(29.+16.*sin(PI*v)),tilt,a*.92)
+	if dark:_fleck(c,4,far,Vector2(169.,135.),.25,a*.56)
+
+func _ward_ink(c:CinemaStageCanvas,at:Vector2,t:float,a:float,span:float) -> void:
+	var wave:=smoothstep(.08,.63,t)
+	var gold:=Color("f8c68e")
+	var iris:=Color("b9b4ef")
+	var pale:=Color("fff3d5")
+	var side:=Vector2(span*.62,span*.95)
+	for i in [-1.,1.]:
+		var x:=side.x*float(i)
+		var lower:=at+Vector2(0.,side.y)
+		var turning:=at+Vector2(x*1.47,side.y*.4)
+		var crest:=at+Vector2(x,-side.y*.68)
+		_wash(c,lower,turning,crest,14.,a*.70,iris,gold)
+		var point:=lower.lerp(turning,wave).lerp(turning.lerp(crest,wave),wave)
+		_fleck(c,6,point,Vector2.ONE*(22.+24.*wave),float(i)*.32,a*.88,pale)
+	_fleck(c,7,at,Vector2.ONE*(92.-30.*wave),.1,a*.49)
+
 func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	if _active_mode == "" or _quality_tier <= 0 or not _extended_vfx_enabled:
 		return
 	var t := _elapsed_sec
 	var dur := maxf(0.80, _duration_sec)
-	if _active_mode == "cloak_and_dagger" and layer_id == "zone_b":
-		var ba := _env_alpha(t, 0.20, 0.34, 0.72, 0.92)
-		if ba > 0.005:
-			var center := Vector2(46.0, -425.0)
-			var pulse := 1.0 + 0.04 * sin(t * 8.0)
-			var rx := 265.0 * pulse
-			var ry := 345.0 * pulse
-			var pts := PackedVector2Array([
-				center + Vector2(0.0, -ry), center + Vector2(rx, -ry * 0.36),
-				center + Vector2(rx * 0.88, ry * 0.48), center + Vector2(0.0, ry),
-				center + Vector2(-rx * 0.88, ry * 0.48), center + Vector2(-rx, -ry * 0.36),
-				center + Vector2(0.0, -ry),
-			])
-			c.draw_polyline(pts, Color(0.45, 0.92, 1.0, ba * 0.56), 4.5, true)
-			c.draw_polyline(pts, Color(0.95, 0.98, 1.0, ba * 0.72), 1.8, true)
+	if _active_anim.begins_with("card_brew_") and layer_id=="front":
+		_brew28(c,t)
+		return
+	if layer_id=="back" and _active_mode=="self_draw_cycle":
+		_page_turn(c,t,dur)
+	elif layer_id=="back" and _active_mode=="self_power_buff":
+		if _active_card_key in ["bullet_time","concoct"] or not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):
+			var turn:=_env_alpha(t/dur,.12,.29,.49,.8)
+			var slow:=_active_card_key=="bullet_time"
+			var center:=Vector2(-242.,-488.+31.*cos(t*5.))
+			_fleck(c,1 if slow else 2,center,Vector2(185.,175.),t*.68,turn*.81)
+			_wash(c,center+Vector2(35.,99.),center+Vector2(-174.,23.),center+Vector2(-75.,-111.),16.,turn*.53,Color("8ea4ed"),Color("ffe6cd"))
+	elif _active_mode == "cloak_and_dagger" and layer_id == "back":
+		var ba:=_env_alpha(t,.20,.34,.72,.92)
+		if ba>.005:
+			_fleck(c,4,Vector2(-152.,-406.),Vector2(427.,362.),.31-t*.53,.66*ba)
+			_wash(c,Vector2(-72.,-148.),Vector2(-530.,-235.),Vector2(-302.,-590.),21.,ba*.76,Color("9767cf"),Color("ffe4ce"))
 	elif (_active_mode == "noxious_fumes" or _active_mode == "poison_aoe") and layer_id == "front":
 		var fa := _env_alpha(t, 0.30, 0.48, dur * 0.72, dur - 0.05)
 		if fa > 0.005:
@@ -1144,17 +1336,8 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	elif _active_mode == "self_shield" and layer_id == "zone_b":
 		var sa := _env_alpha(t, dur * 0.14, dur * 0.28, dur * 0.74, dur - 0.04)
 		if sa > 0.005:
-			var center := Vector2(248.0, -455.0 + sin(t * 5.0) * 6.0)
-			var rx := 155.0
-			var ry := 228.0
-			var pts := PackedVector2Array([
-				center + Vector2(0.0, -ry), center + Vector2(rx, -ry * 0.42),
-				center + Vector2(rx * 0.92, ry * 0.44), center + Vector2(0.0, ry),
-				center + Vector2(-rx * 0.92, ry * 0.44), center + Vector2(-rx, -ry * 0.42),
-				center + Vector2(0.0, -ry),
-			])
-			c.draw_polyline(pts, Color(0.42, 0.94, 1.0, sa * 0.62), 6.0, true)
-			c.draw_polyline(pts, Color(1.0, 0.94, 0.72, sa * 0.80), 2.4, true)
+			var span:=220.*(_shield_sprite.scale.y/.72) if is_instance_valid(_shield_sprite) else 204.
+			_ward_ink(c,_ward_at(t),t/dur,sa,span)
 	elif _active_mode == "flanking_reticle" and layer_id == "front" and not _targets_local.is_empty():
 		var ra := _env_alpha(t, dur * 0.22, dur * 0.36, dur * 0.74, dur - 0.06)
 		if ra > 0.005:
@@ -1187,31 +1370,29 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 				var ang1 := deg_to_rad(46.0 if ei % 2 == 0 else -42.0)
 				var d1 := Vector2(cos(ang1), sin(ang1)) * slen
 				var n1 := Vector2(-sin(ang1), cos(ang1))
-				# Blazing anime diagonal slash-rift + luminous halo directly across enemy (0 torso connection!)
-				c.draw_colored_polygon(PackedVector2Array([
-					tgt - d1, tgt + n1 * (36.0 * sa), tgt + d1, tgt - n1 * (36.0 * sa),
-				]), Color(col.r, col.g, col.b, sa * 0.56))
-				c.draw_colored_polygon(PackedVector2Array([
-					tgt - d1 * 0.92, tgt + n1 * (12.0 * sa), tgt + d1 * 0.92, tgt - n1 * (12.0 * sa),
-				]), Color(1.0, 0.98, 1.0, sa * 0.96))
+# Two brush cuts stay local to the resolved target. No gameplay callbacks here.
+				var swing:=clampf((t-t_imp+.045)/.383,0.,1.)
+				var ease:=smoothstep(.04,.82,swing)
+				var ice:=Color("dae5ff")
+				var rose:=Color("d5aaf2").lerp(col,.23)
+				var tilt:=lerpf(-.09,.07,ease)
+				var bend:=tgt+n1*(33.+16.*ease)
+				var behind:=tgt-d1*(1.-ease*.18)
+				var point:=tgt+d1*(.68+ease*.55)
+				_wash(c,behind,bend,point,32.*sa,sa*.78,rose,ice)
+				_wash(c,behind+n1*7.,bend+n1*7.,point,9.*sa,sa,ice,Color("fff3dd"))
+				_fleck(c,6,behind.lerp(bend,ease).lerp(bend.lerp(point,ease),ease),Vector2(69.,82.),tilt,.76*sa)
 				if is_heavy:
-					var ang2 := ang1 - PI * 0.52
-					var d2 := Vector2(cos(ang2), sin(ang2)) * (slen * 0.72)
-					var n2 := Vector2(-sin(ang2), cos(ang2))
-					c.draw_colored_polygon(PackedVector2Array([
-						tgt - d2, tgt + n2 * (24.0 * sa), tgt + d2, tgt - n2 * (24.0 * sa),
-					]), Color(0.45, 0.96, 1.0, sa * 0.52))
-					c.draw_colored_polygon(PackedVector2Array([
-						tgt - d2 * 0.9, tgt + n2 * (8.5 * sa), tgt + d2 * 0.9, tgt - n2 * (8.5 * sa),
-					]), Color(1.0, 1.0, 1.0, sa * 0.92))
+					var cross:=n1*slen*.68
+					_wash(c,tgt-cross,tgt-d1*.19,tgt+cross,21.*sa,sa*.84,Color("b49ada"),Color("fae5cf"))
 	elif _active_mode == "attack_enemies" and layer_id == "zone_b":
 		# Crisp short local hand weapon-tip glint <= 125px (ZERO torso-attached ribbons!)
 		var ga := _env_alpha(t, dur * 0.24, dur * 0.32, dur * 0.44, dur * 0.54)
 		if ga > 0.005:
 			var col := _rim_tint_color()
 			var c_pt := Vector2(165.0, -455.0)
-			c.draw_arc(c_pt, 108.0, -1.15, 0.75, 16, Color(col.r, col.g, col.b, ga * 0.78), 6.5, true)
-			c.draw_arc(c_pt, 108.0, -1.15, 0.75, 16, Color(1.0, 0.99, 0.94, ga * 0.92), 2.4, true)
+			_wash(c,c_pt+Vector2(38.,-92.),c_pt+Vector2(144.,-24.),c_pt+Vector2(52.,72.),16.,ga*.89,col,Color("ffeacf"))
+			_fleck(c,6,c_pt+Vector2(95.,-12.),Vector2(54.,63.),t,ga*.79)
 
 
 func get_debug_state() -> Dictionary:
@@ -1230,3 +1411,223 @@ func get_debug_state() -> Dictionary:
 		"shield_visible_ever": _shield_visible_ever,
 		"local_fallback_active": (_active_mode == "grand_finale" and not _use_fullscreen_finale),
 	}
+
+# R28. Use world positions in the same local Spine frame as the combat layer.
+# No damage, power or target-selection events are dispatched here.
+const BREW_DROP:=preload("res://gemini_silent/vfx_hd/vfx_hd_13b_accelerant_drop.png")
+const BREW_MIST:=preload("res://gemini_silent/vfx_hd/vfx_hd_10_toxic_fog_plume.png")
+const BREW_ATLAS:=preload("res://gemini_silent/vfx_hd/hakimi_voyage.png")
+const BREW_AMETHYST:=Color("9176c9")
+const BREW_TEA:=Color("a8ee93")
+const BREW_MINT:=Color("61edd5")
+const BREW_LIGHT:=Color("fff2c3")
+var _launch28:=Vector2(326.,-567.)
+
+func _tap_point28(bone_name:String,at:Vector2) -> Vector2:
+	var sk=_spine_sprite.call("get_skeleton")
+	var joint=sk.call("find_bone",bone_name)
+	if not is_instance_valid(joint):return Vector2(274.,-405.)
+	return joint.call("local_to_world",at)
+
+func _ink28(c:CinemaStageCanvas,img:Texture2D,where:Vector2,span:Vector2,angle:float,col:Color,a:float) -> void:
+	if a<.004:return
+	c.draw_set_transform(where,angle)
+	var r:=Rect2(-.5*span,span)
+	if img==BREW_ATLAS:
+		c.draw_texture_rect_region(img,r,Rect2(866,522,444,477),Color(col,a))
+	else:c.draw_texture_rect(img,r,false,Color(col,a))
+	c.draw_set_transform(Vector2.ZERO)
+
+func _pearl28(c:CinemaStageCanvas,pt:Vector2,r:float,amount:float,tilt:float) -> void:
+	if amount<=.006 or r<=1.:return
+	# Two refracting edges, a dark reflected foot and one off-centre glint.
+	c.draw_circle(pt,r,Color(BREW_AMETHYST,amount*.24),true,-1.,true)
+	var d:=Vector2(r,0.).rotated(tilt)
+	var v:=d.orthogonal()
+	_wash(c,pt-d,pt+v*1.84,pt+d,6.4+.16*r,amount,BREW_AMETHYST,BREW_MINT)
+	_wash(c,pt-d,pt-v*1.89,pt+d,5.3+.14*r,amount,BREW_MINT,BREW_LIGHT)
+	_fleck(c,7,pt-v*.63-d*.41,Vector2.ONE*r*.98,tilt,amount,BREW_LIGHT)
+
+func _brew28(c:CinemaStageCanvas,t:float) -> void:
+	if not is_instance_valid(_spine_sprite) or not _active_enemy_hit_allowed or _targets_local.is_empty():return
+	var low:=_quality_tier<2
+	var tgt:=_targets_local[0]+Vector2(0.,-340.)
+	var lip:=_tap_point28("potion_flask_hand",Vector2(0.,25.))
+	var side:=1. if tgt.x>=0. else -1.
+	var safe:=maxf(1.,absf(tgt.x-lip.x))
+	match _active_card_key:
+		"poisoned_stab":
+			var a:=_env_alpha(t,.146,.298,.406,.634)
+			if a<.005:return
+			var point:=_tap_point28("dagger_l",Vector2(146.,110.))
+			var base:=_tap_point28("dagger_l",Vector2(17.,16.))
+			var dir:=(point-base).normalized()
+			var cross:=dir.orthogonal()
+			for k in [-1.,1.]:
+				var start:Vector2=base-dir*70.+cross*23.*k
+				var end:=point+dir*(39.+121.*smoothstep(.25,.39,t))
+				_wash(c,start,point+cross*k*26.,end,14.,a,BREW_MINT,BREW_TEA)
+			_fleck(c,7,point,Vector2(105.,91.),dir.angle(),a,BREW_LIGHT)
+			_ink28(c,BREW_DROP,point+dir*51.,Vector2(38.,82.),dir.angle()-1.57,BREW_MINT,a)
+		"deadly_poison":
+			var a:=_env_alpha(t,.27,.431,.811,1.063)
+			if a<.005:return
+			var rise:=smoothstep(.306,.552,t)
+			var fall:=smoothstep(.532,.916,t)
+			var drift:=Vector2(46.+fall*81.,9.+fall*fall*245.)
+			var p:=lip+drift
+			_wash(c,lip,lip+Vector2(33.,-6.),p,10.+12.*rise,a*(1.-fall),BREW_LIGHT,BREW_TEA)
+			_ink28(c,BREW_DROP,p,Vector2(70.,101.)*(.54+.77*rise),-.25,BREW_TEA,a)
+			_fleck(c,6,lip,Vector2.ONE*69.,t*2.,a,BREW_LIGHT)
+			var open:=smoothstep(.51,.938,t)
+			_ink28(c,BREW_MIST,tgt,Vector2(281.,316.)*open,-.36,BREW_TEA,a*.39)
+		"bouncing_flask":
+			# Preserve the hand position at release. In multi-target scenes
+			# use the short airborne flourish without predicting a random hit.
+			if t<.47:
+				_launch28=lip+Vector2(0.,24.)
+				if t>.12:_fleck(c,7,lip,Vector2.ONE*71.,t,.54,BREW_TEA)
+				return
+			# The third bounce clears before the hip attachment returns at 1.18.
+			if t >= 1.13: return
+			var end := tgt + Vector2(-125., 29.) if _targets_local.size() == 1 and side > 0. else _launch28 + Vector2(496., 231.)
+			if end.x < _launch28.x + 120.: end = _launch28 + Vector2(251., 170.)
+			var u := clampf((t - .47) / .676, 0., 1.)
+			var stage := minf(2., floorf(u * 3.))
+			var local := 3. * u - stage
+			var pos := _flight29(end, u)
+			var v := 1. - smoothstep(.843, .975, u)
+			# Sample the same arc as the glass, clipping at each floor contact.
+			var past := maxf(stage / 3., u - .086)
+			var base := _flight29(end, past)
+			var mid := _flight29(end, (past + u) * .5)
+			if u - past > .003:
+				_wash(c, base, mid * 2. - (base + pos) * .5, pos, 15., .84 * v, BREW_AMETHYST, BREW_MINT)
+			var span := Vector2(106., 119.) * (.57 + .53 * smoothstep(.0, .185, u))
+			_ink28(c, BREW_ATLAS, pos, span, TAU * 1.29 * u, Color("bafce3"), v)
+			_fleck(c, 7, pos - Vector2(6., 10.), span * .64, u * 3., v * .51, BREW_LIGHT)
+			if stage > 0.:
+				var contact := _flight29(end, stage / 3.)
+				_ink28(c, BREW_MIST, contact, Vector2(239., 101.) * (.65 + local), 0., BREW_MINT, (1. - local) * .45 * v)
+		"bubble_bubble":
+			if t<.14 or t>1.23:return
+			for i in 3:
+				var age:=t-float([.18,.409,.646][i])
+				if age<0. or age>.53:continue
+				var u:=age/.53
+				var b:=Vector2(49.+i*35.+u*81.,-167.*u+38.*sin(5.4*u+i))
+				var p:=lip+b
+				var radius:=(31.+14.*i)*(.57+.61*smoothstep(0.,.32,u))
+				_pearl28(c,p,radius,_env_alpha(u,0.,.18,.57,.76),-.46+i*.193)
+				var kick:=smoothstep(.55,.91,u)
+				if kick>.01:
+					for j in (3 if low else 5):
+						var ray:=Vector2.RIGHT.rotated(j*2.41+.17*i)
+						_fleck(c,7,p+ray*radius*(.71+kick),Vector2.ONE*41.*(1.-kick),kick,.92*(1.-kick),BREW_TEA)
+		"haze":
+			var a:=_env_alpha(t,.267,.481,.895,1.302)
+			if a<.005:return
+			var sweep:=smoothstep(.216,.89,t)
+			var limit:=minf(safe*.71,1160.)
+			for i in (3 if low else 5):
+				var u:=float(i)/(2. if low else 4.)
+				var open:=Vector2((55.+limit*u)*sweep,200.*u+47.*sin(5.6*t+2.6*u))
+				var bank:=lip+open
+				var span:=Vector2(298.+161.*u,165.+139.*u)
+				_ink28(c,BREW_MIST,bank,span,-.41+.83*u,BREW_TEA.lerp(BREW_MINT,u),a*(.45-.114*u))
+			_wash(c,lip,lip+Vector2(152.,177.),lip+Vector2(limit*.7,141.),17.,a*.63,BREW_TEA,BREW_MINT)
+		"snakebite":
+			var a := _env_alpha(t, .211, .401, .681, .935)
+			if a < .005: return
+			var hand := _tap_point28("hand_l", Vector2(34., 0.))
+			var close := smoothstep(.386, .578, t)
+			var fill := .13 + .91 * smoothstep(.254, .546, t)
+			_jaw29(c, hand, 1., close, a, fill, low)
+			_jaw29(c, hand, -1., close, a, fill, low)
+
+# The two teeth meet on different planes. Positive y points into the mouth
+# in this local frame. The root, liquid channel and edge share one mesh.
+func _tooth29(c: CinemaStageCanvas, at: Vector2, direction: float, size: float, a: float, fill: float) -> void:
+	c.draw_set_transform(at, 0.0, Vector2(size, -direction * size))
+	var xy := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	# Cross-sections run from the concave edge to the convex edge. The
+	# narrow green inclusion travels down the inside of the tooth.
+	const INNER := [-28.0, -25.0, -13.0, -10.0, -12.0, -18.0, -29.0, -41.0]
+	const OUTER := [9.0, 29.0, 34.0, 31.0, 22.0, 5.0, -16.0, -40.8]
+	const DEPTH := [-20.0, -8.0, 10.0, 34.0, 55.0, 75.0, 90.0, 99.0]
+	for i in 8:
+		var lo: float = INNER[i]
+		var hi: float = OUTER[i]
+		var y: float = DEPTH[i]
+		var u := float(i) / 7.0
+		var tip := smoothstep(.56, 1., u)
+		var wet := 1.0 - smoothstep(fill - .09, fill + .12, u)
+		var ridge := .48 - .18 * sin(u * PI)
+		var ice := Color("ddfff0").lerp(BREW_LIGHT, tip)
+		var glass := Color("387e8a").lerp(Color("a2efd9"), u)
+		var venom := Color("418e89").lerp(Color("ccff7c"), wet)
+		var shade := Color("193e5e").lerp(Color("50a6a2"), u)
+		for x in [0., ridge * .47, ridge * .69, ridge, .78 - .19 * u, .93, 1.]:
+			xy.append(Vector2(lerpf(lo, hi, x), y))
+		cols.append(Color(shade, a * .91))
+		cols.append(Color(venom, a * .95))
+		cols.append(Color(venom.lerp(ice, .22), a))
+		cols.append(Color(shade.lerp(glass, .32), a * .97))
+		cols.append(Color(glass, a * .87))
+		cols.append(Color(ice, a))
+		cols.append(Color(ice.lerp(glass, .34), a * .64))
+		if i < 7:
+			for j in 6:
+				var h := 7 * i + j
+				idx.append_array(PackedInt32Array([h, h+1, h+7, h+1, h+8, h+7]))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, xy, cols)
+	# An oblique table and a single polished point. No independent star.
+	c.draw_polygon(PackedVector2Array([Vector2(-28., -20.), Vector2(9., -20.), Vector2(29., -8.), Vector2(2., 9.)]),
+			PackedColorArray([Color(Color("375274"), a), Color(Color("d3ffe2"), a), Color(Color("67c9bd"), a), Color(Color("508993"), a)]))
+	c.draw_polygon(PackedVector2Array([Vector2(20., 30.), Vector2(22., 55.), Vector2(5., 75.), Vector2(1., 63.)]),
+			PackedColorArray([Color(BREW_LIGHT, 0.), Color(BREW_LIGHT, .95*a), Color(BREW_LIGHT, .69*a), Color(BREW_MINT, .09*a)]))
+	c.draw_polygon(PackedVector2Array([Vector2(-2., 77.), Vector2(-16., 90.), Vector2(-41., 99.)]),
+			PackedColorArray([Color(BREW_LIGHT, .25*a), Color(BREW_LIGHT, a), Color(Color("f7fff1"), a)]))
+	c.draw_set_transform(Vector2.ZERO)
+
+
+func _jaw29(c: CinemaStageCanvas, hand: Vector2, direction: float, close: float, a: float, fill: float, low: bool) -> void:
+	var upper := direction < 0.
+	var size := 1.0 if upper else .90
+	var alpha := a if upper else a * .88
+	var reach := 146. + 128. * close + (-9. if upper else 11.)
+	var separation := 150. - 64. * close
+	var at := hand + Vector2(reach, direction * separation)
+	var start := hand + Vector2(12., 20. * direction)
+	var bend := hand + Vector2(reach * .52, direction * (separation + 37.))
+	# Tapered, articulated scales lead from the open hand into the crown.
+	_wash(c, start, bend, at, 36., alpha * .80, BREW_AMETHYST, BREW_MINT)
+	var n := 3 if low else 5
+	for i in n:
+		var p := float(i + 1) / float(n + 1)
+		var q := .14 + .83 * p
+		var body := start.lerp(bend, q).lerp(bend.lerp(at, q), q)
+		var axis := (bend - start).lerp(at - bend, q).normalized()
+		var across := Vector2(-axis.y, axis.x) * direction
+		var span := axis * (11. + 16. * p)
+		var height := across * (6. + 13. * p)
+		var light := alpha * (.28 + .69 * p)
+		var k := Color("345079").lerp(Color("226271"), p)
+		var crest := Color("a4d4e9").lerp(Color("c7f7cb"), p)
+		c.draw_polygon(PackedVector2Array([body - span, body + height, body + span, body - height * .62]),
+				PackedColorArray([Color(k, .3*light), Color(crest, light), Color(BREW_MINT, .79*light), Color(k, light)]))
+	# Extend the root over the last scale so the fang never floats.
+	c.draw_polygon(PackedVector2Array([at + Vector2(-54., 4.*direction), at + Vector2(-20., 23.*direction),
+			at + Vector2(9., 20.*direction), at + Vector2(-14., -11.*direction)]),
+			PackedColorArray([Color(Color("508b98"), 0.), Color(Color("93e7d7"), alpha), Color(Color("c1ffef"), alpha), Color(Color("1e536f"), alpha)]))
+	_tooth29(c, at, direction, size, alpha, fill)
+
+
+func _flight29(end: Vector2, u: float) -> Vector2:
+	var stage := minf(2., floorf(u * 3.))
+	var phase := 3. * u - stage
+	var p := _launch28.lerp(end, u * (2. - u))
+	p.y -= 4. * phase * (1. - phase) * (265. - 69. * stage)
+	return p

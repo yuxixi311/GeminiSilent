@@ -59,6 +59,10 @@ $hostDir = Join-Path $work 'host'
 $scripts = Join-Path $hostDir 'gemini_silent\scripts'
 [void][IO.Directory]::CreateDirectory($scripts)
 $assets = Join-Path $repo 'godot\GeminiSilent\gemini_silent'
+# The director preloads the sonic ink shader even for the headless host.
+$shaders = Join-Path $hostDir 'gemini_silent\shaders'
+[void][IO.Directory]::CreateDirectory($shaders)
+Copy-Item -LiteralPath "$assets\shaders\hakimi_sonic_ink.gdshader" -Destination $shaders
 Copy-Item -LiteralPath "$assets\scripts\hakimi_director.gd" -Destination $scripts
 Copy-Item -LiteralPath "$assets\shaders\hakimi_rim_light.gdshader" -Destination "$hostDir\rim.gdshader"
 Copy-Item -LiteralPath "$PSScriptRoot\probe.gd" -Destination $hostDir

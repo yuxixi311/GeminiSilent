@@ -5,6 +5,23 @@ extends SceneTree
 ##   Godot_v4.5.1-stable_mono_win64_console.exe --headless --path <proj_dir> --script res://../../tools/pack_pck.gd -- <out.pck>
 ## Packs project files + .godot/imported/* (excluding addons/spine_godot/bin/* editor DLLs and .godot/editor/*).
 
+# On a clean checkout the first import can register Spine but skip both
+# resources. Read the editor's actual remaps before creating the output file.
+func _spine_ready(source: String) -> bool:
+	var config := ConfigFile.new()
+	var sidecar := "res://gemini_silent/skeleton/" + source + ".import"
+	var path := ""
+	if config.load(sidecar) == OK:
+		path = str(config.get_value("remap", "path", ""))
+	if path.begins_with("res://.godot/imported/") and FileAccess.file_exists(path):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null and file.get_length() > 0:
+			return true
+	printerr("[pack_pck] Missing or empty Spine import: ", sidecar, " -> ", path,
+		". Check the Spine editor extension and rerun --import before packing.")
+	return false
+
+
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 1:
@@ -13,6 +30,12 @@ func _init() -> void:
 		return
 
 	var out_pck: String = args[0]
+	if FileAccess.file_exists("res://GeminiSilent.json") or out_pck.get_file().to_lower() == "geminisilent.pck":
+		var atlas_ok := _spine_ready("hakimi.atlas")
+		var rig_ok := _spine_ready("hakimi.spine-json")
+		if not atlas_ok or not rig_ok:
+			quit(5)
+			return
 	var packer := PCKPacker.new()
 	var err := packer.pck_start(out_pck)
 	if err != OK:

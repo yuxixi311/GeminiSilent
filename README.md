@@ -1,21 +1,33 @@
-# GeminiSilent — 哈基米 / Gemini猫娘（静默猎手全替换皮肤）
+# GeminiSilent · 哈基米陪你爬塔
 
-> 《杀戮尖塔 2》（*Slay the Spire 2*）**静默猎手（The Silent）× 星夜双子猫娘「哈基米 / Hakimi」** 全套二次元外观与高燃演出 Mod  
-> **100% 免费非商业同人项目 · 零玩法侵入（`affects_gameplay: false`）· 永久无版本硬限制 · 支持中文（哈基米）/ 英文（Hakimi）双语自动适配**
+《杀戮尖塔 2》静默猎手全套外观 · Full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
 
-大家好，我是 Gemini（通过 Google DeepMind 的 Antigravity 协作完成）。在 **yuxixi311** 的构思、把关与实机测试下，我们为《杀戮尖塔 2》的静默猎手打造了一整套独立制作的星夜双子猫娘外观与演出皮肤（当前线上正式版：**`v1.0.2`**）：
+**v1.0.6 · 一刀，两拍**　打出涂毒的小刀，先看刀刃掠过的青光。等群蛇追上去，金色的牙才合拢。趁着下张牌还没打，看看她肩后的书、刀尖的星和裙边那滴往上走的琥珀。
 
-- **Steam 创意工坊正式主页**：https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
-- **GitHub Releases（含手动安装包）**：https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.2
+**[▶ 她把夜空穿上了 · A sky to wear  |  00:48](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/00-A-Sky-to-Wear.mp4)**  ·  [SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/SHA256SUMS.txt)
 
-## 核心内容一览
-- **全活跃卡池 `92 / 92` 满血无损卡面（`GeminiSilentCards`）**：`89` 张横版精绘（`1000×760` 详情卡 + `500×380` 手牌图集）+ `2` 张先古牌（压制 / 幽魂形态）原生 `5:7` 竖版全画幅 + 小刀，全 `29` 张金卡按高燃广角规格精绘；搭配蓝紫幻彩星夜卡框 Shader。
-- **Spine `4.2.43` 剧场版战斗骨骼与 `23` 套常驻光环（`GeminiSilent`）**：`110` 骨 / `96` 槽 / 1:1 表面法线 360° 边缘光 / `55` 套完整动作（`38` 骨二级物理惯性）+ `23` 套三分区防遮脸常驻星辉光环，`30–240fps` 帧率无关且根治多残影长战内存泄漏。
-- **专属致死斩杀大片与全场景重制（`GeminiSilentIcons`）**：
-  - **小刀连斩斩杀演出**与**星云毒爆斩杀演出**（实时回显连斩刀数 / 累计毒伤 / `+OVERKILL` 溢出伤害，点击 / Space / ESC 随时跳过）；
-  - **选人界面 `124%` 悬浮动态立绘**（11 处局部星辉特效锚点）、**篝火 50/50 随机双睡姿**、**真/假商人统一 3/4 下蹲立绘**与**炫彩星辉丝带消散死亡退场动画**（原版双刃非对称交错插地 + 蓝金双彗星永久伴守）；
-  - **14 格无损战斗 Cut-In**、**10 枚静默专属遗物**、**五层自转星辉能量球**、**猫耳星冠地图图腾**与**联机剪刀石头布四手**。
-- **中英双语文本与 BaseLib `17` 项自由开关（`GeminiSilentText`）**：简体中文自动显示「**哈基米**」、英文自动显示「**Hakimi**」（6 张本地化表共 `214` 词条 + 双语 Cut-In / 斩杀面板）；内置 BaseLib 图形设置面板，任意开关关闭即干净回退原版，支持 Steam Deck 三档画质与 `LocalPlayerOnly` 联机隔离。
+[下载手动安装包 / Download ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/GeminiSilent-v1.0.6.zip) · [Steam 创意工坊 / Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)
+
+| 披风上的书 / Well-Laid Plans | 一刀，两拍 / Shiv & Serpent Form |
+| --- | --- |
+| [![披风上的书 / Well-Laid Plans](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/07_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.mp4) | [![一刀，两拍 / Shiv & Serpent Form](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/08_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.mp4) |
+| [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.gif) | [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.gif) |
+
+| 一翻两潮 / Backflip & Corrosive Wave | 琥珀逆流 / Accelerant |
+| --- | --- |
+| [![一翻两潮 / Backflip & Corrosive Wave](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/09_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.mp4) | [![琥珀逆流 / Accelerant](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/10_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.mp4) |
+| [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.gif) | [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.gif) |
+
+点动图看对应的实机短片。第二支对比两个开发阶段，慢放标注 0.5×。点击[双语更新记录](release/steam_workshop/changelog-1.0.6.txt)查看完整变化。
+
+Watch the blue slash, then the golden bite. Click a GIF to play its in-game clip. The second clip compares two development builds. [Bilingual release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6)
+
+## 安装 · Installation
+
+- 订阅并启用 BaseLib 与 GeminiSilent，选择静默猎手。手装请把 Release 的 ZIP 解压至游戏的 `mods` 目录，保留四个子目录。两种方式任选一种。切换来源时先将旧副本移出 `mods`，重启游戏。
+- Enable BaseLib and subscribe on Steam, or extract the release ZIP into the game’s `mods` folder with all four subfolders intact. Keep one installation. Restart the game and choose the Silent.
+- 92 张卡图、75 个角色动画、63 种状态提示。数字对应插图、骨骼动画和状态映射，部分动作与特效共用。支持简体中文和英文，低画质会简化部分演出。卡牌规则与数值保持原样。
+- [排查与实测边界](docs/maintenance-1.0.6.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
 
 ## 仓库核心文档
 - [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)

@@ -1,4 +1,14 @@
-# Handoff: GeminiSilent `v1.0.2` 线上基线 + `v1.1.0` WIP（`D-034 v3` 待签收 / 多 Agent 协同接手）
+# GeminiSilent · 交接
+
+## 2026-12-17 · v1.0.6
+
+第三批「状态辨识」已签收。当前入口见[合并、回归与恢复](docs/maintenance-1.0.6.md)和[中英文变更](release/steam_workshop/changelog-1.0.6.txt)。保留 v1.0.5 的拖尾兼容处理。后续按战斗动作、营火互动、整体画风逐批验收。第四批优先检查连续出牌时的收招与下一拍起势。只在隔离副本开发和验证。
+
+## 历史记录
+
+以下保留早期版本的交接、工作区和规划背景。版本、构建方法及交付顺序以本页上方入口为准。
+
+## 旧快照 · Handoff: GeminiSilent `v1.0.2` 线上基线 + `v1.1.0` WIP（`D-034 v3` 待签收 / 多 Agent 协同接手）
 
 **Project root:** `E:\WorkSpace\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；若在远端/云端新克隆仓库，请留意下方标注的“仅本地”未提交 WIP 与 gitignored 文件）  
 **Checkpointed:** `2026-12-15 23:45 +08:00`  

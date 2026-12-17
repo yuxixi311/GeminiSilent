@@ -12,6 +12,7 @@ shader_type canvas_item;
 //     1 = Medium : crisp single-direction cel rim highlight
 //     2 = High   : full 360-deg dual-color cel rim + opposite bounce + scatter + prismatic overdrive + hit flash
 
+uniform sampler2D silver_prop : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_atlas : filter_linear, repeat_disable;
 uniform int quality_tier : hint_range(0, 2) = 2;
 uniform vec3 light_dir = vec3(0.92, -0.15, 0.36);
@@ -28,11 +29,18 @@ uniform float prismatic_overdrive : hint_range(0.0, 1.0) = 0.0;
 uniform float prismatic_phase : hint_range(0.0, 6.283185) = 0.0;
 
 varying vec4 v_slot_color;
+uniform float lake_light = 0.;
+uniform float cue_power = 0.0;
+uniform vec2 cue_center = vec2(0.);
+uniform vec2 cue_face = vec2(0.);
+uniform vec3 cue_light = vec3(1.);
+varying vec2 v_cue_pos;
 varying float v_local_y;
 
 void vertex() {
 	v_slot_color = COLOR;
 	v_local_y = VERTEX.y;
+	v_cue_pos = VERTEX;
 }
 
 vec3 prismatic_spectrum(float t) {
@@ -50,8 +58,48 @@ vec3 prismatic_spectrum(float t) {
 	}
 }
 
+// The same two pigments are present on both the coat and the lower bounce.
+// Use remaining channel headroom instead of clipping added light to white.
+// Local positions use the untouched Spine rig; protect facial contrast.
+vec3 brush_light(vec3 base, vec3 accent, float opacity) {
+	float face = 1.0 - smoothstep(62.0, 119.0, distance(v_cue_pos,cue_face));
+	float cloth = (1.0-face) * smoothstep(0.015,0.45,opacity);
+	float lo = smoothstep(-480.0,-20.0,v_local_y);
+	float lum = dot(base,vec3(.299,.587,.114));
+	float edge = smoothstep(0.11,0.93,opacity);
+	float amount = mix(.049,.033,face) + .020 * lo;
+	vec3 shade = mix(vec3(.83,.79,.94), vec3(.91,.80,.88),lo);
+	vec3 paint = base * mix(vec3(1.),shade,cloth*.21);
+	paint *= 1.0 - amount * smoothstep(.22,.88,lum);
+	paint = mix(paint, vec3(.155,.103,.231), .043*cloth*(1.0-lum));
+	vec3 mist = vec3(.073,.046,.094) * (lake_light * lo * lo * cloth);
+	paint += (1.0-paint)*(mist + accent*edge*mix(.83,.36,face));
+	return paint;
+}
+
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
+	// R20. Only the old 520 x 112 projectile on page 2. Spine still supplies its
+	// motion, draw order and opacity. No change to the rig or other atlas pages.
+	if (all(lessThan(abs(1.0/TEXTURE_PIXEL_SIZE-vec2(2048.0)), vec2(.5)))) {
+		vec2 prop=(UV*2048.0-vec2(10.0,1804.0))/vec2(520.0,112.0);
+		if (all(greaterThanEqual(prop,vec2(0.0))) && all(lessThanEqual(prop,vec2(1.0)))) {
+			// Horizontal +X in Spine is the top of the upright atlas tile.
+			vec2 tile = (vec2(3.0,1.0)+vec2(prop.y,1.0-prop.x))*.25;
+			tex = texture(silver_prop,tile);
+		}
+	}
+	// Page 3 has its own painted views. Trace the hair silhouette with a
+	// soft key light rather than sampling the main sheet's unrelated normals.
+	if (all(lessThan(abs(1.0 / TEXTURE_PIXEL_SIZE - vec2(1254.0)), vec2(0.5)))) {
+		tex.a *= smoothstep(0.06, 0.49, tex.a);
+		if (quality_tier > 0 && tex.a > 0.004) {
+			float edge = 1.0 - texture(TEXTURE, UV - vec2(9.0, 14.0) * TEXTURE_PIXEL_SIZE).a;
+			float hair = smoothstep(0.01, 0.21, tex.b - tex.g);
+			tex.rgb = brush_light(tex.rgb, vec3(0.50, 0.47, 0.55) * hair * (0.03 + edge * 0.16), tex.a);
+		}
+		tex.rgb = mix(tex.rgb, flash_color, clamp(impact_flash * 0.65, 0.0, 0.65));
+	}
 	vec4 albedo = tex * v_slot_color;
 
 	if (albedo.a <= 0.004) {
@@ -100,19 +148,27 @@ void fragment() {
 
 		vec3 out_rgb;
 		if (quality_tier == 1) {
-			out_rgb = albedo.rgb + rim_add * 0.85;
+			out_rgb = brush_light(albedo.rgb, rim_add * 0.32, albedo.a);
 		} else {
 			// High tier: opposite-side atmospheric bounce + subtle scatter + shadow-side depth contrast
 			float opp_align = max(dot(n_xy_dir, -L_xy), 0.0);
 			float bounce_mask = edge_tilt * pow(opp_align, 1.6) * bounce_intensity * smoothstep(0.01, 0.18, rim_intensity);
 			float half_lit = smoothstep(0.10, 0.85, max(dot(n, L), 0.0)) * smoothstep(0.06, 0.35, xy_len);
 			float scatter = half_lit * 0.22 * rim_intensity * ink_protect;
-			float shadow_dip = 1.0 - (0.11 * smoothstep(0.02, 0.55, rim_intensity) * (1.0 - max(dot(n, L), 0.0)));
+			float shadow_dip = 1.0 - (0.053 * smoothstep(0.02, 0.55, rim_intensity) * (1.0 - max(dot(n, L), 0.0)));
 
 			vec3 lit = albedo.rgb * shadow_dip;
 			vec3 scatter_add = active_rim_col * (scatter * mix(0.85, 0.35, lum));
 			vec3 bounce_add = active_bounce_col * (bounce_mask * mix(0.85, 0.35, lum));
-			out_rgb = lit + rim_add + scatter_add + bounce_add;
+			out_rgb = brush_light(lit, rim_add*0.30 + scatter_add*0.22 + bounce_add*0.25, albedo.a);
+		}
+
+		// Light stays inside the costume atlas. Keep the face and ink unlit.
+		if (cue_power > 0.001) {
+			float pulse = 1.0 - smoothstep(18.0, 166.0, distance(v_cue_pos, cue_center));
+			float clear_face = smoothstep(80.0, 117.0, distance(v_cue_pos, cue_face));
+			float fabric = (0.18 + 0.45 * edge_tilt) * ink_protect * (1.0 - 0.68 * lum);
+			out_rgb += (vec3(1.0)-out_rgb) * cue_light * (0.50 * cue_power * clear_face * pulse * fabric);
 		}
 
 		// Clean impact flash strictly clipped to opaque character pixels

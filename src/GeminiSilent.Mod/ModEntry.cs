@@ -58,7 +58,13 @@ public static class ModEntry
             // hook must not stop character, UI and scene patches from loading.
             foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
             {
-                if (type == typeof(Patches.CardTrailPatch)) continue;
+                if (type == typeof(Patches.CardTrailPatch) ||
+                    type == typeof(Patches.FlaskWarmupPatch) ||
+                    type == typeof(Patches.CharacterLoadWarmupPatch) ||
+                    type == typeof(Patches.ShivStrikePatch) ||
+                    type == typeof(Patches.PoisonFlashPatch) ||
+                    type == typeof(Patches.PassiveDoseScope) ||
+                    type == typeof(Patches.PassiveDosePatch)) continue;
                 _harmony.CreateClassProcessor(type).Patch();
             }
             try
@@ -70,10 +76,22 @@ public static class ModEntry
                 GD.PushWarning($"[{ModId}] Card trail compatibility fallback: {ex}");
             }
 
+            // A third-party hook or a renamed method may disable one extra effect.
+            foreach (var extra in new[] {
+                typeof(Patches.ShivStrikePatch), typeof(Patches.FlaskWarmupPatch),
+                typeof(Patches.CharacterLoadWarmupPatch),
+                typeof(Patches.PoisonFlashPatch), typeof(Patches.PassiveDoseScope),
+                typeof(Patches.PassiveDosePatch)
+            })
+            {
+                try { _harmony.CreateClassProcessor(extra).Patch(); }
+                catch (Exception ex) { GD.PushWarning($"[{ModId}] {extra.Name} compatibility fallback: {ex}"); }
+            }
+
             // Immediately apply localization to active table in case LocManager initialized prior to ModEntry
             Patches.LocalizationPatch.RefreshActiveTable();
 
-            GD.Print($"[{ModId}] Initialized cleanly (v1.0.5, affects_gameplay=false).");
+            GD.Print($"[{ModId}] Initialized cleanly (v1.0.6, affects_gameplay=false).");
         }
         catch (Exception ex)
         {

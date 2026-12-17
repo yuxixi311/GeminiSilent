@@ -1,0 +1,39 @@
+GeminiSilent v1.0.6  |  一刀之后，哪条蛇先动了？
+
+打出一把涂毒的小刀。青光掠过，敌人多了一层毒。再看哈基米身后，群蛇中有一颗头突然抬起，金色的牙一合，第二个伤害数字跳了出来。
+
+这次，我们把 63 种状态的线索缝进披风、纸舟、刀匣和药瓶。打出《计划妥当》，书页在肩后展开。再打《精准》，刀尖多了一颗金星。书还在，刚亮起来的地方却能让你一眼找到。
+
+《后空翻》抽两张，双星一前一后把牌送回来。有《腐蚀波》时，浪花追到真正加毒的敌人脚下。等《触媒》让毒伤再跳一次，留意她裙边那滴往上走的琥珀。
+
+我们也让拥挤的中毒提示给攻击意图让位，并在高画质下提前加载部分特效，减轻首次施毒时的停顿。低画质下部分效果沿用原游戏。卡牌数值、抽牌和伤害结算照旧。
+
+四段实机短片
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6
+
+角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
+
+下一版预告与反馈
+第四批将继续打磨战斗动作，先看连续出牌时她怎么收招、接招。谢谢你订阅哈基米！哪两张牌连着打时最容易看漏动作？欢迎在 Steam 创意工坊评论区或 GitHub Issues 留下牌序、遇到的问题或建议。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.0.6  |  One Shiv. Which serpent strikes next?
+
+Throw a poisoned Shiv. A cool streak flashes as the enemy gains Poison. Watch Hakimi’s back. One serpent raises its head, golden fangs snap shut, and a second damage number pops up.
+
+Her cloak, paper boat, blade case and vial now carry cues for 63 status effects. Play Well-Laid Plans and a book opens behind her shoulder. Add Accuracy and a gold spark catches the tip of her blade. The book stays open while the newest effect catches your eye.
+
+On Backflip, the twin stars bring back two cards. With Corrosive Wave, ripples follow each draw to the enemies that actually gain Poison. When Accelerant triggers the second Poison tick, look for a drop of amber rising along the glass at her hip.
+
+We’ve given crowded Poison pop-ups more room around enemy intents and preloaded some effects on High quality to reduce the hitch on the first application of Poison. Low quality keeps some original effects. Card values, draws and damage resolution are unchanged.
+
+Four gameplay clips
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6
+
+Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+For our fourth update in this series, we’ll focus on how Hakimi finishes one move and starts the next. Thanks for subscribing! Which two cards are hardest to follow when played back to back? Share the sequence, report a bug or suggest a change in the Steam Workshop comments or on GitHub Issues.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues

@@ -392,10 +392,24 @@ public static class CardActionPatch
 
             bool isGenericCardAnim = trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)
                                   || trigger.Equals("Cast", StringComparison.OrdinalIgnoreCase);
-            if (!isGenericCardAnim) return true;
+            bool isPower = trigger.Equals("PowerUp", StringComparison.OrdinalIgnoreCase);
+            bool isShiv = trigger.Equals("Shiv", StringComparison.OrdinalIgnoreCase);
+            if (!isGenericCardAnim && !isPower && !isShiv) return true;
 
             var director = CreatureVisualsPatch.TryFindDirector(__instance);
             if (director == null) return true;
+
+            // The native trigger follows our card cue. Leave a disabled, missing,
+            // interrupted or failed custom route to the skeleton's native fallback.
+            if (isShiv)
+                return !director.HasMethod("is_shiv_pose_locked") ||
+                       !director.Call("is_shiv_pose_locked").AsBool();
+
+            // The game maps PowerUp to the generic cast on these two cards.
+            // Never silence other powers or a fallback after a failed route.
+            if (isPower)
+                return !director.HasMethod("is_power_pose_locked") ||
+                       !director.Call("is_power_pose_locked").AsBool();
 
             // The native Attack trigger occurs about 1.6 s into this card, beyond the usual lock.
             if (trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)

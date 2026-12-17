@@ -27,8 +27,8 @@ func run():
 	if source.is_empty():
 		source = ROOT + "hakimi.spine-json"
 	var rig = JSON.parse_string(FileAccess.get_file_as_string(source))
-	if rig == null or rig.animations.size() != 59:
-		printerr("Expected 55 existing tracks and four reactions")
+	if rig == null or rig.animations.size() not in [59, 75]:
+		printerr("Expected the 59-track or 75-track release rig with four reactions")
 		quit(2)
 		return
 	var body = ClassDB.instantiate("SpineSprite")

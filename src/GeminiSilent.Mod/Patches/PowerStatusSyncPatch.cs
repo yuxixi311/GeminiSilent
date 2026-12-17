@@ -5,6 +5,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
@@ -51,7 +52,7 @@ public static class PowerStatusSyncPatch
             {
                 foreach (var p in powers)
                 {
-                    if (p == null || p.Amount <= 0) continue;
+                    if (p == null || p.Amount <= 0 || !ReferenceEquals(p.Owner, creature)) continue;
                     string? entry = null;
                     try
                     {
@@ -64,6 +65,18 @@ public static class PowerStatusSyncPatch
 
                     if (string.IsNullOrWhiteSpace(entry)) continue;
                     string key = entry.Trim().ToUpperInvariant();
+                    // Declare eligibility for an unlisted positive power separately. Known
+                    // timed restrictions retain their power IDs even when marked Debuff.
+                    try
+                    {
+                        if (p.IsVisible && !p.ShouldRemoveDueToAmount() &&
+                            p.TypeForCurrentAmount == PowerType.Buff)
+                            key = "visible." + key;
+                    }
+                    catch (Exception)
+                    {
+                        // Third-party presentation metadata is optional.
+                    }
                     if (activePowers.TryGetValue(key, out Variant existing))
                     {
                         activePowers[key] = existing.AsInt32() + p.Amount;
@@ -249,7 +262,14 @@ public static class PowerStatusSyncPatch
     [HarmonyPostfix]
     public static void AfterSideTurnEndPostfix(ICombatState combatState, CombatSide side, IEnumerable<Creature> participants)
     {
-        _ = side;
+        void Refresh(Creature creature)
+        {
+            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(creature);
+            if (director == null || !GodotObject.IsInstanceValid(director)) return;
+            if (side == creature.Side && director.HasMethod("notify_turn_end"))
+                director.Call("notify_turn_end");
+            SyncCreaturePowers(creature, director);
+        }
         try
         {
             if (participants != null)
@@ -259,7 +279,7 @@ public static class PowerStatusSyncPatch
                 {
                     if (CreatureVisualsPatch.IsEligibleLocalSilent(creature))
                     {
-                        SyncCreaturePowers(creature);
+                        Refresh(creature);
                         syncedAny = true;
                     }
                 }
@@ -272,7 +292,7 @@ public static class PowerStatusSyncPatch
                 {
                     if (CreatureVisualsPatch.IsEligibleLocalSilent(creature))
                     {
-                        SyncCreaturePowers(creature);
+                        Refresh(creature);
                     }
                 }
             }
@@ -294,8 +314,17 @@ public static class PowerStatusSyncPatch
         try
         {
             if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras) return true;
-            if (target?.Player == null || target.Player.Character is not Silent) return true;
-            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(target.Player)) return true;
+            // The local replacement is off at Low. Keep the game's original visible.
+            if (GeminiSilentConfig.EffectQuality <= QualityPreset.Low) return true;
+            // Remote skins have no local aura director. Never take away a
+            // teammate's native response, or hide it during scene setup.
+            if (!CreatureVisualsPatch.IsLocalSilentOwner(target?.Player)) return true;
+            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);
+            if (director == null || !GodotObject.IsInstanceValid(director) ||
+                !director.IsInsideTree() || director.IsQueuedForDeletion()) return true;
+            var auras = director.GetNodeOrNull<Node>("HakimiCinemaAuras");
+            if (auras == null || !GodotObject.IsInstanceValid(auras) || !auras.IsNodeReady() ||
+                !auras.IsInsideTree() || auras.IsQueuedForDeletion() || !auras.HasMethod("sync_auras")) return true;
 
             __result = null;
             return false;

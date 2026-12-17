@@ -6,6 +6,7 @@ of the generated suffix only. Body positions use Spine's y-up coordinates.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -285,12 +286,42 @@ def render(raw):
     return out
 
 
+# The promoted 75-track rig includes hand-edited poses. Rebuilding the old
+# 55-track suffix would discard those edits. Check these four clips individually
+# without pinning unrelated animation data or JSON formatting.
+PROMOTED_SHA256 = {
+    "react_guard": "04379dc9e5fd412852c5b2b273fd942a89abcdc9d0d4796bd4e44fdd063f3a32",
+    "react_hit": "247619a487ea23ab5b566d9b4101191dfe989c8dd5749fc52b8b3a7a091bd514",
+    "react_heavy": "260d3ef76edb1deac8cdc0f5c3312e3e8de1dafb46ecbb0bb31981c5f55476d1",
+    "react_critical": "c5655f3904f585946ffc7e75d6c6729b6cc28c28a8c30171f483fe8f5dd65044"
+}
+
+
+def check_promoted(model):
+    if model["skeleton"]["spine"] != "4.2.43":
+        raise ValueError("Unexpected Spine version")
+    for name, expected in PROMOTED_SHA256.items():
+        clip = model["animations"].get(name)
+        if not clip or clip.get("events"):
+            raise ValueError(f"Missing or event-bearing reaction {name}")
+        encoded = json.dumps(clip, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(encoded).hexdigest() != expected:
+            raise ValueError(f"Review changed reaction {name} before updating the accepted fingerprint")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check regeneration without writing")
     parser.add_argument("--rig", type=Path, default=TARGET)
     args = parser.parse_args()
     raw = args.rig.read_bytes()
+    model = json.loads(raw)
+    if len(model["animations"]) == 75:
+        if not args.check:
+            sys.exit("Promoted rig is read-only here. Use --check to verify the approved reactions.")
+        check_promoted(model)
+        print("Verified the four promoted reaction clips in the 75-track rig")
+        sys.exit(0)
     generated = render(raw)
     if args.check and generated != raw:
         sys.exit("Stale or missing reactions")

@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Assets;
+using MegaCrit.Sts2.Core.Nodes.Rooms;
+
+namespace GeminiSilent.Patches;
+
+// A single-player run has a covered interval while its character assets load.
+// Prime only resident, unmodified particle materials. Never load a card from
+// the deck, instantiate a gameplay scene, or delay the transition.
+[HarmonyPatch(typeof(NGame), nameof(NGame.StartNewSingleplayerRun))]
+internal static class FlaskWarmupPatch
+{
+    private static readonly string[] Scenes = {
+        "res://scenes/vfx/vfx_splash.tscn",
+        "res://scenes/vfx/vfx_gaseous_impact.tscn",
+        "res://scenes/vfx/ui/vfx_debuff_applied.tscn"
+    };
+    private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_POISON_TRACE") == "1";
+    private static bool busy, complete;
+    private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
+        && GeminiSilentConfig.EnableCardDirector && GeminiSilentConfig.EnableExtendedCombatVfx
+        && GeminiSilentConfig.EffectQuality > QualityPreset.Low;
+    private static bool Covered(NGame game) => GodotObject.IsInstanceValid(game) && game.IsInsideTree()
+        && game.Transition is { } mask && mask.IsVisibleInTree()
+        && mask.GetNodeOrNull<Control>("SimpleTransition") is { } cover && cover.IsVisibleInTree()
+        && cover.Modulate.A >= .999f;
+
+    [HarmonyPostfix]
+    private static void OnStart(NGame __instance, Player player, Task<RunState> __result)
+    {
+        try
+        {
+            if (busy || complete || !Enabled || player?.Character is not Silent ||
+                __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
+                !__instance.Transition.IsVisibleInTree() ||
+                __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
+                cover.Modulate.A <= 0f) return;
+            var tree = __instance.GetTree();
+            var session = new Session(tree, __instance, __result);
+            session.Start();
+        }
+        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Particle preparation skipped: {ex.Message}"); }
+    }
+
+    // Multiplayer, scenario starts and restored runs may not call StartNewSingleplayerRun.
+    // Only use the existing character load window. Never extend it or attach to combat.
+    internal static void DuringCharacterLoad(Task load)
+    {
+        if (complete || busy || !Enabled || load == null || load.IsCompleted) return;
+        var game = NGame.Instance;
+        // The runtime sets LocalContext.NetId only on Launch, after this load.
+        // Inspect the existing service; never assign or override a network ID.
+        var manager = RunManager.Instance;
+        var state = manager?.DebugOnlyGetState();
+        var localId = manager?.NetService?.NetId;
+        if (game == null || !GodotObject.IsInstanceValid(game) || !game.IsInsideTree() ||
+            NCombatRoom.Instance != null || state == null ||
+            !localId.HasValue || !state.Players.Any(p => p.NetId == localId.Value && p.Character is Silent))
+        {
+            if (Trace) GD.Print("[GeminiSilent] No eligible local character load window.");
+            return;
+        }
+        new Session(game.GetTree(), game, load, false).Start();
+    }
+
+    private sealed class Session(SceneTree tree, NGame game, Task run, bool coveredOnly = true)
+    {
+        private readonly HashSet<string> remaining = new(Scenes);
+        private readonly HashSet<(ulong,ulong,ulong)> seen = new();
+        private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
+        private SubViewport? view;
+        private int ticks, submitted;
+        public void Start()
+        {
+            tree.ProcessFrame += Step;
+            busy = true;
+            if (Trace) GD.Print(coveredOnly ? "[GeminiSilent] Flask preparation started under transition."
+                : "[GeminiSilent] Flask preparation started during character load.");
+        }
+        private void Stop()
+        {
+            busy = false;
+            if (GodotObject.IsInstanceValid(tree)) tree.ProcessFrame -= Step;
+            if (view != null && GodotObject.IsInstanceValid(view)) view.QueueFree();
+            if (Trace) GD.Print($"[GeminiSilent] Flask preparation ended. drawn={submitted} remaining={remaining.Count} ticks={ticks}");
+        }
+        private static Resource? Read(SceneState state, int index, string prop, int depth = 0)
+        {
+            if (index < 0 || index >= state.GetNodeCount()) return null;
+            for (int k = 0; k < state.GetNodePropertyCount(index); ++k)
+                if (state.GetNodePropertyName(index, k) == prop)
+                    return state.GetNodePropertyValue(index, k).AsGodotObject() as Resource;
+            var sub = state.GetNodeInstance(index);
+            return sub == null || depth >= 3 ? null : Read(sub.GetState(), 0, prop, depth + 1);
+        }
+        private void Collect(string path)
+        {
+            var state = (ResourceLoader.GetCachedRef(path) as PackedScene)?.GetState();
+            if (state == null) return;
+            for (int n = 0; n < state.GetNodeCount(); ++n)
+            {
+                if (Read(state, n, "process_material") is not Material kernel) continue;
+                var paint = Read(state, n, "material") as Material;
+                var texture = Read(state, n, "texture") as Texture2D;
+                if (!seen.Add((paint?.GetInstanceId() ?? 0, kernel.GetInstanceId(), texture?.GetInstanceId() ?? 0))) continue;
+                todo.Enqueue((paint, texture, kernel));
+            }
+        }
+        private void Step()
+        {
+            try
+            {
+                // FadeOut can resolve one render tick before the opaque overlay settles.
+                ++ticks;
+                if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;
+                if (ticks > 240 || !Enabled || run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
+                    !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
+                    (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
+                {
+                    Stop();
+                    return;
+                }
+                if (ticks % 2 != 0) return;
+                foreach (var path in Scenes)
+                {
+                    if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;
+                    remaining.Remove(path);
+                    Collect(path);
+                }
+                if (!todo.TryDequeue(out var item))
+                {
+                    if (remaining.Count == 0) { complete = submitted > 0; Stop(); }
+                    return;
+                }
+                if (view == null)
+                {
+                    view = new SubViewport {
+                        Size = new Vector2I(64,64), World2D = new World2D(), Disable3D = true,
+                        GuiDisableInput = true, Msaa2D = tree.Root.Msaa2D, UseHdr2D = tree.Root.UseHdr2D,
+                        RenderTargetUpdateMode = SubViewport.UpdateMode.Always
+                    };
+                    tree.Root.AddChild(view);
+                }
+                var particles = new GpuParticles2D {
+                    Emitting = false, Amount = 2, Material = item.paint, Texture = item.texture,
+                    ProcessMaterial = item.kernel, Position = new Vector2(32,32), OneShot = true,
+                    UseFixedSeed = true, Seed = 30, Explosiveness = 1f, Lifetime = 0.15,
+                    VisibilityRect = new Rect2(-64,-64,128,128)
+                };
+                view.AddChild(particles);
+                particles.Emitting = true;
+                submitted++;
+                if (Trace) GD.Print($"[GeminiSilent] Flask preparation frame={Engine.GetProcessFrames()} pass={submitted}");
+            }
+            catch (Exception ex)
+            {
+                Stop();
+                GD.PushWarning($"[GeminiSilent] Particle preparation skipped: {ex.Message}");
+            }
+        }
+    }
+}
+
+// This optional hook fails independently of the regular single-player path.
+[HarmonyPatch(typeof(PreloadManager), nameof(PreloadManager.LoadRunAssets))]
+internal static class CharacterLoadWarmupPatch
+{
+    [HarmonyPostfix]
+    private static void AfterLoadStarted(Task __result)
+    {
+        try
+        {
+            // Give the covered solo path the first chance to own the session.
+            if (__result == null || __result.IsCompleted) return;
+            Callable.From(() =>
+            {
+                try { FlaskWarmupPatch.DuringCharacterLoad(__result); }
+                catch (Exception e) { GD.PushWarning($"[GeminiSilent] Character load preparation skipped: {e.Message}"); }
+            }).CallDeferred();
+        }
+        catch (Exception e) { GD.PushWarning($"[GeminiSilent] Character load preparation unavailable: {e.Message}"); }
+    }
+}

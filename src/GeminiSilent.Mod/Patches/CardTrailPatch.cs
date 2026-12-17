@@ -69,8 +69,7 @@ public static class CardTrailPatch
                 !string.Equals(__instance.SceneFilePath, SilentTrail, StringComparison.Ordinal) ||
                 FollowedControl?.GetValue(__instance) is not Control card ||
                 !Live(card) || !IsLocalSource(card)) return;
-            ApplyPalette(__instance);
-            if (TraceTrail)
+            if (ApplyPalette(__instance) && TraceTrail)
                 GD.Print($"[{ModEntry.ModId}] Styled local Silent trail after Ready.");
         }
         catch (Exception ex)
@@ -84,7 +83,7 @@ public static class CardTrailPatch
 
     // The additive material is shared by many unrelated effects. It has no tint.
     // Only modify node-local colors and private gradients, preserving source alpha.
-    private static void ApplyPalette(Node root)
+    private static bool ApplyPalette(Node root)
     {
         var outer = root.GetNodeOrNull<Line2D>("Trails/OuterTrail");
         var inner = root.GetNodeOrNull<Line2D>("Trails/InnerTrail");
@@ -92,11 +91,11 @@ public static class CardTrailPatch
         var core = root.GetNodeOrNull<Sprite2D>("Sprites/Sprite2D3");
         var dust = root.GetNodeOrNull<CpuParticles2D>("Sprites/BigSparks");
         var stars = root.GetNodeOrNull<CpuParticles2D>("Sprites/LittleSparks");
-        if (!Live(outer) || !Live(inner) || !Live(halo) || !Live(core) || !Live(dust) || !Live(stars)) return;
+        if (!Live(outer) || !Live(inner) || !Live(halo) || !Live(core) || !Live(dust) || !Live(stars)) return false;
 
         var violet = TintRamp(dust!.ColorRamp, new Color(0.88f, 0.48f, 1f), new Color(0.32f, 0.23f, 0.92f));
         var white = TintRamp(stars!.ColorRamp, Colors.White, new Color(0.84f, 0.79f, 1f));
-        if (violet == null || white == null) return;
+        if (violet == null || white == null) return false;
 
         // Both lines already carry neutral opacity gradients. The wider violet
         // edge and narrower lilac core blend as the two widths change along the path.
@@ -115,6 +114,7 @@ public static class CardTrailPatch
             stars.ScaleAmountMax *= gain;
             stars.ScaleAmountMin *= gain;
         }
+        return true;
     }
 
     // Ordinary draws do not use NCardTrailVfx. Pair the draw-pile transition

@@ -6,59 +6,111 @@
 	"previewfile"		"preview_cover.jpg"
 	"visibility"		"0"
 	"title"		"哈基米｜静默猎手全套皮肤 · GeminiSilent / Hakimi for the Silent"
-	"description"		"[b]刚才还在甩小刀，到了营火边，已经抱着膝盖睡着了。[/b]
+	"description"		"[b]打完这把小刀，先别急着看手牌。看哈基米身后，哪条蛇先抬头了？[/b]
 
-这局爬塔，让猫娘[b]哈基米[/b]陪你打吧。她会眨眼，会炸毛，连你捡到的饼干都长了一对猫耳朵。
+这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。让星夜双子猫哈基米陪你爬塔。你选牌，她出招。卡牌费用、效果、抽牌和伤害结算照旧。支持简体中文和英文，需要 BaseLib。
+[i]English below  ·  Full Silent skin  ·  Requires BaseLib[/i]
 
-[b]静默猎手全套皮肤[/b]，只换画面和文字，卡牌费用、效果和抽牌规则照旧。支持简体中文和英文。
-[b]Hakimi for the Silent[/b] · Cosmetic only · Requires BaseLib · English below
-
-[h2]不妨先翻翻手里的牌[/h2]
+[h2]这一局，星光落在哪儿？[/h2]
 [list]
-[*][b]92 张卡图。[/b]从打击、防御到一闪而过的小刀，每张都有自己的画。压制和幽魂形态还单独做了竖版构图。
-[*][b]出牌时，看看她。[/b]打出偏折，身前亮起一面盾。换成子弹时间，钟盘就浮了出来。完美格挡时，她还会笑着弹起耳朵。共 59 个角色动作和 23 种常驻光环。
-[*][b]这一局，她是什么表情？[/b]认真、偷笑、抱头慌张……共 14 种表情。想安静算牌，可以把弹窗概率调低，调到 0% 就能关掉。
-[*][b]歇一会儿。[/b]营火边有两种随机睡姿。逛商店、翻地图时也能见到她的印记，还有 10 枚重绘的遗物图标和一颗星辉能量球。
+[*][b]肩后一本书。[/b]打出《计划妥当》，书页在披风上打开。接一张《精准》，刀尖亮起金星，肩后的书还在。披风、纸舟、刀匣和药瓶一起承载 63 种状态的提示。
+[*][b]一刀，两拍。[/b]《涂毒》让刀刃泛青。《群蛇形态》追击时，蛇首抬起，金色的牙跟着落下。回头看看哈基米，她的耳朵和目光也跟了过去。
+[*][b]一滴会往上走的药。[/b]有《腐蚀波》时，后空翻抽两张，浪花就在中毒的敌人脚下涌两次。等《触媒》让毒伤再跳一次，裙边那只双腔瓶里的药滴会逆流而上。
 [/list]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6]看 v1.0.6 的四段实机短片[/url]
+
+[h2]从手牌到营火[/h2]
+92 张卡图，连一闪而过的小刀也有自己的画。她在战斗中有 14 种表情，完美格挡时会笑着弹起耳朵。再去看看商店、地图、星辉能量球和 10 枚重绘的遗物图标。到了营火边，她会随机换上两种睡姿中的一种。
 
 [h2]怎么开始[/h2]
-订阅并启用 [b]BaseLib[/b] 和本页的 [b]哈基米 / Gemini猫娘[/b]，选静默猎手开局。皮肤只需启用一个条目。如果以前装过手动版，请先把旧副本移出 mods 文件夹，避免重复加载。
-
-在 BaseLib 设置里可以单独开关卡图、卡框和光环，也能调节画质。觉得画面太热闹，可以先试试关闭常驻光环。
-
-如果有一张牌让你停下来多看了一眼，欢迎在评论里告诉我们是哪张。遇到问题，也请留下游戏和模组版本、当时的场景和复现步骤。截图记得遮住个人信息。
+订阅并启用 [b]BaseLib[/b] 和本页的 [b]GeminiSilent[/b]，选静默猎手开局。如果以前手动装过，请先把旧副本移出 mods 文件夹，避免重复加载。BaseLib 设置能单独开关卡图、卡框和常驻光环。想安静算牌，可以把表情弹窗概率调到 0%。低画质下部分效果沿用原游戏。
 
 [hr][/hr]
-[h2]Hakimi for the Silent[/h2]
-[b]One moment she’s tossing Shivs. The next, she’s curled up by the campfire.[/b]
-
-Bring Hakimi along for your next climb. This skin changes the Silent’s visuals and text while keeping card costs, effects and draw rules intact. Available in English and Simplified Chinese.
-
-[list]
-[*][b]92 card illustrations,[/b] right down to the Shiv. Suppress and Wraith Form each get a dedicated vertical composition.
-[*][b]Watch her play.[/b] Deflect brings up a shield. Bullet Time draws a clock around her. Block a hit in full and watch her ears perk up. There are 59 character animations and 23 persistent auras.
-[*][b]14 expressions,[/b] from a sly wink to a full-on panic. Set the cut-in chance anywhere from 0% to 100%.
-[*][b]Take a breather.[/b] Look for two sleeping poses at rest sites, new artwork at the shop and on the map, 10 relic icons and a starlit energy orb. Even the cookie has ears.
-[/list]
-
-[b]Getting started[/b]
-Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. The skin uses one mod entry. If you installed a copy by hand, move it out of your mods folder first. BaseLib lets you toggle card art, frames and auras individually or lower the effects quality.
-
-Which card made you pause for a closer look? Tell us in the comments. For bug reports, please include your game and mod versions, the scene and steps to reproduce. Hide personal details in screenshots.
-
-[hr][/hr]
-[h2]原作与致谢 / Credits[/h2]
-Gemini 娘形象源自 [b][url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url][/b]《大AI和小AI们》（Pixiv 148186519）。感谢原作者允许署名、非商业同人创作。
-Original Gemini-chan design by [b]ZipZipPipe (胖次狐)[/b]. Public design references / 公开设定参考　shuaizenge/ai-girls、lmy414/ai-chan-sheets
-《杀戮尖塔 2》与静默猎手 / Slay the Spire 2 and the Silent　Mega Crit
-配置支持 / Settings　BaseLib
-
+[h2]原作与致谢[/h2]
+Gemini 娘形象源自 [b][url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url][/b]《大AI和小AI们》（Pixiv 148186519）。感谢原作者允许署名、非商业同人创作。原作者未参与本模组制作。
+公开设定参考　shuaizenge/ai-girls、lmy414/ai-chan-sheets
+《杀戮尖塔 2》与静默猎手　Mega Crit
+配置支持　BaseLib
 [b]Gemini（Antigravity · Google DeepMind） × yuxixi311[/b]
-yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅助制作，经多轮挑选、修整和合成。原作者未参与本模组制作。
-Directed and playtested by yuxixi311. Some artwork was made with AI assistance, then selected, refined and composited. The original character designer did not work on this mod.
-
+yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅助制作，经多轮挑选、修整和合成。
 免费、非商业同人作品，非 Google / Mega Crit 官方。
+[url=https://github.com/yuxixi311/GeminiSilent]项目源码[/url]
+
+[b]下一版预告与反馈[/b]
+第四批将继续打磨战斗动作，先看连续出牌时她怎么收招、接招。谢谢你订阅哈基米！哪两张牌连着打时最容易看漏动作？欢迎在 Steam 创意工坊评论区或 GitHub Issues 留下牌序、遇到的问题或建议。
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam 创意工坊评论区[/url]　[url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
+
+[hr][/hr]
+
+[b]Play a Shiv and watch Hakimi’s back. Which serpent raises its head first?[/b]
+
+Bring Hakimi, the starlit cat, along for your next climb in [b]Slay the Spire 2[/b]. This full skin for the Silent changes the visuals and text. You still choose the cards, and their costs, effects, draws and damage work as usual. Requires BaseLib. Available in English and Simplified Chinese.
+
+[h2]Where did that spark land?[/h2]
+[list]
+[*][b]A book in the stars.[/b] Well-Laid Plans opens a book on Hakimi’s cloak. Play Accuracy and a gold spark lights up her blade. The book stays open. Her cloak, paper boat, blade case and vial carry cues for 63 status effects.
+[*][b]One Shiv, two beats.[/b] Envenom gives her blades a cool sheen. When Serpent Form follows up, a serpent rears up and golden fangs snap shut. Watch her ears and eyes follow the strike.
+[*][b]A drop that rises.[/b] With Corrosive Wave, Backflip draws two cards and two waves roll in under the enemies that gain Poison. When Accelerant triggers a second Poison tick, a drop of amber climbs the glass at her hip.
+[/list]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6]Watch four gameplay clips from v1.0.6[/url]
+
+[h2]From your opening hand to the campfire[/h2]
+Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There’s new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
+
+[h2]Getting started[/h2]
+Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. If you installed a copy by hand, move it out of your mods folder first. In BaseLib settings you can toggle card art, frames and auras separately, or set the cut-in chance to 0% for a quieter game. Low quality retains some original effects.
+
+[hr][/hr]
+[h2]Credits[/h2]
+Original Gemini-chan design by [b][url=https://space.bilibili.com/4168597]ZipZipPipe (胖次狐)[/url][/b], from 《大AI和小AI们》 (Pixiv 148186519). Thanks for allowing credited, non-commercial fan works. The original designer did not work on this mod.
+Public design references　shuaizenge/ai-girls and lmy414/ai-chan-sheets
+Slay the Spire 2 and the Silent　Mega Crit
+Settings　BaseLib
+[b]Gemini (Antigravity · Google DeepMind) × yuxixi311[/b]
+Directed and playtested by yuxixi311. Some artwork was made with AI assistance, then selected, refined and composited.
 Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
-[url=https://github.com/yuxixi311/GeminiSilent]项目源码与问题反馈 / Source and issues[/url]"
-	"changenote"		"更新工坊封面、画廊和中英介绍。游戏内容不变。 / New Workshop cover, gallery and bilingual description. No changes to the mod."
+[url=https://github.com/yuxixi311/GeminiSilent]Source code[/url]
+
+[b]Up next and feedback[/b]
+For our fourth update in this series, we’ll focus on how Hakimi finishes one move and starts the next. Thanks for subscribing! Which two cards are hardest to follow when played back to back? Share the sequence, report a bug or suggest a change in the Steam Workshop comments or on GitHub Issues.
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam Workshop comments[/url] · [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]"
+	"changenote"		"GeminiSilent v1.0.6  |  一刀之后，哪条蛇先动了？
+
+打出一把涂毒的小刀。青光掠过，敌人多了一层毒。再看哈基米身后，群蛇中有一颗头突然抬起，金色的牙一合，第二个伤害数字跳了出来。
+
+这次，我们把 63 种状态的线索缝进披风、纸舟、刀匣和药瓶。打出《计划妥当》，书页在肩后展开。再打《精准》，刀尖多了一颗金星。书还在，刚亮起来的地方却能让你一眼找到。
+
+《后空翻》抽两张，双星一前一后把牌送回来。有《腐蚀波》时，浪花追到真正加毒的敌人脚下。等《触媒》让毒伤再跳一次，留意她裙边那滴往上走的琥珀。
+
+我们也让拥挤的中毒提示给攻击意图让位，并在高画质下提前加载部分特效，减轻首次施毒时的停顿。低画质下部分效果沿用原游戏。卡牌数值、抽牌和伤害结算照旧。
+
+四段实机短片
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6
+
+角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
+
+下一版预告与反馈
+第四批将继续打磨战斗动作，先看连续出牌时她怎么收招、接招。谢谢你订阅哈基米！哪两张牌连着打时最容易看漏动作？欢迎在 Steam 创意工坊评论区或 GitHub Issues 留下牌序、遇到的问题或建议。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.0.6  |  One Shiv. Which serpent strikes next?
+
+Throw a poisoned Shiv. A cool streak flashes as the enemy gains Poison. Watch Hakimi’s back. One serpent raises its head, golden fangs snap shut, and a second damage number pops up.
+
+Her cloak, paper boat, blade case and vial now carry cues for 63 status effects. Play Well-Laid Plans and a book opens behind her shoulder. Add Accuracy and a gold spark catches the tip of her blade. The book stays open while the newest effect catches your eye.
+
+On Backflip, the twin stars bring back two cards. With Corrosive Wave, ripples follow each draw to the enemies that actually gain Poison. When Accelerant triggers the second Poison tick, look for a drop of amber rising along the glass at her hip.
+
+We’ve given crowded Poison pop-ups more room around enemy intents and preloaded some effects on High quality to reduce the hitch on the first application of Poison. Low quality keeps some original effects. Card values, draws and damage resolution are unchanged.
+
+Four gameplay clips
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6
+
+Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+For our fourth update in this series, we’ll focus on how Hakimi finishes one move and starts the next. Thanks for subscribing! Which two cards are hardest to follow when played back to back? Share the sequence, report a bug or suggest a change in the Steam Workshop comments or on GitHub Issues.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues"
 }

@@ -1,0 +1,138 @@
+"""Read-only v1.0.6 integration checks. Run with Python 3.10+; no game or editor needed."""
+import json
+import re
+import struct
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / "godot/GeminiSilent/gemini_silent"
+PATCHES = ROOT / "src/GeminiSilent.Mod/Patches"
+
+
+def text(path):
+    return path.read_text(encoding="utf-8-sig")
+
+
+def constant(script, key):
+    line = re.search(r"^const " + key + r"\s*:=\s*", script, re.M)
+    if not line:
+        raise AssertionError(f"Missing constant {key}")
+    return json.JSONDecoder().raw_decode(script[line.end():])[0]
+
+
+class StatusEffects(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = json.loads(text(ART / "skeleton/hakimi.spine-json"))
+        cls.routes = json.loads(text(ART / "data/card_action_routes.json"))["routes"]
+        cls.sky = text(ART / "scripts/hakimi_constellation.gd")
+        cls.auras = text(ART / "scripts/hakimi_cinema_auras.gd")
+
+    def test_rig(self):
+        self.assertEqual(self.rig["skeleton"]["spine"], "4.2.43")
+        self.assertEqual(len(self.rig["animations"]), 75)
+        bones = {b["name"] for b in self.rig["bones"]}
+        slots = {s["name"] for s in self.rig["slots"]}
+        for key, clip in self.rig["animations"].items():
+            self.assertFalse(set(clip.get("bones", {})) - bones, key)
+            self.assertFalse(set(clip.get("slots", {})) - slots, key)
+        for key in ("react_guard", "react_hit", "react_heavy", "react_critical"):
+            self.assertFalse(self.rig["animations"][key].get("events"), key)
+
+    def test_routes(self):
+        self.assertEqual(len(self.routes), 92)
+        for card, route in self.routes.items():
+            self.assertIn(route["anim"], self.rig["animations"], card)
+        for prefix, cards in (
+            ("card_wear_", "tracking well_laid_plans blur burst accuracy phantom_blades serpent_form"),
+            ("card_brew_", "poisoned_stab deadly_poison bouncing_flask bubble_bubble haze snakebite accelerant"),
+        ):
+            for card in cards.split():
+                route = self.routes[card]
+                self.assertEqual(route["anim"], prefix + card)
+                attack = prefix == "card_brew_" and card != "accelerant"
+                self.assertIs(route["enemy_hit_allowed"], attack)
+                self.assertEqual(route["target_mode"] == "none", not attack)
+
+    def test_backflip(self):
+        self.assertEqual(self.routes["backflip"]["anim"], "card_backflip_star")
+        self.assertFalse(self.routes["backflip"]["enemy_hit_allowed"])
+        self.assertEqual(self.routes["backflip"]["target_mode"], "none")
+        self.assertEqual({k for k, v in self.routes.items() if v["anim"] == "card_backflip"},
+                         {"anticipate", "escape_plan", "expertise", "sidestep", "speedster"})
+        atlas = text(ART / "skeleton/hakimi.atlas").splitlines()
+        for key in ("hakimi_turn.png", "flip_glance", "flip_watch", "flip_profile", "flip_cheer"):
+            self.assertIn(key, atlas)
+        page = (ART / "skeleton/hakimi_turn.png").read_bytes()
+        self.assertEqual(struct.unpack(">II", page[16:24]), (1254, 1254))
+        tracks = self.rig["animations"]["card_backflip_star"]["slots"]
+        for slot in ("flip_skull", "hand_l_swap", "hand_r_swap", "vfx_shield_wall",
+                     "vfx_card_01", "vfx_card_02", "vfx_star_burst"):
+            keys = tracks[slot]["attachment"]
+            self.assertIsNone(keys[0]["name"], slot)
+            self.assertIsNone(keys[-1]["name"], slot)
+            self.assertTrue(all(a["time"] < b["time"] for a, b in zip(keys, keys[1:])), slot)
+        for side in ("l", "r"):
+            slot = f"hand_{side}_swap"
+            mesh = self.rig["skins"][0]["attachments"][slot]["flip_" + slot]
+            vertices = iter(mesh["vertices"])
+            weighted = set()
+            count = len(mesh["uvs"]) // 2
+            for _ in range(count):
+                total = 0
+                for _ in range(next(vertices)):
+                    weighted.add(self.rig["bones"][next(vertices)]["name"])
+                    next(vertices)
+                    next(vertices)
+                    weight = next(vertices)
+                    self.assertGreater(weight, 0)
+                    total += weight
+                self.assertAlmostEqual(total, 1, delta=1e-5)
+            self.assertIsNone(next(vertices, None))
+            self.assertLess(max(mesh["triangles"]), count)
+            self.assertEqual(weighted, {"hand_" + side, *(f"flip_{side}_{k}" for k in ("thumb", "index", "outer"))})
+
+    def test_status_ids(self):
+        # Bullet Time is a display variant of No Draw. It is not another game power.
+        ordinary = constant(self.auras, "IDS")
+        charms = constant(self.sky, "CHARMS")
+        self.assertEqual(len(set(ordinary) | set(charms)), 63)
+        parts = constant(self.sky, "PARTS")
+        self.assertEqual(set(parts), set(ordinary.values()) | {"bullet_time"})
+        self.assertEqual(ordinary["no_draw"], "no_draw")
+        groups = [k for family in constant(self.sky, "FAMILIES") for k in family]
+        self.assertCountEqual(groups, parts + charms)
+        self.assertEqual(len(set(groups)), 64)
+
+    def test_power_openings(self):
+        plays = text(PATCHES / "PowerOpeningPatch.cs")
+        cards = plays.split("HashSet<string> Cards", 1)[1].split("};", 1)[0]
+        sent = [k.lower() for k in re.findall(r'"([A-Z_]+)"', cards)]
+        openings = constant(self.sky, "OPENINGS")
+        self.assertEqual(len(sent), 31)
+        self.assertCountEqual(sent, openings.keys())
+        self.assertLessEqual(set(openings.values()), set(constant(self.sky, "PARTS") + constant(self.sky, "CHARMS")))
+
+    def test_preload_paths(self):
+        for gd in (ART / "scripts").glob("*.gd"):
+            for path in re.findall(r'preload\("res://gemini_silent/([^"]+)"\)', text(gd)):
+                self.assertTrue((ART / path).is_file(), f"{gd.name}: {path}")
+        for script in ("hakimi_tide.gd", "hakimi_poison_impact.gd"):
+            self.assertTrue((ART / "scripts" / script).is_file(), script)
+        for patch, script, method in (("TideImpact", "hakimi_tide", "setup_tide"),
+                                      ("PoisonImpactPatch", "hakimi_poison_impact", "setup_poison_impact")):
+            cs = text(PATCHES / (patch + ".cs"))
+            self.assertIn("res://gemini_silent/scripts/" + script + ".gd", cs)
+            self.assertIn('"' + method + '"', cs)
+            self.assertIn("func " + method + "(", text(ART / "scripts" / (script + ".gd")))
+
+    def test_trail_factory_isolation(self):
+        trail = text(PATCHES / "CardTrailPatch.cs")
+        self.assertIn("nameof(NCardTrailVfx._Ready)", trail)
+        self.assertNotIn("nameof(NCardTrailVfx.Create)", trail)
+        self.assertIn("typeof(Patches.CardTrailPatch)", text(PATCHES.parent / "ModEntry.cs"))
+
+
+if __name__ == "__main__":
+    unittest.main()
