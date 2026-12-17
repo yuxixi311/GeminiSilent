@@ -1,9 +1,12 @@
 """Build five action tracks in the approved 4.2.43 rig. Pass its path and optional --check."""
 
 import json
+import math
 import sys
 from copy import deepcopy
 from pathlib import Path
+
+import attack_expression
 
 source = Path(sys.argv[1])
 rig = json.loads(source.read_text("utf-8-sig"))
@@ -38,12 +41,11 @@ def channel(times, values, typ):
     return lines
 
 
-base = rig
-template = base["animations"]["card_wear_tracking"]
+template = rig["animations"]["card_wear_tracking"]
 new = {}
 
 
-def build(name, length, beats, entries, face, expression, blink, openhand, smile, wind):
+def build(length, beats, entries, wind):
     b = {}
     s = {}
     for bone, tracks in template["bones"].items():
@@ -62,22 +64,7 @@ def build(name, length, beats, entries, face, expression, blink, openhand, smile
     for row, values in entries.items():
         key, *dt = row.split("/")
         write(key, values, "translate" if key == "body_root" else "rotate", delay=float(dt[0] if dt else 0))
-    for side, sign in [("l", 1), ("r", -1)]:
-
-        def look(k):
-            return [vs[k] for vs in expression]
-
-        write("eye_" + side + "_iris", list(zip(look(0), look(1))), "translate", face)
-        write("eye_" + side + "_lid", [(1, v) for v in look(2 if side == "l" else 3)], "scale", face)
-        write("brow_" + side, [sign * v for v in look(4 if side == "l" else 5)], ts=face)
-        write("brow_" + side, [(0, v) for v in look(6 if side == "l" else 7)], "translate", face)
-        write("ear_cat_" + side, [sign * v for v in look(8 if side == "l" else 9)], ts=face, delay=0.023)
     for chain, weight in [
-        ("hair_back_root", 0.32),
-        ("hair_back_c1", 0.52),
-        ("hair_back_c2", 0.54),
-        ("hair_back_c3", 0.47),
-        ("hair_back_c4", 0.41),
         ("hair_bangs_front", -0.42),
         ("hair_bun_r", -0.48),
         ("hair_side_lock_near_1", -0.68),
@@ -102,44 +89,23 @@ def build(name, length, beats, entries, face, expression, blink, openhand, smile
         ("skirt_ruffles", 0.27),
         ("skirt_apron", 0.28),
         ("potion_flask_hip", 0.69),
-        ("tail_1", -0.61),
-        ("tail_2", -0.44),
-        ("tail_3", -0.4),
-        ("tail_4", -0.39),
-        ("tail_5", -0.41),
     ]:
         lag = 0.027 + (0.026 * int(chain[-1]) if chain[-1].isdigit() else 0.032)
-        write(chain, [b[chain]["rotate"][0]["value"] + weight * v for v in wind], delay=lag)
+        write(
+            chain,
+            [b[chain]["rotate"][0]["value"] + weight * v for v in wind],
+            delay=min(lag, (length - beats[-1]) * 0.82),
+        )
     for k, t in template["slots"].items():
         s[k] = {key: [deepcopy(tl[0])] for key, tl in t.items()}
 
-    def slot(key, t, v):
-        s[key]["attachment"].append(dict(time=t, name=v))
-
-    for side, x0, x1, kind in openhand:
-        for key in ("dagger_" + side, "hand_" + side + "_back", "hand_" + side + "_fingers_front"):
-            slot(key, x0, None)
-            slot(key, x1, key)
-        key = "hand_" + side + "_swap"
-        slot(key, x0, "hand_" + side + "_" + kind)
-        slot(key, x1, None)
-    if smile:
-        slot("mouth_rig", smile[0], "mouth_02_grin_fierce")
-        slot("mouth_rig", smile[1], "mouth_01_smirk_fang")
-    for sides, t0, t1 in blink:
-        for side in sides:
-            for k in s:
-                if k.startswith("eye_" + side + "_"):
-                    closed = k.endswith("_closed")
-                    slot(k, t0, k if closed else None)
-                    slot(k, t1, None if closed else k)
-    new["card_wear_" + name] = {"bones": b, "slots": s}
+    return {"bones": b, "slots": s}
 
 
-# The only cues added below are visual.
+# Deliberately no particle, hit-count, or damage callbacks in the pose clips.
 # Body row: time, root X Y, hip spine chest, neck head, left shoulder-elbow-
 # wrist-knife, right shoulder-elbow-wrist-knife, delayed secondary motion.
-def action(key, L, rows, face, smile=None, blink=()):
+def action(key, L, rows):
     times = [r[0] for r in rows]
     assert all(len(r) == 17 for r in rows)
     entries = {"body_root": [(r[1], r[2]) for r in rows]}
@@ -160,165 +126,353 @@ def action(key, L, rows, face, smile=None, blink=()):
     )
     for i, label in enumerate(keys, 3):
         entries[label] = [q[i] for q in rows]
-    build(
-        key,
-        L,
-        times,
-        entries,
-        [r[0] for r in face],
-        [r[1:] for r in face],
-        blink,
-        [],
-        smile,
-        [q[-1] for q in rows],
-    )
-    clip = new.pop("card_wear_" + key)
+    clip = build(L, times, entries, [q[-1] for q in rows])
     new["card_" + key] = clip
     assert not set(clip["bones"]) - bones.keys()
     assert not clip.get("events")
-    # Level IK targets remain in place. Only the torso translates.
+    # Stage the torso first. The planted foot and toe roll are added with the accents below.
     for side in "lr":
-        for kind, timeline in clip["bones"]["ik_foot_" + side].items():
+        for timeline in clip["bones"]["ik_foot_" + side].values():
             for row in timeline:
                 assert not any(row.get(q, 0) for q in ("value", "x", "y"))
     assert max(t["time"] for b in clip["bones"].values() for tr in b.values() for t in tr) == L
 
 
-# Light: spring from a tiny coil. Keep the rear blade low and trailing.
-action(
+# channel() places the time controls at exactly 1/3 and 2/3 of each segment.
+# The value Bezier can therefore use normalized time directly.
+def signal(x, tl, typ):
+    keys = ("value",) if typ == "rotate" else ("x", "y")
+    for i, row in enumerate(tl):
+        if i == len(tl) - 1 or tl[i + 1]["time"] > x:
+            break
+    nxt = tl[i + 1] if i + 1 < len(tl) else row
+    if x <= row["time"] or row is nxt:
+        return tuple(row[k] for k in keys)
+    u = (x - row["time"]) / (nxt["time"] - row["time"])
+    v = 1 - u
+    return tuple(
+        v**3 * row[k]
+        + 3 * u * v * v * row["curve"][4 * i + 1]
+        + 3 * u * u * v * row["curve"][4 * i + 3]
+        + u**3 * nxt[k]
+        for i, k in enumerate(keys)
+    )
+
+
+# Cues drive the two scapulae independently in the local rib-cage space.
+# The hair is a following chain, the tail anticipates the hip as counterweight.
+def pose(key, L, rows, scap, start=None):
+    action(key, L, rows)
+    clip = new["card_" + key]
+    b = clip["bones"]
+    times = [r[0] for r in rows]
+    for i, side in enumerate("lr"):
+        xy = [(q[2 * i], q[2 * i + 1]) for q in scap]
+        b["arm_" + side + "_upper"]["translate"] = channel(
+            [0] + times + [L], [(0, 0), *xy, (0, 0)], "translate"
+        )
+    for name, w, lag in [
+        ("hair_back_root", -0.28, 0.021),
+        ("hair_back_c1", -0.36, 0.04),
+        ("hair_back_c2", -0.37, 0.061),
+        ("hair_back_c3", -0.28, 0.085),
+        ("hair_back_c4", -0.18, 0.110),
+        ("hair_back_u1", -0.31, 0.057),
+        ("hair_back_u2", -0.33, 0.093),
+        ("hair_lower_l1", -0.25, 0.065),
+        ("hair_lower_l2", -0.36, 0.083),
+        ("tail_1", -0.42, -0.013),
+        ("tail_2", -0.33, 0.006),
+        ("tail_3", -0.31, 0.02),
+        ("tail_4", -0.35, 0.048),
+        ("tail_5", -0.55, 0.072),
+    ]:
+        rest = b[name]["rotate"][0]["value"]
+        values = [
+            rest
+            + w * (q[-1] if name.startswith("hair") else q[-1] * 0.72 + (-q[2] - 20) * 0.09 + q[3] * 0.59)
+            for q in rows
+        ]
+        b[name]["rotate"] = channel(
+            [0] + [t + min(lag, (L - times[-1]) * 0.84) for t in times] + [L],
+            [rest, *values, rest],
+            "rotate",
+        )
+    if key in ("heavy_predator", "combo_return", "combo_drive"):
+        clip["slots"]["arm_r_forearm_sleeve"] = {"attachment": [{"time": 0, "name": "sleeve_palm"}]}
+    if key in ("combo_return", "combo_drive"):
+        # As the near forearm untucks from its original foreshortened view,
+        # let the upper arm acquire projection length, without stretching the blade.
+        bend = [max(0, min(1, (r[12] - 95) / 84)) for r in rows]
+        b["arm_r_upper"]["scale"] = channel(
+            [0] + times + [L], [(1, 1), *[(1 + 0.17 * x, 1 - 0.08 * x) for x in bend], (1, 1)], "scale"
+        )
+    # Preserve the existing VFX cues. The movement never dispatches a hit.
+    peak = 0.195 if key == "heavy_predator" else 0.180 if key == "light_strike" else 0.158
+    clip["events"] = [{"time": round(peak - 0.022, 3), "name": "rim_cyan_slash"}]
+    if key == "heavy_predator":
+        clip["events"].insert(0, {"time": 0.128, "name": "vfx_ghost_snapshot", "string": "cyan|0.57|0.23"})
+    # Second and third thrust begin with the preceding loaded stance, not idle.
+    if start:
+        prev, stamp = start
+        for bone, tracks in b.items():
+            if bone not in prev["bones"]:
+                continue
+            for typ, ch in tracks.items():
+                if typ not in prev["bones"][bone]:
+                    continue
+                start_at = signal(stamp, prev["bones"][bone][typ], typ)
+                keys = ("value",) if typ == "rotate" else ("x", "y")
+                v = [tuple(row[k] for k in keys) for row in ch]
+                v[0] = start_at
+                tracks[typ] = channel(
+                    [r["time"] for r in ch], [x[0] for x in v] if typ == "rotate" else v, typ
+                )
+    return clip
+
+
+# Lead with the shoulder and let the point turn up after the wrist.
+pose(
     "light_strike",
     0.66,
     [
-        (0.078, -13, -39, 3, 4, 3, -2, -7, -14, -9, 3, 2, 6, -7, 8, -2, -4),
-        (0.130, 8, -31, -1, -3, -1, 1, 3, 30, 12, -41, -25, 10, -10, 3, 8, 5),
-        (0.180, 45, -34, -4, -5, -6, 7, 15, 75, 6, -49, -27, 18, -16, 10, 19, 9),
-        (0.216, 49, -42, -5, -5, -4, 7, 13, 78, 5, -45, -21, 24, -15, 8, 14, 6),
-        (0.300, 17, -46, -2, 1, 4, -3, -6, 30, 11, -36, -15, 15, -9, 9, 8, -6),
-        (0.439, -9, -27, 2, 3, 2, -2, -3, -10, -7, 7, -2, 12, -5, -9, 1, -3),
+        (0.068, -29, -72, 5, 3, -3, -4, -10, -21, -8, -24, -18, 18, -7, 7, -9, -8),
+        (0.116, 3, -67, -3, -7, -4, 5, 10, 23, 7, -34, -33, 6, -6, 1, -4, 4),
+        (0.142, 35, -53, -7, -10, -6, 8, 12, 56, 12, -45, -33, -12, -14, 13, -2, 12),
+        (0.180, 62, -38, -9, -9, -4, 11, 17, 94, 6, -55, -21, -25, -9, 8, 5, 15),
+        (0.236, 48, -29, -5, -2, 6, 6, 8, 97, 7, -46, -9, -17, -10, 12, 7, 7),
+        (0.306, 18, -40, 3, 6, 4, -3, -6, 55, 10, -18, -3, 5, -9, 5, 4, -7),
+        (0.424, -12, -43, 3, 5, -1, -4, -7, -9, -8, 6, -3, 17, -12, 0, -3, -4),
+        (0.513, -6, -26, 1, 2, 0, 1, -5, -6, -4, 2, 1, 7, 0, -2, -5, 4),
     ],
     [
-        (0.038, 3, 1, 0.97, 0.94, 2, 5, 2, 1, 1, 4),
-        (0.102, 4, 1, 0.80, 0.92, 4, 10, 2, -1, 11, 8),
-        (0.154, 4, 1, 1.05, 1.04, -4, 6, 6, 1, -8, -7),
-        (0.240, 4, -2, 0.98, 0.76, -4, 8, 6, 1, -3, -6),
-        (0.369, 2, 0, 0.84, 0.88, 5, 2, 1, 4, 7, 3),
-        (0.506, 2, 1, 1.02, 0.98, -3, 2, 4, 2, -3, -1),
+        (-9, -6, 8, 4),
+        (4, -6, 1, 2),
+        (12, -4, -5, -4),
+        (15, 0, -8, -4),
+        (7, 7, -7, -2),
+        (-3, 4, -3, 3),
+        (-6, 0, 4, 2),
+        (0, 1, 2, 0),
     ],
-    smile=(0.140, 0.337),
 )
 
-# Predator: shift back onto the heel, lead the explosion with the sternum.
-# Keep both edges away from the line of sight until velocity has died down.
-action(
+# Compress both knees, then open the arms and drive the leading wrist down.
+pose(
     "heavy_predator",
     0.96,
     [
-        (0.090, -18, -46, 4, 8, 3, -5, -8, -16, -12, 8, 3, 8, 1, 2, 1, -7),
-        (0.186, -46, -98, 7, 9, 6, -10, -19, -36, -20, 22, 0, 18, -12, 10, 3, -10),
-        (0.231, -49, -102, 8, 7, 2, -11, -16, -45, -17, 18, 3, 25, -18, 4, 2, -7),
-        (0.274, -1, -97, -3, -3, -10, 1, 1, 4, 12, -10, -36, -15, -16, 10, 4, 14),
-        (0.320, 96, -99, -11, -14, -10, 12, 16, 106, 2, -66, -38, -42, -19, 19, 8, 19),
-        (0.373, 111, -104, -12, -14, -11, 13, 20, 102, 2, -59, -68, -43, -16, 18, 7, 10),
-        (0.482, 92, -106, -10, -12, -8, 10, 14, 68, -6, -42, -79, -31, -14, 16, 5, 3),
-        (0.613, 44, -79, -5, -4, -4, 3, 4, 13, -7, -17, -42, 4, -12, 11, 1, -11),
-        (0.776, -9, -34, 3, 3, 1, -2, -5, -9, -8, 6, 0, 10, 0, -8, -3, -5),
+        (0.047, -18, -83, 4, -7, -8, 1, 4, 20, 8, -15, 2, 37, -12, 8, 8, -8),
+        (0.085, -43, -145, 9, -10, -14, 4, -6, 73, 6, -16, -15, 70, -27, 13, 11, -12),
+        (0.111, -29, -147, 7, -12, -12, 5, 4, 95, 4, -30, -18, 55, -24, 12, 13, -8),
+        (0.151, 62, -109, -6, -15, -16, 13, 14, 121, 2, -36, -27, -8, -19, 16, 4, 16),
+        (0.184, 122, -115, -13, -18, -14, 16, 21, 122, 0, -59, -53, -43, -13, 19, 7, 19),
+        (0.235, 137, -141, -14, -18, -13, 17, 15, 78, -3, -55, -80, -49, -9, 17, 9, 12),
+        (0.288, 127, -145, -12, -15, -9, 12, 9, 42, -4, -33, -77, -16, -7, 10, 12, 5),
+        (0.355, 97, -128, -7, -12, -9, 9, 13, 14, -5, -8, -66, 51, -17, 30, 20, -5),
+        (0.452, 62, -98, 0, -9, -6, 6, 12, -4, -6, -16, -54, 72, -31, 20, 12, -10),
+        (0.594, 14, -71, 4, -5, -4, 3, 9, -15, -7, -9, -13, 41, -22, 20, 7, -6),
+        (0.735, -14, -37, 2, 3, 3, -6, -8, -4, -9, 9, 5, -6, -2, 7, 2, 5),
     ],
     [
-        (0.067, 3, 1, 0.87, 0.84, 6, 8, 2, 0, 4, 7),
-        (0.155, 4, 3, 0.65, 0.73, 12, 13, -1, -1, 17, 16),
-        (0.228, 4, 3, 0.66, 0.70, 12, 14, -1, -1, 15, 13),
-        (0.286, 4, 2, 1.05, 1.08, 6, 8, 1, 2, -11, -9),
-        (0.355, 4, 1, 0.93, 0.97, 8, 11, -1, 1, -13, -10),
-        (0.493, 4, 3, 0.79, 0.82, 9, 10, 0, 1, -8, -4),
-        (0.644, 3, 1, 0.76, 0.83, 6, 7, 0, 1, 8, 10),
-        (0.804, 2, 0, 1.0, 0.99, 1, 2, 2, 1, -3, 2),
+        (-5, 4, 4, 1),
+        (-8, 6, 8, 4),
+        (-3, 10, 9, 1),
+        (9, 12, -2, -2),
+        (17, 7, -11, -2),
+        (14, -10, -10, -4),
+        (4, -8, -6, -5),
+        (-5, -7, 6, -6),
+        (-9, -6, 12, -3),
+        (-7, -5, 8, 0),
+        (-3, 2, -4, 3),
     ],
-    smile=(0.267, 0.541),
+)
+
+# One real hit per clip; each handoff samples the previous guard at .369s.
+first = pose(
+    "combo_skewer",
+    0.51,
+    [
+        (0.055, -35, -75, 7, 6, -3, -3, -12, -27, -11, 8, -17, 34, -8, 16, 4, -9),
+        (0.106, 25, -78, -3, -10, -8, 7, 9, 41, 9, -42, -24, -5, -11, 8, 1, 7),
+        (0.145, 103, -87, -10, -12, -10, 12, 14, 89, 4, -61, -37, -34, -19, 22, 7, 16),
+        (0.190, 111, -95, -12, -11, -11, 14, 17, 93, 2, -56, -42, -40, -14, 18, 8, 12),
+        (0.246, 79, -97, -8, -8, -7, 7, 10, 64, 4, -49, -49, -13, -17, 10, 8, 4),
+        (0.308, 58, -94, -5, -8, -4, 6, 4, 57, 5, -39, -36, -9, -7, 8, 7, -7),
+        (0.369, 35, -84, 0, -8, -3, 4, -1, 43, 5, -34, -36, 12, -1, 10, 5, -6),
+    ],
+    [
+        (-10, -3, 7, 3),
+        (7, -2, -1, 2),
+        (17, 3, -11, -5),
+        (17, 4, -10, -4),
+        (4, 0, -4, -4),
+        (5, 2, -4, 1),
+        (1, 0, -1, 3),
+    ],
+)
+second = pose(
+    "combo_return",
+    0.52,
+    [
+        (0.057, 27, -94, 1, -5, -3, 1, -2, 66, 5, -47, -42, 54, -6, 78, 46, -10),
+        (0.11, 42, -84, 6, -5, -9, 3, 13, -13, -4, 9, -40, 124, -66, 60, 35, 3),
+        (0.150, 94, -78, 3, -9, -10, 7, 20, -19, -6, 13, -46, 169, -104, 67, 40, 11),
+        (0.208, 102, -89, -2, -9, -11, 9, 21, -11, -9, 4, -39, 174, -105, 70, 43, 9),
+        (0.265, 85, -97, -1, -6, -4, 4, 11, -8, -5, 5, -9, 160, -93, 62, 33, -3),
+        (0.324, 53, -109, 1, -8, -5, 3, 0, 31, 6, -25, -48, 82, -35, 80, 53, -9),
+        (0.369, 37, -108, 2, -7, -6, 2, -4, 48, 6, -36, -29, 26, -10, 52, 36, -6),
+    ],
+    [
+        (15, -6, -9, 6),
+        (-10, -5, 17, 0),
+        (-11, -5, 27, -13),
+        (-10, -4, 28, -14),
+        (-8, -4, 25, -13),
+        (10, 0, -5, 3),
+        (12, 2, -8, 1),
+    ],
+    start=(first, 0.369),
+)
+pose(
+    "combo_drive",
+    0.61,
+    [
+        (0.060, 21, -128, 1, -5, -8, 1, -3, 58, 7, -38, -22, 48, -13, 39, 24, -10),
+        (0.107, 69, -121, -5, -12, -10, 8, 12, 85, 6, -51, -29, 135, -70, 54, 33, 7),
+        (0.151, 140, -129, -15, -15, -13, 17, 19, 115, 4, -60, -36, 165, -96, 62, 42, 17),
+        (0.203, 145, -144, -15, -16, -14, 14, 20, 120, 3, -57, -41, 167, -95, 60, 45, 15),
+        (0.272, 116, -142, -10, -14, -10, 10, 15, 85, 3, -57, -45, 143, -74, 54, 37, 7),
+        (0.349, 71, -105, -6, -11, -10, 8, 12, 48, 8, -42, -31, 66, -26, 37, 18, -4),
+        (0.420, 18, -69, 0, -5, -3, 2, 4, 7, -5, -5, -20, 13, -7, 7, -1, -11),
+        (0.486, -9, -38, 3, 3, 1, -1, -5, -8, -6, 1, 5, -7, -3, 3, 1, -4),
+    ],
+    [
+        (3, 1, 9, -4),
+        (8, 4, 15, -5),
+        (18, 5, 24, -10),
+        (18, 3, 25, -9),
+        (7, -2, 13, -8),
+        (2, -3, 3, -5),
+        (-4, -7, 3, -4),
+        (-5, 1, -2, 4),
+    ],
+    start=(second, 0.369),
 )
 
 
-# Skewer: each real Attack selects one segment. Never pre-play later blows.
-def sequence(rows, face, smile):
-    for key, L, i, k, j, h in [
-        ("combo_skewer", 0.51, 0, 4, 0, 3),
-        ("combo_return", 0.52, 3, 7, 3, 6),
-        ("combo_drive", 0.61, 6, 11, 5, 10),
-    ]:
-        at = rows[i + 1][0]
-        aft = 0.158
+# Forward kinematics for the two hems only. Bake the smallest angular correction
+# that lifts each star clear of the toe while the hips dip across the lunge.
+def axes(x, anim):
+    loc = {}
+    dirs = {}
 
-        def clock(t):
-            return round(aft + (t - at) * (0.94 if t < at else 1.04), 5)
+    def tx(k, q):
+        p = loc[k]
+        a, b = dirs[k]
+        return p + q.real * a + q.imag * b
 
-        motion = [(clock(r[0]), *r[1:]) for r in rows[i:k]]
-        eyes = [(max(0.028, clock(r[0])), *r[1:]) for r in face[j:h]]
-        action(key, L, motion, eyes, smile=(0.09, 0.36) if key == "combo_drive" else None)
-
-
-sequence(
-    [
-        (0.089, -22, -49, 2, 5, 5, -3, -6, -18, -13, 9, 4, 13, -3, 9, 1, -6),
-        (0.190, 54, -66, -5, -8, -5, 6, 9, 70, 4, -56, -38, -17, -11, 7, 3, 8),
-        (0.230, 52, -75, -4, -6, -6, 7, 6, 66, 5, -52, -47, 8, -5, 14, 3, 3),
-        (0.293, 7, -52, 2, 4, 0, -3, -7, -20, 6, 10, 0, 51, -18, 30, 27, -7),
-        (0.380, 75, -68, -7, -6, -7, 9, 13, -30, -7, 23, 7, 98, -36, 65, 43, 13),
-        (0.411, 68, -73, -6, -6, -6, 6, 8, -25, -17, 23, 8, 89, -30, 65, 44, 6),
-        (0.472, -1, -79, 4, 5, 3, -6, -10, -18, -16, 9, -4, 45, -7, 23, 14, -6),
-        (0.560, 100, -93, -9, -12, -8, 11, 12, 92, 0, -63, -40, -31, -15, 13, 6, 15),
-        (0.614, 104, -99, -8, -11, -9, 9, 16, 90, 0, -61, -43, -27, -14, 14, 5, 6),
-        (0.727, 35, -64, -3, -6, -3, 4, 2, 18, 11, -25, -34, 16, -9, 2, 0, -9),
-        (0.834, -6, -34, 1, 3, 1, -1, -4, -8, -7, 3, -4, 8, -6, -6, -4, -4),
-    ],
-    [
-        (0.047, 4, -1, 0.96, 0.88, 6, 4, 0, 2, 4, 7),
-        (0.155, 4, -1, 0.86, 0.92, 9, 6, 0, 2, -7, -6),
-        (0.238, 3, -1, 0.81, 0.90, 7, 4, 1, 3, 6, 9),
-        (0.312, 4, 2, 1.06, 1.02, 0, 4, 5, 3, 6, 5),
-        (0.379, 4, 2, 0.91, 0.93, 4, 7, 2, 1, -6, -9),
-        (0.453, 4, -1, 0.79, 0.82, 10, 8, 1, 2, 11, 8),
-        (0.526, 4, 1, 1.03, 1.06, 4, 6, 3, 2, -10, -9),
-        (0.617, 4, 1, 0.90, 0.88, 6, 8, 2, 0, -6, -7),
-        (0.733, 2, -1, 0.80, 0.89, 6, 4, 1, 3, 6, 4),
-        (0.869, 1, 1, 0.98, 1.01, 2, 1, 1, 2, -1, -3),
-    ],
-    smile=(0.492, 0.721),
-)
+    for k, b in bones.items():
+        if k not in relevant:
+            continue
+        data = {t: signal(x, tl, t) for t, tl in anim["bones"].get(k, {}).items()}
+        angle = math.radians(b.get("rotation", 0) + data.get("rotate", (0,))[0])
+        c = complex(math.cos(angle), math.sin(angle))
+        p = complex(b.get("x", 0), b.get("y", 0)) + complex(*data.get("translate", (0, 0)))
+        sx, sy = data.get("scale", (1, 1))
+        pa = b.get("parent")
+        if pa:
+            loc[k] = tx(pa, p)
+            dirs[k] = (tx(pa, c * sx) - loc[pa], tx(pa, 1j * c * sy) - loc[pa])
+        else:
+            loc[k] = p
+            dirs[k] = (c * sx, 1j * c * sy)
+    return loc, dirs, tx
 
 
-# Preserve the original cyan stroke and ghost cues once per real pose.
-for key, clip in new.items():
-    if key == "card_heavy_predator":
+relevant = {k for k in bones if k.startswith(("coat_", "ribbon_"))}
+for k in list(relevant):
+    while bones[k].get("parent"):
+        k = bones[k]["parent"]
+        relevant.add(k)
+old = deepcopy(new)
 
-        def retime(t):
-            return round(t * 0.61 if t <= 0.32 else 0.1952 + (t - 0.32) * 1.195, 6)
 
-        for tracks in clip["bones"].values():
-            for timeline in tracks.values():
-                for row in timeline:
-                    row["time"] = retime(row["time"])
-                    c = row.get("curve", [])
-                    for i in range(0, len(c), 2):
-                        c[i] = retime(c[i])
-        for tracks in clip["slots"].values():
-            for timeline in tracks.values():
-                for row in timeline:
-                    if "time" in row:
-                        row["time"] = retime(row["time"])
-    peak = 0.195 if key == "card_heavy_predator" else 0.18 if key == "card_light_strike" else 0.158
-    clip["events"] = [{"time": round(peak - 0.022, 3), "name": "rim_cyan_slash"}]
-    if key == "card_heavy_predator":
-        clip["events"].insert(0, {"time": 0.128, "name": "vfx_ghost_snapshot", "string": "cyan|0.57|0.23"})
-    assert max(t["time"] for b in clip["bones"].values() for tr in b.values() for t in tr) in [
-        0.66,
-        0.96,
-        0.51,
-        0.52,
-        0.61,
-    ]
+def ramp(q):
+    q = max(0, min(q, 1))
+    return q * q * (3 - 2 * q)
+
+
+def envelope(t, L, an, side):
+    # Rear hem and front hem travel in the same gust. A low stance needs the
+    # opposite hem to lag behind, without sweeping the pointed shoes.
+    sgn = -1 if side == "l" else 1
+    keys = [f"coat_{side}_1", f"coat_{side}_2", f"ribbon_{side}_1"]
+    loc, _dirs, tx = axes(t, an)
+    star = tx(f"ribbon_{side}_3", (3 if side == "l" else -2) - 40j)
+    pivot = [loc[k] for k in keys] + [star]
+    vec = [j - i for i, j in zip(pivot, pivot[1:])]
+    weights = [0.25, 0.56, 1.0]
+
+    def rotate(a):
+        return complex(math.cos(a), math.sin(a))
+
+    def pos(a):
+        return pivot[0] + sum(z * rotate(math.radians(a * sgn * w)) for z, w in zip(vec, weights))
+
+    bound = 221 if sgn < 0 else 209
+
+    def clear(a):
+        p = pos(a)
+        return min(sgn * p.real - bound, p.imag - 49)
+
+    if clear(0) >= 0:
+        return 0
+    lo = 0
+    hi = 61
+    for _ in range(11):
+        m = (lo + hi) / 2
+        if clear(m) >= 0:
+            hi = m
+        else:
+            lo = m
+    return (
+        sgn
+        * hi
+        * ramp(min(t if an["bones"]["body_root"]["translate"][0]["y"] == -20 else 0.05, L - t) / 0.045)
+    )
+
+
+for k, an in new.items():
+    src = old[k]
+    L = src["bones"]["body_root"]["translate"][-1]["time"]
+    n = round(L * 48)
+    times = [L * i / n for i in range(n + 1)]
+    for side in "lr":
+        delta = []
+        for t in times:
+            if (t == 0 and src["bones"]["body_root"]["translate"][0]["y"] == -20) or t == L:
+                delta.append(0)
+                continue
+            z = [envelope(max(0, min(t + dt, L)), L, src, side) for dt in (-0.05, -0.025, 0, 0.025, 0.05)]
+            v = sum(w * q for w, q in zip([1, 2, 4, 2, 1], z)) / 10
+            delta.append(v * 0.47 + 0.53 * z[2])
+        for label, weight in [
+            (f"coat_{side}_1", 0.25),
+            (f"coat_{side}_2", 0.31),
+            (f"ribbon_{side}_1", 0.44),
+        ]:
+            ch = src["bones"][label]["rotate"]
+            an["bones"][label]["rotate"] = channel(
+                times, [signal(t, ch, "rotate")[0] + d * weight for d, t in zip(delta, times)], "rotate"
+            )
+
 raw = source.read_text(encoding="utf-8-sig").rstrip()
 for name in new:
     rig["animations"].pop(name, None)
 rig["animations"].update(new)
+attack_expression.animate(rig, channel)
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:
     if json.loads(raw) != rig:
@@ -326,10 +480,5 @@ if "--check" in sys.argv:
 else:
     if len(rig["animations"]) != 80:
         sys.exit("Unexpected source rig")
-    # Keep bytes of unrelated tracks stable.
-    if len(json.loads(raw)["animations"]) == 75:
-        assert raw.endswith("}}")
-        result = raw[:-2] + "," + json.dumps(new, ensure_ascii=False, separators=(",", ":"))[1:] + "}"
-        assert json.loads(result) == rig
     source.write_bytes(result.encode())
 print("5 combat clips checked")

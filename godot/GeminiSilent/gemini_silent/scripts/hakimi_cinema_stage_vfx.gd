@@ -1116,6 +1116,9 @@ func _update_attack_enemies(t: float) -> void:
 	# Other attacks retain their own entry angle, height and timing.
 	var close_cut := CONTACT_LEADS.has(_active_anim)
 	var contact_y := -48.0 if close_cut else -275.0
+	# Deliver the spark on the target. The incoming blade stops on the near
+	# edge, leaving the centre free for the previous falling number.
+	var volley := close_cut and _active_anim.begins_with("card_combo_")
 
 	# Dual-purpose attack+block cards (`leg_sweep`, `dash`) ALSO pop crisp `vfx_hd_03` shield on recovery!
 	if SHIELD_CARDS.has(_active_card_key):
@@ -1140,6 +1143,8 @@ func _update_attack_enemies(t: float) -> void:
 			var ab_d: Dictionary = _attack_blades[ei]
 			var sp: Sprite2D = ab_d["sprite"]
 			var ba := _env_alpha(t, t_strike, t_strike + 0.04, t_imp + 0.10, t_imp + 0.24)
+			if volley:
+				ba = _env_alpha(t, t_strike, t_strike + 0.04, t_imp - 0.036, t_imp + 0.028)
 			if is_instance_valid(sp):
 				sp.visible = (ba > 0.005)
 			if is_instance_valid(sp) and sp.visible:
@@ -1148,11 +1153,11 @@ func _update_attack_enemies(t: float) -> void:
 				if close_cut:
 					ang = deg_to_rad(18.0 if is_heavy else 10.0)
 				var dir := Vector2(cos(ang), sin(ang))
-				var land := tgt + Vector2(0.0, contact_y if close_cut else -245.0)
+				var land := tgt + Vector2(-188.0 if volley else 0.0, contact_y if close_cut else -245.0)
 				var start_p := land - dir * (205.0 if close_cut else 480.0)
 				sp.position = start_p.lerp(land, fu * fu)
 				sp.rotation = ang + PI * 0.5
-				var sc := 0.44 if is_heavy else 0.36
+				var sc := 0.29 if volley else (0.44 if is_heavy else 0.36)
 				# Roll about the tip. Land, time, direction and hit callbacks stay the same.
 				var roll:=sin(4.56*fu-.91+.57*ei+3.*maxf(0.,t-t_imp))
 				_moon_view(sp,.94*roll)

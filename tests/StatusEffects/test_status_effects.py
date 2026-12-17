@@ -54,6 +54,64 @@ class StatusEffects(unittest.TestCase):
             self.assertTrue(all(e["name"] in {"rim_cyan_slash", "vfx_ghost_snapshot"}
                                 for e in pose["events"]))
 
+    def test_weighted_attack_parts(self):
+        rig = self.rig
+        atlas = text(ART / "skeleton/hakimi.atlas").splitlines()
+        skin = rig["skins"][0]["attachments"]
+        bones = rig["bones"]
+        accents = {i for i,b in enumerate(bones) if b["name"].startswith("action_")}
+        self.assertEqual(len(accents), 13)
+        used = set()
+        for slot, attachments in skin.items():
+            for key, mesh in attachments.items():
+                if not key.startswith("action_"):
+                    continue
+                self.assertIn(mesh["path"], atlas, slot)
+                self.assertEqual(mesh["type"], "mesh")
+                n = len(mesh["uvs"]) // 2
+                self.assertTrue(all(0 <= uv <= 1 for uv in mesh["uvs"]))
+                self.assertTrue(all(0 <= j < n for j in mesh["triangles"]))
+                stream = iter(mesh["vertices"])
+                for _ in range(n):
+                    total = 0
+                    for _ in range(next(stream)):
+                        index = next(stream)
+                        self.assertIn(index, range(len(bones)))
+                        used.add(index)
+                        next(stream)
+                        next(stream)
+                        w = next(stream)
+                        self.assertGreater(w,0)
+                        total += w
+                    self.assertAlmostEqual(total, 1, delta=0.0002)
+                self.assertIsNone(next(stream, None))
+        self.assertLessEqual(accents, used)
+
+    def test_strike_isolation(self):
+        moves = {"card_light_strike", "card_heavy_predator", "card_combo_skewer",
+                 "card_combo_return", "card_combo_drive"}
+        for name, clip in self.rig["animations"].items():
+            for slot, tracks in clip.get("slots", {}).items():
+                for frame in tracks.get("attachment", []):
+                    item = frame.get("name") or ""
+                    if item.startswith("action_"):
+                        self.assertIn(name, moves)
+                        self.assertIn(item, self.rig["skins"][0]["attachments"][slot])
+            if name not in moves:
+                continue
+            bone = clip["bones"]
+            for k in ("action_tip_r", "action_tip_l", "action_jaw", "action_tail_curl"):
+                self.assertIn(k, bone)
+            for foot in ("ik_foot_l", "ik_foot_r"):
+                xy = bone[foot]["translate"]
+                self.assertTrue(any(row["y"] > 1 for row in xy))
+                self.assertEqual((xy[-1]["x"], xy[-1]["y"]), (0,0))
+            if name == "card_heavy_predator":
+                sleeve = clip["slots"]["arm_r_forearm_sleeve"]["attachment"]
+                self.assertEqual(sleeve, [{"time":0, "name":"sleeve_palm"}])
+
+
+
     def test_routes(self):
         self.assertEqual(len(self.routes), 92)
         for card, route in self.routes.items():

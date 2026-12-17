@@ -11,6 +11,7 @@ using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
+using MegaCrit.Sts2.Core.Nodes.Vfx.Ui;
 
 namespace GeminiSilent.Patches;
 
@@ -83,6 +84,84 @@ public static class CardTrailPatch
 
     // The additive material is shared by many unrelated effects. It has no tint.
     // Only modify node-local colors and private gradients, preserving source alpha.
+    // Masks are local to one short-lived combat trail. Use visible intent ink
+    // and each target's number lane, never a fixed resolution or player index.
+    // The card, pile tween and shared materials remain under game control.
+    private const string TrailMask = """
+        shader_type canvas_item;
+        render_mode blend_add;
+        uniform int region_count;
+        uniform vec4 regions[8];
+        void fragment() {
+            float fade = 1.0;
+            for (int i = 0; i < region_count; ++i) {
+                vec4 box = regions[i];
+                vec2 d = max(box.xy - SCREEN_UV, SCREEN_UV - box.zw);
+                fade = min(fade, smoothstep(0.0, 0.022, max(d.x, d.y)));
+            }
+            COLOR.a *= fade;
+        }
+        """;
+
+    private static Shader? _trailShader;
+
+    private static void ProtectReadout(Node root, params CanvasItem[] items)
+    {
+        var room = NCombatRoom.Instance;
+        if (!Live(room) || !root.IsInsideTree()) return;
+        var viewport = root.GetViewport();
+        var size = viewport.GetVisibleRect().Size;
+        if (size.X <= 0 || size.Y <= 0) return;
+        int used = 0;
+        var regions = new Vector4[8];
+        foreach (var enemy in room!.CreatureNodes)
+        {
+            if (used == regions.Length) break;
+            if (!Live(enemy) || !enemy.IsVisibleInTree() || enemy.Entity is not { IsEnemy: true, IsAlive: true } ||
+                enemy.GetViewport() != viewport) continue;
+            var layer = room.CombatVfxContainer;
+            if (!Live(layer)) continue;
+            var transform = layer.GetGlobalTransformWithCanvas();
+            var scale = transform.X.Length();
+            var center = transform * enemy.VfxSpawnPosition;
+            var rect = new Rect2(center - new Vector2(100, 300) * scale, new Vector2(200, 330) * scale);
+            var group = enemy.IntentContainer;
+            if (Live(group) && group.IsVisibleInTree())
+            {
+                for (int i = 0; i < group.GetChildCount(); i++)
+                {
+                    if (group.GetChild(i) is not NIntent intent || !Live(intent) || !intent.IsVisibleInTree()) continue;
+                    var text = intent.GetNodeOrNull<RichTextLabel>("%Value");
+                    var icon = intent.GetNodeOrNull<Sprite2D>("%Intent");
+                    if (Live(text) && text!.IsVisibleInTree())
+                        rect = rect.Merge(text.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, text.Size));
+                    if (Live(icon) && icon!.IsVisibleInTree())
+                        rect = rect.Merge(icon.GetGlobalTransformWithCanvas() * icon.GetRect());
+                }
+            }
+            rect = rect.Grow(18 * scale);
+            if (!rect.IsFinite() || rect.Size.X > size.X * 0.55f || rect.Size.Y > size.Y * 0.76f) continue;
+            var min = rect.Position / size;
+            var max = rect.End / size;
+            regions[used++] = new Vector4(min.X, min.Y, max.X, max.Y);
+        }
+        if (used == 0) return;
+        if (_trailShader == null || !GodotObject.IsInstanceValid(_trailShader))
+            _trailShader = new Shader { Code = TrailMask };
+        var veil = new ShaderMaterial { Shader = _trailShader };
+        veil.SetShaderParameter("regions", regions);
+        veil.SetShaderParameter("region_count", used);
+        int masked = 0;
+        foreach (var item in items)
+        {
+            if (!Live(item) || item.Material is not CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.Add }) continue;
+            item.Material = veil;
+            masked++;
+        }
+        if (TraceTrail) GD.Print($"[{ModEntry.ModId}] Readout protection regions={used} masked={masked} first={regions[0]}.");
+    }
+
+
     private static bool ApplyPalette(Node root)
     {
         var outer = root.GetNodeOrNull<Line2D>("Trails/OuterTrail");
@@ -105,6 +184,7 @@ public static class CardTrailPatch
         core!.Modulate = new Color(0.86f, 0.59f, 1f, core.Modulate.A);
         dust.ColorRamp = violet;
         stars.ColorRamp = white;
+        ProtectReadout(root, outer, inner, halo, core, dust, stars);
 
         // Enlarge only the existing white starbursts. Low and effects-off keep
         // the native footprint. Never create emitters or reset a particle system.
