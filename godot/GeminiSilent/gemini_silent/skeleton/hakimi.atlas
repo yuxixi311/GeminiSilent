@@ -284,3 +284,39 @@ turn4_shoulder_near
   bounds: 113, 807, 503, 310
 turn4_shoulder_far
   bounds: 770, 752, 333, 417
+
+hakimi_link.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn6_link_a
+  bounds: 51, 48, 338, 337
+turn6_link_b
+  bounds: 449, 48, 337, 332
+turn6_link_c
+  bounds: 858, 48, 339, 332
+turn6_link_d
+  bounds: 52, 455, 340, 343
+turn6_link_e
+  bounds: 458, 456, 340, 341
+turn6_link_f
+  bounds: 867, 454, 348, 350
+turn6_link_g
+  bounds: 43, 857, 344, 349
+turn6_link_h
+  bounds: 448, 856, 351, 351
+turn6_link_i
+  bounds: 854, 860, 358, 348
+
+hakimi_form.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn6_body_turn
+  bounds: 159, 59, 381, 604
+turn6_body_front
+  bounds: 750, 57, 346, 606
+turn6_arm
+  bounds: 53, 843, 511, 221
+turn6_sleeve
+  bounds: 631, 778, 581, 393

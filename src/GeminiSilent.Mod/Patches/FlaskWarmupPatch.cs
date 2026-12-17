@@ -18,20 +18,26 @@ namespace GeminiSilent.Patches;
 [HarmonyPatch(typeof(NGame), nameof(NGame.StartNewSingleplayerRun))]
 internal static class FlaskWarmupPatch
 {
+    private const string HitSpark = "res://scenes/vfx/hit_spark_vfx.tscn";
+    private const string Buff = "res://scenes/vfx/ui/vfx_buff_applied.tscn";
     private static readonly string[] Scenes = {
+        HitSpark,
         "res://scenes/vfx/vfx_splash.tscn",
         "res://scenes/vfx/vfx_gaseous_impact.tscn",
         "res://scenes/vfx/ui/vfx_debuff_applied.tscn"
     };
     // With stage effects off the game still draws its own buff particles. The
     // usual stage pass already covers their expensive first render on Vulkan.
-    private static readonly string[] NativeBuff = { "res://scenes/vfx/ui/vfx_buff_applied.tscn" };
+    private static readonly string[] NativeBuff = { Buff, HitSpark };
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_POISON_TRACE") == "1";
-    private static bool busy, complete, nativeBuffReady;
-    private static bool Prepared => complete || (nativeBuffReady && !GeminiSilentConfig.EnableExtendedCombatVfx);
+    private enum Scope { Pair, Native, Stage }
+    private static Scope Requested => GeminiSilentConfig.EffectQuality == QualityPreset.Low ? Scope.Pair
+        : GeminiSilentConfig.EnableExtendedCombatVfx ? Scope.Stage : Scope.Native;
+    private static bool busy;
+    private static Scope? prepared;
+    private static bool Prepared => prepared >= Requested;
     private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
-        && GeminiSilentConfig.EnableCardDirector
-        && GeminiSilentConfig.EffectQuality > QualityPreset.Low;
+        && GeminiSilentConfig.EnableCardDirector;
     private static bool Covered(NGame game) => GodotObject.IsInstanceValid(game) && game.IsInsideTree()
         && game.Transition is { } mask && mask.IsVisibleInTree()
         && mask.GetNodeOrNull<Control>("SimpleTransition") is { } cover && cover.IsVisibleInTree()
@@ -42,13 +48,13 @@ internal static class FlaskWarmupPatch
     {
         try
         {
-            if (busy || Prepared || !Enabled || player?.Character is not Silent ||
+            if (busy || Prepared || !Enabled || Requested == Scope.Pair || player?.Character is not Silent ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
                 __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
                 cover.Modulate.A <= 0f) return;
             var tree = __instance.GetTree();
-            var session = new Session(tree, __instance, __result, GeminiSilentConfig.EnableExtendedCombatVfx);
+            var session = new Session(tree, __instance, __result, Requested);
             session.Start();
         }
         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Particle preparation skipped: {ex.Message}"); }
@@ -72,14 +78,16 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print("[GeminiSilent] No eligible local character load window.");
             return;
         }
-        bool extended = GeminiSilentConfig.EnableExtendedCombatVfx;
-        if (!extended && state.Players.Count != 1) return;
-        new Session(game.GetTree(), game, load, extended, false).Start();
+        var scope = Requested;
+        if (scope != Scope.Stage && state.Players.Count != 1) return;
+        // Low quality never starts a separate load or falls back to combat.
+        if (scope == Scope.Pair && (!ResourceLoader.HasCached(HitSpark) || !ResourceLoader.HasCached(Buff))) return;
+        new Session(game.GetTree(), game, load, scope, false).Start();
     }
 
-    private sealed class Session(SceneTree tree, NGame game, Task run, bool extended, bool coveredOnly = true)
+    private sealed class Session(SceneTree tree, NGame game, Task run, Scope scope, bool coveredOnly = true)
     {
-        private readonly HashSet<string> remaining = new(extended ? Scenes : NativeBuff);
+        private readonly HashSet<string> remaining = new(scope == Scope.Stage ? Scenes : NativeBuff);
         private readonly HashSet<(ulong,ulong,ulong)> seen = new();
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
@@ -113,11 +121,16 @@ internal static class FlaskWarmupPatch
             if (state == null) return;
             for (int n = 0; n < state.GetNodeCount(); ++n)
             {
+                // Measured separately. The other sparks and slash scene do not
+                // remove the first-hit stall. Skip unknown scene revisions.
+                if (path == HitSpark && state.GetNodeName(n) != "vfx_common_outward_streaks") continue;
+                if (scope == Scope.Pair && path == Buff && state.GetNodeName(n) != "panning_noise") continue;
                 if (Read(state, n, "process_material") is not Material kernel) continue;
                 var paint = Read(state, n, "material") as Material;
                 var texture = Read(state, n, "texture") as Texture2D;
                 if (!seen.Add((paint?.GetInstanceId() ?? 0, kernel.GetInstanceId(), texture?.GetInstanceId() ?? 0))) continue;
                 todo.Enqueue((paint, texture, kernel));
+                if (path == HitSpark || scope == Scope.Pair) break;
             }
         }
         private void Step()
@@ -127,7 +140,7 @@ internal static class FlaskWarmupPatch
                 // FadeOut can resolve one render tick before the opaque overlay settles.
                 ++ticks;
                 if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;
-                if (ticks > 240 || !Enabled || extended != GeminiSilentConfig.EnableExtendedCombatVfx ||
+                if (ticks > (scope == Scope.Pair ? 6 : 240) || !Enabled || scope != Requested ||
                     run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
                     !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
                     (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
@@ -136,7 +149,7 @@ internal static class FlaskWarmupPatch
                     return;
                 }
                 if (ticks % 2 != 0) return;
-                foreach (var path in extended ? Scenes : NativeBuff)
+                foreach (var path in scope == Scope.Stage ? Scenes : NativeBuff)
                 {
                     if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;
                     remaining.Remove(path);
@@ -146,8 +159,7 @@ internal static class FlaskWarmupPatch
                 {
                     if (remaining.Count == 0)
                     {
-                        if (extended) complete = submitted > 0;
-                        else nativeBuffReady = submitted > 0;
+                        if (submitted > 0) prepared = scope;
                         Stop();
                     }
                     return;

@@ -23,14 +23,75 @@ VIEWS = {
     "i": (4, 37, 143, 143),
 }
 
+# Lowercase preserves the approved expressions, uppercase
+# inserts newly painted turns. The contact pose always uses the original.
+LINKS = {
+    "a": (0, 39, 139, 140),
+    "b": (1, 40, 138, 138),
+    "c": (1, 40, 139, 138),
+    "d": (2, 39, 139, 141),
+    "e": (3, 38, 139, 141),
+    "f": (3, 37, 140, 143),
+    "g": (-1, 38, 140, 142),
+    "h": (1, 38, 140, 142),
+    "i": (4, 37, 143, 143),
+}
+
+
+def head_key(key):
+    return "turn6_link_" + key.lower() if key.isupper() else "turn5_focus_" + key
+
+
 # Tease, gather, then three linked beats. A repeat takes the same look back
 # through the catch. The last cel of a handoff anticipates the next cut.
+# Hold the same painted face during the return/drive handoff, including
+# the zero-time frame in which Spine may still sample the previous track.
 ACTING = (
-    ((0, "a"), (0.076, "b"), (0.135, "c"), (0.284, "b"), (0.385, "a")),
-    ((0, "d"), (0.065, "e"), (0.142, "f"), (0.316, "e"), (0.471, "d"), (0.68, "a")),
-    ((0, "a"), (0.070, "h"), (0.216, "d"), (0.317, "g"), (0.410, "d")),
-    ((0, "d"), (0.080, "g"), (0.217, "d"), (0.322, "h"), (0.420, "d")),
-    ((0, "d"), (0.056, "e"), (0.123, "i"), (0.264, "e"), (0.363, "h"), (0.472, "a")),
+    (
+        (0, "a"),
+        (0.032, "A"),
+        (0.064, "b"),
+        (0.095, "B"),
+        (0.127, "c"),
+        (0.268, "B"),
+        (0.305, "C"),
+        (0.365, "a"),
+    ),
+    (
+        (0, "d"),
+        (0.030, "D"),
+        (0.062, "e"),
+        (0.094, "E"),
+        (0.126, "f"),
+        (0.304, "E"),
+        (0.361, "e"),
+        (0.433, "D"),
+        (0.505, "d"),
+        (0.627, "F"),
+        (0.718, "a"),
+    ),
+    (
+        (0, "a"),
+        (0.041, "G"),
+        (0.080, "h"),
+        (0.208, "F"),
+        (0.263, "D"),
+        (0.312, "d"),
+    ),
+    ((0, "d"), (0.044, "H"), (0.099, "g"), (0.217, "H"), (0.283, "d")),
+    (
+        (0, "d"),
+        (0.032, "D"),
+        (0.063, "e"),
+        (0.095, "I"),
+        (0.127, "i"),
+        (0.243, "I"),
+        (0.274, "e"),
+        (0.307, "d"),
+        (0.425, "F"),
+        (0.457, "h"),
+        (0.515, "a"),
+    ),
 )
 
 
@@ -46,7 +107,7 @@ def bind(rig):
 
     def add(label, parent, pos):
         name = "turn4_" + label
-        b = dict(name=name, parent=parent, x=pos.real, y=pos.imag, length=5)
+        b = {"name": name, "parent": parent, "x": pos.real, "y": pos.imag, "length": 5}
         if label.startswith("socket_"):
             b["rotation"] = 180 if label.endswith("_r") else -57
         if name in ids:
@@ -56,11 +117,13 @@ def bind(rig):
             bones.append(b)
         return name
 
-    def mesh(slot, art, parent, centre, w, h, roll, pins, alias=None):
+    def mesh(slot, art, parent, centre, w, h, roll, pins, alias=None, project=None):
         hull, tri, uv = grid(8, 8)
         vertices = []
         for u, v in uv:
             p = centre + complex_rotation(roll) * complex((u - 0.5) * w, (0.5 - v) * h)
+            if project:
+                p = project(p, u, v)
             weights = [(joint, f(u, v)) for joint, f in pins if f(u, v) > 0.0001]
             total = sum(x[1] for x in weights)
             if total < 0.9999:
@@ -71,18 +134,24 @@ def bind(rig):
                 b = bones[ids[n]]
                 d = p if n == parent else p - complex(b["x"], b["y"])
                 vertices.extend([ids[n], round(d.real, 5), round(d.imag, 5), round(a / total, 6)])
-        prefix = "turn5_" if art.startswith("focus_") else "turn4_"
-        key = prefix + (alias or art)
-        skin[slot][key] = dict(
-            type="mesh",
-            path=prefix + art,
-            width=w,
-            height=h,
-            uvs=[t for pair in uv for t in pair],
-            hull=hull,
-            triangles=tri,
-            vertices=vertices,
+        prefix = (
+            "turn6_"
+            if art.startswith(("link_", "body_", "arm", "sleeve"))
+            else "turn5_"
+            if art.startswith("focus_")
+            else "turn4_"
         )
+        key = prefix + (alias or art)
+        skin[slot][key] = {
+            "type": "mesh",
+            "path": prefix + art,
+            "width": w,
+            "height": h,
+            "uvs": [t for pair in uv for t in pair],
+            "hull": hull,
+            "triangles": tri,
+            "vertices": vertices,
+        }
 
     fringe = add("fringe", "head", 27 + 56j)
     cheek = add("cheek", "head", 17 + 7j)
@@ -92,10 +161,10 @@ def bind(rig):
         if key.startswith("turn4_gaze_"):
             del head[key]
     skin["eye_r_lid_closed"].pop("turn4_wink", None)
-    for view, (x, y, w, h) in VIEWS.items():
+    for view, (x, y, w, h) in list(VIEWS.items()) + [(k.upper(), v) for k, v in LINKS.items()]:
         mesh(
             "head_face_base",
-            "focus_" + view,
+            head_key(view)[6:],
             "head",
             complex(x, y),
             w,
@@ -122,6 +191,24 @@ def bind(rig):
                 (seam, lambda u, v: 0.98 * v**4),
             ],
         )
+
+    # The throat is painted into the bodice. Seat the hollow of the
+    # neck just above the shoulders and pull the back hem down to the belt.
+    def bodice(p, u, v):
+        return complex(p.real - 4 * v * v, p.imag - 13 * math.sin(math.pi * v) ** 0.72)
+
+    for art, width in (("body_turn", 125), ("body_front", 110)):
+        mesh(
+            "torso_chest_bodice",
+            art,
+            "chest",
+            4 + 18j,
+            width,
+            170,
+            0,
+            [(ribs, lambda u, v: 0.48 * math.sin(math.pi * v) ** 2), (seam, lambda u, v: 0.98 * v**4)],
+            project=bodice,
+        )
     for side, art, shift, w, h, angle in (
         ("r", "shoulder_near", 26 + 1j, 100, 56, 170),
         ("l", "shoulder_far", 21 - 1j, 65, 82, 123),
@@ -140,8 +227,32 @@ def bind(rig):
                 (cap, lambda u, v: 0.55 * math.sin(math.pi * u) * math.sin(math.pi * v)),
             ],
         )
-    skin["neck"]["turn4_neck"] = dict(path="turn4_bridge", x=10, y=18, width=53, height=88, rotation=-27)
-    skin["neck"]["turn4_high"] = dict(path="turn4_collar", x=12, y=23, width=55, height=103, rotation=-18)
+    mesh(
+        "arm_r_upper",
+        "arm",
+        "turn4_socket_r",
+        31 + 1j,
+        101,
+        45,
+        1,
+        [("turn4_cap_r", lambda u, v: 0.64 * math.sin(math.pi * u) * math.sin(math.pi * v))],
+    )
+    skin["neck"]["turn4_neck"] = {
+        "path": "turn4_bridge",
+        "x": 10,
+        "y": 18,
+        "width": 53,
+        "height": 88,
+        "rotation": -27,
+    }
+    skin["neck"]["turn4_high"] = {
+        "path": "turn4_collar",
+        "x": 12,
+        "y": 23,
+        "width": 55,
+        "height": 103,
+        "rotation": -18,
+    }
     for side, art, width, height in (("near", "wave", 54, 170), ("far", "wisp", 49, 143)):
         root = "hair_side_lock_" + side
         mesh(
@@ -173,7 +284,7 @@ def bind(rig):
             *wh,
             roll,
             [
-                (hem, lambda u, v: 0.79 * ((u + v) / 2 if side == "r" else u) ** 2),
+                (hem, lambda u, v, side=side: 0.79 * ((u + v) / 2 if side == "r" else u) ** 2),
             ],
         )
         thumb = add("thumb_" + side, "dagger_" + side, (8 + 3j) if side == "r" else (-18 - 10j))
@@ -190,6 +301,18 @@ def bind(rig):
                 (thumb, lambda u, v: 0.65 * u * (1 - v)),
             ],
         )
+
+    # Bind the cuff to the wrist. Elbow and wrist travel independently.
+    mesh(
+        "arm_r_forearm_sleeve",
+        "sleeve",
+        "arm_r_forearm",
+        complex_rotation(-51.34) * 23,
+        65,
+        60,
+        -51.34,
+        [("turn4_hem_r", lambda u, v: u)],
+    )
 
 
 def anchor_arms(b, length, channel, signal, index):
@@ -212,6 +335,8 @@ def anchor_arms(b, length, channel, signal, index):
             root = -37 + 30j if near else 31 + 25j
             if near and index == 3:
                 root = -45 + 32j
+            if not near and index == 3:
+                root = 46 + 27j
             root += drift.real * 0.16 + 1j * drift.imag * 0.09
             d = p - root
             angle = math.degrees(math.atan2(d.imag, d.real))
@@ -233,111 +358,131 @@ def anchor_arms(b, length, channel, signal, index):
 def animate(rig, channel, signal):
     bind(rig)
     for ix, name in enumerate(CLIPS):
-        an = rig["animations"][name]
-        slots, b = an["slots"], an["bones"]
-        length = b["body_root"]["translate"][-1]["time"]
-        stop = round(length - 0.028, 5)
-        anchor_arms(b, length, channel, signal, ix)
-        setup = {slot["name"]: slot.get("attachment") for slot in rig["slots"]}
+        _bind_clip(rig, ix, name, channel, signal)
 
-        def show(slot, art):
-            slots[slot] = {"attachment": [{"time": 0, "name": art}, {"time": stop, "name": setup[slot]}]}
 
-        # No eye clips or setup features may reappear on a painted cheek.
-        for slot in setup:
-            if slot.startswith(("eye_", "brow_")) or slot in (
-                "face_native_expr",
-                "face_micro_base",
-                "mouth_rig",
-                "hair_bangs_front",
-            ):
-                show(slot, None)
-        slots["head_face_base"] = {
-            "attachment": [{"time": t, "name": "turn5_focus_" + name} for t, name in ACTING[ix]]
-            + [{"time": stop, "name": setup["head_face_base"]}]
-        }
-        an["drawOrder"] = [
-            {
-                "time": 0,
-                "offsets": [
-                    {"slot": "earring_star_l", "offset": -20},
-                    {"slot": "hair_side_lock_far", "offset": -21},
-                    {"slot": "hair_side_lock_near", "offset": -21},
-                ],
-            },
-            {"time": stop, "offsets": []},
-        ]
-        show("hair_side_lock_near", "turn4_wave")
-        show("hair_side_lock_far", "turn4_nape")
+def _bind_clip(rig, ix, name, channel, signal):
+    an = rig["animations"][name]
+    slots, b = an["slots"], an["bones"]
+    length = b["body_root"]["translate"][-1]["time"]
+    stop = round(length - 0.028, 5)
+    anchor_arms(b, length, channel, signal, ix)
+    setup = {slot["name"]: slot.get("attachment") for slot in rig["slots"]}
 
-        def seat(key, dx, dy):
-            tracks = b.setdefault(key, {})
-            base = tracks.get("translate", [])
-            ts = sorted({0, stop - 0.0001, stop, length} | {row["time"] for row in base})
-            values = []
-            for t in ts:
-                x, y = signal(t, base, "translate") if base else (0, 0)
-                values.append((x + dx, y + dy) if t < stop else (x, y))
-            tracks["translate"] = channel(ts, values, "translate")
+    def show(slot, art):
+        slots[slot] = {"attachment": [{"time": 0, "name": art}, {"time": stop, "name": setup[slot]}]}
 
-        seat("hair_side_lock_near_1", 6, 17)
-        seat("hairpin_star_l", -5, -2)
-        seat("earring_star_l", 15, 6)
-        seat("ear_cat_r", 2, 2)
-        seat("ear_cat_l", -6, -6)
-        seat("hair_bun_r", 6, 4)
-        seat("hair_back_root", 14, 0)
-
-        # Counter the torso lean so both eyes stay on the opponent.
-        lift = (0, 9, 3, 0, 10)[ix]
-        if lift:
-            base = b["head"]["rotate"]
-            phase = (0.180, 0.185, 0.159, 0.156, 0.174)[ix]
-
-            def aim(t):
-                q = (t - phase) / (0.145 if t < phase else 0.193)
-                return 0.5 + 0.5 * math.cos(math.pi * min(1, abs(q)))
-
-            times = [row["time"] for row in base]
-            b["head"]["rotate"] = channel(
-                times, [row["value"] + lift * aim(t) for t, row in zip(times, base)], "rotate"
-            )
-        direction = (1, -1, -1, 1, -1)[ix]
-        for label, strength, lag in [
-            ("fringe", 2.7, 0.06),
-            ("cheek", 1.4, 0.025),
-            ("ribs", 11, 0.0),
-            ("seam", -7, -0.02),
-            ("cap_l", 3, 0.015),
-            ("cap_r", -2.8, 0.012),
-            ("hem_l", 8, 0.042),
-            ("hem_r", -7, 0.038),
-            ("thumb_r", 1.4, 0.008),
-            ("thumb_l", -0.95, 0.005),
-        ]:
-            times = [0, 0.056 + lag, 0.148 + lag, 0.224 + lag, 0.355 + lag, length]
-            vals = [0, -0.6, 1, 0.48, -0.28, 0]
-            fac = strength * (direction if label in ("fringe", "seam", "ribs", "cheek") else 1)
-            b["turn4_" + label] = {
-                "translate": channel(times, [(q * fac, q * strength * 0.38) for q in vals], "translate")
-            }
-        for slot, art in (
-            ("neck", "high"),
-            ("torso_chest_bodice", "tunic_front" if ix == 3 else "tunic_turn"),
-            ("arm_r_upper", "shoulder_near"),
-            ("arm_l_upper", "shoulder_far"),
-            ("arm_r_forearm_sleeve", "cuff_open"),
-            ("arm_l_forearm_sleeve", "cuff_long"),
-            ("hand_r_fingers_front", "knuckle"),
-            ("hand_l_fingers_front", "palm"),
-            ("hand_r_back", None),
-            ("hand_l_back", None),
+    # No eye clips or setup features may reappear on a painted cheek.
+    for slot in setup:
+        if slot.startswith(("eye_", "brow_")) or slot in (
+            "face_native_expr",
+            "face_micro_base",
+            "mouth_rig",
+            "hair_bangs_front",
         ):
-            # Start every attack with its painted arm. Quick card-to-card
-            # transitions and a late repeat must not flash the setup sleeve.
-            slots[slot] = {
-                "attachment": [
-                    {"time": 0, "name": "turn4_" + art if art else None},
-                    {"time": round(length - 0.028, 5), "name": slot},
-                ]
-            }
+            show(slot, None)
+    slots["head_face_base"] = {
+        "attachment": [{"time": t, "name": head_key(name)} for t, name in ACTING[ix]]
+        + [{"time": stop, "name": setup["head_face_base"]}]
+    }
+    an["drawOrder"] = [
+        {
+            "time": 0,
+            "offsets": [
+                {"slot": "earring_star_l", "offset": -20},
+                {"slot": "hair_side_lock_far", "offset": -21},
+                {"slot": "hair_side_lock_near", "offset": -21},
+            ],
+        },
+        {"time": stop, "offsets": []},
+    ]
+    # Front-facing catch: bring the far shoulder through the armhole.
+    # Preserve the upper-arm, cuff and grip order as a single unit.
+    if ix == 3:
+        front = [
+            "arm_l_upper",
+            "arm_l_forearm_sleeve",
+            "hand_l_back",
+            "dagger_l",
+            "hand_l_fingers_front",
+        ]
+        order = {slot["name"]: i for i, slot in enumerate(rig["slots"])}
+        an["drawOrder"][0]["offsets"][:0] = [
+            {"slot": key, "offset": order["torso_chest_bodice"] + i - len(front) + 1 - order[key]}
+            for i, key in enumerate(front)
+        ]
+    show("hair_side_lock_near", "turn4_wave")
+    show("hair_side_lock_far", "turn4_nape")
+
+    def seat(key, dx, dy):
+        tracks = b.setdefault(key, {})
+        base = tracks.get("translate", [])
+        ts = sorted({0, stop - 0.0001, stop, length} | {row["time"] for row in base})
+        values = []
+        for t in ts:
+            x, y = signal(t, base, "translate") if base else (0, 0)
+            values.append((x + dx, y + dy) if t < stop else (x, y))
+        tracks["translate"] = channel(ts, values, "translate")
+
+    seat("head", -14, 9)
+    seat("hair_side_lock_near_1", -1, 16)
+    seat("hairpin_star_l", -5, -2)
+    seat("earring_star_l", 15, 6)
+    seat("ear_cat_r", 2, 2)
+    seat("ear_cat_l", -6, -6)
+    seat("hair_bun_r", 6, 4)
+    seat("hair_back_root", 14, 0)
+
+    # Counter the torso lean so both eyes stay on the opponent.
+    lift = (0, 9, 3, 0, 10)[ix]
+    if lift:
+        base = b["head"]["rotate"]
+        phase = (0.180, 0.185, 0.159, 0.156, 0.174)[ix]
+
+        def aim(t):
+            q = (t - phase) / (0.145 if t < phase else 0.193)
+            return 0.5 + 0.5 * math.cos(math.pi * min(1, abs(q)))
+
+        times = [row["time"] for row in base]
+        b["head"]["rotate"] = channel(
+            times, [row["value"] + lift * aim(t) for t, row in zip(times, base)], "rotate"
+        )
+    direction = (1, -1, -1, 1, -1)[ix]
+    for label, strength, lag in [
+        ("fringe", 2.7, 0.06),
+        ("cheek", 1.4, 0.025),
+        ("ribs", 11, 0.0),
+        ("seam", -7, -0.02),
+        ("cap_l", 3, 0.015),
+        ("cap_r", -2.8, 0.012),
+        ("hem_l", 8, 0.042),
+        ("thumb_r", 1.4, 0.008),
+        ("thumb_l", -0.95, 0.005),
+    ]:
+        times = [0, 0.056 + lag, 0.148 + lag, 0.224 + lag, 0.355 + lag, length]
+        vals = [0, -0.6, 1, 0.48, -0.28, 0]
+        fac = strength * (direction if label in ("fringe", "seam", "ribs", "cheek") else 1)
+        b["turn4_" + label] = {
+            "translate": channel(times, [(q * fac, q * strength * 0.38) for q in vals], "translate")
+        }
+    b["turn4_hem_r"] = {"translate": b["hand_r"]["translate"]}
+    show("neck", None)
+    show("torso_chest_bodice", "turn6_body_front" if ix == 3 else "turn6_body_turn")
+    show("arm_r_upper", "turn6_arm")
+    show("arm_r_forearm_sleeve", "turn6_sleeve")
+    for slot, art in (
+        ("arm_l_upper", "shoulder_far"),
+        ("arm_l_forearm_sleeve", "cuff_long"),
+        ("hand_r_fingers_front", "knuckle"),
+        ("hand_l_fingers_front", "palm"),
+        ("hand_r_back", None),
+        ("hand_l_back", None),
+    ):
+        # Start every attack with its painted arm. Quick card-to-card
+        # transitions and a late repeat must not flash the setup sleeve.
+        slots[slot] = {
+            "attachment": [
+                {"time": 0, "name": "turn4_" + art if art else None},
+                {"time": round(length - 0.028, 5), "name": slot},
+            ]
+        }
