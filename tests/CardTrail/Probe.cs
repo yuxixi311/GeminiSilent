@@ -44,6 +44,16 @@ public partial class Probe : Node
     }
 
 
+    // Simulate an earlier cosmetic mod registering a closed generic prefix.
+    // Repatching Create can lose its type argument when Harmony reloads it.
+    static bool suppressTrail;
+    static bool AllowCreate<T>(ref T? __result) where T : class
+    {
+        if (!suppressTrail) return true;
+        __result = null;
+        return false;
+    }
+
     static NHandCardHolder drawHolder = null!;
     static bool Skip() => false;
     static bool PlaceCard(ref NHandCardHolder __result) { __result = drawHolder; return false; }
@@ -259,7 +269,12 @@ public partial class Probe : Node
         PreloadManager.Cache.SetAsset(SilentTrail, scene);
         var native = scene.Instantiate<NCardTrailVfx>();
         var harmony = new Harmony("local.geminisilent.trail.qa");
+        var factory = AccessTools.Method(typeof(NCardTrailVfx), nameof(NCardTrailVfx.Create),
+            new[] { typeof(Control), typeof(string) });
+        var prefix = AccessTools.Method(typeof(Probe), nameof(AllowCreate)).MakeGenericMethod(typeof(NCardTrailVfx));
+        new Harmony("local.trail.qa.suppress").Patch(factory, prefix: new HarmonyMethod(prefix));
         harmony.CreateClassProcessor(typeof(CardTrailPatch)).Patch();
+        Check(!Harmony.GetPatchInfo(factory).Owners.Contains(harmony.Id), "trail factory left untouched");
         harmony.Patch(AccessTools.PropertyGetter(typeof(NCombatRoom), "Instance"),
             prefix: new HarmonyMethod(typeof(Probe), nameof(GetRoom)));
 
@@ -276,10 +291,21 @@ public partial class Probe : Node
             var model = Dummy<Shiv>();
             Check(NCardTrailVfx.Create(card, SilentTrail) == null, "null in test mode");
             TestMode.IsOn = false;
+            suppressTrail = true;
+            Check(NCardTrailVfx.Create(card, SilentTrail) == null, "suppressed by prior mod");
+            suppressTrail = false;
+            GD.Print("PASS generic factory prefix retained");
             void Case(string label, Control source, float gain = 0)
             {
                 var trail = NCardTrailVfx.Create(source, SilentTrail)!;
-                try { Compare(label, trail, native, gain); }
+                try
+                {
+                    Check(!trail.IsInsideTree() && trail.GetNode<Line2D>(Tints[0]).Modulate ==
+                        native.GetNode<Line2D>(Tints[0]).Modulate, "unchanged before Ready");
+                    AddChild(trail);
+                    Check(trail.IsNodeReady(), "entered tree");
+                    Compare(label, trail, native, gain);
+                }
                 finally { trail.Free(); }
             }
             Case("no model", card);
@@ -318,14 +344,22 @@ public partial class Probe : Node
             Case("local shuffle to draw", shuffle, 1.65f);
             Set(shuffle, "_targetPile", mine.PlayerCombatState.DiscardPile);
             Case("local shuffle to discard", shuffle, 1.65f);
-            var other = scene.Instantiate<NCardTrailVfx>();
-            CardTrailPatch.AfterCreate(card, "res://scenes/vfx/card_trail_other.tscn", other);
+            var other = NCardTrailVfx.Create(card, SilentTrail)!;
+            other.SceneFilePath = "res://scenes/vfx/card_trail_other.tscn";
+            AddChild(other);
             Compare("custom path", other, native, 0);
-            other.GetNode("Sprites/Sprite2D3").Free();
-            CardTrailPatch.AfterCreate(card, SilentTrail, other);
-            Check(other.GetNode<Line2D>(Tints[0]).Modulate == native.GetNode<Line2D>(Tints[0]).Modulate, "missing node");
             other.Free();
-            CardTrailPatch.AfterCreate(card, SilentTrail, other);
+            CardTrailPatch.AfterTrailReady(other);
+
+            var missing = scene.Instantiate<NCardTrailVfx>();
+            CardTrailPatch.AfterTrailReady(missing);
+            Compare("missing source", missing, native, 0);
+            Set(missing, "_nodeToFollow", card);
+            missing.GetNode("Sprites/Sprite2D3").Free();
+            CardTrailPatch.AfterTrailReady(missing);
+            Check(missing.GetNode<Line2D>(Tints[0]).Modulate == native.GetNode<Line2D>(Tints[0]).Modulate, "missing node");
+            missing.Free();
+            GD.Print("PASS missing node and freed instance");
 
             var live = NCardTrailVfx.Create(card, SilentTrail)!;
             AddChild(live);

@@ -1,0 +1,35 @@
+GeminiSilent v1.0.5  |  卡面在，哈基米去哪儿了？
+
+如果你进战斗时，手里的牌是哈基米，场上却还是原版静默猎手，这次修复就是为你准备的。
+
+我们复现了与 SpireMentor 0.11.10 的一处加载冲突。即使关着「减少特效」，也可能遇到。现在等卡牌拖尾节点就绪后再给它上色，并让拖尾单独加载。即使拖尾没能启用，也不会因此中断其他外观模块的加载。
+
+单人对照中，哈基米、头像和能量球恢复显示，打出《打击》也能看到紫色星轨。两边同样造成 6 点伤害，《防御》同样获得 5 点格挡。测试使用游戏 v0.115.0，单独加载了相关的减效补丁，未覆盖完整的 SpireMentor 功能。
+
+两组实机静帧对照
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.5
+
+角色原案致敬 ZipZipPipe（胖次狐）。免费非商业同人模组，非 Google 或 Mega Crit 官方作品。
+
+下一版预告与反馈
+下一版 v1.0.6，我们想让几种能力叠在一起时也能看清哪种刚刚触发。留意哈基米身后的群蛇。谢谢你订阅哈基米！如果角色仍未出现，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留下游戏版本和同时启用的模组，也欢迎提建议。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.0.5  |  Hakimi on the cards, but missing in combat?
+
+If your cards showed Hakimi while the original Silent stood on the battlefield, this fix is for you.
+
+We reproduced a loading conflict with SpireMentor 0.11.10, even with Reduce Effects off. GeminiSilent now colors the card trail once its node is ready. Trail styling loads separately, so a failure there won’t interrupt the rest of the skin.
+
+Hakimi, her portrait and the energy orb returned in our single-player test. Strike left a violet trail again. Strike dealt 6 damage and Defend granted 5 Block in both runs. We tested the relevant effects patch in isolation on game v0.115.0. We haven’t tested the full SpireMentor feature set.
+
+Two pairs of in-game stills
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.5
+
+Original character design by ZipZipPipe (胖次狐). A free, non-commercial fan mod, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+For v1.0.6, we’re working on clearer cues when several powers are active. Keep an eye on the serpents behind Hakimi. Thanks for subscribing! If she’s still missing, please share your game version and active mods in the Steam Workshop comments or on GitHub Issues. Suggestions are welcome too.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues

@@ -54,12 +54,26 @@ public static class ModEntry
             config.OnConfigReloaded += RefreshLiveModules;
 
             _harmony = new Harmony("com.yuxixi311.geminisilent");
-            _harmony.PatchAll(Assembly.GetExecutingAssembly());
+            // These patches decorate cards in flight. A conflicting cosmetic
+            // hook must not stop character, UI and scene patches from loading.
+            foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
+            {
+                if (type == typeof(Patches.CardTrailPatch)) continue;
+                _harmony.CreateClassProcessor(type).Patch();
+            }
+            try
+            {
+                _harmony.CreateClassProcessor(typeof(Patches.CardTrailPatch)).Patch();
+            }
+            catch (Exception ex)
+            {
+                GD.PushWarning($"[{ModId}] Card trail compatibility fallback: {ex}");
+            }
 
             // Immediately apply localization to active table in case LocManager initialized prior to ModEntry
             Patches.LocalizationPatch.RefreshActiveTable();
 
-            GD.Print($"[{ModId}] Initialized cleanly (v1.0.4, affects_gameplay=false).");
+            GD.Print($"[{ModId}] Initialized cleanly (v1.0.5, affects_gameplay=false).");
         }
         catch (Exception ex)
         {

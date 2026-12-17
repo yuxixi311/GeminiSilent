@@ -15,7 +15,7 @@ using MegaCrit.Sts2.Core.Nodes.Vfx;
 namespace GeminiSilent.Patches;
 
 /// <summary>
-/// Skin the local Silent's newly instantiated flying card effect before it enters
+/// Skin the local Silent's newly instantiated flying card effect when it enters
 /// the tree. The game still owns motion, timing, particle count, fading and cleanup.
 /// </summary>
 [HarmonyPatch]
@@ -52,22 +52,35 @@ public static class CardTrailPatch
     private static bool Live(Node? node) =>
         node != null && GodotObject.IsInstanceValid(node) && !node.IsQueuedForDeletion();
 
+    // A third-party generic prefix on Create can no longer be rebound when
+    // Harmony rebuilds that factory. Style the live instance instead. A
+    // suppressed trail has no node and stays suppressed.
+    private static readonly FieldInfo? FollowedControl =
+        AccessTools.Field(typeof(NCardTrailVfx), "_nodeToFollow");
+
     [HarmonyPostfix]
-    [HarmonyPatch(typeof(NCardTrailVfx), nameof(NCardTrailVfx.Create), typeof(Control), typeof(string))]
-    public static void AfterCreate(Control card, string characterTrailPath, NCardTrailVfx? __result)
+    [HarmonyPatch(typeof(NCardTrailVfx), nameof(NCardTrailVfx._Ready))]
+    public static void AfterTrailReady(NCardTrailVfx __instance)
     {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame ||
-            !string.Equals(characterTrailPath, SilentTrail, StringComparison.Ordinal)) return;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
         try
         {
-            if (!Live(card) || !Live(__result) || !IsLocalSource(card)) return;
-            ApplyPalette(__result!);
+            if (!Live(__instance) ||
+                !string.Equals(__instance.SceneFilePath, SilentTrail, StringComparison.Ordinal) ||
+                FollowedControl?.GetValue(__instance) is not Control card ||
+                !Live(card) || !IsLocalSource(card)) return;
+            ApplyPalette(__instance);
+            if (TraceTrail)
+                GD.Print($"[{ModEntry.ModId}] Styled local Silent trail after Ready.");
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] Card trail styling skipped: {ex.Message}");
         }
     }
+
+    private static readonly bool TraceTrail =
+        System.Environment.GetEnvironmentVariable("GS_TRAIL_TRACE") == "1";
 
     // The additive material is shared by many unrelated effects. It has no tint.
     // Only modify node-local colors and private gradients, preserving source alpha.
