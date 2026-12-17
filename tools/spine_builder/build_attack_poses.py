@@ -7,6 +7,8 @@ from copy import deepcopy
 from pathlib import Path
 
 import attack_expression
+import attack_motion
+import attack_views
 
 source = Path(sys.argv[1])
 rig = json.loads(source.read_text("utf-8-sig"))
@@ -63,7 +65,7 @@ def build(length, beats, entries, wind):
 
     for row, values in entries.items():
         key, *dt = row.split("/")
-        write(key, values, "translate" if key == "body_root" else "rotate", delay=float(dt[0] if dt else 0))
+        write(key, values, delay=float(dt[0] if dt else 0))
     for chain, weight in [
         ("hair_bangs_front", -0.42),
         ("hair_bun_r", -0.48),
@@ -103,18 +105,15 @@ def build(length, beats, entries, wind):
 
 
 # Deliberately no particle, hit-count, or damage callbacks in the pose clips.
-# Body row: time, root X Y, hip spine chest, neck head, left shoulder-elbow-
-# wrist-knife, right shoulder-elbow-wrist-knife, delayed secondary motion.
+# Choreography in chest space. The two arm chains are independent of the
+# ground-relative trunk animation baked by attack_motion.
+# Time, far shoulder/elbow/wrist/knife, near shoulder/elbow/wrist/knife,
+# counter-rotation of the tail, cloth and hair impulse.
 def action(key, L, rows):
     times = [r[0] for r in rows]
-    assert all(len(r) == 17 for r in rows)
-    entries = {"body_root": [(r[1], r[2]) for r in rows]}
+    assert all(len(r) == 11 for r in rows)
+    entries = {}
     keys = (
-        "hip",
-        "spine_lower",
-        "chest/.007",
-        "neck",
-        "head/-.012",
         "arm_l_upper",
         "arm_l_forearm",
         "hand_l/.005",
@@ -124,13 +123,13 @@ def action(key, L, rows):
         "hand_r/.005",
         "dagger_r/.005",
     )
-    for i, label in enumerate(keys, 3):
+    for i, label in enumerate(keys, 1):
         entries[label] = [q[i] for q in rows]
     clip = build(L, times, entries, [q[-1] for q in rows])
     new["card_" + key] = clip
     assert not set(clip["bones"]) - bones.keys()
     assert not clip.get("events")
-    # Stage the torso first. The planted foot and toe roll are added with the accents below.
+    # Only the motion pass should move foot targets.
     for side in "lr":
         for timeline in clip["bones"]["ik_foot_" + side].values():
             for row in timeline:
@@ -188,11 +187,7 @@ def pose(key, L, rows, scap, start=None):
         ("tail_5", -0.55, 0.072),
     ]:
         rest = b[name]["rotate"][0]["value"]
-        values = [
-            rest
-            + w * (q[-1] if name.startswith("hair") else q[-1] * 0.72 + (-q[2] - 20) * 0.09 + q[3] * 0.59)
-            for q in rows
-        ]
+        values = [rest + w * (q[-1] if name.startswith("hair") else q[-2]) for q in rows]
         b[name]["rotate"] = channel(
             [0] + [t + min(lag, (L - times[-1]) * 0.84) for t in times] + [L],
             [rest, *values, rest],
@@ -203,7 +198,7 @@ def pose(key, L, rows, scap, start=None):
     if key in ("combo_return", "combo_drive"):
         # As the near forearm untucks from its original foreshortened view,
         # let the upper arm acquire projection length, without stretching the blade.
-        bend = [max(0, min(1, (r[12] - 95) / 84)) for r in rows]
+        bend = [max(0, min(1, (r[5] - 95) / 84)) for r in rows]
         b["arm_r_upper"]["scale"] = channel(
             [0] + times + [L], [(1, 1), *[(1 + 0.17 * x, 1 - 0.08 * x) for x in bend], (1, 1)], "scale"
         )
@@ -236,14 +231,14 @@ pose(
     "light_strike",
     0.66,
     [
-        (0.068, -29, -72, 5, 3, -3, -4, -10, -21, -8, -24, -18, 18, -7, 7, -9, -8),
-        (0.116, 3, -67, -3, -7, -4, 5, 10, 23, 7, -34, -33, 6, -6, 1, -4, 4),
-        (0.142, 35, -53, -7, -10, -6, 8, 12, 56, 12, -45, -33, -12, -14, 13, -2, 12),
-        (0.180, 62, -38, -9, -9, -4, 11, 17, 94, 6, -55, -21, -25, -9, 8, 5, 15),
-        (0.236, 48, -29, -5, -2, 6, 6, 8, 97, 7, -46, -9, -17, -10, 12, 7, 7),
-        (0.306, 18, -40, 3, 6, 4, -3, -6, 55, 10, -18, -3, 5, -9, 5, 4, -7),
-        (0.424, -12, -43, 3, 5, -1, -4, -7, -9, -8, 6, -3, 17, -12, 0, -3, -4),
-        (0.513, -6, -26, 1, 2, 0, 1, -5, -6, -4, 2, 1, 7, 0, -2, -5, 4),
+        (0.068, -21, -8, -24, -18, 18, -7, 7, -9, 1.87, -8),
+        (0.116, 23, 7, -34, -33, 6, -6, 1, -4, 5.34, 4),
+        (0.142, 56, 12, -45, -33, -12, -14, 13, -2, 7.48, 12),
+        (0.18, 94, 6, -55, -21, -25, -9, 8, 5, 7.11, 15),
+        (0.236, 97, 7, -46, -9, -17, -10, 12, 7, 2.9, 7),
+        (0.306, 79, 9, -32, -8, 5, -9, 5, 4, -1.47, -7),
+        (0.424, 54, 7, -30, -6, 17, -12, 0, -3, 0.96, -4),
+        (0.513, 21, -3, -15, -8, 7, 0, -2, -5, 4.01, 4),
     ],
     [
         (-9, -6, 8, 4),
@@ -262,23 +257,23 @@ pose(
     "heavy_predator",
     0.96,
     [
-        (0.047, -18, -83, 4, -7, -8, 1, 4, 20, 8, -15, 2, 37, -12, 8, 8, -8),
-        (0.085, -43, -145, 9, -10, -14, 4, -6, 73, 6, -16, -15, 70, -27, 13, 11, -12),
-        (0.111, -29, -147, 7, -12, -12, 5, 4, 95, 4, -30, -18, 55, -24, 12, 13, -8),
-        (0.151, 62, -109, -6, -15, -16, 13, 14, 121, 2, -36, -27, -8, -19, 16, 4, 16),
-        (0.184, 122, -115, -13, -18, -14, 16, 21, 122, 0, -59, -53, -43, -13, 19, 7, 19),
-        (0.235, 137, -141, -14, -18, -13, 17, 15, 78, -3, -55, -80, -49, -9, 17, 9, 12),
-        (0.288, 127, -145, -12, -15, -9, 12, 9, 42, -4, -33, -77, -16, -7, 10, 12, 5),
-        (0.355, 97, -128, -7, -12, -9, 9, 13, 14, -5, -8, -66, 51, -17, 30, 20, -5),
-        (0.452, 62, -98, 0, -9, -6, 6, 12, -4, -6, -16, -54, 72, -31, 20, 12, -10),
-        (0.594, 14, -71, 4, -5, -4, 3, 9, -15, -7, -9, -13, 41, -22, 20, 7, -6),
-        (0.735, -14, -37, 2, 3, 3, -6, -8, -4, -9, 9, 5, -6, -2, 7, 2, 5),
+        (0.047, 79, 8, -19, -2, 37, -12, 8, 8, 2.27, -8),
+        (0.085, 86, 6, -16, -15, 70, -27, 13, 11, 7.92, -12),
+        (0.111, 86, 4, -19, -10, 55, -24, 12, 13, 9.8, -8),
+        (0.151, 103, 2, -28, -21, -8, -19, 16, 4, 15.99, 16),
+        (0.184, 122, 0, -59, -53, -43, -13, 19, 7, 14.56, 19),
+        (0.235, 84, -3, -57, -67, -49, -9, 17, 9, 11.27, 12),
+        (0.288, 49, -4, -39, -72, -16, -7, 10, 12, 7.77, 5),
+        (0.355, 14, -5, -8, -66, 51, -17, 30, 20, 1.99, -5),
+        (0.452, -4, -6, -16, -54, 72, -31, 20, 12, -0.18, -10),
+        (0.594, -15, -7, -9, -13, 41, -22, 20, 7, 2.63, -6),
+        (0.735, -4, -9, 9, 5, -6, -2, 7, 2, 6.31, 5),
     ],
     [
         (-5, 4, 4, 1),
         (-8, 6, 8, 4),
-        (-3, 10, 9, 1),
-        (9, 12, -2, -2),
+        (6, -4, 9, 1),
+        (13, 1, -2, -2),
         (17, 7, -11, -2),
         (14, -10, -10, -4),
         (4, -8, -6, -5),
@@ -294,13 +289,13 @@ first = pose(
     "combo_skewer",
     0.51,
     [
-        (0.055, -35, -75, 7, 6, -3, -3, -12, -27, -11, 8, -17, 34, -8, 16, 4, -9),
-        (0.106, 25, -78, -3, -10, -8, 7, 9, 41, 9, -42, -24, -5, -11, 8, 1, 7),
-        (0.145, 103, -87, -10, -12, -10, 12, 14, 89, 4, -61, -37, -34, -19, 22, 7, 16),
-        (0.190, 111, -95, -12, -11, -11, 14, 17, 93, 2, -56, -42, -40, -14, 18, 8, 12),
-        (0.246, 79, -97, -8, -8, -7, 7, 10, 64, 4, -49, -49, -13, -17, 10, 8, 4),
-        (0.308, 58, -94, -5, -8, -4, 6, 4, 57, 5, -39, -36, -9, -7, 8, 7, -7),
-        (0.369, 35, -84, 0, -8, -3, 4, -1, 43, 5, -34, -36, 12, -1, 10, 5, -6),
+        (0.055, -27, -11, 8, -17, 34, -8, 16, 4, 2.6, -9),
+        (0.106, 41, 9, -42, -24, -5, -11, 8, 1, 8.49, 7),
+        (0.145, 89, 4, -61, -37, -34, -19, 22, 7, 11.65, 16),
+        (0.19, 93, 2, -56, -42, -40, -14, 18, 8, 8.31, 12),
+        (0.246, 64, 4, -49, -49, -13, -17, 10, 8, 5.09, 4),
+        (0.308, 57, 5, -39, -36, -9, -7, 8, 7, -1.33, -7),
+        (0.369, 43, 5, -34, -36, 12, -1, 10, 5, 1.44, -6),
     ],
     [
         (-10, -3, 7, 3),
@@ -316,13 +311,13 @@ second = pose(
     "combo_return",
     0.52,
     [
-        (0.057, 27, -94, 1, -5, -3, 1, -2, 66, 5, -47, -42, 54, -6, 78, 46, -10),
-        (0.11, 42, -84, 6, -5, -9, 3, 13, -13, -4, 9, -40, 124, -66, 60, 35, 3),
-        (0.150, 94, -78, 3, -9, -10, 7, 20, -19, -6, 13, -46, 169, -104, 67, 40, 11),
-        (0.208, 102, -89, -2, -9, -11, 9, 21, -11, -9, 4, -39, 174, -105, 70, 43, 9),
-        (0.265, 85, -97, -1, -6, -4, 4, 11, -8, -5, 5, -9, 160, -93, 62, 33, -3),
-        (0.324, 53, -109, 1, -8, -5, 3, 0, 31, 6, -25, -48, 82, -35, 80, 53, -9),
-        (0.369, 37, -108, 2, -7, -6, 2, -4, 48, 6, -36, -29, 26, -10, 52, 36, -6),
+        (0.057, 66, 5, -47, -42, 54, -6, 78, 46, 0.05, -10),
+        (0.11, -13, -4, 9, -40, 124, -66, 60, 35, 11.46, 3),
+        (0.15, -19, -6, 13, -46, 169, -104, 67, 40, 14.91, 11),
+        (0.208, -11, -9, 4, -39, 174, -105, 70, 43, 11.51, 9),
+        (0.265, -8, -5, 5, -9, 158, -97, 63, 39, 4.18, -3),
+        (0.324, 44, 6, -35, -46, 65, -32, 84, 58, 2.12, -9),
+        (0.369, 51, 6, -36, -29, -5, -19, 49, 29, 4.78, -6),
     ],
     [
         (15, -6, -9, 6),
@@ -330,8 +325,8 @@ second = pose(
         (-11, -5, 27, -13),
         (-10, -4, 28, -14),
         (-8, -4, 25, -13),
-        (10, 0, -5, 3),
-        (12, 2, -8, 1),
+        (11, -4, -14, 4),
+        (12, 2, -13, 4),
     ],
     start=(first, 0.369),
 )
@@ -339,14 +334,14 @@ pose(
     "combo_drive",
     0.61,
     [
-        (0.060, 21, -128, 1, -5, -8, 1, -3, 58, 7, -38, -22, 48, -13, 39, 24, -10),
-        (0.107, 69, -121, -5, -12, -10, 8, 12, 85, 6, -51, -29, 135, -70, 54, 33, 7),
-        (0.151, 140, -129, -15, -15, -13, 17, 19, 115, 4, -60, -36, 165, -96, 62, 42, 17),
-        (0.203, 145, -144, -15, -16, -14, 14, 20, 120, 3, -57, -41, 167, -95, 60, 45, 15),
-        (0.272, 116, -142, -10, -14, -10, 10, 15, 85, 3, -57, -45, 143, -74, 54, 37, 7),
-        (0.349, 71, -105, -6, -11, -10, 8, 12, 48, 8, -42, -31, 66, -26, 37, 18, -4),
-        (0.420, 18, -69, 0, -5, -3, 2, 4, 7, -5, -5, -20, 13, -7, 7, -1, -11),
-        (0.486, -9, -38, 3, 3, 1, -1, -5, -8, -6, 1, 5, -7, -3, 3, 1, -4),
+        (0.06, 58, 7, -38, -22, 12, -15, 40, 21, 3.11, -10),
+        (0.107, 85, 6, -51, -29, 135, -70, 54, 33, 11.18, 7),
+        (0.151, 115, 4, -60, -36, 165, -96, 62, 42, 13.2, 17),
+        (0.203, 120, 3, -57, -41, 167, -95, 60, 45, 13.11, 15),
+        (0.272, 85, 3, -57, -45, 143, -74, 54, 37, 10.12, 7),
+        (0.349, 48, 8, -42, -31, 66, -26, 37, 18, 1.23, -4),
+        (0.42, 7, -5, -5, -20, 13, -7, 7, -1, -3.51, -11),
+        (0.486, -8, -6, 1, 5, -7, -3, 3, 1, 0.51, -4),
     ],
     [
         (3, 1, 9, -4),
@@ -396,6 +391,15 @@ for k in list(relevant):
     while bones[k].get("parent"):
         k = bones[k]["parent"]
         relevant.add(k)
+raw = source.read_text(encoding="utf-8-sig").rstrip()
+for name in new:
+    rig["animations"].pop(name, None)
+rig["animations"].update(new)
+attack_expression.animate(rig, channel)
+attack_motion.animate(rig, channel, signal)
+attack_views.animate(rig, channel, signal)
+
+# Apply hem clearance to the final stride, not the neutral template.
 old = deepcopy(new)
 
 
@@ -421,16 +425,19 @@ def envelope(t, L, an, side):
     def pos(a):
         return pivot[0] + sum(z * rotate(math.radians(a * sgn * w)) for z, w in zip(vec, weights))
 
-    bound = 221 if sgn < 0 else 209
+    # The right ribbon travels on the same side as the advancing shoe.
+    bound = (
+        221 if sgn < 0 else 209 + signal(t, an["bones"]["ik_foot_l"]["translate"], "translate")[0] * 0.929
+    )
 
     def clear(a):
         p = pos(a)
-        return min(sgn * p.real - bound, p.imag - 49)
+        return min(sgn * p.real - bound, p.imag - 56)
 
     if clear(0) >= 0:
         return 0
     lo = 0
-    hi = 61
+    hi = 89
     for _ in range(11):
         m = (lo + hi) / 2
         if clear(m) >= 0:
@@ -447,7 +454,7 @@ def envelope(t, L, an, side):
 for k, an in new.items():
     src = old[k]
     L = src["bones"]["body_root"]["translate"][-1]["time"]
-    n = round(L * 48)
+    n = round(L * 64)
     times = [L * i / n for i in range(n + 1)]
     for side in "lr":
         delta = []
@@ -457,7 +464,7 @@ for k, an in new.items():
                 continue
             z = [envelope(max(0, min(t + dt, L)), L, src, side) for dt in (-0.05, -0.025, 0, 0.025, 0.05)]
             v = sum(w * q for w, q in zip([1, 2, 4, 2, 1], z)) / 10
-            delta.append(v * 0.47 + 0.53 * z[2])
+            delta.append(v * 0.32 + 0.68 * z[2])
         for label, weight in [
             (f"coat_{side}_1", 0.25),
             (f"coat_{side}_2", 0.31),
@@ -468,11 +475,6 @@ for k, an in new.items():
                 times, [signal(t, ch, "rotate")[0] + d * weight for d, t in zip(delta, times)], "rotate"
             )
 
-raw = source.read_text(encoding="utf-8-sig").rstrip()
-for name in new:
-    rig["animations"].pop(name, None)
-rig["animations"].update(new)
-attack_expression.animate(rig, channel)
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:
     if json.loads(raw) != rig:

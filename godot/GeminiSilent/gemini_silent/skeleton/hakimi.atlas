@@ -222,3 +222,55 @@ flip_profile
   bounds: 5, 632, 617, 617
 flip_cheer
   bounds: 632, 632, 617, 617
+
+hakimi_locks.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn4_bridge
+  bounds: 220, 55, 190, 490
+turn4_collar
+  bounds: 820, 61, 245, 482
+turn4_wave
+  bounds: 232, 630, 191, 580
+turn4_wisp
+  bounds: 786, 644, 280, 559
+
+hakimi_yaw.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn4_gaze_up
+  bounds: 74, 28, 530, 561
+turn4_gaze_low
+  bounds: 676, 25, 527, 580
+turn4_gaze_across
+  bounds: 46, 647, 546, 563
+turn4_gaze_side
+  bounds: 673, 647, 524, 565
+
+hakimi_grip.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn4_cuff_open
+  bounds: 38, 14, 555, 609
+turn4_cuff_long
+  bounds: 630, 110, 606, 456
+turn4_knuckle
+  bounds: 55, 727, 532, 423
+turn4_palm
+  bounds: 661, 727, 539, 420
+
+hakimi_axis.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn4_tunic_turn
+  bounds: 140, 61, 445, 597
+turn4_tunic_front
+  bounds: 730, 65, 403, 593
+turn4_shoulder_near
+  bounds: 113, 807, 503, 310
+turn4_shoulder_far
+  bounds: 770, 752, 333, 417

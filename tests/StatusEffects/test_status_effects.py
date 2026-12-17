@@ -64,7 +64,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for slot, attachments in skin.items():
             for key, mesh in attachments.items():
-                if not key.startswith("action_"):
+                if not key.startswith(("action_", "turn4_")) or (key.startswith("turn4_") and "type" not in mesh):
                     continue
                 self.assertIn(mesh["path"], atlas, slot)
                 self.assertEqual(mesh["type"], "mesh")
@@ -106,9 +106,75 @@ class StatusEffects(unittest.TestCase):
                 xy = bone[foot]["translate"]
                 self.assertTrue(any(row["y"] > 1 for row in xy))
                 self.assertEqual((xy[-1]["x"], xy[-1]["y"]), (0,0))
-            if name == "card_heavy_predator":
-                sleeve = clip["slots"]["arm_r_forearm_sleeve"]["attachment"]
-                self.assertEqual(sleeve, [{"time":0, "name":"sleeve_palm"}])
+            for side, cuff, grip in (("r", "cuff_open", "knuckle"), ("l", "cuff_long", "palm")):
+                sleeve = "arm_" + side + "_forearm_sleeve"
+                fingers = "hand_" + side + "_fingers_front"
+                for slot, key in [(sleeve, cuff), (fingers, grip)]:
+                    frames = clip["slots"][slot]["attachment"]
+                    expected = ["turn4_" + key, slot]
+                    self.assertGreater(frames[-1]["time"], 0.425)
+                    self.assertEqual([f["name"] for f in frames], expected)
+                    self.assertEqual(frames[0]["time"], 0)
+                    self.assertTrue(all(a["time"] < b["time"] for a, b in zip(frames, frames[1:])))
+
+    def test_turn_views(self):
+        skins = self.rig["skins"][0]["attachments"]
+        faces = dict(card_light_strike="up", card_heavy_predator="low",
+                     card_combo_skewer="side", card_combo_return="across", card_combo_drive="side")
+        for name, clip in self.rig["animations"].items():
+            for slot, tracks in clip.get("slots", {}).items():
+                for key in tracks.get("attachment", []):
+                    art = key.get("name") or ""
+                    if art.startswith("turn4_"):
+                        self.assertIn(name, faces)
+                        self.assertIn(art, skins[slot])
+            if name not in faces:
+                continue
+            slots = clip["slots"]
+            head = slots["head_face_base"]["attachment"]
+            self.assertEqual([f["name"] for f in head],
+                             ["head_face_base", "turn4_gaze_" + faces[name], "head_face_base"])
+            ts = [f["time"] for f in head]
+            self.assertEqual(ts, [f["time"] for f in clip["drawOrder"]])
+            self.assertFalse(clip["drawOrder"][-1]["offsets"])
+            if faces[name] == "side":
+                for part in ("iris", "white", "clip", "lash_open"):
+                    far = slots["eye_l_" + part]["attachment"]
+                    self.assertIsNone(far[1]["name"])
+                    self.assertEqual(far[0]["name"], far[2]["name"])
+                    self.assertEqual(ts, [f["time"] for f in far])
+            for side in "rl":
+                link = clip["bones"]["turn4_socket_" + side]
+                self.assertTrue(all(frame["x"] > 0 and frame["y"] > 0 for frame in link["scale"]))
+                angles = [frame["value"] for frame in link["rotate"]]
+                self.assertTrue(all(abs(x - y) < 90 for x, y in zip(angles, angles[1:])))
+            for bone, tracks in clip["bones"].items():
+                for rows in tracks.values():
+                    self.assertTrue(all(a["time"] < b["time"] for a, b in zip(rows, rows[1:])), bone)
+
+    def test_turn_atlas(self):
+        base = ART / "skeleton"
+        used = set()
+        for row in self.rig["skins"][0]["attachments"].values():
+            for item in row.values():
+                if item.get("path", "").startswith("turn4_"):
+                    used.add(item["path"])
+        declared = set()
+        pages = text(base / "hakimi.atlas").strip().split("\n\n")
+        for page in pages:
+            filename = page.splitlines()[0]
+            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip")}:
+                continue
+            width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
+            self.assertIn(f"size: {width}, {height}", page)
+            self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
+            for art, x, y, w, h in re.findall(r"(turn4_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+                self.assertLessEqual(int(x) + int(w), width)
+                self.assertLessEqual(int(y) + int(h), height)
+                self.assertNotIn(art, declared)
+                declared.add(art)
+        self.assertEqual(len(declared), 16)
+        self.assertEqual(used, declared)
 
 
 
