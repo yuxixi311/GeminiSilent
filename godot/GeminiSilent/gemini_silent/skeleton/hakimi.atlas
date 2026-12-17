@@ -353,3 +353,25 @@ filter: Linear, Linear
 pma: false
 turn7_mane
   bounds: 15, 35, 1105, 1348
+
+hakimi_paired.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn8_band_r
+  bounds: 44, 224, 524, 228
+turn8_band_l
+  bounds: 671, 224, 525, 228
+turn8_drape_l
+  bounds: 40, 745, 545, 397
+turn8_drape_r
+  bounds: 659, 740, 555, 424
+
+hakimi_blink.png
+size: 1774, 887
+filter: Linear, Linear
+pma: false
+turn8_half
+  bounds: 47, 52, 800, 793
+turn8_closed
+  bounds: 934, 52, 801, 793
