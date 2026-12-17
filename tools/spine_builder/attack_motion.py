@@ -8,98 +8,196 @@ from math import cos, pi, radians, sin
 # A local parent rotation must not rotate the whole body like one board.
 WEIGHT = {
     "card_light_strike": [
-        (0.036, -28, -50, 7, -1, -14, -10),
-        (0.070, -35, -86, 10, 5, -8, -14),
-        (0.104, 0, -77, 0, 7, 3, -5),
-        (0.137, 52, -57, -11, -9, -17, -6),
-        (0.169, 79, -41, -13, -20, -28, -2),
-        (0.199, 74, -28, -7, -12, -17, 8),
-        (0.240, 47, -18, 3, 4, 3, 14),
-        (0.292, 18, -49, 10, 11, 6, 5),
-        (0.345, 3, -67, 9, 1, -10, -7),
-        (0.413, -20, -53, -1, 3, 9, 1),
-        (0.507, -8, -22, -4, -1, 6, 5),
-        (0.574, 4, -22, 2, -4, -5, -3),
+        (0.036, -22, -32, 4, -1, -7, -5),
+        (0.07, -28, -46, 5, 3, -4, -7),
+        (0.104, 0, -43, 0, 4, 2, -3),
+        (0.137, 41, -35, -6, -5, -9, -3),
+        (0.169, 62, -28, -7, -12, -14, -1),
+        (0.199, 58, -23, -4, -7, -9, 4),
+        (0.24, 37, -19, 2, 2, 2, 7),
+        (0.292, 14, -32, 5, 6, 3, 3),
+        (0.345, 2, -39, 5, 1, -5, -4),
+        (0.413, -16, -33, -1, 2, 5, 1),
+        (0.507, -6, -21, -2, -1, 3, 3),
+        (0.574, 3, -21, 1, -2, -3, -2),
     ],
     "card_heavy_predator": [
-        (0.028, -16, -56, 6, -7, -22, -12),
-        (0.064, -51, -132, 11, -6, -31, -21),
-        (0.092, -47, -154, 7, 0, -17, -18),
-        (0.120, -5, -133, -6, 3, -14, -9),
-        (0.151, 90, -107, -12, -15, -33, -3),
-        (0.176, 145, -121, -14, -32, -47, -10),
-        (0.199, 169, -141, -11, -36, -53, -20),
-        (0.234, 174, -153, -8, -28, -49, -22),
-        (0.287, 151, -158, -4, -14, -31, -11),
-        (0.341, 113, -135, 3, -5, -18, -5),
-        (0.415, 70, -92, 8, -2, -18, -12),
-        (0.509, 55, -108, 6, -9, -21, -16),
-        (0.604, 25, -75, -3, 0, 5, 3),
-        (0.712, -14, -39, -4, 3, 12, 6),
-        (0.817, -8, -22, 2, -5, -8, -6),
+        (0.028, -12, -35, 3, -2, -7, -6),
+        (0.064, -37, -68, 6, -2, -10, -11),
+        (0.092, -34, -78, 4, 0, -5, -10),
+        (0.12, -4, -69, -3, 1, -5, -5),
+        (0.151, 65, -57, -6, -9, -20, -2),
+        (0.176, 104, -63, -8, -19, -29, -5),
+        (0.199, 122, -72, -6, -21, -32, -11),
+        (0.234, 125, -77, -4, -17, -30, -12),
+        (0.287, 109, -79, -2, -8, -19, -6),
+        (0.341, 81, -69, 2, -3, -11, -3),
+        (0.415, 50, -46, 4, -1, -11, -6),
+        (0.509, 40, -52, 3, -5, -13, -8),
+        (0.604, 18, -40, -2, 0, 3, 2),
+        (0.712, -10, -27, -2, 2, 7, 3),
+        (0.817, -6, -21, 1, -3, -5, -3),
     ],
     "card_combo_skewer": [
-        (0.040, -38, -65, 8, 4, -5, -8),
-        (0.067, -31, -94, 4, 9, 10, 3),
-        (0.095, 16, -82, -10, 0, 6, 1),
-        (0.128, 91, -89, -18, -18, -23, -7),
-        (0.155, 135, -107, -15, -28, -39, -11),
-        (0.197, 132, -109, -8, -16, -29, -4),
-        (0.255, 82, -99, 0, -8, -19, -8),
-        (0.315, 54, -86, 5, 1, -9, -2),
-        (0.369, 36, -91, 8, -4, -16, -5),
-        (0.420, 15, -79, 5, -6, -12, -8),
-        (0.467, -8, -42, -4, 1, 7, 3),
+        (0.04, -27, -39, 4, 2, -2, -4),
+        (0.067, -22, -50, 2, 5, 4, 2),
+        (0.095, 12, -46, -5, 0, 2, 1),
+        (0.128, 66, -48, -10, -11, -9, -4),
+        (0.155, 97, -55, -8, -17, -16, -6),
+        (0.197, 95, -56, -4, -9, -12, -2),
+        (0.255, 59, -52, 0, -5, -8, -4),
+        (0.315, 39, -47, 3, 1, -4, -1),
+        (0.369, 26, -49, 4, -2, -6, -3),
+        (0.42, 11, -44, 3, -4, -5, -4),
+        (0.467, -6, -30, -2, 1, 3, 2),
     ],
     "card_combo_return": [
-        (0.030, 19, -99, 10, -7, -22, -10),
-        (0.063, 14, -104, 12, 3, -9, -10),
-        (0.102, 43, -84, 9, 7, 0, 4),
-        (0.129, 81, -62, 1, -1, -8, 9),
-        (0.159, 110, -71, -8, -13, -23, 5),
-        (0.203, 119, -93, -10, -20, -26, 5),
-        (0.253, 86, -94, -2, -11, -13, 6),
-        (0.308, 62, -103, 5, -3, -13, -1),
-        (0.346, 51, -117, 8, -7, -18, -10),
-        (0.369, 38, -118, 6, -7, -18, -12),
-        (0.426, 15, -86, -6, -9, -6, -3),
-        (0.473, -9, -42, -4, 1, 8, 4),
+        (0.03, 14, -50, 5, -4, -9, -5),
+        (0.063, 11, -52, 6, 2, -4, -5),
+        (0.102, 33, -44, 5, 4, 0, 2),
+        (0.129, 62, -36, 1, -1, -3, 5),
+        (0.159, 84, -39, -4, -8, -10, 3),
+        (0.203, 90, -48, -5, -12, -11, 3),
+        (0.253, 65, -48, -1, -6, -5, 3),
+        (0.308, 47, -52, 3, -2, -5, -1),
+        (0.346, 39, -57, 4, -4, -8, -5),
+        (0.369, 29, -57, 3, -4, -8, -6),
+        (0.426, 11, -45, -3, -5, -3, -2),
+        (0.473, -7, -28, -2, 1, 3, 2),
     ],
     "card_combo_drive": [
-        (0.052, 9, -139, 8, -1, -8, -12),
-        (0.083, 27, -144, 0, 5, 2, -3),
-        (0.11, 90, -111, -14, -12, -22, -4),
-        (0.134, 145, -120, -16, -24, -34, -8),
-        (0.155, 170, -140, -16, -32, -48, -11),
-        (0.185, 182, -154, -12, -34, -51, -17),
-        (0.229, 173, -157, -9, -25, -43, -16),
-        (0.285, 129, -139, -4, -14, -27, -6),
-        (0.352, 74, -117, 2, -9, -23, -8),
-        (0.417, 28, -88, 5, -7, -17, -13),
-        (0.481, -7, -42, -3, 4, 10, 4),
-        (0.539, -6, -25, 2, -5, -3, -4),
+        (0.052, 6, -57, 4, -1, -3, -6),
+        (0.083, 19, -59, 0, 3, 1, -2),
+        (0.11, 64, -49, -8, -7, -9, -2),
+        (0.134, 103, -52, -9, -14, -14, -4),
+        (0.155, 121, -58, -9, -19, -20, -6),
+        (0.185, 129, -62, -6, -20, -21, -9),
+        (0.229, 123, -63, -5, -15, -18, -8),
+        (0.285, 92, -57, -2, -8, -11, -3),
+        (0.352, 53, -51, 1, -5, -10, -4),
+        (0.417, 20, -41, 3, -4, -7, -7),
+        (0.481, -5, -27, -2, 2, 4, 2),
+        (0.539, -4, -22, 1, -3, -1, -2),
     ],
 }
 
-# Front shoe describes a lifted ellipse followed by a planted phase.
-# Start X, planted X, lift, touch, withdraw, settle, lift height, return height, rear tilt.
-# Lift -> touch, withdraw -> settle; the two middle thrusts share a plant.
+# Front X start / plant, step out / touch / withdraw / settle times,
+# outward / return lift and rear shoe roll in degrees.
 STEPS = (
-    (0, 66, 0.041, 0.145, 0.353, 0.533, 27, 19, 10),
-    (0, 159, 0.042, 0.156, 0.481, 0.707, 48, 33, 22),
-    (0, 88, 0.025, 0.126, 0.374, 0.505, 27, 18, 17),
-    (88, 88, 0.0, 0.0, 0.374, 0.512, 0, 20, 15),
-    (88, 171, 0.028, 0.131, 0.358, 0.525, 30, 36, 25),
+    (0, 49, 0.041, 0.145, 0.353, 0.533, 16, 14, 7),
+    (0, 112, 0.042, 0.156, 0.436, 0.672, 29, 20, 17),
+    (0, 64, 0.025, 0.126, 0.374, 0.505, 18, 12, 11),
+    (64, 64, 0.0, 0.0, 0.374, 0.512, 0, 12, 10),
+    (64, 121, 0.028, 0.131, 0.334, 0.525, 15, 21, 18),
 )
-# Per strike: peak in the original arm arcs, shoulder lead, knife lag,
-# and lateral uncoiling of the near / far shoulders in chest space.
-THROW = (
-    (0.18, 0.019, 0.014, -12, 14),
-    (0.195, 0.012, 0.016, -16, 9),
-    (0.158, 0.018, 0.009, -12, 12),
-    (0.158, 0.006, 0.006, 8, -7),
-    (0.158, 0.012, 0.013, 8, 13),
+STRIKES = (0.18, 0.195, 0.158, 0.158, 0.158)
+
+# Arm bearings relative to the chest, in degrees. Track the shoulder-to-elbow
+# and elbow-to-wrist lines separately from each blade. Positive X faces the
+# enemy. The backhand carries the second thrust, then turns point-down while
+# the other blade passes in front and takes over the final lunge.
+# Time, advancing arm (upper, forearm, knife), near arm (upper, forearm, knife).
+ARCS = (
+    (
+        (0.056, -65, -61, -9, -142, -52, -151),
+        (0.103, -38, -39, -18, -160, -67, -161),
+        (0.142, -19, -3, 7, -179, -85, -170),
+        (0.177, 6, 29, 40, -191, -103, -183),
+        (0.225, 19, 40, 82, -183, -95, -177),
+        (0.272, 14, 35, 93, -172, -76, -164),
+        (0.343, 4, 29, 85, -146, -52, -144),
+        (0.425, -7, 16, 76, -136, -50, -139),
+        (0.536, -40, -22, 55, -170, -52, -153),
+    ),
+    (
+        (0.043, -9, 24, 85, -144, -56, -146),
+        (0.088, 11, 41, 103, -121, -43, -135),
+        (0.122, 16, 43, 108, -147, -34, -147),
+        (0.156, 19, 36, 95, -178, -74, -169),
+        (0.185, 7, 20, 51, -193, -121, -188),
+        (0.211, -8, 1, 8, -199, -141, -204),
+        (0.253, -23, -10, -36, -193, -137, -201),
+        (0.306, -33, -23, -51, -179, -102, -182),
+        (0.39, -49, -34, -33, -143, -48, -135),
+        (0.52, -67, -41, -15, -115, -28, -120),
+        (0.64, -61, -41, 21, -149, -42, -156),
+        (0.76, -48, -35, 46, -186, -61, -169),
+    ),
+    (
+        (0.05, -63, -69, -6, -129, -50, -143),
+        (0.095, -28, -34, -14, -158, -66, -153),
+        (0.133, -2, 7, 0, -179, -91, -165),
+        (0.162, 11, 22, 13, -188, -105, -178),
+        (0.209, 4, 19, 9, -181, -89, -169),
+        (0.266, -16, 6, -3, -162, -69, -147),
+        (0.316, -28, -3, -1, -156, -52, -129),
+        (0.375, -34, -7, 3, -144, -41, -118),
+        (0.434, -48, -25, 19, -157, -41, -138),
+    ),
+    (
+        (0.049, -29, -12, -7, -184, -116, -61),
+        (0.071, -31, -50, -25, -178, -86, -2),
+        (0.093, -41, -68, -42, -113, 13, 2),
+        (0.129, -55, -71, -53, -20, 10, 2),
+        (0.16, -47, -79, -61, -9, 11, 1),
+        (0.174, -41, -73, -55, -10, 13, -2),
+        # Retract the near elbow before lowering this blade. Otherwise
+        # a fast handoff can sweep the tip across the opposite hilt.
+        (0.188, -41, -68, -48, -22, 16, 1),
+        (0.222, -38, -71, -45, -99, 14, 0),
+        (0.25, -29, -52, -28, -177, -87, -2),
+        (0.301, -19, -17, -7, -177, -117, -79),
+        (0.378, -18, 5, 10, -165, -57, -140),
+        (0.439, -39, -18, 23, -186, -67, -172),
+    ),
+    (
+        (0.048, -32, -5, 22, -166, -50, -143),
+        (0.083, -22, -8, 12, -155, -60, -146),
+        (0.121, 1, 10, 8, -164, -94, -151),
+        (0.159, 16, 22, 24, -181, -130, -162),
+        (0.194, 20, 23, 28, -185, -146, -166),
+        (0.246, 16, 20, 21, -177, -143, -173),
+        (0.294, -1, 6, 12, -162, -118, -178),
+        (0.365, -24, -11, 1, -148, -76, -159),
+        (0.46, -49, -29, 10, -139, -44, -139),
+        (0.539, -60, -47, 40, -169, -53, -156),
+    ),
 )
+
+
+def armwork(i, b, write):
+    # The painted socket follows 16% of the shoulder's sideways motion,
+    # 9% vertically. Solve in chest space so its distance from the elbow
+    # stays anatomical. Never stretch either arm or the attached blades.
+    arcs = ARCS[i]
+    times = [row[0] for row in arcs]
+    for side in "lr":
+        near = side == "r"
+        base = -52.399 + 46.353j if near else 52.399 + 0j
+        root = -37 + 30j if near else 31 + 25j
+        if near and i == 3:
+            root = -45 + 32j
+        elbow = -65.217 - 18.138j if near else 20.073 - 44.257j
+        shoulder = "arm_" + side + "_upper"
+        b[shoulder].pop("scale", None)
+        rot, drift, flex, grasp, point = [], [], [], [], []
+        for row in arcs:
+            u, f, d = row[4:] if near else row[1:4]
+            theta = u + (164.46 if near else 65.6)
+            rot.append(theta)
+            projected = (69 if near else 61) * complex(cos(radians(u)), sin(radians(u)))
+            p = root + projected - base - elbow * complex(cos(radians(theta)), sin(radians(theta)))
+            drift.append((p.real / 0.84, p.imag / 0.91))
+            angle = f + (51.34 if near else 51.01)
+            flex.append(angle - theta)
+            grip = d + (158 if near else -37)
+            grasp.append((grip - angle) * 0.55)
+            point.append((grip - angle) * 0.45)
+        write(shoulder, "rotate", times, rot)
+        write(shoulder, "translate", times, drift)
+        write("arm_" + side + "_forearm", "rotate", times, flex)
+        write("hand_" + side, "rotate", times, grasp)
+        write("dagger_" + side, "rotate", times, point)
 
 
 def clamp(v, lo=0.0, hi=1.0):
@@ -113,7 +211,7 @@ def smooth(v):
 
 def footwork(i, length, b, channel, signal):
     start, reach, lift, touch, withdraw, settle, height, fall, heel = STEPS[i]
-    strike = THROW[i][0]
+    strike = STRIKES[i]
     # Evaluate the rigid toe pivot over the curve instead of interpolating
     # just the end points of the roll. No ankle slide during the plant.
     ts = [0, max(0.025, touch - 0.074), strike - 0.048, strike + 0.033, withdraw - 0.032, settle, length]
@@ -165,7 +263,6 @@ def _bake(i, beats, b, previous, channel, signal):
     source = deepcopy(b)
     end = source["body_root"]["translate"][-1]["time"]
     follow = i in (3, 4)
-    strike, lead, lag, near, far = THROW[i]
     footwork(i, end, b, channel, signal)
 
     def start_value(bone, typ):
@@ -187,45 +284,7 @@ def _bake(i, beats, b, previous, channel, signal):
     for bone, w in [("neck", 0.43), ("head", 0.57)]:
         write(bone, "rotate", times, [(r[6] - r[5]) * w for r in beats])
 
-    # Proximal joints get ahead of contact. The wrist and tip run on after
-    # the elbow brakes. Return to the original hold before handoff.
-    def pulse(t):
-        return smooth(t / (strike - 0.045)) * smooth((strike + 0.146 - t) / 0.122)
-
-    def turn(t):
-        return pulse(t) - 0.64 * smooth(t / 0.047) * smooth((0.11 - t) / 0.056)
-
-    for side, travel in (("l", far), ("r", near)):
-        upper = f"arm_{side}_upper"
-        for bone, offset in [
-            (upper, lead),
-            (f"arm_{side}_forearm", lead * 0.24),
-            (f"hand_{side}", -lag * 0.42),
-            (f"dagger_{side}", -lag),
-        ]:
-            for typ in ("rotate", "translate") if bone == upper else ("rotate",):
-                original = source[bone][typ]
-                ts = [row["time"] for row in original[1:-1]]
-                moved = [t - offset * pulse(t) for t in ts]
-                values = []
-                for t, u in zip(ts, moved):
-                    v = signal(t, original, typ)
-                    z = turn(u)
-                    if typ == "translate":
-                        values.append((v[0] + travel * z, v[1] + (4 if side == "l" else -5) * z))
-                    else:
-                        if bone == upper:
-                            delta = travel * 0.42 * z
-                        elif bone.startswith("dagger_"):
-                            delta = (
-                                (17 if i == 0 and side == "l" else -8 if side == "l" else 3)
-                                * pulse(u)
-                                * clamp((u - strike) / 0.05, -1, 1)
-                            )
-                        else:
-                            delta = 0
-                        values.append(v[0] + delta)
-                write(bone, typ, moved, values)
+    armwork(i, b, write)
 
     # Finite travel in a narrow time window gives a bounded impulse to the
     # secondary chains. The tips lag the roots, then settle in the opposite

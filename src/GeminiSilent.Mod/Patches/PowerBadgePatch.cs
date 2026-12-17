@@ -3,6 +3,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 
 namespace GeminiSilent.Patches;
@@ -35,14 +36,26 @@ public static class PowerBadgePatch
         try
         {
             if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
-                !GeminiSilentConfig.EnablePersistentStatusAuras || !GodotObject.IsInstanceValid(__instance)
+                !GodotObject.IsInstanceValid(__instance)
                 || __instance.IsQueuedForDeletion() || !__instance.IsInsideTree()
-                || !TryRead(__instance, out var power, out _, out var isBuff) || !isBuff) return;
+                || !TryRead(__instance, out var power, out var amount, out var isBuff) || !isBuff) return;
+            // Predator's native draw icon would otherwise cover the follow-through
+            // when the player hides the wardrobe. Never turn any aura back on.
+            bool bodyOnly = !GeminiSilentConfig.EnablePersistentStatusAuras;
+            if (bodyOnly && (!GeminiSilentConfig.EnableCardDirector || power is not DrawCardsNextTurnPower ||
+                amount <= 0 || power.Owner is not { IsAlive: true, CombatState.Players.Count: 1 } ||
+                !ReferenceEquals(power.Owner, power.Applier))) return;
             // Distinct positions stop successive icons obscuring each other. The game
             // owns the label, animation curve, echo opacity, lifetime and VFX parent.
             if (!CreatureVisualsPatch.IsLocalSilentOwner(power.Owner?.Player)) return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(power.Owner);
             if (director == null) return;
+            if (bodyOnly)
+            {
+                if (PredatorOnTrack(director))
+                    Layout(__instance, new Vector2(-164, -198));
+                return;
+            }
             var wardrobe = director.Get("_persistent_auras").AsGodotObject();
             if (wardrobe == null || !GodotObject.IsInstanceValid(wardrobe) ||
                 !wardrobe.HasMethod("normalize_power_key_to_aura_id") ||
@@ -64,6 +77,22 @@ public static class PowerBadgePatch
         {
             GD.PushWarning($"[{ModEntry.ModId}] Power badge skipped: {ex.Message}");
         }
+    }
+
+    // The native buff arrives after the director's 300 ms attack lock. Read the
+    // live track once. A stale last-action name cannot qualify a later buff.
+    private static bool PredatorOnTrack(Node director)
+    {
+        var spine = director.Get("_spine_sprite").AsGodotObject();
+        if (spine is not CanvasItem sprite || !GodotObject.IsInstanceValid(sprite) ||
+            !sprite.IsVisibleInTree() || !sprite.HasMethod("get_animation_state")) return false;
+        var state = sprite.Call("get_animation_state").AsGodotObject();
+        if (state == null || !GodotObject.IsInstanceValid(state)) return false;
+        var entry = state.Call("get_current", 0).AsGodotObject();
+        if (entry == null || !GodotObject.IsInstanceValid(entry)) return false;
+        var animation = entry.Call("get_animation").AsGodotObject();
+        return animation != null && GodotObject.IsInstanceValid(animation) &&
+            animation.Call("get_name").AsString() == "card_heavy_predator";
     }
 
     private static void Layout(NPowerAppliedVfx effect, Vector2 offset)

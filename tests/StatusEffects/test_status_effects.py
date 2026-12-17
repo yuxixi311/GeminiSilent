@@ -64,7 +64,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for slot, attachments in skin.items():
             for key, mesh in attachments.items():
-                if not key.startswith(("action_", "turn4_")) or (key.startswith("turn4_") and "type" not in mesh):
+                if not key.startswith(("action_", "turn4_", "turn5_")) or (key.startswith("turn4_") and "type" not in mesh):
                     continue
                 self.assertIn(mesh["path"], atlas, slot)
                 self.assertEqual(mesh["type"], "mesh")
@@ -119,13 +119,15 @@ class StatusEffects(unittest.TestCase):
 
     def test_turn_views(self):
         skins = self.rig["skins"][0]["attachments"]
-        faces = dict(card_light_strike="up", card_heavy_predator="low",
-                     card_combo_skewer="side", card_combo_return="across", card_combo_drive="side")
+        setup = {slot["name"]: slot.get("attachment") for slot in self.rig["slots"]}
+        faces = dict(card_light_strike="abcba", card_heavy_predator="defeda",
+                     card_combo_skewer="ahdgd", card_combo_return="dgdhd", card_combo_drive="deieha")
+        self.assertEqual(set("".join(faces.values())), set("abcdefghi"))
         for name, clip in self.rig["animations"].items():
             for slot, tracks in clip.get("slots", {}).items():
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
-                    if art.startswith("turn4_"):
+                    if art.startswith(("turn4_", "turn5_")):
                         self.assertIn(name, faces)
                         self.assertIn(art, skins[slot])
             if name not in faces:
@@ -133,19 +135,27 @@ class StatusEffects(unittest.TestCase):
             slots = clip["slots"]
             head = slots["head_face_base"]["attachment"]
             self.assertEqual([f["name"] for f in head],
-                             ["head_face_base", "turn4_gaze_" + faces[name], "head_face_base"])
+                             ["turn5_focus_" + c for c in faces[name]] + [setup["head_face_base"]])
             ts = [f["time"] for f in head]
-            self.assertEqual(ts, [f["time"] for f in clip["drawOrder"]])
+            self.assertEqual(ts[0], 0)
+            self.assertGreater(ts[-1], .425)
+            self.assertTrue(all(y - x >= .05 for x, y in zip(ts, ts[1:])))
+            self.assertEqual([0, ts[-1]], [f["time"] for f in clip["drawOrder"]])
             self.assertFalse(clip["drawOrder"][-1]["offsets"])
-            if faces[name] == "side":
-                for part in ("iris", "white", "clip", "lash_open"):
-                    far = slots["eye_l_" + part]["attachment"]
-                    self.assertIsNone(far[1]["name"])
-                    self.assertEqual(far[0]["name"], far[2]["name"])
-                    self.assertEqual(ts, [f["time"] for f in far])
+            for slot in setup:
+                if slot.startswith(("eye_", "brow_")) or slot in (
+                    "face_native_expr", "face_micro_base", "mouth_rig", "hair_bangs_front"
+                ):
+                    self.assertEqual(slots[slot]["attachment"],
+                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": setup[slot]}])
             for side in "rl":
                 link = clip["bones"]["turn4_socket_" + side]
-                self.assertTrue(all(frame["x"] > 0 and frame["y"] > 0 for frame in link["scale"]))
+                # The setup elbow is further out. Hold its exact position at
+                # both handoffs and check the shorter reach during the attack.
+                self.assertTrue(all(0.8 < frame["x"] < 1.53 and frame["y"] == 1 for frame in link["scale"]))
+                active = [key for key in link["scale"] if .05 <= key["time"] <= .425]
+                self.assertGreater(len(active), 30)
+                self.assertTrue(all(key["x"] < 1.25 for key in active))
                 angles = [frame["value"] for frame in link["rotate"]]
                 self.assertTrue(all(abs(x - y) < 90 for x, y in zip(angles, angles[1:])))
             for bone, tracks in clip["bones"].items():
@@ -157,7 +167,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for row in self.rig["skins"][0]["attachments"].values():
             for item in row.values():
-                if item.get("path", "").startswith("turn4_"):
+                if item.get("path", "").startswith(("turn4_", "turn5_")):
                     used.add(item["path"])
         declared = set()
         pages = text(base / "hakimi.atlas").strip().split("\n\n")
@@ -168,12 +178,12 @@ class StatusEffects(unittest.TestCase):
             width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
             self.assertIn(f"size: {width}, {height}", page)
             self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
-            for art, x, y, w, h in re.findall(r"(turn4_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+            for art, x, y, w, h in re.findall(r"(turn[45]_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
                 self.assertLessEqual(int(x) + int(w), width)
                 self.assertLessEqual(int(y) + int(h), height)
                 self.assertNotIn(art, declared)
                 declared.add(art)
-        self.assertEqual(len(declared), 16)
+        self.assertEqual(len(declared), 21)
         self.assertEqual(used, declared)
 
 

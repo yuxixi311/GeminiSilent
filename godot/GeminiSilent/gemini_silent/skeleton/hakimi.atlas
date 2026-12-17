@@ -240,14 +240,24 @@ hakimi_yaw.png
 size: 1254, 1254
 filter: Linear, Linear
 pma: false
-turn4_gaze_up
-  bounds: 74, 28, 530, 561
-turn4_gaze_low
-  bounds: 676, 25, 527, 580
-turn4_gaze_across
-  bounds: 46, 647, 546, 563
-turn4_gaze_side
-  bounds: 673, 647, 524, 565
+turn5_focus_a
+  bounds: 55, 52, 324, 332
+turn5_focus_b
+  bounds: 455, 50, 324, 331
+turn5_focus_c
+  bounds: 863, 50, 326, 324
+turn5_focus_d
+  bounds: 57, 460, 325, 334
+turn5_focus_e
+  bounds: 464, 458, 329, 338
+turn5_focus_f
+  bounds: 872, 455, 332, 345
+turn5_focus_g
+  bounds: 48, 860, 328, 341
+turn5_focus_h
+  bounds: 454, 863, 331, 339
+turn5_focus_i
+  bounds: 859, 864, 343, 342
 
 hakimi_grip.png
 size: 1254, 1254

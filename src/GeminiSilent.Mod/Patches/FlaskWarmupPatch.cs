@@ -23,10 +23,14 @@ internal static class FlaskWarmupPatch
         "res://scenes/vfx/vfx_gaseous_impact.tscn",
         "res://scenes/vfx/ui/vfx_debuff_applied.tscn"
     };
+    // With stage effects off the game still draws its own buff particles. The
+    // usual stage pass already covers their expensive first render on Vulkan.
+    private static readonly string[] NativeBuff = { "res://scenes/vfx/ui/vfx_buff_applied.tscn" };
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_POISON_TRACE") == "1";
-    private static bool busy, complete;
+    private static bool busy, complete, nativeBuffReady;
+    private static bool Prepared => complete || (nativeBuffReady && !GeminiSilentConfig.EnableExtendedCombatVfx);
     private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
-        && GeminiSilentConfig.EnableCardDirector && GeminiSilentConfig.EnableExtendedCombatVfx
+        && GeminiSilentConfig.EnableCardDirector
         && GeminiSilentConfig.EffectQuality > QualityPreset.Low;
     private static bool Covered(NGame game) => GodotObject.IsInstanceValid(game) && game.IsInsideTree()
         && game.Transition is { } mask && mask.IsVisibleInTree()
@@ -38,13 +42,13 @@ internal static class FlaskWarmupPatch
     {
         try
         {
-            if (busy || complete || !Enabled || player?.Character is not Silent ||
+            if (busy || Prepared || !Enabled || player?.Character is not Silent ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
                 __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
                 cover.Modulate.A <= 0f) return;
             var tree = __instance.GetTree();
-            var session = new Session(tree, __instance, __result);
+            var session = new Session(tree, __instance, __result, GeminiSilentConfig.EnableExtendedCombatVfx);
             session.Start();
         }
         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Particle preparation skipped: {ex.Message}"); }
@@ -54,7 +58,7 @@ internal static class FlaskWarmupPatch
     // Only use the existing character load window. Never extend it or attach to combat.
     internal static void DuringCharacterLoad(Task load)
     {
-        if (complete || busy || !Enabled || load == null || load.IsCompleted) return;
+        if (Prepared || busy || !Enabled || load == null || load.IsCompleted) return;
         var game = NGame.Instance;
         // The runtime sets LocalContext.NetId only on Launch, after this load.
         // Inspect the existing service; never assign or override a network ID.
@@ -68,12 +72,14 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print("[GeminiSilent] No eligible local character load window.");
             return;
         }
-        new Session(game.GetTree(), game, load, false).Start();
+        bool extended = GeminiSilentConfig.EnableExtendedCombatVfx;
+        if (!extended && state.Players.Count != 1) return;
+        new Session(game.GetTree(), game, load, extended, false).Start();
     }
 
-    private sealed class Session(SceneTree tree, NGame game, Task run, bool coveredOnly = true)
+    private sealed class Session(SceneTree tree, NGame game, Task run, bool extended, bool coveredOnly = true)
     {
-        private readonly HashSet<string> remaining = new(Scenes);
+        private readonly HashSet<string> remaining = new(extended ? Scenes : NativeBuff);
         private readonly HashSet<(ulong,ulong,ulong)> seen = new();
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
@@ -121,7 +127,8 @@ internal static class FlaskWarmupPatch
                 // FadeOut can resolve one render tick before the opaque overlay settles.
                 ++ticks;
                 if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;
-                if (ticks > 240 || !Enabled || run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
+                if (ticks > 240 || !Enabled || extended != GeminiSilentConfig.EnableExtendedCombatVfx ||
+                    run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
                     !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
                     (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
                 {
@@ -129,7 +136,7 @@ internal static class FlaskWarmupPatch
                     return;
                 }
                 if (ticks % 2 != 0) return;
-                foreach (var path in Scenes)
+                foreach (var path in extended ? Scenes : NativeBuff)
                 {
                     if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;
                     remaining.Remove(path);
@@ -137,7 +144,12 @@ internal static class FlaskWarmupPatch
                 }
                 if (!todo.TryDequeue(out var item))
                 {
-                    if (remaining.Count == 0) { complete = submitted > 0; Stop(); }
+                    if (remaining.Count == 0)
+                    {
+                        if (extended) complete = submitted > 0;
+                        else nativeBuffReady = submitted > 0;
+                        Stop();
+                    }
                     return;
                 }
                 if (view == null)
