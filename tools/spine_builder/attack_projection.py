@@ -631,3 +631,9 @@ def animate(rig, channel, signal):
             keyframes(
                 "arm_l_forearm_sleeve", ((0.056, "cuff_l"), (z, "trail_l")), "turn9_"
             )
+
+    from attack_lunge import lunge
+    from attack_plant import plant
+
+    plant(rig, channel, signal)
+    lunge(rig, channel, signal)

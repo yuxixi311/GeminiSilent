@@ -463,3 +463,10 @@ turn11_coil
   bounds: 52, 694, 575, 553
 turn11_dive
   bounds: 671, 690, 547, 556
+
+hakimi_crescent.png
+size: 1536, 1024
+filter: Linear, Linear
+pma: false
+turn12_dive
+  bounds: 0, 0, 1536, 1024

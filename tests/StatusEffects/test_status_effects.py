@@ -65,7 +65,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for slot, attachments in skin.items():
             for key, mesh in attachments.items():
-                if not key.startswith(("action_", "turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_")) or ((key.startswith("turn4_") or key == "turn9_frill") and "type" not in mesh):
+                if not key.startswith(("action_", "turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_")) or ((key.startswith("turn4_") or key == "turn9_frill") and "type" not in mesh):
                     continue
                 self.assertIn(mesh["path"], atlas, slot)
                 self.assertEqual(mesh["type"], "mesh")
@@ -141,7 +141,7 @@ class StatusEffects(unittest.TestCase):
             for slot, tracks in clip.get("slots", {}).items():
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
-                    if art.startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_")):
+                    if art.startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_")):
                         self.assertIn(name, {*faces, "idle_loop"})
                         self.assertIn(art, skins[slot])
             if name not in faces:
@@ -304,6 +304,28 @@ class StatusEffects(unittest.TestCase):
         self.assertEqual(step("return"), step("skewer"))
         self.assertGreater(step("drive") - step("skewer"), 80)
 
+    def test_lunge_plant_and_forearm(self):
+        keys = {"turn12_femur", "turn12_patella", "turn12_pleat"}
+        for name, clip in self.rig["animations"].items():
+            expected = {"card_heavy_predator": {"turn12_femur", "turn12_patella"},
+                        "card_combo_drive": {"turn12_pleat"}}.get(name, set())
+            self.assertEqual(keys.intersection(clip.get("bones", {})), expected)
+            for bone in expected:
+                for track, frames in clip["bones"][bone].items():
+                    rest = 1 if track == "scale" else 0
+                    for f in (frames[0], frames[-1]):
+                        self.assertEqual((f["x"], f["y"]), (rest, rest))
+        predator = self.rig["animations"]["card_heavy_predator"]
+        for slot, suffix in (("torso_chest_bodice", ""), ("torso_waist_belt", "_belt"),
+                             ("arm_r_upper", "_r")):
+            frames = predator["slots"][slot]["attachment"]
+            self.assertEqual([(a["time"], b["time"]) for a, b in pairwise(frames)
+                              if a["name"] == "turn12_dive" + suffix], [(.14, .30)])
+        step = predator["bones"]["ik_foot_l"]["translate"]
+        planted = [k for k in step if .143 <= k["time"] <= .31]
+        self.assertGreaterEqual(len(planted), 2)
+        self.assertEqual({(k["x"], k["y"]) for k in planted}, {(305, -33)})
+
     def test_projection_and_costume(self):
         rig = self.rig
         skin = rig["skins"][0]["attachments"]
@@ -349,7 +371,7 @@ class StatusEffects(unittest.TestCase):
                 self.assertEqual(lead, ["turn9_lead", "turn10_lunge", "turn9_lead", "turn9_lead"])
             else:
                 self.assertEqual(set(lead), {"turn9_lead"})
-        self.assertEqual(views, {"turn11_guard", "turn11_lift", "turn11_coil", "turn11_dive"})
+        self.assertEqual(views, {"turn11_guard", "turn11_lift", "turn11_coil", "turn11_dive", "turn12_dive"})
         def vertices(view, slot, suffix):
             mesh = skin[slot][view + suffix]
             self.assertEqual(mesh["path"], view)
@@ -361,8 +383,10 @@ class StatusEffects(unittest.TestCase):
             chest = vertices(view, "torso_chest_bodice", "")
             arm = vertices(view, "arm_r_upper", "_r")
             belt = vertices(view, "torso_waist_belt", "_belt")
-            self.assertEqual(len(chest.keys() | arm.keys() | belt.keys()), 25 * 25)
-            for a, b, count in ((chest, arm, 19), (arm, belt, 8), (chest, belt, 18)):
+            nx, ny, cut_x, cut_y = (36, 24, 15, 14) if view == "turn12_dive" else (24, 24, 7, 18)
+            self.assertEqual(len(chest.keys() | arm.keys() | belt.keys()), (nx + 1) * (ny + 1))
+            for a, b, count in ((chest, arm, cut_y + 1), (arm, belt, cut_x + 1),
+                                (chest, belt, nx - cut_x + 1)):
                 common = a.keys() & b.keys()
                 self.assertEqual(len(common), count)
                 for uv in common:
@@ -392,23 +416,23 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for row in self.rig["skins"][0]["attachments"].values():
             for item in row.values():
-                if item.get("path", "").startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_")):
+                if item.get("path", "").startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_")):
                     used.add(item["path"])
         declared = set()
         pages = text(base / "hakimi.atlas").strip().split("\n\n")
         for page in pages:
             filename = page.splitlines()[0]
-            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc")}:
+            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc", "crescent")}:
                 continue
             width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
             self.assertIn(f"size: {width}, {height}", page)
             self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
-            for art, x, y, w, h in re.findall(r"(turn(?:[456789]|10|11)_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+            for art, x, y, w, h in re.findall(r"(turn(?:[456789]|10|11|12)_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
                 self.assertLessEqual(int(x) + int(w), width)
                 self.assertLessEqual(int(y) + int(h), height)
                 self.assertNotIn(art, declared)
                 declared.add(art)
-        self.assertEqual(len(declared), 73)
+        self.assertEqual(len(declared), 74)
         self.assertEqual(used, declared)
 
 
