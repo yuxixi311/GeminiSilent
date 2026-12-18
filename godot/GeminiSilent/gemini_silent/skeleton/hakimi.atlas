@@ -450,3 +450,16 @@ filter: Linear, Linear
 pma: false
 turn10_lunge
   bounds: 0, 0, 1254, 1254
+
+hakimi_arc.png
+size: 1254, 1254
+filter: Linear, Linear
+pma: false
+turn11_guard
+  bounds: 116, 25, 458, 592
+turn11_lift
+  bounds: 707, 41, 527, 575
+turn11_coil
+  bounds: 52, 694, 575, 553
+turn11_dive
+  bounds: 671, 690, 547, 556

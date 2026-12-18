@@ -4,88 +4,225 @@ import math
 
 from attack_expression import CLIPS
 
-# In the reference the throat, chest star, crossed sash and low V form a
-# single line. Let the rib cage rotate under it, but keep the low edge at
-# the pelvis. Split on a shared rail so the belt can pass behind the vial.
-VIEWS = {
-    "guard": (126, 4, 1, 0),
-    "lift": (128, 0, 1, 0),
-    "coil": (129, 1, 5, 2),
-    "dive": (144, 4, 2, -1),
-}
 TORSO = "torso_chest_bodice"
 BELT = "torso_waist_belt"
 
 
-def garment(rig, rotation):
+# Pixel landmarks in the original drawing, measured from the top left.
+# Each pose has one continuous painting, including the near deltoid, the
+# underarm fold and the white band. Its three mesh partitions share edges.
+ARC = {
+    # Atlas bounds, collar, low waist star, shoulder, end of armband
+    "guard": ((116, 25, 458, 592), (403, 36), (485, 525), (304, 154), (157, 375)),
+    "lift": ((707, 41, 527, 575), (1071, 57), (1086, 534), (948, 146), (740, 293)),
+    "coil": ((52, 694, 575, 553), (528, 710), (399, 1181), (378, 802), (67, 837)),
+    "dive": ((671, 690, 547, 556), (1142, 750), (843, 1184), (985, 782), (686, 743)),
+}
+
+
+def continuous(rig):
     from attack_expression import grid
 
     ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
     skin = rig["skins"][0]["attachments"]
-    for name, (width, bias, centre, lean) in VIEWS.items():
-        for top in (True, False):
-            start, end = (0, 12) if top else (12, 20)
-            hull, tri, uv = grid(12, end - start)
-            verts = []
+
+    def xy(x, y):
+        return x - 1j * y
+
+    def bind_view(name, box, collar, waist, shoulder, end):
+        x, y, w, h = box
+        axis = xy(*waist) - xy(*collar)
+
+        def on_chest(point):
+            z = (point - xy(*collar)) * (-205j) / axis
+            return complex(
+                3 + z.real * 0.99, 82 + z.imag + 10 * max(0, 1 + z.imag / 35)
+            )
+
+        joint = on_chest(xy(*shoulder))
+        reach = on_chest(xy(*end)) - joint
+
+        # Bind along the axis of the drawing, not the screen vertical.
+        def vertex(u, v):
+            p = on_chest(xy(x + w * u, y + h * v))
+            a = (p - joint) / reach
+            length = abs(reach)
+            s = a.real
+            d = a.imag * length
+            # The armhole is at the far edge of the rib cage. The free
+            # part of the sleeve follows the upper arm up to the elbow.
+            elbow = -65.217 - 18.138j
+            along = elbow / abs(elbow)
+            arm = (
+                s * {"guard": 73, "lift": 78, "coil": 88, "dive": 97}[name] + 1j * d
+            ) * along
+            # Taper across the deltoid, keeping the crease under the raised
+            # arm clear. The transparent gap below the cuff separates its
+            # arc from the garment on the far side of the waist.
+            left, span, low = {
+                "guard": (340, 116, 396),
+                "lift": (992, 171, 332),
+                "coil": (364, 230, 918),
+                "dive": (1030, 148, 861),
+            }[name]
+            arm_weight = min(1, max(0, (left - x - w * u) / span))
+            taper = 980 if name == "coil" else 258
+            arm_weight *= max(0, min(1, (low + taper - y - v * h) / taper))
+            # Preserve the cross section of the biceps during a high
+            # backswing by sharing the flexion with the scapula.
+            offset = (-44 + 26j) + arm * complex(0.967, 0.25)
+            hold = {"guard": 0.37, "lift": 0.45, "coil": 0.43, "dive": 0.10}[name]
+            reduced = arm_weight * (1 - hold)
+            chest = p + (offset - p) * (arm_weight - reduced) / (1 - reduced)
+            arm_weight = reduced
+            t = max(0, min(1, (28 - p.imag) / 161))
+            hip_weight = t * t * (3 - 2 * t) * (1 - arm_weight)
+            hip = complex(p.real * 1.11 + 10, p.imag + 167)
+            pts = [
+                ("chest", chest, 1 - hip_weight - arm_weight),
+                ("hip", hip, hip_weight),
+                ("arm_r_upper", arm, arm_weight),
+            ]
+            used = [(n, z, k) for n, z, k in pts if k > 1.0e-6]
+            vs = [len(used)]
+            for n, z, k in used:
+                vs.extend([ids[n], round(z.real, 5), round(z.imag, 5), round(k, 6)])
+            return vs
+
+        path = "turn11_" + name
+        for slot, suffix, x0, x1, y0, y1 in [
+            (TORSO, "", 7, 24, 0, 18),
+            ("arm_r_upper", "_r", 0, 7, 0, 18),
+            (BELT, "_belt", 0, 24, 18, 24),
+        ]:
+            hull, tri, uv = grid(x1 - x0, y1 - y0)
             tex = []
-            for u, r in uv:
-                v = (start + round(r * (end - start))) / 20
-                tex.extend([round(u, 6), v])
-                blend = max(0, min(1, (v - 0.34) / 0.58))
-                h = blend * blend * (3 - 2 * blend)
-                x = (u - 0.5) * width
-                if u < 0.5:
-                    x += (
-                        (17 if name in ("dive", "coil") else 7)
-                        * (1 - u * 2) ** 1.4
-                        * math.exp(-(((v - 0.26) / 0.17) ** 2))
-                    )
-                upper = complex(centre + (1 - v) * bias, 34) + rotation(lean) * complex(
-                    x, 65 - 260 * v + 8 * v**4
-                )
-                if name in ("dive", "coil"):
-                    upper += complex(-3 * (1 - v), 0)
-                # Bend at the ribs. Let the two shoulder seams travel with
-                # separate clavicles while keeping the star panels intact.
-                lower = complex((u - 0.5) * 123 - 9, 266 - 249 * v)
-                if name in ("dive", "coil"):
-                    lower += complex((u - 0.5) * 18, -(u - 0.5) * 68) * math.sin(
-                        math.pi * (1 - v)
-                    )
-                w = (1 - h) * (0.145 * math.sin(math.pi * min(1, v / 0.58)) ** 2)
-                clav = (
-                    (1 - h)
-                    * (0.48 * abs(2 * u - 1) ** 3)
-                    * math.sin(math.pi * min(1, v / 0.60)) ** 2
-                )
-                side = "r" if u < 0.5 else "l"
-                anchors = [
-                    ("hip", lower, h),
-                    ("chest", upper, 1 - h - w - clav),
-                    ("turn4_ribs", upper - 5 - 34j, w),
-                    (
-                        "turn4_clavicle_" + side,
-                        upper - (-37 + 30j if u < 0.5 else 31 + 25j),
-                        clav,
-                    ),
-                ]
-                active = [(n, p, a) for n, p, a in anchors if a > 1e-6]
-                verts.append(len(active))
-                for n, p, a in active:
-                    verts.extend(
-                        (ids[n], round(p.real, 5), round(p.imag, 5), round(a, 6))
-                    )
-            key = "turn10_" + name
-            skin[TORSO if top else BELT][key if top else key + "_belt"] = {
+            vertices = []
+            for a, b in uv:
+                u = (x0 + round(a * (x1 - x0))) / 24
+                v = (y0 + round(b * (y1 - y0))) / 24
+                tex.extend((round(u, 7), round(v, 7)))
+                vertices.extend(vertex(u, v))
+            skin[slot][path + suffix] = {
                 "type": "mesh",
-                "path": key,
-                "width": width,
-                "height": 250,
-                "vertices": verts,
+                "path": path,
+                "width": w,
+                "height": h,
                 "uvs": tex,
+                "vertices": vertices,
                 "triangles": tri,
                 "hull": hull,
             }
+
+    for name, data in ARC.items():
+        bind_view(name, *data)
+
+
+def follow_through(b, channel):
+    # In the low cut the rear elbow travels back as the front knee
+    # takes the load. Keep the hand, blade and deep cuff together.
+    ts = [
+        0,
+        0.086,
+        0.115,
+        0.154,
+        0.187,
+        0.216,
+        0.260,
+        0.338,
+        0.50,
+        b["arm_r_forearm"]["rotate"][-1]["time"],
+    ]
+    sweep = [0, 0, 0.18, 0.81, 1, 0.95, 0.53, 0.09, 0, 0]
+    b["arm_r_forearm"]["translate"] = channel(
+        ts, [(-17 * k, -4 * k) for k in sweep], "translate"
+    )
+
+
+def draw_elbow(b, channel):
+    # Pull the elbow into the band before the finishing lunge. A bent
+    # elbow is seen end-on, so the visible sleeve starts further back.
+    ts = [
+        0,
+        0.026,
+        0.05,
+        0.075,
+        0.094,
+        0.114,
+        0.143,
+        0.190,
+        b["arm_r_forearm"]["rotate"][-1]["time"],
+    ]
+    depth = [0, 0, 0.22, 1, 0.86, 0.48, 0, 0, 0]
+    b["arm_r_forearm"]["translate"] = channel(
+        ts, [(-10 * k, 7 * k) for k in depth], "translate"
+    )
+
+
+def guard_hand(b, channel):
+    # In guard the pommel must sit below the central bodice star.
+    # Keep the held knife and the ruffle on the very same wrist path.
+    keys = b["hand_r"]["translate"]
+    # Match the shared guard key used both at rest and between attacks.
+    rest = [abs(row["x"] - 14.37) < 0.001 for row in keys]
+    values = [
+        (row["x"] - 12 * at_rest, row["y"] + 12 * at_rest)
+        for row, at_rest in zip(keys, rest)
+    ]
+    b["hand_r"]["translate"] = b["turn4_hem_r"]["translate"] = channel(
+        [k["time"] for k in keys], values, "translate"
+    )
+
+
+def drape(rig):
+    """Seat the scalloped folds on the load-bearing thigh without moving the belt."""
+    import math
+
+    from attack_expression import grid
+
+    slot = "pelvis_skirt_ruffle"
+    art = rig["skins"][0]["attachments"][slot]
+    src = art[slot]
+    ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
+    hull, tri, uv = grid(20, 10)
+    # In guard, the forward thigh origin sits in skirt space at (10.8, -44).
+    # Bind each point to that pose. Only the fold over the stepping leg drops
+    # as it opens. Other attachments and the original slot stay unchanged.
+    angle = math.radians(-46.25)
+    leg = complex(-66, -39)
+    rest = (10.8 - 44j) + leg * complex(math.cos(angle), math.sin(angle))
+    vertices = []
+    for u, v in uv:
+        # Windward side stays high enough for the gold star on the other leg.
+        span = max(0.0, 1 - ((u - 0.407) / 0.38) ** 2) ** 2
+        gather = 2.8 * math.sin(3 * math.pi * u) * math.sin(math.pi * v)
+        x = src["x"] + (u - 0.5) * src["width"] + gather
+        y = 38.5 - 89 * v - 31 * span * v
+        # The upper edge fits under the belt. Keep the scallops wide
+        # at the hem and preserve the bend over the thigh.
+        x *= 1 - 0.52 * (1 - v) ** 2
+        x += 8 * (1 - v) ** 2
+        y -= 5 * (1 - v) ** 2
+        base = complex(x, y)
+        weight = 0.56 * span * (0.18 + 0.82 * v)
+        fold = (base - weight * rest) / (1 - weight)
+        links = [("skirt_ruffles", fold, 1 - weight), ("leg_l_thigh", leg, weight)]
+        active = [(ids[n], p, w) for n, p, w in links if w > 0.000001]
+        vertices.append(len(active))
+        for bone, point, factor in active:
+            vertices.extend(
+                (bone, round(point.real, 5), round(point.imag, 5), round(factor, 6))
+            )
+    art["turn9_frill"] = {
+        "type": "mesh",
+        "path": slot,
+        "width": src["width"],
+        "height": src["height"],
+        "vertices": vertices,
+        "hull": hull,
+        "uvs": [c for p in uv for c in p],
+        "triangles": tri,
+    }
 
 
 def upper_arms(rig, rotation):
@@ -184,14 +321,14 @@ def bend(rig):
 
 
 REST = {
-    TORSO: "turn10_guard",
-    BELT: "turn10_guard_belt",
+    TORSO: "turn11_guard",
+    BELT: "turn11_guard_belt",
     "leg_l_thigh": "turn9_lead",
     "leg_r_thigh": "turn9_support",
     "pelvis_skirt_ruffle": "turn9_frill",
     "leg_l_shin_sock": "turn9_sock_l",
     "leg_r_shin_sock": "turn9_sock_r",
-    "arm_r_upper": "turn10_brace_r",
+    "arm_r_upper": "turn11_guard_r",
     "arm_l_upper": "turn10_stretch_l",
     "arm_r_forearm_sleeve": "turn9_cuff_r",
     "arm_l_forearm_sleeve": "turn9_trail_l",
@@ -297,15 +434,8 @@ def leg(rig, side):
 
 
 def bind(rig, mesh, rotation):
-    garment(rig, rotation)
+    continuous(rig)
     upper_arms(rig, rotation)
-    folds = rig["skins"][0]["attachments"]["pelvis_skirt_ruffle"]
-    folds["turn9_frill"] = {
-        **folds["pelvis_skirt_ruffle"],
-        "path": "pelvis_skirt_ruffle",
-        "height": 89,
-        "y": -6,
-    }
     for side in "rl":
         near = side == "r"
 
@@ -359,6 +489,7 @@ def bind(rig, mesh, rotation):
                 lower.extend(face)
         art["turn9_sock_" + side] = {**old, "path": sock, "triangles": lower}
     bend(rig)
+    drape(rig)
     bind_contacts(rig)
 
 
@@ -437,6 +568,7 @@ def animate(rig, channel, signal):
         an = rig["animations"][clip]
         slots = an["slots"]
         b = an["bones"]
+        guard_hand(b, channel)
         for frame in an["drawOrder"]:
             depth(rig, frame)
         slots["vfx_ground_shadow"]["attachment"] = [{"time": 0, "name": "turn9_ground"}]
@@ -471,8 +603,8 @@ def animate(rig, channel, signal):
             ((0.038, "lift"), (0.266, "guard")),
             ((0.061, "coil"), (0.134, "dive"), (0.254, "coil"), (0.319, "guard")),
         )[i - 1]
-        keyframes(TORSO, body)
-        keyframes(BELT, [(t, art + "_belt") for t, art in body])
+        keyframes(TORSO, body, "turn11_")
+        keyframes(BELT, [(t, art + "_belt") for t, art in body], "turn11_")
         if i in (2, 5):
             start, end = (0.125, 0.302) if i == 2 else (0.126, 0.265)
             leg_keys = slots["leg_l_thigh"]["attachment"]
@@ -487,8 +619,11 @@ def animate(rig, channel, signal):
             (0.07, 0.24),
             (0.09, 0.32),
         )[i - 1]
-        pose = ("pull_r", "stretch_r", "pull_r", "tuck_r", "stretch_r")[i - 1]
-        keyframes("arm_r_upper", ((a, pose), (z, "brace_r")))
+        keyframes("arm_r_upper", [(t, art + "_r") for t, art in body], "turn11_")
+        if i == 2:
+            follow_through(b, channel)
+        elif i == 5:
+            draw_elbow(b, channel)
         if i in (2, 4):
             keyframes("arm_l_upper", ((a, "brace_l"), (z, "stretch_l")))
         keyframes("arm_r_forearm_sleeve", ((a, "trail_r"), (z, "cuff_r")), "turn9_")
