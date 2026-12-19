@@ -634,6 +634,10 @@ def animate(rig, channel, signal):
 
     from attack_lunge import lunge
     from attack_plant import plant
+    from attack_stride import stride
+    from attack_wake import wake
 
     plant(rig, channel, signal)
     lunge(rig, channel, signal)
+    stride(rig, channel)
+    wake(rig, channel, signal)

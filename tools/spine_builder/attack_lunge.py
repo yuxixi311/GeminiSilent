@@ -106,6 +106,22 @@ def pose_vertex(x, y, ids):
     Y += 7 * ease((y - 426) / 154) * ease((737 - y) / 161) * ease((x - 650) / 143)
     Y -= 5 * ease((y - 596) / 106) * ease((1082 - x) / 164)
     X -= 8 * ease((x - 1240) / 125) * ease((429 - y) / 132)
+    # Carry the panel across the oblique ribs. Hold the collar and
+    # belt while the nearer side rolls out of view under the working arm.
+    ribs = ease((x - 831) / 440) * ease((y - 163) / 223) * ease((846 - y) / 436)
+    X -= 19 * ribs
+    X += 4 * ease((x - 1100) / 213) * ease((388 - y) / 175) * ease((y - 142) / 90)
+    facing = ease((x - 878) / 243) * ease((1380 - x) / 155) * ease((y - 189) / 183)
+    X -= 7 * facing * ease((766 - y) / 345)
+    Y -= 3.5 * facing * ease((705 - y) / 274)
+    # Unroll the fabric just above the sash without moving its anchors.
+    Y += (
+        4
+        * ease((x - 819) / 150)
+        * ease((1315 - x) / 159)
+        * ease((y - 348) / 155)
+        * ease((596 - y) / 99)
+    )
     # The upper-left corner has no drawing. A wider weight gradient
     # keeps even that unused corner oriented during the turn.
     fade = ease((422 - x) / 220)
