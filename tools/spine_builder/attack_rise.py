@@ -1,4 +1,4 @@
-"""Continuous bindings for the two recovery drawings of Predator.
+"""Continuous bindings for the recovery drawings of Predator.
 
 In each of the two 768 x 1024 panels the arm, chest and waist use the
 same projection. Split only at slot boundaries, never at a painted joint.
@@ -11,12 +11,12 @@ from attack_lunge import ease
 BIND = (
     {
         "chest": (0.7012, 0.7003, 267.2333, -0.7045, 0.697, 426.2089),
-        "hip": (1.0, 0.0048, 194.0637, -0.0048, 1.0, 284.6772),
+        "turn14_sash": (1.0, 0.0048, 194.0637, -0.0048, 1.0, 284.6772),
         "arm_r_upper": (0.9149, 0.3809, 252.9465, -0.3864, 0.9126, 473.5046),
     },
     {
         "chest": (0.878, 0.4631, 199.1347, -0.4659, 0.8727, 460.9153),
-        "hip": (0.9967, -0.0818, 152.1683, 0.0818, 0.9967, 303.317),
+        "turn14_sash": (0.9967, -0.0818, 152.1683, 0.0818, 0.9967, 303.317),
         "arm_r_upper": (0.9898, 0.0752, 178.4092, -0.0799, 0.9861, 501.2702),
     },
 )
@@ -61,19 +61,27 @@ def project(x, y, rising):
 def bind(ids, x, y, rising):
     X, Y, arm = project(x, y, rising)
     pelvis = ease((y - 320 - 0.29 * (x - 441)) / 365) * (1 - arm)
-    weights = [("chest", 1 - arm - pelvis), ("arm_r_upper", arm), ("hip", pelvis)]
+    weights = [
+        ("chest", 1 - arm - pelvis),
+        ("arm_r_upper", arm),
+        ("turn14_sash", pelvis),
+    ]
+    return local_vertex(ids, X, Y, weights, BIND[rising])
+
+
+def local_vertex(ids, X, Y, weights, transforms):
     result = [0]
     for key, share in weights:
         if share < 0.000001:
             continue
-        a, b, c, d, e, f = BIND[rising][key]
+        a, b, c, d, e, f = transforms[key]
         det = a * e - b * d
         local_x = ((X - c) * e - (Y - f) * b) / det
         local_y = ((Y - f) * a - (X - c) * d) / det
         result[0] += 1
         result.extend(
             (
-                ids["turn14_sash" if key == "hip" else key],
+                ids[key],
                 round(local_x, 5),
                 round(local_y, 5),
                 round(share, 6),
@@ -117,6 +125,71 @@ def bridge(ids, x, y, second):
     return result
 
 
+# Reference matrices at 395 ms. Both return drawings share the same
+# frame of reference; bind to the actual upper arm, chest and hip to
+# let the shoulder blade ease the cuff into its resting width.
+RECOVERY = {
+    "turn15_scapula": (0.9758, -0.1866, 115.2674, 0.1824, 0.9715, 518.3965),
+    "arm_r_upper": (0.9758, -0.1866, 115.2674, 0.1824, 0.9715, 518.3965),
+    "turn15_sternum": (0.952, 0.284, 140.9671, -0.2858, 0.9463, 482.3716),
+    "hip": (0.993, -0.1184, 111.6191, 0.1184, 0.993, 317.8455),
+}
+
+
+def recover(ids, x, y, second):
+    # Register on the high collar, keeping the armhole behind the white
+    # cuff and letting the outer edge widen towards the resting pose.
+    u = x + (20 if second else 0) - 500
+    v = y - 110
+    sleeve = ease((-u - 102) / 225) * ease((620 - y) / 135)
+    ribs = ease((y - 123) / 206) * ease((637 - y) / 165)
+    hip = ease((y - 355) / 321) * (1 - sleeve)
+    X = 169 + 0.333 * u - 0.083 * v + (23 if second else 29) * sleeve
+    Y = 565 - 0.335 * v - 0.065 * u + (20 if second else 1) * sleeve
+    X -= (18 if second else 10) * ribs * (1 - sleeve)
+    Y -= (5 if second else 11) * ease((501 - y) / 180) * ease((y - 96) / 110)
+    # Keep the sleeve's white band outside the crook of the elbow
+    # throughout the rotation. Transfer the load to the shoulder cap.
+    outside = ease((395 - x) / 152) * ease((473 - y) / 157)
+    if second:
+        tip = ease((221 - x) / 98)
+        X -= 6 * tip * outside
+        Y += (8 * tip - 4) * outside
+        Y -= 6 * ribs * ease((x - 405) / 153)
+        X -= 8 * ribs * ease((x - 440) / 242)
+    else:
+        X -= 5 * outside
+        Y += 9 * outside
+        cap = ease((454 - x) / 153) * ease((x - 186) / 106) * ease((382 - y) / 148)
+        X += cap
+        Y -= 3 * cap
+        # Keep the band seated under the near side of the sleeve.
+        X -= 4 * ease((268 - x) / 135) * ease((615 - y) / 119)
+        Y -= 3 * ease((252 - x) / 140) * ease((610 - y) / 108)
+    X += (-16 if second else 4) * hip
+    Y -= (7 if second else 12) * hip
+    X += 0.14 * max(370 - x, 0) * ease((y - 545) / 246)
+    Y += 0.075 * max(y - 663, 0)
+    # Let the inset rotate into place before the sash catches up.
+    # Compensate for the registration difference at the two collar stars.
+    front = ease((x - 338) / 157)
+    X += (12 if second else -2) * front
+    Y += (4 if second else 3) * front
+    rolling = sleeve * ease((281 - x) / 107) if second else 0
+    return local_vertex(
+        ids,
+        X,
+        Y,
+        (
+            ("turn15_scapula", rolling),
+            ("arm_r_upper", sleeve - rolling),
+            ("turn15_sternum", 1 - sleeve - hip),
+            ("hip", hip),
+        ),
+        RECOVERY,
+    )
+
+
 def rise(rig, channel):
     if not any(b["name"] == "turn14_sash" for b in rig["bones"]):
         rig["bones"].append({"name": "turn14_sash", "parent": "hip"})
@@ -148,7 +221,20 @@ def rise(rig, channel):
     # At the end it settles onto the resting arm before the weight shifts.
     clip["bones"]["turn15_scapula"] = {
         "translate": channel(
-            [0, 0.290, 0.308, 0.32, 0.337, 0.35, 0.384, 0.396, 0.418, 0.96],
+            [
+                0,
+                0.290,
+                0.308,
+                0.32,
+                0.337,
+                0.35,
+                0.374,
+                0.394,
+                0.406,
+                0.424,
+                0.455,
+                0.96,
+            ],
             [
                 (0, 0),
                 (0, 0),
@@ -156,8 +242,10 @@ def rise(rig, channel):
                 (-3, -5),
                 (0, 0),
                 (0, 0),
-                (11, -10),
-                (13, -13),
+                (8, -6),
+                (0, 0),
+                (0, 0),
+                (-2, 7),
                 (0, 0),
                 (0, 0),
             ],
@@ -166,8 +254,8 @@ def rise(rig, channel):
     }
     clip["bones"]["turn15_sternum"] = {
         "translate": channel(
-            [0, 0.337, 0.354, 0.383, 0.396, 0.418, 0.96],
-            [(0, 0), (0, 0), (1, -1), (3, -5), (5, -6), (0, 0), (0, 0)],
+            [0, 0.337, 0.354, 0.374, 0.394, 0.424, 0.45, 0.96],
+            [(0, 0), (0, 0), (1, -1), (3, -4), (-4, -4), (-10, -3), (0, 0), (0, 0)],
             "translate",
         )
     }
@@ -182,6 +270,8 @@ def rise(rig, channel):
             (1, "turn14_rise", bind),
             (0, "turn15_press", bridge),
             (1, "turn15_open", bridge),
+            (0, "turn16_draw", recover),
+            (1, "turn16_settle", recover),
         ):
             vertices = []
             tex = []
@@ -189,7 +279,7 @@ def rise(rig, channel):
                 x = x0 + round(u * (x1 - x0))
                 y = y0 + round(v * (y1 - y0))
                 point = project_vertex(ids, x * 32, y * 32, rising)
-                if rising:
+                if rising and project_vertex is not recover:
                     for i in range(1, len(point), 4):
                         if point[i] == ids["arm_r_upper"]:
                             point[i] = ids["turn15_scapula"]
@@ -216,7 +306,9 @@ def rise(rig, channel):
                 (0.29, "turn15_press"),
                 (0.308, "turn15_open"),
                 (0.337, "turn14_rise"),
-                (0.396, "turn11_guard"),
+                (0.374, "turn16_draw"),
+                (0.394, "turn16_settle"),
+                (0.424, "turn11_guard"),
             )
         ]
 

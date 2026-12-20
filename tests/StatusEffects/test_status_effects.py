@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "godot/GeminiSilent/gemini_silent"
 PATCHES = ROOT / "src/GeminiSilent.Mod/Patches"
+TURN_PREFIXES = tuple(f"turn{i}_" for i in range(4, 17))
 
 
 def text(path):
@@ -65,7 +66,7 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for slot, attachments in skin.items():
             for key, mesh in attachments.items():
-                if not key.startswith(("action_", "turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_", "turn13_", "turn14_", "turn15_")) or ((key.startswith("turn4_") or key == "turn9_frill") and "type" not in mesh):
+                if not key.startswith(("action_",) + TURN_PREFIXES) or ((key.startswith("turn4_") or key == "turn9_frill") and "type" not in mesh):
                     continue
                 self.assertIn(mesh["path"], atlas, slot)
                 self.assertEqual(mesh["type"], "mesh")
@@ -143,7 +144,7 @@ class StatusEffects(unittest.TestCase):
             for slot, tracks in clip.get("slots", {}).items():
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
-                    if art.startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_", "turn13_", "turn14_", "turn15_")):
+                    if art.startswith(TURN_PREFIXES):
                         self.assertIn(name, {*faces, "idle_loop"})
                         self.assertIn(art, skins[slot])
             if name not in faces:
@@ -344,11 +345,13 @@ class StatusEffects(unittest.TestCase):
             self.assertEqual([(a["time"], b["time"]) for a, b in pairwise(frames)
                               if a["name"] == "turn12_dive" + suffix], [(.14, .257)])
             self.assertEqual([(a["name"], a["time"], b["time"]) for a, b in pairwise(frames)
-                              if a["name"].startswith(("turn14_", "turn15_"))],
+                              if a["name"].startswith(("turn14_", "turn15_", "turn16_"))],
                              [("turn14_roll" + suffix, .257, .290),
                               ("turn15_press" + suffix, .290, .308),
                               ("turn15_open" + suffix, .308, .337),
-                              ("turn14_rise" + suffix, .337, .396)])
+                              ("turn14_rise" + suffix, .337, .374),
+                              ("turn16_draw" + suffix, .374, .394),
+                              ("turn16_settle" + suffix, .394, .424)])
         step = predator["bones"]["ik_foot_l"]["translate"]
         planted = [k for k in step if .143 <= k["time"] <= .31]
         self.assertGreaterEqual(len(planted), 2)
@@ -389,12 +392,45 @@ class StatusEffects(unittest.TestCase):
         slots = clip["slots"]
         # At 60 Hz each new plate must be seen, including on either side
         # of the source clock's floating-point rounding boundary.
-        for tick, view in ((18, "turn15_press"), (19, "turn15_open"), (20, "turn15_open")):
+        for tick, view in ((18, "turn15_press"), (19, "turn15_open"), (20, "turn15_open"),
+                           (22, "turn14_rise"), (23, "turn16_draw"), (24, "turn16_settle"),
+                           (25, "turn16_settle"), (26, "turn11_guard")):
             for drift in (-.0001, 0, .0001):
                 for slot, suffix in (("arm_r_upper", "_r"), ("torso_chest_bodice", ""),
                                      ("torso_waist_belt", "_belt"), ("arm_r_forearm_sleeve", None)):
                     frame = [k for k in slots[slot]["attachment"] if k["time"] <= tick / 60 + drift][-1]
                     self.assertEqual(frame["name"], view + suffix if suffix is not None else "turn15_cuff")
+
+    def test_predator_shoulder_and_return_pages(self):
+        rig = self.rig
+        skin = rig["skins"][0]["attachments"]
+        expected = {("arm_r_upper", "_r"), ("torso_chest_bodice", ""),
+                    ("torso_waist_belt", "_belt")}
+        for key in ("turn16_draw", "turn16_settle"):
+            users = set()
+            for slot, suffix in expected:
+                mesh = skin[slot][key + suffix]
+                self.assertEqual(mesh["path"], key)
+                self.assertEqual((mesh["width"], mesh["height"]), (768, 1024))
+                stream = iter(mesh["vertices"])
+                joints = set()
+                for _ in mesh["uvs"][::2]:
+                    total = 0
+                    for _ in range(next(stream)):
+                        joints.add(rig["bones"][next(stream)]["name"])
+                        _x, _y, weight = next(stream), next(stream), next(stream)
+                        self.assertGreater(weight, 0)
+                        total += weight
+                    self.assertAlmostEqual(total, 1, delta=0.000004)
+                self.assertIsNone(next(stream, None))
+                self.assertTrue(joints <= {"turn15_sternum", "arm_r_upper", "hip", "turn15_scapula"})
+                if slot == "arm_r_upper":
+                    self.assertEqual("turn15_scapula" in joints, key == "turn16_settle")
+                for name, clip in rig["animations"].items():
+                    keys = clip.get("slots", {}).get(slot, {}).get("attachment", [])
+                    if any(frame.get("name") == key + suffix for frame in keys):
+                        users.add(name)
+            self.assertEqual(users, {"card_heavy_predator"})
 
     def test_projection_and_costume(self):
         rig = self.rig
@@ -468,7 +504,7 @@ class StatusEffects(unittest.TestCase):
             else:
                 self.assertEqual(set(lead), {"turn9_lead"})
         self.assertEqual(views, {"turn11_guard", "turn11_lift", "turn11_coil", "turn11_dive", "turn12_dive",
-                                 "turn14_roll", "turn14_rise", "turn15_press", "turn15_open"})
+                                 "turn14_roll", "turn14_rise", "turn15_press", "turn15_open", "turn16_draw", "turn16_settle"})
         def vertices(view, slot, suffix):
             mesh = skin[slot][view + suffix]
             self.assertEqual(mesh["path"], view)
@@ -481,7 +517,7 @@ class StatusEffects(unittest.TestCase):
             arm = vertices(view, "arm_r_upper", "_r")
             belt = vertices(view, "torso_waist_belt", "_belt")
             nx, ny, cut_x, cut_y = (36, 24, 15, 14) if view == "turn12_dive" else (24, 24, 7, 18)
-            if view in ("turn14_roll", "turn14_rise", "turn15_press", "turn15_open"):
+            if view in ("turn14_roll", "turn14_rise", "turn15_press", "turn15_open", "turn16_draw", "turn16_settle"):
                 nx, ny, cut_x, cut_y = 24, 32, 9, 20
             self.assertEqual(len(chest.keys() | arm.keys() | belt.keys()), (nx + 1) * (ny + 1))
             for a, b, count in ((chest, arm, cut_y + 1), (arm, belt, cut_x + 1),
@@ -515,23 +551,23 @@ class StatusEffects(unittest.TestCase):
         used = set()
         for row in self.rig["skins"][0]["attachments"].values():
             for item in row.values():
-                if item.get("path", "").startswith(("turn4_", "turn5_", "turn6_", "turn7_", "turn8_", "turn9_", "turn10_", "turn11_", "turn12_", "turn13_", "turn14_", "turn15_")):
+                if item.get("path", "").startswith(TURN_PREFIXES):
                     used.add(item["path"])
         declared = set()
         pages = text(base / "hakimi.atlas").strip().split("\n\n")
         for page in pages:
             filename = page.splitlines()[0]
-            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc", "crescent", "uncoil", "bell", "pivoting")}:
+            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc", "crescent", "uncoil", "bell", "pivoting", "recover")}:
                 continue
             width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
             self.assertIn(f"size: {width}, {height}", page)
             self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
-            for art, x, y, w, h in re.findall(r"(turn(?:[456789]|10|11|12|13|14|15)_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+            for art, x, y, w, h in re.findall(r"(turn(?:[4-9]|1[0-6])_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
                 self.assertLessEqual(int(x) + int(w), width)
                 self.assertLessEqual(int(y) + int(h), height)
                 self.assertNotIn(art, declared)
                 declared.add(art)
-        self.assertEqual(len(declared), 79)
+        self.assertEqual(len(declared), 81)
         self.assertEqual(used, declared)
 
 

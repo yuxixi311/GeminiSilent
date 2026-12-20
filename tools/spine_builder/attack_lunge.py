@@ -97,7 +97,15 @@ def pose_vertex(x, y, ids):
         * ease((x - 560) / 160)
         * ease((1160 - x) / 140)
     )
-    Y += (y - 187) * 0.052 * cap
+    # The new continuous drawing puts the elbow band back and narrows
+    # the crown of the shoulder. Follow the full sweep from the collar
+    # into the cuff, softening the crease as it turns under the arm.
+    Y += (y - 187) * 0.011 * cap
+    arc = ease((1160-x)/424) * ease((446-y)/160)
+    Y += (5 + (197-y)*.023) * arc
+    band = ease((774-x)/377)*arc
+    X += 10 * arc + 16 * band
+    Y -= (17 + (194-y)*.055)*band
     # The lower frill runs into the side hem on the rear leg.
     X += 4 * ease((y - 370) / 234) * ease((832 - x) / 420)
     # Raise the front edge away from the thigh. At the back the gathered

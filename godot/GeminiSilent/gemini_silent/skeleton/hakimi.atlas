@@ -495,3 +495,12 @@ turn15_press
   bounds: 0, 0, 768, 1024
 turn15_open
   bounds: 768, 0, 768, 1024
+
+hakimi_recover.png
+size: 1536, 1024
+filter: Linear, Linear
+pma: false
+turn16_draw
+  bounds: 0, 0, 768, 1024
+turn16_settle
+  bounds: 768, 0, 768, 1024
