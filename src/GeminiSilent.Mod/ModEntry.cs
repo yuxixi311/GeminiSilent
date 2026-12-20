@@ -62,6 +62,7 @@ public static class ModEntry
                     type == typeof(Patches.FlaskWarmupPatch) ||
                     type == typeof(Patches.CharacterLoadWarmupPatch) ||
                     type == typeof(Patches.ShivStrikePatch) ||
+                    type == typeof(Patches.ShivFlightPatch) ||
                     type == typeof(Patches.PoisonFlashPatch) ||
                     type == typeof(Patches.PassiveDoseScope) ||
                     type == typeof(Patches.PassiveDosePatch)) continue;
@@ -78,7 +79,8 @@ public static class ModEntry
 
             // A third-party hook or a renamed method may disable one extra effect.
             foreach (var extra in new[] {
-                typeof(Patches.ShivStrikePatch), typeof(Patches.FlaskWarmupPatch),
+                typeof(Patches.ShivStrikePatch), typeof(Patches.ShivFlightPatch),
+                typeof(Patches.FlaskWarmupPatch),
                 typeof(Patches.CharacterLoadWarmupPatch),
                 typeof(Patches.PoisonFlashPatch), typeof(Patches.PassiveDoseScope),
                 typeof(Patches.PassiveDosePatch)

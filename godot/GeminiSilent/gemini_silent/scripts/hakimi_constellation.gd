@@ -393,6 +393,12 @@ const FAMILIES := [["tracking", "well_laid_plans", "burst", "the_hunt", "anticip
 const INKS := [Color("efc894"),Color("ffd596"),Color("76dac8"),Color("adabff"),Color("96ceef"),Color("f0aec5")]
 const REGIONS := [Rect2(8,24,411,380),Rect2(439,31,395,355),Rect2(869,38,362,356),Rect2(8,451,399,319),Rect2(413,434,421,361),Rect2(858,435,374,361),Rect2(26,833,387,387),Rect2(444,833,367,387),Rect2(865,831,348,370)]
 var _major := PackedFloat32Array([0,0,0,0,0,0,0,0,0])
+var _cue_only := false
+var _decanting := false
+var _star_capacity := 2
+var _edge_axes := [Vector2.ZERO, Vector2.ZERO]
+var _flask_lip := Vector2.ZERO
+var _flask_tip := Vector2.ZERO
 var _chapter := ""
 var _time := 0.0
 var _near := Vector2(-108,-231)
@@ -449,6 +455,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 	_turn_fade = 0.0
 	_spot = 0.0
 	if _chapter=="card_backflip_star":
+		_star_capacity = int(sprite.get_meta("hakimi_star_capacity",2)) if is_instance_valid(sprite) else 2
 		_turn_fade = smoothstep(0.012,0.145,_time)*(1.0-smoothstep(0.765,0.93,_time))
 		_spot = smoothstep(0.00,0.16,_time)*(1.0-smoothstep(0.65,0.88,_time))
 	elif _chapter in ["card_wear_well_laid_plans","card_wear_burst"]:
@@ -456,6 +463,15 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 	if alpha_changed:
 		_refresh_costume(auras)
 	visible = tier>0 and (_density>0.005 or _spot>0.003 or not _signals.is_empty() or not _cast.is_empty())
+	# The low sweep belongs to the dodge pose, even without the costume.
+	# Keep status art, glows and all idle drawing asleep in this path.
+	_decanting = (_chapter == "card_brew_haze" and .50 < _time and _time < .97) or \
+		(_chapter == "card_brew_deadly_poison" and .125 < _time and _time < .58) or \
+		(_chapter == "card_brew_poisoned_stab" and .045 < _time and _time < .48)
+	var native_cue := (_chapter == "card_backflip_star" and _spot > .003) or _decanting
+	_cue_only = tier == 0 and native_cue
+	if native_cue:
+		visible = true
 	_posed = false
 	_eyes=Vector2(23,-224)
 	if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
@@ -463,7 +479,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 		if is_instance_valid(face_rig):
 			_eyes=_bone(face_rig,"eye_r_lid",_eyes)
 	if is_instance_valid(_trim):
-		_trim.visible = visible and (_chart>.004 or _show(2)>.004 or _show(3)>.004 or _lake>.005 or _spot >= .005 or (_chapter=="idle_loop" and _alpha.has(DOUBLE)))
+		_trim.visible = visible and (not _cue_only or _chapter=="card_backflip_star") and (_chart>.004 or _show(2)>.004 or _show(3)>.004 or _lake>.005 or _spot >= .005 or (_chapter=="idle_loop" and _alpha.has(DOUBLE)))
 		if _trim.visible:
 			_trim.queue_redraw()
 	if not visible:
@@ -496,6 +512,24 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 			_far = _bone(sk,"star_orb_right",_far)
 			_card1 = _bone(sk,"vfx_card_01",_card1)
 			_card2 = _bone(sk,"vfx_card_02",_card2)
+			if _chapter=="card_backflip_star" and _time>.36 and _time<.805:
+				for j in _star_capacity:
+					var card = sk.call("find_bone","vfx_card_01" if j==0 else "vfx_card_02")
+					_edge_axes[j] = Vector2.ZERO
+					if is_instance_valid(card):
+						var edge:Vector2 = card.call("local_to_world",Vector2(50,0))
+						_edge_axes[j] = edge/3.-(_card1 if j==0 else _card2)
+			if _decanting:
+				var stab:=_chapter == "card_brew_poisoned_stab"
+				var origin = sk.call("find_bone","dagger_l" if stab else "potion_flask_hand")
+				if is_instance_valid(origin):
+					var p:Vector2 = origin.call("local_to_world",Vector2(26,19) if stab else Vector2.ZERO)
+					_flask_lip = p/3.
+					if stab:
+						var q:Vector2 = origin.call("local_to_world",Vector2(146,110))
+						_flask_tip = q/3.
+				else:
+					_decanting = false
 			_posed = true
 	_update_chart(dt)
 	_follow_shoes(dt)
@@ -2479,6 +2513,10 @@ func _draw() -> void:
 	if _indices.size()>2048:
 		_indices.clear()
 	_brush_cursor=0
+	if _cue_only:
+		if _decanting:_decant()
+		elif _chapter == "card_backflip_star":_passage()
+		return
 	_painting=true
 	if _chart>.004:
 		if _close_silk>.004 and not _packed_party():_folded_horizon()
@@ -2507,6 +2545,7 @@ func _draw() -> void:
 		_footfalls()
 	_echo_notes()
 	_opening()
+	if _decanting:_decant()
 	if _chapter=="card_backflip_star" and _spot>0.0:
 		_passage()
 	if _spot>0.001:
@@ -2514,29 +2553,91 @@ func _draw() -> void:
 		_glow(_far,43,ICE,_spot*.34*smoothstep(61.,89.,_far.distance_to(_eyes)))
 
 
-# A fragment of the phantom horizon passes under her. No target, enemy cue, damage, or simulated evasion.
+# Small, rig-bound cues are part of the casting gesture. They do not
+# travel to an enemy or imply a successful application of poison.
+func _decant() -> void:
+	var t:=_time
+	var mist:=_chapter=="card_brew_haze"
+	var stab:=_chapter=="card_brew_poisoned_stab"
+	var beat:=.64 if mist else (.16 if stab else .26)
+	var x:=t-beat
+	var appear:=smoothstep(-.114,.012,x)*(1.-smoothstep(.066,.302,x))
+	if appear<.005:
+		return
+	var teal:=Color("56d4c4")
+	var opal:=Color("efffd8")
+	var blue:=Color("8869b6")
+	var spout:=_flask_lip
+	if stab:
+		# A single bead runs out to the tip as the wrist straightens.
+		var start:=_flask_lip
+		var end:=_flask_tip
+		var shine:=start.lerp(end,smoothstep(-.09,.042,x))
+		_stroke(start,start.lerp(end,.56)+Vector2(0,-1.4),end,7,blue,teal,appear*.85)
+		_stroke(start,start.lerp(end,.52),end,2.8,teal,opal,appear)
+		_glow(shine,11,teal,appear*.90)
+		return
+	_glow(spout,16,teal,appear*.58)
+	if not mist:
+		# A narrow meniscus breaks into a single, falling drop.
+		var u:=smoothstep(-.02,.275,x)
+		var drop:=spout+Vector2(11.+u*47.,-11.-sin(u*PI)*15.+u*u*29.)
+		_stroke(spout,spout+Vector2(12,-31),drop,6.2,blue,teal,appear*.8)
+		_glow(drop,10.,teal,appear)
+		draw_circle(drop,3.8,Color(teal,appear))
+		draw_circle(drop+Vector2(1,-1),1.65,Color(opal,appear))
+	else:
+		# One broad fan follows the open wrist. The strands have different
+		# radii but share a taper, leaving the hand and face uncovered.
+		for j in 3:
+			var u:=smoothstep(-.084+.026*j,.205+.021*j,x)
+			var tip:=spout+Vector2(9+u*(101.-j*12),6.+(j-1)*u*48.-17.*sin(u*PI))
+			var bend:=spout.lerp(tip,.45)+Vector2(11,-12.-j*3)
+			_stroke(spout,bend,tip,12.-j,blue,teal,appear*.55)
+			_stroke(spout,bend+Vector2(-1,1),tip,2.6,teal,opal,appear*.91)
+			_glow(tip,9,teal,appear*.8)
+
+
+# Stage units are rig units / 3. The sweep stays on the ground, away from
+# the target layer. It is a pose cue and cannot report or resolve a hit.
 func _passage() -> void:
 	var t:=_time
-	var slip:=smoothstep(0.092,0.516,t)
-	var val:=smoothstep(0.075,0.165,t)*(1.0-smoothstep(0.39,0.47,t))
-	if val>0.003:
-		var pos:=Vector2(205.0-425.0*slip,-54+13*slip)
-		var last:=minf(202.0,pos.x+97+slip*209.0)
-		var tail:=Vector2(last,-50-5*sin(t*9.0))
-		_stroke(pos,Vector2((pos.x+last)*0.5,-25),tail,16,Color("f0abaf"),Color("7c689a"),0.50*val)
-		_stroke(pos,Vector2((pos.x+last)*0.5,-26),tail,6.4,Color("ffd79a"),Color("d782ac"),val)
-		_stroke(pos+Vector2(22,-3),Vector2((pos.x+last)*0.5,-34),tail+Vector2(15,-9),1.9,PEARL,ROSE,val)
-		_stroke(pos+Vector2(9,3),pos.lerp(tail,0.5)+Vector2(-9,13),tail,2.35,PEARL,GOLD,val)
-		_glow(pos,19,GOLD,0.59*val)
-		for k in 6:
-			var w:=float(k+1)/8.0
-			_glow(pos.lerp(tail,w)+Vector2(6,-14*sin(k*2.1+t*19)),3.8,ROSE,val*0.68)
-	var veil:=smoothstep(0.37,0.465,t)*(1.0-smoothstep(0.57,0.70,t))
-	if veil>0.001:
-		_glow(_card1,31,Color("ffd9a8"),veil*0.53)
-		_glow(_card2,31,Color("9cdffd"),veil*0.54)
-		_stroke(_near,_near.lerp(_card1,0.43)+Vector2(13,7),_card1,5.2,GOLD,PEARL,veil*0.85)
-		_stroke(_far,_far.lerp(_card2,0.5)+Vector2(-8,-7),_card2,4,ICE,IRIS,veil*0.9)
+	var weight:=smoothstep(.128,.195,t)*(1.-smoothstep(.406,.506,t))
+	if weight>.003:
+		var u:=clampf((t-.147)/.295,0.,1.)
+		var cut:=Vector2(276.-531.*u,-39.+8.*sin(u*PI))
+		var heel:=Vector2(minf(308.,cut.x+148.+u*128.),-49.+9.*u)
+		var belly:=cut.lerp(heel,.49)+Vector2(0,31.-u*7.)
+		var point:=cut+Vector2(-13,-3)
+		var edge:=cut.lerp(belly,.69)+Vector2(0,2)
+		var intensity:=weight*(1.-.5*smoothstep(.39,.49,t))
+		# Magenta steel against bright floors, amber edge against deep shadow.
+		_stroke(point,belly+Vector2(2,-4),heel,27.,INK,Color("c06685"),.74*intensity)
+		_stroke(point,belly,heel,16.,Color("ef8c79"),Color("a15aa3"),.98*intensity)
+		_stroke(point,belly+Vector2(0,6),heel,5.4,PEARL,Color("ff9d68"),intensity)
+		_stroke(point+Vector2(2,0),cut+Vector2(15,-3),edge,7.8,Color("fffde4"),GOLD,intensity)
+		_stroke(point,cut+Vector2(21,-16),edge+Vector2(-4,-12),3.3,PEARL,ROSE,.9*intensity)
+		_glow(cut+Vector2(13,0),21,GOLD,.38*intensity)
+		if _high:
+			var echo:=cut+Vector2(44,-10)
+			_stroke(echo,belly+Vector2(25,-19),heel+Vector2(19,-7),3.2,ROSE,IRIS,.68*intensity)
+			_stroke(cut+Vector2(17,9),belly+Vector2(13,17),heel+Vector2(-20,3),1.55,PEARL,ROSE,.62*intensity)
+			for k in 4:
+				var skid:=fposmod(7.2*t+.27*k,1.)
+				var mark:=Vector2(cut.x+40.+163.*skid,-9.-7.*sin(k+skid*PI))
+				_stroke(mark,mark+Vector2(7,-1),mark+Vector2(13+9.*skid,1),2.3,PEARL,GOLD,.67*intensity*(1.-skid))
+	# A short transfer at each hand. Skip the chord once the partner
+	# peels away so that it never sweeps across the inverted face.
+	for j in _star_capacity:
+		var beat:=.386 if j==0 else .497
+		var veil:=smoothstep(beat-.015,beat+.005,t)*(1.-smoothstep(beat+.028,beat+.076,t))
+		if veil<.002:continue
+		var star:=_near if j==0 else _far
+		var card:=_card1 if j==0 else _card2
+		var tint:=GOLD if j==0 else ICE
+		_glow(card,26,tint,veil*.65)
+		if star.distance_squared_to(card)>4.:
+			_stroke(star,star.lerp(card,.55)+Vector2(7 if j==0 else -7,4),card,3.2,tint,PEARL,veil*.76)
 
 # Same ten samples and two independent waves. Feather both shoulders
 # in one indexed strip, sharing the hot centre vertices at each join.
@@ -2787,8 +2888,40 @@ func _hang_flask() -> void:
 		_ink(self,7,p+Vector2(-6.,-2.)*s,12.*s,.13,a*(1.-amber)*.84,Color("dcfff7"))
 	_phial(p,a,amber,s)
 
+# Read the animated basis so the foil stays on the physical card, including
+# the wrist turn. Each back carries the colour of the star it came from.
+func _picked_stars() -> void:
+	for j in _star_capacity:
+		var beat:=.386 if j==0 else .497
+		var loc:=_near if j==0 else _far
+		var hue:=Color("ffd391") if j==0 else Color("88edff")
+		var u:=_time-beat
+		var shine:=smoothstep(-.165,-.062,u)*(1.-smoothstep(.003,.046,u))
+		shine*=smoothstep(47.,73.,loc.distance_to(_eyes))
+		if shine>.005:
+			_ink(_trim,6+j,loc,54.+18.*shine,.14*sin(_time*11.),shine)
+		var a:=smoothstep(-.004,.025,u)*(1.-smoothstep(.713,.789,_time))
+		if a<.004:continue
+		var center:=_card1 if j==0 else _card2
+		var axis:Vector2=_edge_axes[j]
+		var r:=axis.length()
+		if r<1.:continue
+		var spark:=1.-smoothstep(.024,.12,u)
+		_trim.draw_set_transform(center,axis.angle())
+		var f:=Rect2(-r,-1.46*r,2.*r,2.92*r)
+		_trim.draw_rect(f,Color(hue,a*(.19+.25*spark)))
+		_trim.draw_rect(f,Color(hue,.97*a),false,minf(2.8,r*.22),true)
+		_trim.draw_line(f.position,f.position+Vector2(r*.85,0),Color(PEARL,a),3.3,true)
+		_trim.draw_line(f.end,f.end-Vector2(r*.85,0),Color(PEARL,a),3.3,true)
+		_trim.draw_set_transform(Vector2.ZERO)
+		_ink(_trim,6+j,center,r*(2.+spark*1.7),axis.angle(),a)
+
 func _dress() -> void:
 	if not is_instance_valid(_trim):
+		return
+	if _chapter=="card_backflip_star":
+		_picked_stars()
+	if _cue_only:
 		return
 	_shoals_front()
 	if _chart>.004 and not _packed_party():_mantle_fold(true)
@@ -2815,14 +2948,15 @@ func _dress() -> void:
 		if _chapter=="card_wear_well_laid_plans":
 			beat=0.76 if j==0 else 0.26
 		if flip:
-			beat=0.39 if j==0 else 0.29
+			beat=.386 if j==0 else .497
 		var peak:=exp(-pow((_time-beat)/0.155,2.0))
 		var val:=_spot*smoothstep(58.,82.,loc.distance_to(_eyes))
 		var diam:=42.0+14.0*peak
 		if _chapter=="card_wear_well_laid_plans" and j==1:
 			diam*=0.81
-		if flip:
-			diam*=0.91-0.17*smoothstep(0.42,0.52,_time)
+		if flip and j < _star_capacity:
+			val*=smoothstep(beat+.045,beat+.13,_time)+(1.-smoothstep(beat-.165,beat-.062,_time))
+			diam*=.93-.34*smoothstep(beat-.012,beat+.023,_time)
 		_trim.draw_texture_rect(_light,Rect2(loc-Vector2.ONE*diam,Vector2.ONE*2*diam),false,Color(tint,val*0.29))
 		_ink(_trim,6+j,loc,diam,0.14*sin(3.2*_time+j),val)
 
@@ -3863,6 +3997,18 @@ func _respond(sprite: Node) -> void:
 	if not is_instance_valid(entry):
 		return
 	var current=entry.call("get_animation")
+	if _star_capacity < 2 and is_instance_valid(current) and str(current.call("get_name"))=="card_backflip_star":
+		# Spine reapplies attachments every frame. Restore them before the
+		# next apply, even if a queued action interrupts the somersault.
+		for name in ["vfx_card_01","vfx_card_02","vfx_star_burst"]:
+			if _star_capacity == 1 and name == "vfx_card_01":
+				continue
+			var slot=sk.call("find_slot",name)
+			if is_instance_valid(slot):
+				var ink=slot.call("get_attachment")
+				if is_instance_valid(ink):
+					_turns.append([slot,"set_attachment",ink])
+					slot.call("set_attachment",null)
 	if is_instance_valid(current) and str(current.call("get_name"))=="cast" and neutral_card_cast():
 		# A generic PowerUp sometimes borrows the poison clip. Hide only its
 		# three poison pictures for a confirmed colorless power, keeping its track.

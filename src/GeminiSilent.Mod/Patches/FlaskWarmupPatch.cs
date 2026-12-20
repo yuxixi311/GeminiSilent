@@ -92,6 +92,7 @@ internal static class FlaskWarmupPatch
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
         private int ticks, submitted, iconPass;
+        private bool stackPending;
         public void Start()
         {
             tree.ProcessFrame += Step;
@@ -133,6 +134,56 @@ internal static class FlaskWarmupPatch
                 if (path == HitSpark || scope == Scope.Pair) break;
             }
         }
+        // Only during the existing single-player load. A dummy canvas uses
+        // the cached material, never the card, its SubViewport or its script.
+        private void PrimeStackFlash()
+        {
+            const string path = "res://scenes/combat/power.tscn";
+            if (view == null || !ResourceLoader.HasCached(path) ||
+                ResourceLoader.GetCachedRef(path) is not PackedScene packed) return;
+            var scene = packed.GetState();
+            for (int n = 0; n < scene.GetNodeCount(); n++)
+            {
+                if (scene.GetNodeName(n) != "PowerFlash" || scene.GetNodeType(n) != "CPUParticles2D" ||
+                    Read(scene, n, "material") is not ShaderMaterial paint) continue;
+                var sparks = new CpuParticles2D {
+                    Emitting = false, Amount = 2, Material = paint,
+                    Texture = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() },
+                    Position = new Vector2(32,32), Gravity = Vector2.Zero, Lifetime = .15,
+                    UseFixedSeed = true, Seed = 17, OneShot = true, Explosiveness = 1f
+                };
+                view.AddChild(sparks);
+                sparks.Emitting = true;
+                if (Trace) GD.Print("[GeminiSilent] Resident stack flash prepared.");
+                return;
+            }
+        }
+        private void CollectCardEffects()
+        {
+            if (Trace) GD.Print($"[GeminiSilent] Card load scope={scope} covered={Covered(game)} room={NCombatRoom.Instance != null} net={RunManager.Instance?.NetService?.Type}");
+            if (scope == Scope.Pair || NCombatRoom.Instance != null ||
+                RunManager.Instance?.NetService?.Type != MegaCrit.Sts2.Core.Multiplayer.Game.NetGameType.Singleplayer)
+                return;
+            const string exhaust = "res://scenes/vfx/ui/card/vfx_card_exhaust.tscn";
+            const string poison = "res://scenes/vfx/vfx_poison_impact.tscn";
+            if (ResourceLoader.HasCached(exhaust) && ResourceLoader.GetCachedRef(exhaust) is PackedScene packed)
+            {
+                var scene = packed.GetState();
+                for (int n = 0; n < scene.GetNodeCount(); n++)
+                {
+                    if (scene.GetNodeType(n) != "SubViewportContainer" ||
+                        Read(scene, n, "material") is not ShaderMaterial paint) continue;
+                    view!.AddChild(new ColorRect {
+                        Size = new Vector2(16,16), Position = new Vector2(16,16), Material = paint
+                    });
+                    break;
+                }
+                Collect(exhaust);
+            }
+            if (scope == Scope.Native && ResourceLoader.HasCached(poison)) Collect(poison);
+            stackPending = true;
+            if (Trace) GD.Print($"[GeminiSilent] Resident card materials queued={todo.Count}");
+        }
         private void Step()
         {
             try
@@ -151,6 +202,18 @@ internal static class FlaskWarmupPatch
                 if (ticks % 2 != 0)
                 {
                     // Use only the empty ticks between native particle passes.
+                    if (stackPending)
+                    {
+                        stackPending = false;
+                        PrimeStackFlash();
+                        return;
+                    }
+                    if (scope != Scope.Pair && iconPass == 2 && view != null)
+                    {
+                        iconPass++;
+                        CollectCardEffects();
+                        return;
+                    }
                     if (scope != Scope.Pair && iconPass < 2 && view != null)
                     {
                         try { PowerIconWarmup.TryDraw(view, ++iconPass); }

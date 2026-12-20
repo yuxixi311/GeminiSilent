@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
@@ -275,11 +276,45 @@ public static class CardActionPatch
                 return;
             }
 
+            if (cardPlay.Card is Shiv && director.Get("_spine_sprite").AsGodotObject() is Node sprite
+                && GodotObject.IsInstanceValid(sprite))
+            {
+                sprite.SetMeta("hakimi_shiv_flight", false);
+                sprite.SetMeta("hakimi_shiv_single", cardPlay.Card.TargetType != TargetType.AllEnemies);
+            }
+            if (cardKey == "backflip")
+                SetStarCapacity(director, cardPlay);
+
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] Safe card action trigger skipped: {ex.Message}");
+        }
+    }
+
+    // The two star backs appear before draw resolution. Bound them by the
+    // space and cards available at play time, without attributing other draws.
+    private static void SetStarCapacity(Node director, CardPlay play)
+    {
+        try
+        {
+            if (director.Get("_spine_sprite").AsGodotObject() is not Node sprite
+                || !GodotObject.IsInstanceValid(sprite)) return;
+            var player = play.Player;
+            int space = CardPile.MaxCardsInHand - PileType.Hand.GetPile(player).Cards.Count;
+            int pool = PileType.Draw.GetPile(player).Cards.Count + PileType.Discard.GetPile(player).Cards.Count;
+            // Do not dispatch ShouldDraw for a preview. Its implementations
+            // can flash a relic or power and notify other mods.
+            bool blocked = player.Creature.CombatState?.CurrentSide == player.Creature.Side
+                && player.Relics.Any(relic => relic is MegaCrit.Sts2.Core.Models.Relics.Fiddle);
+            int capacity = blocked || player.Creature.GetPower<MegaCrit.Sts2.Core.Models.Powers.NoDrawPower>() is { Amount: > 0 }
+                ? 0 : Math.Clamp(Math.Min(space, pool), 0, 2);
+            sprite.SetMeta("hakimi_star_capacity", capacity);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Backflip star capacity skipped: {ex.Message}");
         }
     }
 

@@ -220,7 +220,10 @@ class StatusEffects(unittest.TestCase):
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
                     if art.startswith(TURN_PREFIXES):
-                        self.assertIn(name, {*faces, "idle_loop", "card_defend", "card_deflect", "card_shiv"})
+                        self.assertIn(name, {
+                            *faces, "idle_loop", "card_defend", "card_deflect", "card_shiv",
+                            "card_backflip_star", "card_brew_deadly_poison", "card_brew_poisoned_stab", "card_brew_haze",
+                        })
                         self.assertIn(art, skins[slot])
             if name not in faces:
                 continue
@@ -697,6 +700,41 @@ class StatusEffects(unittest.TestCase):
                 attack = prefix == "card_brew_" and card != "accelerant"
                 self.assertIs(route["enemy_hit_allowed"], attack)
                 self.assertEqual(route["target_mode"] == "none", not attack)
+
+    def test_flip_catches_and_exit(self):
+        clip = self.rig["animations"]["card_backflip_star"]
+        slots = clip["slots"]
+        self.assertEqual(clip["events"], [
+            {"time": .32, "name": "rim_gold_ward"},
+            {"time": .65, "name": "rim_gold_ward"},
+        ])
+        turn = clip["bones"]["body_root"]["rotate"]
+        self.assertEqual(turn[-1]["value"] - turn[0]["value"], 360)
+        self.assertTrue(all(a["value"] <= b["value"] for a, b in pairwise(turn)))
+        for i, catch in enumerate((.386, .497), start=1):
+            name = f"vfx_card_0{i}"
+            keys = slots[name]["attachment"]
+            self.assertEqual([k["name"] for k in keys], [None, "vfx2_star_card_blue_gold", None])
+            self.assertAlmostEqual(keys[1]["time"], catch - .015)
+            self.assertEqual(keys[2]["time"], .805)
+            self.assertTrue(any(k["time"] == catch for k in clip["bones"][name]["translate"]))
+            self.assertTrue(slots[name]["rgba"][-1]["color"].endswith("00"))
+
+    def test_venom_poses_keep_one_flask(self):
+        expressions = set()
+        for key, transfer in (("deadly_poison", [.126, 1.047]), ("haze", [.142, 1.103]), ("poisoned_stab", [])):
+            slot = self.rig["animations"]["card_brew_" + key]["slots"]
+            hand = slot["potion_flask_hand"]["attachment"]
+            hip = slot["potion_flask_nebula"]["attachment"]
+            self.assertEqual([k["time"] for k in hand], [0, *transfer])
+            self.assertEqual([k["time"] for k in hip], [0, *transfer])
+            for i, (a, b) in enumerate(zip(hand, hip, strict=True)):
+                self.assertEqual(a["name"], "potion_flask_nebula" if i == 1 else None)
+                self.assertEqual(b["name"], None if i == 1 else "potion_flask_nebula")
+            head = [k["name"] for k in slot["head_face_base"]["attachment"]]
+            self.assertEqual(head[0], head[-1])
+            expressions.add(tuple(head))
+        self.assertEqual(len(expressions), 3)
 
     def test_backflip(self):
         self.assertEqual(self.routes["backflip"]["anim"], "card_backflip_star")

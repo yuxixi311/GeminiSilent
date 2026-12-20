@@ -1102,6 +1102,11 @@ const CONTACT_LEADS := {
 	"card_combo_drive": 0.0,
 }
 
+func _shiv_flight_active() -> bool:
+	return (_active_anim == "card_shiv" and _targets_local.size() == 1
+		and is_instance_valid(_spine_sprite) and bool(_spine_sprite.get_meta("hakimi_shiv_flight", false)))
+
+
 func _update_attack_enemies(t: float) -> void:
 	if _targets_local.is_empty():
 		return
@@ -1119,6 +1124,7 @@ func _update_attack_enemies(t: float) -> void:
 	# Deliver the spark on the target. The incoming blade stops on the near
 	# edge, leaving the centre free for the previous falling number.
 	var volley := close_cut and _active_anim.begins_with("card_combo_")
+	var flight := _shiv_flight_active()
 
 	# Dual-purpose attack+block cards (`leg_sweep`, `dash`) ALSO pop crisp `vfx_hd_03` shield on recovery!
 	if SHIELD_CARDS.has(_active_card_key):
@@ -1139,7 +1145,7 @@ func _update_attack_enemies(t: float) -> void:
 		var t_imp := t_strike + 0.16
 
 		# Independent enemy-space diagonal crystal blade plunge (ZERO torso-attached ribbons!)
-		if ei < _attack_blades.size():
+		if not flight and ei < _attack_blades.size():
 			var ab_d: Dictionary = _attack_blades[ei]
 			var sp: Sprite2D = ab_d["sprite"]
 			var ba := _env_alpha(t, t_strike, t_strike + 0.04, t_imp + 0.10, t_imp + 0.24)
@@ -1167,7 +1173,7 @@ func _update_attack_enemies(t: float) -> void:
 		# Blazing `vfx_hd_08a` cross-slash starburst directly on target!
 		var bs := _burst_pool[ei]
 		var burst_a := _env_alpha(t, t_imp - 0.02, t_imp + 0.04, t_imp + 0.18, t_imp + 0.40)
-		bs.visible = (burst_a > 0.005)
+		bs.visible = not flight and burst_a > 0.005
 		if bs.visible:
 			var bu := clampf((t - (t_imp - 0.02)) / 0.42, 0.0, 1.0)
 			bs.position = tgt + Vector2(0.0, contact_y)
@@ -1185,6 +1191,9 @@ func _update_attack_enemies(t: float) -> void:
 		if t >= t_imp:
 			_fire_hit_once("atk_e%d" % ei, ei, _active_rim if _active_rim in ["cyan", "gold", "emerald"] else "violet")
 
+	# The flight carries its own flash. The normal hit callback above still runs.
+	if flight:
+		return
 	# Bursting prism shards at primary enemy impact
 	var sh_t0 := lead + minf(dur * 0.12, 0.16) if close_cut else dur * 0.42
 	var sh_a := _env_alpha(t, sh_t0, sh_t0 + 0.06, sh_t0 + 0.24, sh_t0 + 0.46)
@@ -1328,7 +1337,7 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	var dur := maxf(0.80, _duration_sec)
 	# Dedicated contact cues already supply the glint. A delayed generic
 	# slash here would cross the number and imply an extra swing.
-	if CONTACT_LEADS.has(_active_anim):
+	if CONTACT_LEADS.has(_active_anim) or _shiv_flight_active():
 		return
 	if _active_anim.begins_with("card_brew_") and layer_id=="front":
 		_brew28(c,t)
@@ -1482,31 +1491,13 @@ func _brew28(c:CinemaStageCanvas,t:float) -> void:
 	var tgt:=_targets_local[0]+Vector2(0.,-340.)
 	var lip:=_tap_point28("potion_flask_hand",Vector2(0.,25.))
 	var side:=1. if tgt.x>=0. else -1.
-	var safe:=maxf(1.,absf(tgt.x-lip.x))
 	match _active_card_key:
 		"poisoned_stab":
-			var a:=_env_alpha(t,.146,.298,.406,.634)
-			if a<.005:return
-			var point:=_tap_point28("dagger_l",Vector2(146.,110.))
-			var base:=_tap_point28("dagger_l",Vector2(17.,16.))
-			var dir:=(point-base).normalized()
-			var cross:=dir.orthogonal()
-			for k in [-1.,1.]:
-				var start:Vector2=base-dir*70.+cross*23.*k
-				var end:=point+dir*(39.+121.*smoothstep(.25,.39,t))
-				_wash(c,start,point+cross*k*26.,end,14.,a,BREW_MINT,BREW_TEA)
-			_fleck(c,7,point,Vector2(105.,91.),dir.angle(),a,BREW_LIGHT)
-			_ink28(c,BREW_DROP,point+dir*51.,Vector2(38.,82.),dir.angle()-1.57,BREW_MINT,a)
+			# The costume follows the blade. Enemy fog and contact run separately.
+			return
 		"deadly_poison":
 			var a:=_env_alpha(t,.27,.431,.811,1.063)
 			if a<.005:return
-			var rise:=smoothstep(.306,.552,t)
-			var fall:=smoothstep(.532,.916,t)
-			var drift:=Vector2(46.+fall*81.,9.+fall*fall*245.)
-			var p:=lip+drift
-			_wash(c,lip,lip+Vector2(33.,-6.),p,10.+12.*rise,a*(1.-fall),BREW_LIGHT,BREW_TEA)
-			_ink28(c,BREW_DROP,p,Vector2(70.,101.)*(.54+.77*rise),-.25,BREW_TEA,a)
-			_fleck(c,6,lip,Vector2.ONE*69.,t*2.,a,BREW_LIGHT)
 			var open:=smoothstep(.51,.938,t)
 			_ink28(c,BREW_MIST,tgt,Vector2(281.,316.)*open,-.36,BREW_TEA,a*.39)
 		"bouncing_flask":
@@ -1555,15 +1546,14 @@ func _brew28(c:CinemaStageCanvas,t:float) -> void:
 		"haze":
 			var a:=_env_alpha(t,.267,.481,.895,1.302)
 			if a<.005:return
+			# The open hand owns the fan. Leave only soft mist on the enemy side.
 			var sweep:=smoothstep(.216,.89,t)
-			var limit:=minf(safe*.71,1160.)
-			for i in (3 if low else 5):
-				var u:=float(i)/(2. if low else 4.)
-				var open:=Vector2((55.+limit*u)*sweep,200.*u+47.*sin(5.6*t+2.6*u))
-				var bank:=lip+open
+			var count:=mini(_targets_local.size(),3 if low else 5)
+			for i in count:
+				var u:=float(i)/maxi(1,count-1)
+				var bank:Vector2=_targets_local[i]+Vector2(-side*64.*(1.-sweep),-300.+32.*sin(5.6*t+2.6*u))
 				var span:=Vector2(298.+161.*u,165.+139.*u)
 				_ink28(c,BREW_MIST,bank,span,-.41+.83*u,BREW_TEA.lerp(BREW_MINT,u),a*(.45-.114*u))
-			_wash(c,lip,lip+Vector2(152.,177.),lip+Vector2(limit*.7,141.),17.,a*.63,BREW_TEA,BREW_MINT)
 		"snakebite":
 			var a := _env_alpha(t, .211, .401, .681, .935)
 			if a < .005: return
