@@ -10,7 +10,11 @@ const SILVER := Rect2(1,238,1534,249)
 const ROSE := Rect2(1,489,1534,264)
 const DARK := Rect2(1,755,1534,268)
 const ARROW := Rect2(1,20,1534,211)
-const GLASS := Rect2(145,1,333,622)
+const ALCHEMY := preload("res://gemini_silent/vfx_hd/hakimi_venom_sand.png")
+const GLASS := Rect2(180,6,317,609)
+const EDGE := Rect2(652,204,552,222)
+const FANG := Rect2(93,655,426,536)
+const VENOM := Rect2(753,677,349,519)
 const RAVEN := Rect2(602,0,652,625)
 const PEN := Rect2(631,760,623,133)
 const INK := Rect2(632,894,622,295)
@@ -18,8 +22,8 @@ const FAN := Rect2(0,703,628,470)
 
 
 static func image(c:Node2D, texture:Texture2D, rect:Rect2, p:Vector2, size:Vector2, angle:float, a:float, pivot:=Vector2(.5,.5), tint:=Color.WHITE) -> void:
-	if a<.008 or size.x<1. or absf(size.y)<1.: return
-	c.draw_set_transform(p,angle,Vector2(1.,signf(size.y)))
+	if a<.008 or absf(size.x)<1. or absf(size.y)<1.: return
+	c.draw_set_transform(p,angle,Vector2(signf(size.x),signf(size.y)))
 	var extent := size.abs()
 	c.draw_texture_rect_region(texture,Rect2(-pivot*extent,extent),rect,Color(tint,clampf(a,0.,1.)))
 	c.draw_set_transform(Vector2.ZERO,0.)

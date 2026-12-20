@@ -125,11 +125,16 @@ static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
 
 # The swallow clears the feet before its tail rises into the draw lane.
 static func flight(c:Node2D,t:float,z:float,a:float) -> void:
-	var f := smoothstep(.012,.66,t)
-	var wing := sin(PI*f)
-	var tip := Vector2(64.+736.*f,-105.-91.*wing-325.*f*f)*z
-	var span := (360.+288.*wing)*z
-	Art.image(c,MOTIF,SWIFT,tip,Vector2(span,span*(.5+.20*absf(cos(13.*t)))),.07-.36*f,a)
+	# The next card can take the foreground after only 260 ms. Read
+	# the wings early, skim forward below the card, then climb.
+	var spread := smoothstep(.0,.087,t)
+	var lift := smoothstep(.245,.667,t)
+	var f := .43*smoothstep(-.037,.214,t)+.57*lift
+	var wing := .5+.5*cos(18.*(t-.125))
+	var tip := Vector2(157.+632.*f,-172.-124.*spread+67.*sin(PI*lift)-279.*lift*lift)*z
+	var span := (390.+234.*spread+51.*wing-99.*lift)*z
+	var opacity := smoothstep(.002,.063,t)*(1.-smoothstep(.49,.717,t))
+	Art.image(c,MOTIF,SWIFT,tip,Vector2(span,span*(.38+.35*wing)),.09-.09*spread-.29*lift,opacity)
 	for i in 2:
 		var k := float(i)
 		var fleck := tip+Vector2(-.37*span-109.*k,22.+k*43.+56.*f)

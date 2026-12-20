@@ -30,18 +30,17 @@ static func _glass(c:Node2D,p:Vector2,side:float,t:float) -> void:
 	var a := smoothstep(0.,.065,t)*(1.-shed)
 	# A falling last grain follows the hit. Keep the sand over that
 	# enemy, even when the dial has to lean in from the viewport edge.
-	var pos := p+Vector2(-side*(379.-68.*f),-952.+202.*f-104.*shed)
+	var pos := p+Vector2(-side*(546.-68.*f),-952.+202.*f-104.*shed)
 	var angle := side*(-1.09*(1.-f)+.14*sin(f*PI)-.11*shed)
 	var scale := .82+.20*f-.14*shed
-	var foot := pos+Vector2.DOWN.rotated(angle)*385.*scale
-	var drift := p-foot
-	if f>.12:
-		for j in 9:
-			var k := fposmod(3.6*t+j*.118,1.)
-			var q := foot+drift*k+Vector2(sin(j*23.7)*9.*k,0.)
-			var c0 := Color("ffdc9d") if j%2 else Color("fff2cf")
-			c.draw_circle(q,4.+5.*k,Color(c0,a*sin(PI*k)),true,-1.,true)
-	Art.image(c,Art.PAPER,Art.GLASS,pos,Vector2(424.,790.)*scale,angle,a)
+	# A single last drop carries the eye to the actual struck creature.
+	var foot := pos+Vector2.DOWN.rotated(angle)*364.*scale
+	var fall := smoothstep(.153,.47,t)
+	var arc := sin(PI*fall)
+	var bead := foot.lerp(p+Vector2(-91.*side,-59.),fall)+Vector2(-44.*side,-48.)*arc
+	if arc>.01:
+		Art.image(c,Art.ALCHEMY,Art.VENOM,bead,Vector2(36.,60.)*arc,-.32*side,a*arc,Vector2(.5,.5),Color(1.4,.84,.55))
+	Art.image(c,Art.ALCHEMY,Art.GLASS,pos,Vector2(398.,773.)*scale,angle,a)
 	var cut := smoothstep(.109,.24,t)
 	if cut>0.:
 		Art.streak(c,p+Vector2(-52.*side,-22.),882.*cut,98.,-.44*side,a*(1.-shed),1)
@@ -169,3 +168,25 @@ static func _write(c:Node2D,t:float,gifts:Array[float]) -> void:
 		pos=pos.lerp(Vector2(283.+118.*i,-318.),lower)
 		var angle := -1.96+.79*i+1.09*lower
 		Art.blade(c,pos,angle,563.,.4*cos(f*4.),f,smoothstep(.0,.064,dt)*(1.-smoothstep(.48,.68,dt)),i%2==0)
+
+
+# One sustained coat, with a bead moving toward the tip. It never
+# travels to an enemy or predicts a successful poison proc.
+static func coat(c:Node2D,t:float) -> void:
+	var a := smoothstep(.003,.095,t)*(1.-smoothstep(.594,.868,t))
+	if a<.005:return
+	var draw := smoothstep(.0,.193,t)
+	var run := smoothstep(.18,.549,t)
+	var home := smoothstep(.59,.86,t)
+	var angle := -.19+.32*run+.22*home
+	var hilt := Vector2(266.+67.*draw-114.*home,-344.-19.*draw+49.*home)
+	var span := (385.+255.*draw)*(1.-.49*home)
+	var steel := Vector2.RIGHT.rotated(angle)*span
+	var press := smoothstep(.068,.232,t)
+	var wet := smoothstep(.18,.306,t)
+	var tint := Color("ddd3ff").lerp(Color.WHITE,wet)
+	Art.image(c,Art.ALCHEMY,Art.EDGE,hilt,Vector2(span,span*.403),angle,a,Vector2(.316,.5),tint)
+	var dew := hilt+steel*(.14+.422*run)+Vector2(0.,-182.*(1.-press*press)+17.*run)
+	var spread := sin(PI*wet)
+	var size := Vector2(99.+86.*spread,138.-80.*wet)*(1.-.66*run)
+	Art.image(c,Art.ALCHEMY,Art.VENOM,dew,size,angle-.08,a*(1.-smoothstep(.51,.679,t)))

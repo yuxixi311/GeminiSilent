@@ -4438,9 +4438,9 @@ func _g24_cord(p:Vector2,alpha:float,hot:float) -> void:
 		var strength:=alpha*hot*(1.-.12*_crowd)
 		# One soft film confined to the visible steel. Its quiet highlight
 		# stays put. A real application sends a pearl along that edge once.
-		_g24_flow(_trim,heel,edge,tip-metal*.23,tip,4.8+1.2*pulse,Color("659dc0"),Color("8ef0ab"),strength*(.81+.17*pulse),.72)
+		_g24_flow(_trim,heel,edge,tip-metal*.23,tip,5.7+1.6*pulse,Color("549481"),Color("b8f5a2"),strength*(.91+.09*pulse),.72)
 		var dew:=tip+Vector2(.7,3.4+.71*sin(2.6*_clock+i))
-		_stamp(_trim,DROPLET,dew,Vector2(12.,12.),.09,.72*strength,Color(.51,1.16,1.52))
+		_stamp(_trim,DROPLET,dew,Vector2(12.,16.),.09,.86*strength,Color(.51,1.16,1.52))
 		if pulse<.004:continue
 		var t:=smoothstep(.0,.42,release)
 		var bead:=heel.lerp(tip,t)+normal*(1.43*sin(PI*t))

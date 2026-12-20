@@ -736,7 +736,7 @@ func clear_active() -> void:
 		_back_canvas.material = _add_mat
 	_guarded_at = -1.0
 	_throw_beat = -1
-	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
+	if (_active_mode == "skill_scene" or _active_card_key == "envenom") and is_instance_valid(_front_canvas):
 		_front_canvas.material = _add_mat
 		_front_canvas.z_index = 0
 	_active_card_key = ""
@@ -839,7 +839,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		if is_instance_valid(scenery) and scenery.has_method("reserve_cast_space"):
 			scenery.reserve_cast_space(.63 if _active_card_key in ["nightmare","mirage","shadowmeld"] else .42)
 	# Keep refracted shadows on bright backgrounds, isolated to this cast.
-	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
+	if (_active_mode == "skill_scene" or _active_card_key == "envenom") and is_instance_valid(_front_canvas):
 		_front_canvas.material = _paper_mat if _active_card_key in ["expertise", "speedster", "blur", "nightmare"] else null
 		# Wide casts share the combatants' drawing plane. Let the game's
 		# numbers, health bars and icons paint above them. Keep real hit
@@ -1685,7 +1685,7 @@ func _ward_ink(c:CinemaStageCanvas,at:Vector2,t:float,a:float,span:float) -> voi
 # Short, player-side substitutes only when the status costume is switched off.
 # They never reach a target and never claim a card, block or damage result.
 func _draw_local_power(c: CinemaStageCanvas, t: float) -> void:
-	var a := _env_alpha(t, .03, .17, .46, .72)
+	var a := _env_alpha(t, .0, .062, .49, .72) if _active_card_key == "speedster" else _env_alpha(t, .03, .17, .46, .72)
 	if a < .005:
 		return
 	var u := smoothstep(.03, .69, t)
@@ -1789,6 +1789,10 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	# Dedicated contact cues already supply the glint. A delayed generic
 	# slash here would cross the number and imply an extra swing.
 	if CONTACT_LEADS.has(_active_anim) or _shiv_flight_active():
+		return
+	if _active_card_key == "envenom":
+		if layer_id == "front":
+			INK_CAST.coat(c,t)
 		return
 	if _active_anim.begins_with("card_brew_") and layer_id=="front":
 		_brew28(c,t)
@@ -1938,6 +1942,8 @@ func _pearl28(c:CinemaStageCanvas,pt:Vector2,r:float,amount:float,tilt:float) ->
 
 func _brew28(c:CinemaStageCanvas,t:float) -> void:
 	if not is_instance_valid(_spine_sprite) or not _active_enemy_hit_allowed or _targets_local.is_empty():return
+	# Snakebite uses the confirmed hitbox in hakimi_poison_impact only.
+	if _active_card_key=="snakebite":return
 	var low:=_quality_tier<2
 	var tgt:=_targets_local[0]+Vector2(0.,-340.)
 	var lip:=_tap_point28("potion_flask_hand",Vector2(0.,25.))
@@ -2005,93 +2011,6 @@ func _brew28(c:CinemaStageCanvas,t:float) -> void:
 				var bank:Vector2=_targets_local[i]+Vector2(-side*64.*(1.-sweep),-300.+32.*sin(5.6*t+2.6*u))
 				var span:=Vector2(298.+161.*u,165.+139.*u)
 				_ink28(c,BREW_MIST,bank,span,-.41+.83*u,BREW_TEA.lerp(BREW_MINT,u),a*(.45-.114*u))
-		"snakebite":
-			var a := _env_alpha(t, .211, .401, .681, .935)
-			if a < .005: return
-			var hand := _tap_point28("hand_l", Vector2(34., 0.))
-			var close := smoothstep(.386, .578, t)
-			var fill := .13 + .91 * smoothstep(.254, .546, t)
-			_jaw29(c, hand, 1., close, a, fill, low)
-			_jaw29(c, hand, -1., close, a, fill, low)
-
-# The two teeth meet on different planes. Positive y points into the mouth
-# in this local frame. The root, liquid channel and edge share one mesh.
-func _tooth29(c: CinemaStageCanvas, at: Vector2, direction: float, size: float, a: float, fill: float) -> void:
-	c.draw_set_transform(at, 0.0, Vector2(size, -direction * size))
-	var xy := PackedVector2Array()
-	var cols := PackedColorArray()
-	var idx := PackedInt32Array()
-	# Cross-sections run from the concave edge to the convex edge. The
-	# narrow green inclusion travels down the inside of the tooth.
-	const INNER := [-28.0, -25.0, -13.0, -10.0, -12.0, -18.0, -29.0, -41.0]
-	const OUTER := [9.0, 29.0, 34.0, 31.0, 22.0, 5.0, -16.0, -40.8]
-	const DEPTH := [-20.0, -8.0, 10.0, 34.0, 55.0, 75.0, 90.0, 99.0]
-	for i in 8:
-		var lo: float = INNER[i]
-		var hi: float = OUTER[i]
-		var y: float = DEPTH[i]
-		var u := float(i) / 7.0
-		var tip := smoothstep(.56, 1., u)
-		var wet := 1.0 - smoothstep(fill - .09, fill + .12, u)
-		var ridge := .48 - .18 * sin(u * PI)
-		var ice := Color("ddfff0").lerp(BREW_LIGHT, tip)
-		var glass := Color("387e8a").lerp(Color("a2efd9"), u)
-		var venom := Color("418e89").lerp(Color("ccff7c"), wet)
-		var shade := Color("193e5e").lerp(Color("50a6a2"), u)
-		for x in [0., ridge * .47, ridge * .69, ridge, .78 - .19 * u, .93, 1.]:
-			xy.append(Vector2(lerpf(lo, hi, x), y))
-		cols.append(Color(shade, a * .91))
-		cols.append(Color(venom, a * .95))
-		cols.append(Color(venom.lerp(ice, .22), a))
-		cols.append(Color(shade.lerp(glass, .32), a * .97))
-		cols.append(Color(glass, a * .87))
-		cols.append(Color(ice, a))
-		cols.append(Color(ice.lerp(glass, .34), a * .64))
-		if i < 7:
-			for j in 6:
-				var h := 7 * i + j
-				idx.append_array(PackedInt32Array([h, h+1, h+7, h+1, h+8, h+7]))
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, xy, cols)
-	# An oblique table and a single polished point. No independent star.
-	c.draw_polygon(PackedVector2Array([Vector2(-28., -20.), Vector2(9., -20.), Vector2(29., -8.), Vector2(2., 9.)]),
-			PackedColorArray([Color(Color("375274"), a), Color(Color("d3ffe2"), a), Color(Color("67c9bd"), a), Color(Color("508993"), a)]))
-	c.draw_polygon(PackedVector2Array([Vector2(20., 30.), Vector2(22., 55.), Vector2(5., 75.), Vector2(1., 63.)]),
-			PackedColorArray([Color(BREW_LIGHT, 0.), Color(BREW_LIGHT, .95*a), Color(BREW_LIGHT, .69*a), Color(BREW_MINT, .09*a)]))
-	c.draw_polygon(PackedVector2Array([Vector2(-2., 77.), Vector2(-16., 90.), Vector2(-41., 99.)]),
-			PackedColorArray([Color(BREW_LIGHT, .25*a), Color(BREW_LIGHT, a), Color(Color("f7fff1"), a)]))
-	c.draw_set_transform(Vector2.ZERO)
-
-
-func _jaw29(c: CinemaStageCanvas, hand: Vector2, direction: float, close: float, a: float, fill: float, low: bool) -> void:
-	var upper := direction < 0.
-	var size := 1.0 if upper else .90
-	var alpha := a if upper else a * .88
-	var reach := 146. + 128. * close + (-9. if upper else 11.)
-	var separation := 150. - 64. * close
-	var at := hand + Vector2(reach, direction * separation)
-	var start := hand + Vector2(12., 20. * direction)
-	var bend := hand + Vector2(reach * .52, direction * (separation + 37.))
-	# Tapered, articulated scales lead from the open hand into the crown.
-	_wash(c, start, bend, at, 36., alpha * .80, BREW_AMETHYST, BREW_MINT)
-	var n := 3 if low else 5
-	for i in n:
-		var p := float(i + 1) / float(n + 1)
-		var q := .14 + .83 * p
-		var body := start.lerp(bend, q).lerp(bend.lerp(at, q), q)
-		var axis := (bend - start).lerp(at - bend, q).normalized()
-		var across := Vector2(-axis.y, axis.x) * direction
-		var span := axis * (11. + 16. * p)
-		var height := across * (6. + 13. * p)
-		var light := alpha * (.28 + .69 * p)
-		var k := Color("345079").lerp(Color("226271"), p)
-		var crest := Color("a4d4e9").lerp(Color("c7f7cb"), p)
-		c.draw_polygon(PackedVector2Array([body - span, body + height, body + span, body - height * .62]),
-				PackedColorArray([Color(k, .3*light), Color(crest, light), Color(BREW_MINT, .79*light), Color(k, light)]))
-	# Extend the root over the last scale so the fang never floats.
-	c.draw_polygon(PackedVector2Array([at + Vector2(-54., 4.*direction), at + Vector2(-20., 23.*direction),
-			at + Vector2(9., 20.*direction), at + Vector2(-14., -11.*direction)]),
-			PackedColorArray([Color(Color("508b98"), 0.), Color(Color("93e7d7"), alpha), Color(Color("c1ffef"), alpha), Color(Color("1e536f"), alpha)]))
-	_tooth29(c, at, direction, size, alpha, fill)
 
 
 func _flight29(end: Vector2, u: float) -> Vector2:

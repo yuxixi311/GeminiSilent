@@ -1,6 +1,7 @@
 extends Node2D
 ## A short, target-local response. No combat access. The caller supplies
 ## hitbox size and positions the node 58% down the target.
+const Art := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const INK := Color("302349")
 const IRIS := Color("8869c8")
 const JADE := Color("18ad96")
@@ -87,105 +88,27 @@ func _spark(p:Vector2,r:float,a:float) -> void:
 	var v:=u.orthogonal()*.56
 	draw_colored_polygon(PackedVector2Array([p+u,p+.17*v+.12*u,p+v,p+.16*v-.1*u,p-u,p-.15*v-.1*u,p-v,p-.14*v+.1*u]),Color(PEARL,a))
 
-# The palm sends its scales from the left. Both crowns curl back towards
-# the same puncture, with the shorter lower tooth on the far side.
-func _bite_fang(puncture:Vector2,side:float,open:float,push:float,wet:float,alpha:float) -> void:
-	if alpha<.012:return
-	var upper:=side<0.
-	var size:=.431 if upper else .346
-	var tip:=puncture+Vector2(-28.*open+5.*push,side*(16.*open-1.8*push))
-	var crown:=tip+Vector2(34.,side*112.)*size
-	var neck:=tip+Vector2(-3.,side*102.)*size
-	var source:=puncture+Vector2(-83.-12.*open,-7.+side*9.) if upper else puncture+Vector2(-63.-10.*open,8.)
-	var bend:=Vector2(lerpf(source.x,neck.x,.51),crown.y+side*7.)
-	var cool:=Color("34667c") if upper else Color("494d81")
-	var enamel:=Color("92edce") if upper else Color("6fdac6")
-	_leaf(source,bend,crown,6.2 if upper else 4.7,cool,JADE,.50*alpha,8)
-	var count:=5 if _hi else 3
-	for i in count:
-		var u:=float(i+1)/float(count)
-		var h:=.18+.76*u
-		var mid:=source.lerp(bend,h).lerp(bend.lerp(crown,h),h)
-		var along:=(bend-source).lerp(crown-bend,h).normalized()
-		var length:=along*(4.+7.*u)
-		var crest:=Vector2(-along.y,along.x)*side*(2.45+4.6*u)
-		var value:=alpha*(.36+.6*u)
-		draw_polygon(PackedVector2Array([mid-length,mid+crest,mid+length,mid-crest*.69]),
-			PackedColorArray([Color(cool,.24*value),Color(enamel.lerp(PEARL,.35),value),Color(JADE,.86*value),Color(cool,value)]))
-	# Section coordinates follow the two hooked fangs at Hakimi's hand.
-	# The yellow-green inclusion sits inside the enamel, away from the rim.
-	const INNER:=[-28.,-25.,-13.,-10.,-12.,-18.,-29.,-41.]
-	const OUTER:=[9.,29.,34.,31.,22.,5.,-16.,-40.8]
-	const DEPTH:=[-20.,-8.,10.,34.,55.,75.,90.,99.]
-	var xy:=PackedVector2Array()
-	var cols:=PackedColorArray()
-	var idx:=PackedInt32Array()
-	for j in 8:
-		var v:=float(j)/7.
-		var pool:=1.-smoothstep(wet-.1,wet+.12,v)
-		var jade:=Color("137867").lerp(Color("45cb96"),v)
-		var liquid:=jade.lerp(ACID,.83*pool)
-		var glow:=enamel.lerp(PEARL,.47*smoothstep(.57,1.,v))
-		var ridge:=.42-.11*sin(PI*v)
-		var lo:float=INNER[j]
-		var hi:float=OUTER[j]
-		var depth:float=DEPTH[j]
-		for fraction in [0.,ridge*.43,ridge*.73,ridge,.79,.94,1.]:
-			xy.append(tip+Vector2(41.+lerpf(lo,hi,fraction),side*(99.-depth))*size)
-		cols.append(Color(cool,.72*alpha))
-		cols.append(Color(liquid,alpha))
-		cols.append(Color(liquid.lerp(glow,.18),alpha))
-		cols.append(Color(cool.lerp(jade,.36),alpha))
-		cols.append(Color(jade.lerp(enamel,.45),.94*alpha))
-		cols.append(Color(glow,alpha))
-		cols.append(Color(enamel,.52*alpha))
-		if j<7:
-			for column in 6:
-				var k:=7*j+column
-				idx.append_array(PackedInt32Array([k,k+1,k+7,k+1,k+8,k+7]))
-	# Three overlapping scales lie on the outer face of each tooth.
-	# Their raised tips take the light in sequence as the venom descends.
-	for j in 3:
-		var k:=7*j
-		var p:=xy.size()
-		var pearl:=enamel.lerp(PEARL,.29+.53*smoothstep(.14+.15*j,.31+.15*j,wet))
-		var shade:=cool.lerp(INK,.35)
-		xy.append(xy[k+3].lerp(xy[k+5],.38))
-		xy.append(xy[k+5].lerp(xy[k+12],.64))
-		xy.append(xy[k+17].lerp(xy[k+19],.61))
-		xy.append(xy[k+10])
-		cols.append(Color(shade,.52*alpha))
-		cols.append(Color(pearl,.96*alpha))
-		cols.append(Color(pearl,.87*alpha))
-		cols.append(Color(JADE,.97*alpha))
-		idx.append_array(PackedInt32Array([p,p+1,p+2,p,p+2,p+3]))
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),idx,xy,cols)
-
+# Keep the only pair of fangs on the hitbox, with room above the HP bar.
+# The sockets mirror vertically. Both tips come together at the same spot.
 func _bite(t:float,a:float) -> void:
-	var puncture:=Vector2(-3.,2.)
-	var close:=smoothstep(.015,.133,t)
-	var push:=smoothstep(.116,.167,t)*(1.-smoothstep(.20,.31,t))
-	var recoil:=smoothstep(.222,.372,t)
-	var fade:=1.-smoothstep(.235,.401,t)
-	var wet:=.26+.88*smoothstep(.0,.146,t)
-	var aperture:=1.-close+.42*recoil
-	var f:=a*fade
-	_wash(puncture+Vector2(-4.,0.),39.,26.,JADE,.34*f)
-	_bite_fang(puncture,1.,aperture,push,wet,.87*f)
-	_bite_fang(puncture,-1.,aperture,push,wet,f)
-	# One short oblique impression. The bead forms after the jaws close.
-	var contact:=smoothstep(.098,.151,t)
-	if contact<.004:return
-	var p:=puncture+Vector2(4.,0.)
-	var dent:=p+Vector2(-14.,6.)*contact
-	_wash(p,13.,9.,ACID,.66*push*a,-.38)
-	_leaf(dent,p+Vector2(-6.,1.),p,3.8,INK,JADE,.92*a*contact,5)
-	_leaf(dent,p+Vector2(-6.,5.),p,1.6,JADE,ICE,.89*a*contact,5)
-	var flow:=smoothstep(.169,.547,t)
-	if flow<.001:return
-	var drop:=p+Vector2(-3.*flow,23.*flow)
-	_leaf(p,p+Vector2(-5.,9.*flow),drop,1.84,JADE,ACID,.74*a,5)
-	_drop(drop,4.4*smoothstep(.166,.284,t),a,JADE)
+	var close := smoothstep(.069,.255,t)
+	var recoil := smoothstep(.298,.479,t)
+	var size := clampf(minf(_sx,_sy),.44,1.22)
+	var point := Vector2(-103.+51.*close,-16.)*size
+	var op := a*(1.-smoothstep(.318,.501,t))
+	var length := (135.-17.*recoil)*size
+	var separation := size*(59.-61.*close+27.*recoil)
+	for side:float in [-1.,1.]:
+		var angle := side*(.36-.22*close+.17*recoil)
+		var tip := point+Vector2(-16.*recoil*size,side*separation)
+		var extent := Vector2(-.796,-side)*length*(.83 if side>0. else 1.)
+		Art.image(self,Art.ALCHEMY,Art.FANG,tip,extent,angle,op,Vector2(.04,.965))
+	var wet := smoothstep(.163,.255,t)
+	var flow := smoothstep(.255,.534,t)
+	if wet>.001:
+		Art.image(self,Art.ALCHEMY,Art.VENOM,point+Vector2(1.,24.)*flow*size,
+			Vector2(29.,40.)*size*wet,-.19,a*(1.-smoothstep(.449,.647,t)))
+
 
 func _dose(t:float,a:float) -> void:
 	var fall:=smoothstep(.066,.311,t)
@@ -267,6 +190,6 @@ func _draw() -> void:
 	match _kind:
 		"deadly_poison": _dose(_age,a)
 		"snakebite":
-			# Hold the gathering light until the palm closes (~0.56 s from play).
-			if _age>.192: _bite(_age-.192,a*smoothstep(.192,.240,_age))
+			# Native impact supplies the clock. Do not wait for an additional cast.
+			_bite(_age,a*smoothstep(0.,.066,_age))
 		"haze": _fog(_age,a)
