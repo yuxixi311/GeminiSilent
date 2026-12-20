@@ -519,8 +519,40 @@ func _hide_all_nodes() -> void:
 			pt.visible = false
 
 
+# Skill scenes measure the available lane without registering attack targets.
+const STEPS := preload("res://gemini_silent/scripts/hakimi_step_scenes.gd")
+const BLADES := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
+const STEP_KEYS := ["sidestep", "anticipate", "escape_plan"]
+const BLADE_KEYS := ["blade_dance", "blade_symphony"]
+var _scene_reach := 1650.0
+var _front_seat := 0.0
+var _rear_seat := 0.0
+var _guarded_at := -1.0
+
+func set_party_seats(rear: float, gap: float) -> void:
+	_rear_seat = 3.0 * rear if is_finite(rear) and rear > 0.0 else 0.0
+	_front_seat = 3.0 * gap if is_finite(gap) and gap > 0.0 else 0.0
+
+func confirm_escape_guard() -> void:
+	if _active_card_key == "escape_plan" and _guarded_at < 0.0:
+		_guarded_at = _elapsed_sec
+
+func _measure_scene(positions: Array) -> void:
+	_scene_reach = 1870.0
+	for position in positions:
+		if position is Vector2 and position.is_finite():
+			var distance := _front_root.to_local(position).x
+			if distance > 0.0:
+				_scene_reach = minf(_scene_reach, distance - 295.0)
+	if _front_seat > 0.0:
+		_scene_reach = minf(_scene_reach, _front_seat - 190.0)
+	_scene_reach = maxf(_scene_reach, 760.0)
+
+
 func clear_active() -> void:
-	if _active_anim == "card_brew_snakebite" and is_instance_valid(_front_canvas):
+	_guarded_at = -1.0
+	_throw_beat = -1
+	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
 		_front_canvas.material = _add_mat
 	_active_card_key = ""
 	_active_anim = ""
@@ -535,6 +567,8 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
+	if _active_card_key in STEP_KEYS or _active_card_key in BLADE_KEYS:
+		return "skill_scene"
 	if _active_anim == "card_grand_finale":
 		return "grand_finale"
 	if _active_card_key == "serpent_form" or _active_anim == "card_serpent_form":
@@ -599,10 +633,12 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	_shield_visible_ever = false
 	_active_mode = _select_visual_mode()
 	# Keep refracted shadows on bright backgrounds, isolated to this cast.
-	if _active_anim == "card_brew_snakebite" and is_instance_valid(_front_canvas):
+	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
 		_front_canvas.material = null
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
+	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
+		_measure_scene(all_enemy_world_positions)
 	_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
 
 	if _active_mode == "serpent_form" and is_instance_valid(_auras_ctrl) and _auras_ctrl.has_method("trigger_serpent_cast_flare"):
@@ -1044,7 +1080,7 @@ func _update_self_stealth_cloak(t: float) -> void:
 
 # --- PURE SELF SHIV CONJURE CARDS (`fan_of_knives`, `storm_of_steel`, `blade_of_ink`, `infinite_blades`, `hidden_daggers`, `blade_dance`..., enemy_hit == 0!) ---
 func uses_woven_fan() -> bool:
-	return (_active_mode=="self_conjure_shivs" and _active_anim=="card_blade_dance"
+	return (_active_mode in ["self_conjure_shivs", "skill_scene"] and _active_anim=="card_blade_dance"
 			and _extended_vfx_enabled and _quality_tier>0 and _conjured_shivs.size()>=3)
 
 func _update_self_conjure_shivs(t: float) -> void:
@@ -1103,11 +1139,68 @@ const CONTACT_LEADS := {
 }
 
 func _shiv_flight_active() -> bool:
-	return (_active_anim == "card_shiv" and _targets_local.size() == 1
+	# Only this card owns the native projectile. A pose family can outlive its flight.
+	return (_active_card_key == "shiv" and _active_anim == "card_shiv" and _targets_local.size() == 1
 		and is_instance_valid(_spine_sprite) and bool(_spine_sprite.get_meta("hakimi_shiv_flight", false)))
 
 
+# A non-zero serial identifies one play. Beat zero arms it, later beats
+# come exclusively from that play's resolved damage, including a block.
+var _throw_serial := 0
+var _throw_beat := -1
+
+func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
+	if key != _active_card_key or key not in ["flechettes", "ricochet"] or _active_mode != "attack_enemies":
+		return 0
+	if not _extended_vfx_enabled or _quality_tier <= 0 or not _active_enemy_hit_allowed or not is_instance_valid(_front_root):
+		return 0
+	if serial == 0 and beat == 0 and _throw_beat < 0:
+		_targets_local.clear()
+		_throw_serial += 1
+		_throw_beat = 0
+		return _throw_serial
+	if _throw_beat < 0 or serial != _throw_serial or beat <= _throw_beat or not world.is_finite():
+		return 0
+	var point := _front_root.to_local(world)
+	if not point.is_finite():
+		return 0
+	_targets_local.clear()
+	_targets_local.append(point)
+	_throw_beat = beat
+	_elapsed_sec = 0.0
+	_fire_hit_once("throw_%d" % beat, 0, _active_rim)
+	_update_nodes_for_time()
+	return serial
+
+
+func _draw_throw_contact(c: CinemaStageCanvas, t: float) -> void:
+	if _throw_beat <= 0 or _targets_local.is_empty() or t >= .225:
+		return
+	var center := _targets_local[0]
+	var u := smoothstep(.0, .185, t)
+	var fade := 1.0 - smoothstep(.055, .225, t)
+	var span := 1.0 - .41 * u
+	if _active_card_key == "flechettes":
+		# A pair of tapered ice marks, one glint per registered impact.
+		var dir := Vector2(101., -29.)
+		var ink := Color("72c5f8")
+		_wash(c,center-dir*span,center,center+dir*(.55+.33*u),15.,fade,ink,Color("f1fcff"))
+		_wash(c,center-dir*.74+Vector2(0,22),center+Vector2(0,13),center+dir*.51,8.,fade*.76,ink,Color("b5efff"))
+		_fleck(c,6,center,Vector2(69.,85.)*span,-.31,fade*.78)
+	else:
+		# A short amber glancing edge, reversing direction each time.
+		# No connecting line predicts the next randomly selected enemy.
+		var side := 1.0 if _throw_beat % 2 else -1.0
+		var pearl := Color("ffeaca")
+		var tip := center+Vector2(64.,-52.*side)*(1.+.22*u)
+		_wash(c,center+Vector2(-84.,-31.*side)*span,center+Vector2(-28.,-5.*side),center+Vector2(11.,0),16.,fade,Color("dd88c4"),pearl)
+		_wash(c,center-Vector2(13.,0),center+Vector2(26.,-6.*side),tip,13.,fade,Color("ffb26a"),pearl)
+		_fleck(c,7,center,Vector2(84.,74.)*span,.33*side,fade*.83,pearl)
+
+
 func _update_attack_enemies(t: float) -> void:
+	if _throw_beat >= 0:
+		return
 	if _targets_local.is_empty():
 		return
 	var dur := maxf(0.80, _duration_sec)
@@ -1335,6 +1428,17 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		return
 	var t := _elapsed_sec
 	var dur := maxf(0.80, _duration_sec)
+	if _active_mode == "skill_scene":
+		if layer_id == "front":
+			if _active_card_key in STEP_KEYS:
+				STEPS.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _guarded_at)
+			else:
+				BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat)
+		return
+	if _throw_beat >= 0:
+		if layer_id == "front":
+			_draw_throw_contact(c, t)
+		return
 	# Dedicated contact cues already supply the glint. A delayed generic
 	# slash here would cross the number and imply an extra swing.
 	if CONTACT_LEADS.has(_active_anim) or _shiv_flight_active():

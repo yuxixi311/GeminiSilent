@@ -1337,12 +1337,32 @@ func trigger_skewer_beat(beat: int, targets: Array, enemies: Array) -> bool:
 # Choose an acting track independently of the family that owns the
 # shield, stage cues, gameplay callbacks and rim timing. Older atlases
 # keep the shared pose. Ghosts follow the actual Spine track.
+# Reuse only the weight shift, watch and retreat. The original skill route
+# retains its own duration, colours and permissions. The ordinary Backflip
+# track is inverted halfway through and cannot be restarted in a fast queue.
+const STEP_POSES := {
+	"sidestep": "card_footwork",
+	"anticipate": "card_wear_tracking",
+	"escape_plan": "card_sneaky",
+}
 const POSE_FAMILIES := {
 	"card_hand_trick": "card_defend", "card_mirage": "card_defend",
 	"card_untouchable": "card_defend", "card_dagger_throw": "card_shiv",
 	"card_flechettes": "card_shiv", "card_pinpoint": "card_shiv",
 	"card_ricochet": "card_shiv",
 }
+
+# Do not replay the card or restore a gesture superseded by hurt or a new cue.
+func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
+	if key != _cue_card_key or key not in ["flechettes", "ricochet"] or not is_instance_valid(_spine_sprite):
+		return 0
+	if not is_instance_valid(_stage_vfx) or not _stage_vfx.has_method("throw_contact"):
+		return 0
+	var state = _spine_sprite.call("get_animation_state")
+	if state == null or _entry_name(state.call("get_current", 0)) != "card_" + key:
+		return 0
+	return int(_stage_vfx.call("throw_contact", key, serial, beat, world))
+
 
 # Repeat the hand only. Do not replay the opening effects, start another
 # card, guess the next target or override a hurt / death interruption.
@@ -1385,6 +1405,10 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 			var variant := "card_" + str(route.get("card_key", ""))
 			if POSE_FAMILIES.get(variant,"") == anim_name and data.call("find_animation",variant) != null:
 				pose_name = variant
+			elif anim_name == "card_backflip":
+				var step_pose := str(STEP_POSES.get(str(route.get("card_key", "")), ""))
+				if not step_pose.is_empty() and data.call("find_animation", step_pose) != null:
+					pose_name = step_pose
 
 	var routed_rim := str(route.get("rim", "")).strip_edges().to_lower()
 	var default_rim := _default_rim_for_anim_name(anim_name)
@@ -1400,9 +1424,10 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 		if is_instance_valid(_persistent_auras) and _persistent_auras.has_method("notify_bullet_time_cast"):
 			_persistent_auras.call("notify_bullet_time_cast")
 
-	_last_anim_name = anim_name
+	# Compare the actual Spine track when its start callback arrives.
+	_last_anim_name = str(POSE_FAMILIES.get(pose_name,pose_name))
 	_cue_card_key = str(route.get("card_key", ""))
-	_stage_vfx_latched_anim = anim_name
+	_stage_vfx_latched_anim = _last_anim_name
 
 	# Space 3 EXCLUSIVE to GRAND_FINALE when EnableFullScreenFinisherEffects == true!
 	var use_fullscreen := (_fullscreen_finisher_enabled and anim_name == "card_grand_finale")
@@ -1575,9 +1600,23 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 				trigger_particle_burst(payload)
 
 
+func confirm_escape_guard() -> void:
+	if _cue_card_key == "escape_plan" and is_instance_valid(_stage_vfx):
+		_stage_vfx.confirm_escape_guard()
+
+
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	# Older rigs can fall back to the flip. Its old draw and block slots cannot promise
+	# rewards on these cards, even at low quality or with the stage disabled.
+	if _last_anim_name == "card_backflip" and _cue_card_key in ["sidestep", "anticipate", "escape_plan"]:
+		var rig = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(rig):
+			for slot_name in ["vfx_card_01", "vfx_card_02", "vfx_shield_prism", "vfx_shield_wall"]:
+				var piece = rig.call("find_slot", slot_name)
+				if is_instance_valid(piece) and piece.has_method("set_color"):
+					piece.call("set_color", Color(1, 1, 1, 0))
 	# Only one fan on the five shared conjuration routes. Spine reapplies
 	# its keyed colours next tick. The low-quality/disabled path keeps its own fan.
 	if _last_anim_name=="card_blade_dance" and is_instance_valid(_stage_vfx) and _stage_vfx.call("uses_woven_fan"):
@@ -1893,5 +1932,7 @@ func notify_power_cast(card_id:String) -> void:
 		_persistent_auras.call("notify_power_cast",card_id)
 
 func set_party_layout(rear_gap:float,front_gap:float) -> void:
+	if is_instance_valid(_stage_vfx):
+		_stage_vfx.set_party_seats(rear_gap,front_gap)
 	if is_instance_valid(_persistent_auras):
 		_persistent_auras.call("set_party_layout",rear_gap,front_gap)

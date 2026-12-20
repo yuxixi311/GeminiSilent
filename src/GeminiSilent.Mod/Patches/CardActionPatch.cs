@@ -62,6 +62,9 @@ public static class CardActionPatch
         Godot.Collections.Array Targets, Godot.Collections.Array Enemies, string? ThrowKey = null)
     {
         public int Beat;
+        public CardPlay? ContactPlay;
+        public long ContactSerial;
+        public int LastContact;
     }
 
     private static readonly ConditionalWeakTable<CardPlay, AttackCue> AttackCues = new();
@@ -287,8 +290,16 @@ public static class CardActionPatch
 
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
             if (cardKey is "flechettes" or "ricochet" && director.HasMethod("repeat_throw"))
-                AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
-                    director, targetPositions, allEnemyPositions, cardKey));
+            {
+                var cue = new AttackCue(CombatManager.Instance.CurrentCombatId,
+                    director, targetPositions, allEnemyPositions, cardKey);
+                AttackCues.AddOrUpdate(cardPlay, cue);
+                if (GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("throw_contact"))
+                {
+                    cue.ContactSerial = director.Call("throw_contact", cardKey, 0, 0, Vector2.Zero).AsInt64();
+                    if (cue.ContactSerial > 0) cue.ContactPlay = cardPlay;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -389,6 +400,44 @@ public static class CardActionPatch
             GD.PushWarning($"[{ModEntry.ModId}] Default card timing retained: {ex.Message}");
             return true;
         }
+    }
+
+    // Resolve only a confirmed hit in this exact local AttackCommand scope.
+    // Skip previews, nested damage, redirection, old plays and detached views.
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
+    [HarmonyPrefix]
+    private static void ThrowContact(ICombatState combatState, Creature? target, DamageResult? results,
+        Creature? dealer, CardModel? cardSource)
+    {
+        try
+        {
+            if (Swing.Value is not { ThrowKey: { } key, ContactPlay: { } play, Beat: > 0 } cue ||
+                cue.Beat <= cue.LastContact || !ReferenceEquals(cardSource, play.Card) ||
+                !ReferenceEquals(dealer, play.Player.Creature) || !ReferenceEquals(dealer?.CombatState, combatState) ||
+                !AttackCues.TryGetValue(play, out var current) || !ReferenceEquals(current, cue) ||
+                !CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ||
+                !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
+                !CreatureVisualsPatch.IsLocalSilentOwner(play.Player) ||
+                target?.IsEnemy != true || !ReferenceEquals(target.CombatState, combatState) ||
+                results == null || !ReferenceEquals(target, results.Receiver) || !ReferenceEquals(target, results.OriginalTarget) ||
+                (key == "flechettes" && !ReferenceEquals(target, play.Target)) ||
+                (!target.IsAlive && !results.WasTargetKilled)) return;
+            var room = NCombatRoom.Instance;
+            if (room == null || !GodotObject.IsInstanceValid(room) ||
+                !GodotObject.IsInstanceValid(cue.Director) || !cue.Director.IsInsideTree() ||
+                !ReferenceEquals(cue.Director, CreatureVisualsPatch.TryFindLocalSilentDirector(play.Player.Creature))) return;
+            var node = room.GetCreatureNode(target);
+            if (node == null || !GodotObject.IsInstanceValid(node) || !node.IsInsideTree() ||
+                node.IsQueuedForDeletion() || !ReferenceEquals(node.Entity, target)) return;
+            var point = node.VfxSpawnPosition;
+            if (!point.IsFinite()) return;
+            cue.LastContact = cue.Beat;
+            if (cue.Director.Call("throw_contact", key, cue.ContactSerial, cue.Beat, point).AsInt64() != 0)
+                PoisonImpactPatch.Log("throw_contact", key,
+                    FormattableString.Invariant($"beat={cue.Beat} x={point.X:F1} y={point.Y:F1}"));
+        }
+        catch (Exception ex) { PoisonImpactPatch.Fail(ex); }
     }
 
     // Tag only the result objects the game already computed for this play. No second
