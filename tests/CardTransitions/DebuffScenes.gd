@@ -48,27 +48,42 @@ func run():
 		expect(not stage.owns_motion_arc(key),key+" releases motion")
 	var edge_poses = {}
 	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
+	var hunt_keys = ["slice","dash","pounce","suppress","assassinate"]
 	for tier in [1,2]:
 		director.set_quality_tier(tier)
-		for edge in edge_keys:
+		for edge in edge_keys+hunt_keys:
 			if edge == "precise_cut":
 				expect(director.trigger_precise_cut(focus,foes,3),"hand snapshot")
 			else:
 				expect(director.trigger_card_action_ex(edge,focus,foes),edge+" starts")
-			edge_poses[stage._active_anim]=true
+			if edge in edge_keys: edge_poses[stage._active_anim]=true
 			expect(stage._active_enemy_hit_allowed,edge+" permits real contact")
 			expect(stage._cut_count==(3 if edge=="precise_cut" else -1),edge+" hand reset")
 			expect(stage._cast_points.size()==1 and stage._cast_points[0].is_equal_approx(stage._front_root.to_local(focus[0])),edge+" one selected target")
 			expect(stage._targets_local==stage._cast_points,edge+" actual contact location")
 			expect(stage._front_canvas.z_index+stage._front_root.z_index==0,edge+" behind readouts")
 			expect(stage.owns_motion_arc(edge),edge+" no ghost")
+			expect(stage.has_target_arc(edge)==(edge in hunt_keys),edge+" targeted motion")
+			expect(not stage.has_target_arc("backstab"),edge+" no unrelated override")
 			stage.update_stage_vfx(.17)
 			await process_frame
 			expect(stage._effect_enemy_hit_count==0,edge+" no synthetic hit")
 			expect(director.trigger_card_action_ex(edge,[],foes),edge+" missing target")
 			expect(stage._cast_points.is_empty() and stage._targets_local.is_empty(),edge+" no retargeting")
+			expect(not stage.has_target_arc(edge),edge+" native fallback")
 			stage.clear_active()
 			expect(stage._front_canvas.z_index==0,edge+" restores drawing plane")
+		for key in hunt_keys:
+			for x in [-1060.,270.,1320.]:
+				var at = stage._front_root.to_global(Vector2(x,-185.))
+				expect(director.trigger_card_action_ex(key,[at],foes),key+" angled cast")
+				for step in [.04,.105,.118,.122,.215]:
+					stage.update_stage_vfx(step)
+					await process_frame
+				expect(stage._effect_enemy_hit_count==0,key+" no extra hit")
+				expect(director.trigger_card_action_ex("shockwave",[],foes),key+" yields to wave")
+				expect(stage._cast_points.size()==4,key+" releases old anchor")
+				stage.clear_active()
 		for dist in [-342.,-240.,240.,342.,500.]:
 			var near_target=stage._front_root.to_global(Vector2(dist,-115.))
 			expect(director.trigger_card_action_ex("shockwave",[],[near_target]),"near wave")
@@ -141,13 +156,14 @@ func run():
 	expect(director.trigger_card_action_ex("deadly_poison",focus,foes),"real poison")
 	expect(stage._active_mode=="poison_single" and stage._targets_local.size()==1,"poison unchanged")
 	director.set_quality_tier(0)
-	for key in keys+edge_keys:
+	for key in keys+edge_keys+hunt_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		stage.update_stage_vfx(.36)
 		expect(stage._effect_enemy_hit_count==0,"low "+key)
+		expect(not stage.has_target_arc(key),key+" low fallback")
 	director.set_quality_tier(2)
 	director.set_cinema_options(false,false,false)
-	for key in keys+edge_keys:
+	for key in keys+edge_keys+hunt_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		expect(stage._cast_points.is_empty() and stage._active_mode.is_empty(),"off "+key)
 	holder.free()

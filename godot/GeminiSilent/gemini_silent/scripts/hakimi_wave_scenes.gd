@@ -32,7 +32,8 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		if p.x < west.x: west = p
 	if east.x == 0. and west.x == 0.: return
 	if not sound:
-		_storm(c,targets,u,level,strength,fine,1.)
+		if east.x > 0.:
+			_storm(c,targets,u,level,strength,fine,1.)
 		if west.x < 0.:
 			_storm(c,targets,u,level,strength,fine,-1.)
 		return
@@ -155,91 +156,137 @@ static func _echo(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
 # A single travelling barrel. Five samples across each water section carry
 # the translucent rim, refracted colour, shadow and disappearing underside.
 const DEEP := Color("302954")
-const BASIN := Color("4a5190")
-const JADE := Color("64b6c1")
-const GLASS := Color("aeebdf")
+const BASIN := Color("475e9c")
+const JADE := Color("60bcc9")
+const GLASS := Color("b5efe9")
 const SPUME := Color("fff4e0")
-const DUSK := Color("9161a0")
-const CLARET := Color("893960")
-const PETAL := Color("ed8192")
+const DUSK := Color("a66fa0")
+const CLARET := Color("943f65")
+const PETAL := Color("ed8b9a")
 const SHELL := Color("ffcebe")
 
-static func _breakwater(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],age:float,a:float,n:int,lip:bool) -> void:
+# The water profile is fixed. Bake its two boundaries once per quality
+# level. The falling lip only moves the last Bezier control point.
+static func _profile(back:int,lip:int) -> PackedVector4Array:
+	var curve := PackedVector4Array()
+	curve.resize(back+lip+1)
+	var peak := Vector2(-130.,-712.)
+	var throat := Vector2(-135.,-340.)
+	for j in back+lip+1:
+		var top:Vector2
+		var low:Vector2
+		if j <= back:
+			var b := float(j)/back
+			top = Vector2(-1660.,-21.).bezier_interpolate(Vector2(-650.,-55.),Vector2(-732.,-566.),peak,b)
+			low = Vector2(-1660.,-8.).bezier_interpolate(Vector2(-782.,42.),Vector2(-83.,-8.),throat,b)
+		else:
+			var f := float(j-back)/lip
+			top = peak.bezier_interpolate(Vector2(190.,-794.),Vector2(480.,-578.),Vector2(252.,-330.),f)
+			low = throat.bezier_interpolate(Vector2(80.,-476.),Vector2(246.,-481.),Vector2(170.,-304.),f)
+		curve[j] = Vector4(top.x,top.y,low.x,low.y)
+	return curve
+
+static var _long_wave := _profile(24,16)
+static var _short_wave := _profile(15,10)
+
+static func _breakwater(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float,a:float,fall:float,fine:bool) -> void:
+	var curve := _long_wave if fine else _short_wave
+	var n := curve.size()-1
+	var back := 24 if fine else 15
 	var xy := PackedVector2Array()
 	var col := PackedColorArray()
 	xy.resize((n+1)*5)
 	col.resize((n+1)*5)
-	var roll := smoothstep(.12,.68,age)
-	var drop := 165.*roll
-	var peak := Vector2(-130.,-712.)
-	var throat := Vector2(-135.,-340.)
 	for j in n+1:
-		var f := float(j)/n
-		var top:Vector2
-		var low:Vector2
-		if lip:
-			top = peak.bezier_interpolate(Vector2(190.,-794.),Vector2(480.,-578.),Vector2(252.,-330.+drop),f)
-			low = throat.bezier_interpolate(Vector2(80.,-476.),Vector2(246.,-481.),Vector2(170.,-304.+drop),f)
-		else:
-			top = Vector2(-1660.,-21.).bezier_interpolate(Vector2(-650.,-55.),Vector2(-732.,-566.),peak,f)
-			low = Vector2(-1660.,-8.).bezier_interpolate(Vector2(-782.,42.),Vector2(-83.,-8.),throat,f)
-		var t := f if lip else f-1.
-		var ripple := sin(t*15.-age*14.)+.5*sin(t*36.+age*23.)
-		top.y += 10.*ripple
-		var v := o+top*k
-		var w := o+low*k
-		# Leave transparent pockets along the intent columns. The water
-		# around the feet remains continuous even as a crest passes a HUD.
-		var air := 1.
-		for p in foes:
-			if p.is_finite() and p.x != 0.:
-				air = minf(air,smoothstep(38.,176.,absf(v.x-p.x)))
-		var mask := lerpf(1.,.16+.84*air,smoothstep(308.,538.,-v.y))
-		var tint := JADE.lerp(GLASS,.52+.21*ripple)
-		var body := BASIN.lerp(JADE,.54+.31*sin(4.8*t+age*8.))
-		var ink := a*(1.-smoothstep(.69,1.,t))*smoothstep(-1.,-.48,t)
+		var pt := curve[j]
+		var t := float(j-back)/(back if j <= back else n-back)
+		var drop := 165.*fall*t*t*t if t>0. else 0.
+		var ripple := sin(t*15.-u*14.)+.5*sin(t*36.+u*23.)
+		var v := o+Vector2(pt.x,pt.y+drop+13.*ripple)*k
+		var w := o+Vector2(pt.z,pt.w+drop)*k
+		# Leave space only where the crest passes an intent. Keep the
+		# higher spray and the low returning wash visible at normal zoom.
+		var mask := 1.
+		if v.y < -302.:
+			var gap := 184.
+			for p in foes:
+				if p.is_finite() and p.x != 0.:
+					gap = minf(gap,absf(v.x-p.x))
+			mask -= .82*(1.-smoothstep(40.,184.,gap))*smoothstep(302.,495.,-v.y)*(1.-smoothstep(706.,865.,-v.y))
+		var light := .53+.26*ripple
+		var body := BASIN.lerp(JADE,.52+.29*sin(4.8*t+u*8.))
+		var ink := a*(1.-smoothstep(.68,1.,t))*smoothstep(-1.,-.56,t)
 		var i := j*5
 		xy[i] = v
-		xy[i+1] = v.lerp(w,.13+.035*ripple)
-		xy[i+2] = v.lerp(w,.36+.07*ripple)
-		xy[i+3] = v.lerp(w,.76)
+		xy[i+1] = v.lerp(w,.12+.038*ripple)
+		xy[i+2] = v.lerp(w,.39+.068*ripple)
+		xy[i+3] = v.lerp(w,.73+.035*ripple)
 		xy[i+4] = w
 		col[i] = Color(GLASS,.02*ink)
-		col[i+1] = Color(tint,.90*ink*mask)
-		col[i+2] = Color(body,.63*ink*lerpf(mask,1.,.24))
-		col[i+3] = Color(DEEP.lerp(DUSK,.37+.18*ripple),.67*ink*lerpf(mask,1.,.50))
-		col[i+4] = Color(DEEP,.0)
+		col[i+1] = Color(GLASS.lerp(SPUME,light),.98*ink*mask)
+		col[i+2] = Color(body,.85*ink*lerpf(mask,1.,.20))
+		col[i+3] = Color(DEEP.lerp(DUSK,.48+.21*ripple),.80*ink*lerpf(mask,1.,.43))
+		col[i+4] = Color(DEEP,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Brush.rails(n),xy,col)
+
+# Wind rolls the spray off the crest in loose groups. The two ends of
+# every tuft are transparent, so their connecting triangles add no ink.
+static func _spray(c:Node2D,u:float,a:float,fine:bool) -> void:
+	if a < .04: return
+	var n := 12 if fine else 6
+	var xy := PackedVector2Array()
+	var col := PackedColorArray()
+	xy.resize(n*20)
+	col.resize(n*20)
+	for j in n:
+		var h := sin(j*9.341)
+		var t := fposmod(u*2.75+j*.618,1.)
+		var size := 31.+15.*h
+		var tip := Vector2(41.+152.*h-692.*t,-664.+61.*h-355.*t+454.*t*t)
+		var drift := Vector2(-127.-57.*h,-60.+129.*t)
+		var width := drift.normalized().orthogonal()*size
+		var ink := a*4.*t*(1.-t)
+		for row in 4:
+			var i := j*20+row*5
+			var inner := row==1 or row==2
+			var along := 1.-float(row)/3.
+			var center := tip-drift*along
+			if inner: center.y -= size*.38
+			var r := width*(.54 if row==2 else 1.) if inner else Vector2.ZERO
+			var fade := ink*(1. if row==1 else .66) if inner else 0.
+			xy[i] = center-r
+			xy[i+1] = center-r*.32
+			xy[i+2] = center
+			xy[i+3] = center+r*.28
+			xy[i+4] = center+r
+			col[i] = Color(JADE,0.)
+			col[i+1] = Color(GLASS,.6*fade)
+			col[i+2] = Color(SPUME,fade)
+			col[i+3] = Color(GLASS,.74*fade)
+			col[i+4] = Color(JADE,0.)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Brush.rails(n*4-1),xy,col)
 
 static func _roller(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float,a:float,fine:bool) -> void:
 	if a < .01 or k.x < .02 or k.y < .03: return
-	_breakwater(c,o,k,foes,u,a,29 if fine else 17,false)
-	_breakwater(c,o,k,foes,u,a,18 if fine else 11,true)
-	var clear := 1.
+	var fall := smoothstep(.12,.68,u)
+	_breakwater(c,o,k,foes,u,a,fall,fine)
+	var gap := 188.
 	for p in foes:
 		if p.is_finite() and p.x != 0.:
-			clear = minf(clear,smoothstep(30.,188.,absf(o.x+85.*k.x-p.x)))
-	var foam := a*(.34+.66*clear)
-	var fall := smoothstep(.12,.68,u)
+			gap = minf(gap,absf(o.x+85.*k.x-p.x))
+	var foam := a*(.50+.50*smoothstep(30.,188.,gap))
 	c.draw_set_transform(o,0.,k)
-	# Cool backwash folds into a dusk-coloured hollow under the lip.
-	Brush._silk(c,Vector2(-1600.,-14.),Vector2(-980.,-232.),Vector2(-351.,191.),Vector2(-113.,-323.),139.,a*.67,DEEP,DUSK,1.,18)
-	Brush._silk(c,Vector2(-1368.,-16.),Vector2(-601.,-12.),Vector2(-590.,-411.),Vector2(-148.,-530.),102.,a*.72,BASIN,JADE,1.,20)
-	Brush._silk(c,Vector2(-732.,-124.),Vector2(-175.,-186.),Vector2(-82.,-604.),Vector2(154.,-454.),68.,a*.50,DUSK,SHELL,1.,14)
-	# The broken lip spills ahead of the hollow and turns back on itself.
+	# The broad blue flank and a warmer reflected fold separate the
+	# rolling hollow from the waterline even when the wave is small.
+	Brush._silk(c,Vector2(-1600.,-14.),Vector2(-980.,-232.),Vector2(-351.,191.),Vector2(-113.,-323.),151.,a*.78,DEEP,DUSK,1.,14)
+	Brush._silk(c,Vector2(-1368.,-16.),Vector2(-601.,-12.),Vector2(-590.,-411.),Vector2(-148.,-530.),128.,a*.88,BASIN,GLASS,1.,14)
+	Brush._silk(c,Vector2(-732.,-124.),Vector2(-175.,-186.),Vector2(-82.,-604.),Vector2(154.,-454.),80.,a*.74,DUSK,SHELL,1.,12)
 	var end := Vector2(198.-97.*fall,-338.+173.*fall)
-	Brush._silk(c,Vector2(-567.,-426.),Vector2(-135.,-752.),Vector2(126.,-805.),Vector2(292.,-508.),70.,foam,JADE,SPUME,1.,19)
-	Brush._silk(c,Vector2(-128.,-675.),Vector2(210.,-799.),Vector2(437.,-498.),end,101.,foam,GLASS,SPUME,1.,19)
-	Brush._silk(c,Vector2(201.,-628.),Vector2(398.,-430.),end+Vector2(-71.,132.),end-Vector2(92.,48.),71.,foam*.85,JADE,GLASS,1.,15)
-	Brush._silk(c,Vector2(-630.,-27.),Vector2(-309.,-97.),Vector2(15.,-36.),Vector2(359.,-145.),80.,a*.70,DUSK,GLASS,1.,16)
-	# Airborne spray, each tuft born on the lip and drawn out by the wind.
-	for j in (15 if fine else 7):
-		var h := sin(j*9.341)
-		var t := fposmod(u*2.75+j*.618,1.)
-		var size := 9.+17.*(.5+.5*h)
-		var pos := Vector2(35.+133.*h-645.*t,-665.+69.*h-333.*t+438.*t*t)
-		var drift := Vector2(-98.-73.*h,-38.+93.*t)
-		Brush._silk(c,pos-drift,pos-drift*.54-Vector2(0.,size),pos-drift*.19,pos,size,foam*sin(t*PI)*.87,JADE,SPUME,1.,5)
+	Brush._silk(c,Vector2(-567.,-426.),Vector2(-135.,-752.),Vector2(126.,-805.),Vector2(292.,-508.),84.,a*.94,JADE,SPUME,1.,14)
+	Brush._silk(c,Vector2(-128.,-675.),Vector2(210.,-799.),Vector2(437.,-498.),end,113.,foam,GLASS,SPUME,1.,14)
+	Brush._silk(c,Vector2(201.,-628.),Vector2(398.,-430.),end+Vector2(-71.,132.),end-Vector2(92.,48.),85.,foam*.94,JADE,GLASS,1.,12)
+	Brush._silk(c,Vector2(-630.,-27.),Vector2(-309.,-97.),Vector2(15.,-36.),Vector2(359.,-145.),94.,a*.78,DUSK,GLASS,1.,12)
+	_spray(c,u,a,fine)
 	c.draw_set_transform(Vector2.ZERO)
 
 # A split carmine sail and a bent moon feather follow the passing water.
@@ -258,18 +305,18 @@ static func _relics(c:Node2D,p:Vector2,t:float,a:float,s:float,fine:bool) -> voi
 		var ink := a*r
 		var palette := PackedColorArray([Color(CLARET,0.),Color(CLARET,.74*ink),Color(SHELL,.95*ink),Color(PETAL,.86*ink),Color(DUSK,.48*ink),Color(CLARET,.28*ink)])
 		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_sail,v,palette)
-		Brush._silk(c,b,left,split,tip,51.*s*r,ink*.97,CLARET,PETAL,1.,10)
-		Brush._silk(c,b.lerp(wing,.53),split,wing,tip+Vector2(62.,68.)*s*r,44.*s*r,ink,PETAL,SHELL,1.,9)
+		Brush._silk(c,b,left,split,tip,65.*s*r,ink*.96,CLARET,PETAL,1.,8)
+		Brush._silk(c,b.lerp(wing,.53),split,wing,tip+Vector2(62.,68.)*s*r,53.*s*r,ink,PETAL,SHELL,1.,8)
 	if blue > .025:
 		var m := p+Vector2(-8.,-36.-137.*t)*s
 		var d := s*blue
 		var high := m+Vector2(-162.+57.*phase,-373.+49.*phase)*d
 		var bend := m+Vector2(-348.,-169.)*d
-		Brush._silk(c,high,bend,m+Vector2(-122.,57.)*d,m+Vector2(86.,-65.)*d,105.*d,a*blue,BASIN,GLASS,1.,16)
-		Brush._silk(c,high,bend+Vector2(0.,77.)*d,m-Vector2(125.,-6.)*d,m,53.*d,a*blue,JADE,ICE,1.,14)
+		Brush._silk(c,high,bend,m+Vector2(-122.,57.)*d,m+Vector2(86.,-65.)*d,118.*d,a*blue,BASIN,GLASS,1.,14)
+		Brush._silk(c,high,bend+Vector2(0.,77.)*d,m-Vector2(125.,-6.)*d,m,62.*d,a*blue,JADE,ICE,1.,12)
 		for j in (3 if fine else 1):
 			var barb := m+Vector2(-309.+13.*j,-292.+69.*j)*d
-			Brush._silk(c,barb,barb+Vector2(53.,122.)*d,m-Vector2(131.,55.)*d,m,32.*d,a*blue*.8,BASIN,GLASS,1.,8)
+			Brush._silk(c,barb,barb+Vector2(53.,122.)*d,m-Vector2(131.,55.)*d,m,38.*d,a*blue*.88,BASIN,GLASS,1.,6)
 
 static var _sail := PackedInt32Array([0,1,2,1,3,2,2,3,4,0,2,5,5,2,4])
 
@@ -287,10 +334,10 @@ static func _storm(c:Node2D,foes:Array[Vector2],u:float,a:float,strength:float,f
 	var progress := clampf((u-.026)/.62,0.,1.)
 	var x := lerpf(start,finish,progress)
 	var grow := smoothstep(0.,.149,u)*(1.-smoothstep(.57,.87,u))
-	var width := minf(1.,(.71+span/4300.))
+	var width := minf(1.12,.79+span/4300.)
 	var room := x-324. if side>0. else -x-324.
 	var sx := minf(width,room/(1660. if side>0. else 502.))
-	var height := grow*minf(1.,maxf(.0,sx*2.2))*(.95+.05*sin(u*18.))
+	var height := grow*minf(1.,maxf(.0,sx*2.2))*(1.028+.052*sin(u*18.))
 	var base_y := -22.
 	# Open a broad seam and leave a thinning wash at the waterline.
 	var begin := maxf(start,354.) if side>0. else start
@@ -298,12 +345,13 @@ static func _storm(c:Node2D,foes:Array[Vector2],u:float,a:float,strength:float,f
 	if reach > begin:
 		var origin := Vector2(begin,base_y)
 		var end := Vector2(reach,base_y-24.)
-		Brush._silk(c,origin,origin.lerp(end,.28)-Vector2(0.,41.),origin.lerp(end,.69)+Vector2(0.,28.),end,83.*grow,a*.89,CLARET,PETAL,1.,19)
+		Brush._silk(c,origin,origin.lerp(end,.28)-Vector2(0.,41.),origin.lerp(end,.69)+Vector2(0.,28.),end,92.*grow,a*.89,CLARET,PETAL,1.,14)
 	_roller(c,Vector2(x,base_y),Vector2(sx,height),foes,u,a*grow,fine)
 	for p in foes:
 		if not p.is_finite() or p.x*side <= 0.: continue
 		var arrival := .026+.62*(p.x-start)/(finish-start)
 		var age := u-arrival+.034
+		if age <= 0. or age >= .50: continue
 		var gap := 845.
 		for other in foes:
 			if other.is_finite() and absf(other.x-p.x)>1.:

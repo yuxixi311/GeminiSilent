@@ -183,63 +183,89 @@ static func _pool(m:_NightLoom,o:Vector2,u:float,breadth:float,a:float,n:int) ->
 # roots and trailing tips independently to let the primaries fold like silk.
 static func _wing(m:_NightLoom,o:Vector2,side:float,u:float,spread:float,height:float,fold:float,a:float,n:int) -> void:
 	var cold := side<0.
-	var ink := Color("222544") if cold else Color("482e47")
-	var body := Color("3765a0") if cold else Color("985441")
-	var silk := Color("78baca") if cold else Color("e4ac66")
-	var rim := Color("d6f0ef") if cold else Color("ffe4b5")
+	var ink := Color("13172f") if cold else Color("321f37")
+	var body := Color("35588b") if cold else Color("905044")
+	var silk := Color("86c8d8") if cold else Color("e7b571")
+	var rim := Color("def6f5") if cold else Color("ffeaba")
 	var x := Vector2(spread*side,0.)
-	var y := Vector2(0.,height*(1. if cold else .91))
-	var root := o+x*(109.+64.*fold)-y*(566.+27.*side)
+	var y := Vector2(0.,height*(1.04 if cold else .96))
+	var root := o+x*(121.+57.*fold)-y*(568.+26.*side)
 	var end := o+x*28.
-	var q := o+x*651.-y*799.
-	var r := o+x*762.-y*138.
+	var q := o+x*678.-y*807.
+	var r := o+x*783.-y*138.
 	var steps := 17 if n>12 else 11
-	m.vane(root,q,r,end,208.*spread,ink,body,.77*a,steps)
-	m.vane(root,q-x*93.,r-x*94.,end,133.*spread,body,silk,.88*a,steps)
-	var count := 6 if n>12 else 4
+	# Leave a deep, quiet hollow for the falling feather and broken shaft.
+	m.vane(root,q-x*116.,r-x*195.,end,264.*spread,ink,ink,.90*a,steps)
+	m.vane(root,q,r,end,177.*spread,ink,body,.93*a,steps)
+	var count := 5 if n>12 else 4
 	for j:int in count:
 		var f := float(j)/(count-1.)
-		var flutter := sin(10.*u+j*1.7+side)
-		var start := root+x*(155.*f)-y*(40.*sin(f*PI))
-		var tip := o+x*(644.-522.*f-93.*fold)-y*(293.*(1.-f)*(1.-fold)+13.*flutter)
-		var bend := o+x*(410.+51.*f)-y*(823.-211.*f+19.*flutter)
-		var curl := o+x*(611.-201.*f+15.*flutter)-y*(539.-469.*f)
-		var tone := body.lerp(silk,.31+.37*f)
-		m.vane(start,bend,curl,tip,(108.-19.*f)*spread,body,tone,.91*a,steps)
-		m.vane(start+x*25.,bend-y*15.,curl+x*23.,tip,(55.-13.*f)*spread,silk,rim,a*(.63+.13*flutter),steps)
+		var flutter := sin(8.*u+j*1.7+side)
+		var billow := sin(PI*f)
+		var start := root+x*(124.*f)-y*(36.*billow)
+		var tip := o+x*(682.-471.*f+81.*billow-104.*fold)-y*((1.-f)*(310.-186.*fold)+34.*flutter)
+		var bend := o+x*(415.+75.*f)-y*(839.-187.*f+26.*flutter)
+		var curl := o+x*(672.-155.*f+21.*flutter)-y*(575.-487.*f)
+		var tone := body.lerp(silk,.43+.43*billow)
+		var width := (128.+28.*billow-29.*f)*spread
+		# Dark rolled underside, broad reflected light and an uneven satin face.
+		m.vane(start,bend,curl-x*36.,tip,width,ink,tone,.98*a,steps)
+		m.vane(start+x*19.,bend-y*16.,curl+x*26.,tip,width*.69,body,silk,.96*a,steps)
 		if n>12:
-			m.vane(start.lerp(bend,.45),bend+x*9.,curl-x*18.,tip-y*21.,24.*spread,silk,rim,a*.51,10)
-	m.vane(root+x*38.,q-x*213.+y*80.,r-x*107.,end,68.*spread,ink,silk,.65*a,steps)
-	m.vane(root+x*25.,q-x*247.+y*79.,r-x*163.,end-x*52.,30.*spread,silk,rim,.84*a,steps)
+			m.vane(start,bend+x*18.,curl+x*37.,tip,width*.34,silk,rim,a*(.61+.17*flutter),12,.07+.07*f,.91-.15*f)
+	m.vane(root+x*27.,q-x*203.+y*73.,r-x*134.,end,102.*spread,ink,body,.78*a,steps)
+	m.vane(root,q-x*196.+y*45.,r-x*86.,end-x*26.,61.*spread,body,silk,.88*a,steps)
 
 # Each fallen feather has a curved fan. Across the hollow the interrupted
 # amber shafts split down their grain and flow towards the same waterline.
 static func _sinking(m:_NightLoom,o:Vector2,u:float,spread:float,height:float,fold:float,a:float,n:int) -> void:
 	var y := Vector2(0.,height)
 	var x := Vector2(spread,0.)
-	var frost := Color("b0e7ed")
-	var honey := Color("f7c479")
+	var dusk := Color("172341")
+	var deep := Color("35799d")
+	var frost := Color("a6dfe7")
+	var pearl := Color("effbf4")
+	var amber := Color("bd723f")
+	var honey := Color("ffd28a")
 	var cream := Color("fff2cc")
-	for j:int in 3:
-		var f := float(j)/2.
-		var fall := smoothstep(.16+.046*j,.57+.038*j,u)
-		var p := o-x*(203.+119.*j-81.*fall)-y*(501.-55.*j-158.*fall)
-		var tip := p-x*(67.-98.*fall)+y*(219.-43.*f)
-		m.vane(p,p+x*164.+y*102.,tip+x*94.,tip,65.*spread,Color("4474ac"),frost,a,12)
+	var steps := 14 if n>12 else 10
+	# Paint the smaller, more distant plume first. Keep the centre open.
+	for j:int in [1,0]:
+		var fall := smoothstep(.237+.067*j,.62+.05*j,u)
+		var tilt := sin(7.6*u+2.1*j)
+		var size := .72 if j==1 else 1.
+		var light := a*(.79 if j==1 else 1.)
+		var p := o-x*(308.+142.*j-3.*fall)-y*(538.-98.*j-124.*fall)
+		var tip := p-x*(82.-80.*fall+20.*tilt)*size+y*(333.*size)
+		var q := p+x*(214.*size)+y*(95.*size)
+		var r := tip+x*(186.*size)-y*(46.*size)
+		var w := spread*size
+		m.vane(p,q,r,tip,137.*w,dusk,dusk,.92*light,steps)
+		m.vane(p,q-x*22.,r-x*17.,tip,101.*w,deep,frost,light,steps)
 		for k:int in 3:
-			var b := p.lerp(tip,.18+.19*k)+x*(21.+23.*sin(k*1.3))
-			m.vane(b-x*(98.-17.*k)-y*35.,b-x*36.+y*54.,b+x*35.,b+y*69.,37.*spread,Color("73b9cf"),frost,a*.86,7)
-		var top := o+x*(188.+124.*j+34.*fold)-y*(494.-44.*j-116.*fall)
-		var crack := top-x*24.+y*(104.-24.*f)
-		var broken := crack+x*(13.+36.*fold)+y*(14.+41.*fold)
-		var point := broken-x*(39.+64.*fall)+y*(167.-38.*f)
-		m.vane(top+x*29.,top+y*32.,crack-x*29.,crack,42.*spread,honey,cream,a,8)
-		m.vane(broken,broken+y*54.,point-y*33.,point+y*19.,39.*spread,honey,cream,a,9)
+			var t := .28+.189*k
+			var b := p.bezier_interpolate(q,r,tip,t)
+			var edge := b-x*(160.-21.*k)*size-y*(113.-18.*k+16.*tilt)*size
+			m.vane(edge,edge+y*75.*size,b-x*65.*size,b+y*61.*size,(61.-6.*k)*w,deep,frost,light,9)
+		m.vane(p,q+x*18.,r+x*13.,tip,46.*w,frost,pearl,light*.9,steps,.035,.97)
+
+		# A wide fracture stays visible against the shaded wing even at 1:6.
+		var top := o+x*(271.+185.*j+16.*tilt)-y*(557.-84.*j-102.*fall)
+		var crack := top-x*(31.*size)+y*(149.*size)
+		var broken := crack+x*(42.+36.*fold)*size+y*(33.+38.*fold)*size
+		var point := broken-x*(67.+38.*fall)*size+y*(202.*size)
+		var shadow := Color("482439")
+		m.vane(top+x*36.,top,crack-x*22.,crack,86.*w,shadow,shadow,.93*light,9)
+		m.vane(top+x*38.,top+y*45.,crack-x*8.,crack,62.*w,amber,honey,light,10)
+		m.vane(top+x*24.,top+y*49.,crack+x*12.,crack,34.*w,honey,cream,light,9)
+		m.vane(broken,broken+y*49.,point-y*60.,point,85.*w,shadow,shadow,.9*light,10)
+		m.vane(broken,broken+y*54.,point-y*53.,point+y*11.,62.*w,amber,honey,light,10)
+		m.vane(broken,broken+y*61.,point-y*43.,point,36.*w,honey,cream,light,9)
 		for side:float in [-1.,1.]:
-			var barb := point+x*(22.+65.*side)-y*70.
-			m.vane(barb,barb+y*34.,point-y*19.,point+y*16.,34.*spread,honey,cream,a,7)
-		if n>12:
-			m.vane(crack-x*23.,crack-x*81.,broken-x*69.,point-x*55.,18.*spread,Color("da9356"),honey,a*fold,8)
+			var barb := point+x*(34.+106.*side)*size-y*(106.+17.*side)*size
+			var elbow := barb.lerp(point,.58)+y*11.*size
+			m.vane(barb,barb+y*34.,elbow,point+y*32.*size,77.*w,shadow,amber,light,9)
+			m.vane(barb,barb+y*28.,elbow-y*17.,point+y*28.*size,50.*w,honey,cream,light,9)
 
 # Flecks drift down at different speeds. Their final resting shapes are
 # flattened, turning into petals on the surface rather than impact sparks.
@@ -261,8 +287,9 @@ static func _bind(c:Node2D,at:Vector2,u:float,n:int,power:int) -> void:
 	if u>=.933: return
 	var force := 1.-1./(1.+.6*float(power))
 	var rise := smoothstep(.014,.234,u)
-	var fold := smoothstep(.259,.622,u)
-	var sink := smoothstep(.487,.838,u)
+	# Hold the open silhouette longer inside the original cast envelope.
+	var fold := smoothstep(.398,.689,u)
+	var sink := smoothstep(.557,.838,u)
 	var spread := (.35+.65*smoothstep(.0,.16,u))*(1.-fold*(.07+.14*force)-.54*sink)
 	var height := (.075+.925*rise)*(1.-fold*(.15+.11*force))*(1.-.97*sink)
 	var o := at+Vector2(0.,78.+15.*sink)
@@ -270,11 +297,11 @@ static func _bind(c:Node2D,at:Vector2,u:float,n:int,power:int) -> void:
 	var water := _gate(u,.0,.09,.636,.933)
 	var breadth := (.21+.79*smoothstep(0.,.144,u))*(1.-.77*smoothstep(.61,.936,u))
 	_pool(m,o,u,breadth,water,n)
-	var a := _gate(u,.028,.165,.573,.811)
+	var a := _gate(u,.028,.165,.625,.811)
 	if a>.006:
 		for side:float in [-1.,1.]:
 			_wing(m,o,side,u,spread,height,fold,a,n)
-		_sinking(m,o,u,spread,height,fold,a*smoothstep(.116,.234,u),n)
+		_sinking(m,o,u,spread,height,fold,a*smoothstep(.102,.208,u),n)
 	_petals(m,o,u,breadth,height,_gate(u,.075,.22,.557,.875),n)
 	if not m.ix.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),m.ix,m.xy,m.cc)

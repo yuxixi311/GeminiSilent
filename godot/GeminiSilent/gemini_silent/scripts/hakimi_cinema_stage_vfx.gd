@@ -524,6 +524,8 @@ func _hide_all_nodes() -> void:
 const BINDS := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
 const WAVES := preload("res://gemini_silent/scripts/hakimi_wave_scenes.gd")
 const EDGES := preload("res://gemini_silent/scripts/hakimi_edge_scenes.gd")
+const HUNT := preload("res://gemini_silent/scripts/hakimi_hunt_scenes.gd")
+const HUNT_KEYS := ["slice","dash","pounce","suppress","assassinate"]
 const EDGE_KEYS := ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
 var _cut_count := -1
 const BIND_KEYS := ["leg_sweep", "malaise", "expose"]
@@ -564,9 +566,13 @@ func _measure_scene(positions: Array) -> void:
 # These arcs carry the hand or foot through the whole gesture. Keep
 # the legacy Spine echo for any route without its own active arc.
 func owns_motion_arc(key: String) -> bool:
-	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS)
+	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS)
 			and _active_mode == "skill_scene" and key == _active_card_key
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
+
+
+func has_target_arc(key: String) -> bool:
+	return key in HUNT_KEYS and not _cast_points.is_empty() and owns_motion_arc(key)
 
 
 func has_ward(key: String) -> bool:
@@ -597,7 +603,7 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
-	if _active_card_key in EDGE_KEYS:
+	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
 		return "skill_scene"
 	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
 		return "skill_scene"
@@ -672,7 +678,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		# Wide casts share the combatants' drawing plane. Let the game's
 		# numbers, health bars and icons paint above them. Keep real hit
 		# callbacks and the actor's own effects on their original layers.
-		if _active_card_key in EDGE_KEYS or _active_card_key in ["malaise","shockwave"]:
+		if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS) or _active_card_key in ["malaise","shockwave"]:
 			_front_canvas.z_index = -_front_root.z_index
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
@@ -687,7 +693,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 					_cast_points.append(_front_root.to_local(point))
 					if not group:
 						break
-		elif _active_card_key in EDGE_KEYS:
+		elif (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
 			_cut_count = int(route_info.get("hand_count",-1))
 			if not target_world_positions.is_empty():
 				var at = target_world_positions[0]
@@ -698,7 +704,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
 	# A missing single target must never pick a different enemy or the fallback slot.
-	if _active_card_key in EDGE_KEYS:
+	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
 		_targets_local.assign(_cast_points)
 	else:
 		_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
@@ -1504,7 +1510,9 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in EDGE_KEYS:
+			if _active_card_key in HUNT_KEYS:
+				HUNT.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points)
+			elif _active_card_key in EDGE_KEYS:
 				EDGES.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cut_count)
 			elif _active_card_key in BIND_KEYS:
 				BINDS.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cast_tension)

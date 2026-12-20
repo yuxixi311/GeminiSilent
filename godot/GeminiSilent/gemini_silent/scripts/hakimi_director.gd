@@ -1668,6 +1668,16 @@ func _on_before_world_transforms_change(_sprite) -> void:
 				var piece = rig.call("find_slot", slot_name)
 				if is_instance_valid(piece) and piece.has_method("set_color"):
 					piece.call("set_color", Color(1, 1, 1, 0))
+	# The moon cut, shield rush and paw already have a distinct leading
+	# edge. Keep the small hand smear, let Spine restore keyed colour on
+	# handoff, and leave the fallback alone when no target is available.
+	if _cue_card_key in ["slice", "dash", "pounce"] and is_instance_valid(_stage_vfx) and _stage_vfx.has_target_arc(_cue_card_key):
+		var rig = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(rig):
+			for slot_name in ["vfx_slash_hero", "vfx_slash_cross", "vfx_impact_ring", "vfx_star_burst"]:
+				var part = rig.call("find_slot", slot_name)
+				if is_instance_valid(part) and part.call("get_attachment") != null:
+					part.call("set_color", Color(1.,1.,1.,0.))
 	# Only one fan on the five shared conjuration routes. Spine reapplies
 	# its keyed colours next tick. The low-quality/disabled path keeps its own fan.
 	if _last_anim_name=="card_blade_dance" and is_instance_valid(_stage_vfx) and _stage_vfx.call("uses_woven_fan"):

@@ -126,7 +126,9 @@ static func _bird(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int,side:float) -> voi
 		var end := gap+Vector2(d*(73.-49.*down),d*15.)
 		_wash(c,horn,elbow,root+Vector2(d*188.*wide,91.),end,91.,ink,lake,ICE,jaw,d+down)
 		Brush._band(c,horn,elbow+Vector2(0.,66.),end+Vector2(144.*d,78.),end,24.,fog,ICE,.87*jaw,n)
-	_steel(c,gap+Vector2(-107.,-139.),1.34-.82*down,604.-174.*close,.38-.51*down,jaw,true,side)
+	var angle := 1.34-.82*down
+	var blade_center := gap+Vector2(-107.,-139.)-Vector2.from_angle(angle)*48.
+	_steel(c,blade_center,angle,700.-174.*close,.38-.51*down,jaw,true,side)
 	_glow(c,gap,183.,jaw*.87,true)
 	if n>12:
 		Brush._feather(c,root+Vector2(-408.+131.*close,-217.+220.*close),1.72,-.86+.8*u,jaw*.85)
@@ -199,43 +201,42 @@ static func _punch(c:Node2D,h:Vector2,p:Vector2,u:float,n:int) -> void:
 				Brush._band(c,axis,axis+Vector2(166.,tall*.57*d),tip+Vector2(82.,d*48.),tip-x*149.,24.,amber,silk,air*.67,12)
 	_glow(c,hit+Vector2(34.,-71.),239.,crush*.74,false)
 
-# A vertical split behind the foe opens onto a cool, lightless interior.
-# The knife plunges left from the split. Its trailing fold occludes the grip.
+# Backstab. Keep the tear behind the hilt and the whole bevel in front.
+# The point starts above the far shoulder and drives down into the silhouette.
 static func _ambush(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int,side:float) -> void:
 	var a := Brush._gate(u,0.,.055,.414,.755)
 	if a < .006: return
 	var open := smoothstep(0.,.178,u)*(1.-smoothstep(.38,.681,u))
 	var drive := smoothstep(.063,.284,u)
 	var out := smoothstep(.352,.61,u)
-	var slit := p+Vector2(326.-47.*drive,-188.)
-	var top := slit+Vector2(200.-127.*open,-524.-108.*open)
-	var foot := slit+Vector2(-126.,300.)
-	var dark := Color("141325")
-	var plum := Color("523964")
-	var iris := Color("8b73ac")
-	var pearl := Color("e4d2ef")
-	var width := 28.+151.*open
-	Brush._band(c,top,slit+Vector2(-90.,-269.),slit+Vector2(63.,191.),foot,width*1.48,dark,dark,a,n)
-	for d:float in [-1.,1.]:
-		var q := slit+Vector2(width*d*1.65-115.,-314.)
-		var r := slit+Vector2(width*d*1.41+79.,115.)
-		_wash(c,top,q,r,foot,43.+71.*open,dark,plum,pearl,a,d*2.+drive)
-		if n>12:
-			_wash(c,top+Vector2(57.*d,132.),q+Vector2(104.*d,-84.),r+Vector2(87.*d,47.),foot-Vector2(55.*d,112.),44.,dark,iris,pearl,.64*a,d+out)
 	var blade := Brush._gate(u,.026,.134,.395,.602)
-	var dir := Vector2.from_angle(2.65+.20*drive+.11*out)
+	var dir := Vector2.from_angle(2.47+.195*drive+.075*out)
 	var cross_axis := dir.orthogonal()
-	var tip := slit+dir*(88.+742.*drive-141.*out)
-	var span := 464.+641.*drive
+	var tip := p+Vector2(202.-194.*drive-88.*out,-313.+257.*drive-54.*out)
+	var span := 847.+163.*drive
+	var guard := tip-dir*span*.61
 	var heel := tip-dir*span
-	var guard := tip-dir*span*.65
-	_wash(c,heel,slit+Vector2(-61.,-179.),tip-dir*301.-cross_axis*116.,tip,182.,dark,plum,iris,blade*.91,drive)
-	_steel(c,tip-dir*span*.48,dir.angle(),span,.28-.41*drive,blade,true,side)
-	_wash(c,guard,guard+dir*180.+cross_axis*105.,tip-dir*315.+cross_axis*29.,tip,87.,dark,plum,iris,blade*.83,drive+1.)
-	Brush._band(c,guard,guard+dir*189.-cross_axis*116.,tip-dir*252.-cross_axis*53.,tip,39.,iris,pearl,blade,n)
-	_wash(c,top+Vector2(62.,116.),slit+Vector2(width*1.59,-302.),slit+Vector2(width*.58,32.),foot,84.*open,dark,plum,iris,a*open,2.*out)
-	_glow(c,guard-cross_axis*55.,167.,blade,true)
-	_glow(c,tip-dir*54.,137.,blade*drive,true)
+	var slit := p+Vector2(611.-98.*drive,-404.+104.*drive)
+	var top := slit+Vector2(149.-33.*open,-301.-102.*open)
+	var foot := slit+Vector2(-172.,261.+42.*open)
+	var dark := Color("171429")
+	var plum := Color("493657")
+	var iris := Color("8573a5")
+	var pearl := Color("dacfea")
+	var width := 19.+81.*open
+	Brush._band(c,top,slit+Vector2(-104.,-203.),slit+Vector2(89.,109.),foot,width*1.28,dark,dark,a*.87,n)
+	for d:float in [-1.,1.]:
+		var q := slit+Vector2(width*d*1.72-93.,-187.+64.*d)
+		var r := slit+Vector2(width*d*1.29+58.,111.+33.*d)
+		_wash(c,top,q,r,foot,31.+46.*open,dark,plum,iris,a*.83,d*2.+drive)
+	if blade < .006: return
+	# Draw the wake on the shadow side only. No foreground fold over the steel.
+	_wash(c,heel,guard+cross_axis*214.,tip-dir*218.+cross_axis*127.,tip,140.,dark,plum,iris,blade*.81,drive)
+	if n>12:
+		_wash(c,heel+cross_axis*104.,guard+cross_axis*251.,tip-dir*262.+cross_axis*105.,tip,48.,plum,iris,pearl,blade*.65,out)
+	_wash(c,guard,guard+dir*160.-cross_axis*115.,tip-dir*190.-cross_axis*56.,tip,62.,plum,iris,pearl,blade*.93,1.6+drive)
+	_steel(c,tip-dir*span*.5,dir.angle(),span,.18-.29*drive,blade,true,side)
+	_glow(c,tip-dir*101.-cross_axis*13.,141.,blade*.82,true)
 
 # Five paper leaves close like an iris. Only one cutting edge can leave it.
 static func _cut(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float,held:int) -> void:
@@ -267,16 +268,17 @@ static func _cut(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float,held:int)
 	var pulse := Brush._gate(u,.102,.215,.371,.685)
 	var head := smoothstep(.097,.27,u)
 	var tail := smoothstep(.338,.675,u)
-	var impact := p+d*minf(175.,dist*.12)
+	var shoulder := p+Vector2(0.,-104.*scale_k)
+	var impact := shoulder+d*minf(66.,dist*.06)
 	var prism := point.lerp(impact,.45)
 	_glow(c,point,410.*scale_k,a,true)
 	if pulse<.01:return
-	var blade := (105.-44.*closing+26.*loose)*scale_k
-	Brush._band(c,point,prism,p,impact,blade*2.58,NIGHT,IRIS,pulse*.61,n,tail,head)
-	Brush._band(c,point,prism,p,impact,blade,IRIS,AZURE,pulse,n,tail,head)
-	Brush._band(c,point,prism,p,impact,28.*scale_k,AZURE,ICE,pulse,n,tail,head)
+	var blade := (112.-44.*closing+26.*loose)*scale_k
+	Brush._band(c,point,prism,shoulder,impact,blade*2.58,NIGHT,IRIS,pulse*.61,n,tail,head)
+	Brush._band(c,point,prism,shoulder,impact,blade,IRIS,AZURE,pulse,n,tail,head)
+	Brush._band(c,point,prism,shoulder,impact,28.*scale_k,AZURE,ICE,pulse,n,tail,head)
 	var snap := Brush._gate(u,.18,.25,.354,.591)
-	var notch := point.lerp(p,head)
+	var notch := point.bezier_interpolate(prism,shoulder,impact,head)
 	_glow(c,notch,322.,pulse,true)
 	# A bevel opens at the selected target. Pale shards recede on the same axis.
 	for k:float in [-1.,1.]:
@@ -289,8 +291,50 @@ static func _cut(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float,held:int)
 			var q := notch+v*k*f*191.*scale_k-d*(37.+u*422.+f*163.)
 			_glow(c,q,38.+28.*sin(14.*f),snap,true)
 
-# An amber sash winds down around a target. Its ends are pulled in opposite
-# directions, leaving the actual power node to carry the resting clasp.
+# A weighted hem has a broad, slanted end even where the cloth turns.
+# The satin fold rolls across its width, breaking up the long highlight.
+static func _drape(c:Node2D,b:Vector2,q:Vector2,r:Vector2,e:Vector2,w:float,phase:float,a:float) -> void:
+	if a<.006: return
+	var xy := PackedVector2Array()
+	var cc := PackedColorArray()
+	xy.resize(136)
+	cc.resize(136)
+	var shade := Color("512b43")
+	var rust := Color("9f5042")
+	var honey := Color("e1995c")
+	var light := Color("ffe0ae")
+	for i in 17:
+		var f := i*.0625
+		var k := i*8
+		var tangent := (q-b).lerp(r-q,f).lerp((r-q).lerp(e-r,f),f).normalized()
+		var center := b.bezier_interpolate(q,r,e,f)
+		var roll := sin(phase+f*5.1)
+		var hem := smoothstep(.72,1.,f)
+		var span := (tangent.orthogonal()+tangent*hem*.51)*w
+		span *= (.55+.42*smoothstep(0.,.48,f)+.11*roll-.18*hem)
+		var ridge := center+span*(.16+.31*roll)
+		var shine := honey.lerp(light,.36+.33*cos(phase+f*8.4))
+		var opacity := a*(.36+.64*smoothstep(0.,.17,f))*(1.-smoothstep(.91,1.,f))
+		xy[k] = center-span*1.12
+		xy[k+1] = center-span*.82
+		xy[k+2] = center-span*.54
+		xy[k+3] = ridge-span*.25
+		xy[k+4] = ridge
+		xy[k+5] = ridge.lerp(center+span,.43)
+		xy[k+6] = center+span*.83
+		xy[k+7] = center+span*1.13
+		cc[k] = Color(shade,0.)
+		cc[k+1] = Color(shade,opacity*.78)
+		cc[k+2] = Color(rust,opacity)
+		cc[k+3] = Color(honey,opacity)
+		cc[k+4] = Color(shine,opacity)
+		cc[k+5] = Color(honey.lerp(rust,.46),opacity)
+		cc[k+6] = Color(rust,opacity*.85)
+		cc[k+7] = Color(rust,0.)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_wash_grid,xy,cc)
+
+# Strangle. The shoulder folds draw in first. The two loose lengths lag,
+# then fall to different heights on either side of the target.
 static func _knot(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int) -> void:
 	var a := Brush._gate(u,.004,.078,.428,.824)
 	if a<.006:return
@@ -298,45 +342,29 @@ static func _knot(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int) -> void:
 	var tug := smoothstep(.185,.398,u)
 	var fall := smoothstep(.13,.56,u)
 	var uncoil := smoothstep(.424,.746,u)
-	var spread := 594.-391.*tug+sin(PI*tug)*62.
-	var top := p+Vector2(-145.*(1.-tug),-334.+303.*fall)
-	var clasp := p+Vector2(-120.,61.)
-	var depth := 111.-61.*tug
-	var lc := Color("8a435e")
-	var orange := Color("f5a957")
-	var shadow := Color("532c55")
-	for j in 2:
-		var shift := PI*j
-		var ribbon := PackedVector2Array()
-		var seam := PackedVector2Array()
-		var steps := 29 if n>12 else 17
-		for k in range(steps+1):
-			var f := float(k)/steps
-			var arc := shift+PI*(2.27*f*wrap+.58+.64*wrap)
-			var radius := spread*(1.-.16*f)
-			var along := top+Vector2(radius*cos(arc),depth*sin(arc)-149.*(1.-f)*(1.-fall)+f*91.-cos(arc)*73.)
-			var at := along.lerp(clasp,smoothstep(.77,1.,f)*tug)
-			ribbon.append(at)
-			seam.append(at+Vector2(0.,(13.+19.*sin(arc*2.))*(1.-.65*tug)))
-		var w := 103.-46.*tug
-		Steel._silk(c,ribbon,w*1.25,shadow,lc,.83*a)
-		Steel._silk(c,ribbon,w*.76,lc,orange,a)
-		Steel._silk(c,seam,17.,orange,SILVER,.77*a)
-		_glow(c,ribbon[-1],164.,a,false)
 	var snap := Brush._gate(u,.108,.258,.441,.766)
-	for side:float in [-1.,1.]:
-		var hook := top+Vector2(side*spread*.68,-31.-29.*tug)
-		var tip := hook+Vector2(side*(144.+336.*tug),-357.+116.*tug+118.*uncoil)
-		var q := hook+Vector2(side*224.,30.+88.*sin(PI*u))
-		var r := tip-Vector2(side*135.,213.+99.*side)
-		var curl := tip+Vector2(side*48.,79.)
-		Brush._band(c,hook,q,r,tip,102.-24.*tug,shadow,orange,a,n,uncoil,wrap)
-		Brush._band(c,hook,q,r,curl,50.,lc,GOLD,.92*a,n,uncoil,wrap)
-		Brush._band(c,hook,q+Vector2(0.,41.),r,tip,18.,orange,SILVER,a,12,uncoil,wrap)
-		for j in (5 if n>12 else 2):
-			var f := .17+j*.145
-			var qx := hook.bezier_interpolate(q,r,tip,f)
-			_glow(c,qx+Vector2(side*tug*84.,-u*(51.+54.*cos(j))),43.+16.*sin(f*12.),snap,false)
-		var bend := clasp+Vector2(side*(301.-152.*tug),-172.+91.*tug)
-		Brush._band(c,clasp,bend+Vector2(0.,-116.),bend+Vector2(55.,95.),clasp,62.,BRASS,SILVER,snap,13)
-	_glow(c,clasp,231.+154.*sin(PI*tug),snap,false)
+	var pull := sin(PI*tug)
+	var spread := 329.+145.*wrap-214.*tug+43.*pull
+	var center := p+Vector2(-62.*(1.-wrap),-182.+91.*fall+34.*wrap)
+	var left := center+Vector2(-spread,32.-58.*tug)
+	var right := center+Vector2(spread*.94,-53.+27.*tug)
+	var clasp := center+Vector2(-spread*.77,35.-58.*tug)
+	var wine := Color("532b41")
+	var ochre := Color("ba6941")
+	var gold := Color("f3be77")
+	var cream := Color("ffe2b5")
+	# A low, loose back fold turns into a diagonal crossing at the shoulder.
+	_wash(c,left+Vector2(-36.,63.),left+Vector2(83.,-173.),right+Vector2(-206.,-78.),right+Vector2(28.,66.),119.-19.*tug,wine,ochre,gold,a,1.5+wrap)
+	var lag := 121.*(1.-wrap)+56.*pull
+	var west := left+Vector2(-183.-lag-149.*uncoil,218.+94.*fall-42.*pull)
+	var east := right+Vector2(232.+lag+103.*uncoil,164.+122.*fall+43.*pull)
+	_drape(c,left+Vector2(102.,-31.),left+Vector2(-192.,-56.),west+Vector2(144.,-46.),west,114.-14.*tug,1.8+fall,a)
+	_drape(c,right+Vector2(-91.,-54.),right+Vector2(101.,-6.),east+Vector2(-179.,-12.),east,94.+16.*fall,4.3+fall,a)
+	_wash(c,right+Vector2(56.,-58.),right+Vector2(-113.,164.),left+Vector2(87.,96.),left+Vector2(-57.,-31.),131.-26.*tug,wine,ochre,gold,a,wrap-.86)
+	_wash(c,left+Vector2(-55.,-39.),left+Vector2(98.,142.),right+Vector2(-164.,-43.),right+Vector2(42.,26.),86.-17.*tug,wine,ochre,cream,a,1.43+tug)
+	# The knot rolls across the left fold. No closed loop or upturned tips.
+	var k := Vector2(86.-19.*tug,93.-28.*tug)
+	_wash(c,clasp-k,clasp+Vector2(8.,-53.),clasp+Vector2(-7.,59.),clasp+k,83.,wine,ochre,gold,snap,.7+fall)
+	if n>12:
+		_wash(c,clasp+Vector2(-k.x,k.y),clasp+Vector2(-44.,-12.),clasp+Vector2(58.,13.),clasp+Vector2(k.x,-k.y),49.,ochre,gold,cream,snap*.84,1.+tug)
+	_glow(c,clasp,144.+65.*pull,snap*.78,false)
