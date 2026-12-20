@@ -184,6 +184,41 @@ internal static class FlaskWarmupPatch
             stackPending = true;
             if (Trace) GD.Print($"[GeminiSilent] Resident card materials queued={todo.Count}");
         }
+        // First single-target poison draws the veil (mesh) and the body of
+        // the fog (sprite) on the same frame. Prepare one pipeline per empty
+        // pass, inside the existing load window. These two small shaders are
+        // ours. Do not instantiate a combat scene or touch its live nodes.
+        private static readonly Shader?[] Mist = new Shader?[2];
+        private void PrimeMist(int index)
+        {
+            if (view == null) return;
+            string path = "res://gemini_silent/shaders/vfx_toxic_" +
+                (index == 0 ? "haze_veil" : "fog_bank") + ".gdshader";
+            if (!ResourceLoader.Exists(path)) return;
+            var shader = Mist[index] ??= ResourceLoader.Load<Shader>(path);
+            if (shader == null) return;
+            var paint = new ShaderMaterial { Shader = shader };
+            paint.SetShaderParameter("u_alpha_scale", 0.1f);
+            if (index == 0)
+            {
+                var data = new Godot.Collections.Array();
+                data.Resize((int)Mesh.ArrayType.Max);
+                data[(int)Mesh.ArrayType.Vertex] = new Vector2[] { new(2,2), new(18,2), new(2,18) };
+                data[(int)Mesh.ArrayType.TexUV] = new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down };
+                data[(int)Mesh.ArrayType.Index] = new int[] { 0, 1, 2 };
+                var mesh = new ArrayMesh();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
+                view.AddChild(new MeshInstance2D { Mesh = mesh, Material = paint });
+            }
+            else
+            {
+                view.AddChild(new Sprite2D {
+                    Position = new Vector2(16,16), Material = paint,
+                    Texture = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() }
+                });
+            }
+            if (Trace) GD.Print($"[GeminiSilent] Mist pipeline prepared pass={index}.");
+        }
         private void Step()
         {
             try
@@ -206,6 +241,12 @@ internal static class FlaskWarmupPatch
                     {
                         stackPending = false;
                         PrimeStackFlash();
+                        return;
+                    }
+                    if (scope == Scope.Stage && iconPass is 3 or 4 && view != null)
+                    {
+                        try { PrimeMist(iconPass++ - 3); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Mist preparation skipped: {ex.Message}"); }
                         return;
                     }
                     if (scope != Scope.Pair && iconPass == 2 && view != null)

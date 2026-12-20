@@ -1,5 +1,6 @@
 """Read-only v1.0.6 integration checks. Run with Python 3.10+; no game or editor needed."""
 import json
+import math
 import re
 import struct
 import unittest
@@ -20,7 +21,11 @@ def constant(script, key):
     line = re.search(r"^const " + key + r"\s*:=\s*", script, re.MULTILINE)
     if not line:
         raise AssertionError(f"Missing constant {key}")
-    return json.JSONDecoder().raw_decode(script[line.end():])[0]
+    payload = script[line.end():]
+    if key == "POSE_FAMILIES":
+        # The Godot constant allows a trailing comma before the closing brace.
+        payload = re.sub(r",\s*}", "}", payload, count=1)
+    return json.JSONDecoder().raw_decode(payload)[0]
 
 
 class StatusEffects(unittest.TestCase):
@@ -33,7 +38,7 @@ class StatusEffects(unittest.TestCase):
 
     def test_rig(self):
         self.assertEqual(self.rig["skeleton"]["spine"], "4.2.43")
-        self.assertEqual(len(self.rig["animations"]), 80)
+        self.assertEqual(len(self.rig["animations"]), 87)
         bones = {b["name"] for b in self.rig["bones"]}
         slots = {s["name"] for s in self.rig["slots"]}
         for key, clip in self.rig["animations"].items():
@@ -114,7 +119,25 @@ class StatusEffects(unittest.TestCase):
         for key in ("card_defend", "card_deflect"):
             clip = self.rig["animations"][key]
             angles = clip["bones"]["arm_r_upper"]["rotate"]
-            self.assertGreater(max(f["value"] for f in angles if .16 <= f["time"] <= .27), 60)
+            crossing = [f["value"] for f in angles if .16 <= f["time"] <= .27]
+            if key == "card_defend":
+                # The handoff splits the bend between two joints. Check the
+                # actual elbow position instead of demanding an unsafe rotation.
+                self.assertLessEqual(max(crossing), 48)
+                bone = next(b for b in self.rig["bones"] if b["name"] == "arm_r_forearm")
+                forearm = clip["bones"]["arm_r_forearm"]
+                offset = {k["time"]: k for k in forearm["translate"]}
+                combined = []
+                for k in angles:
+                    if .16 <= k["time"] <= .27:
+                        move = offset[k["time"]]
+                        x, y = bone["x"], bone["y"]
+                        u, v = x + move["x"], y + move["y"]
+                        self.assertAlmostEqual(math.hypot(u, v), math.hypot(x, y), places=3)
+                        combined.append(k["value"] + math.degrees(math.atan2(x*v - y*u, x*u + y*v)))
+                self.assertGreater(max(combined), 70)
+            else:
+                self.assertGreater(max(crossing), 60)
             self.assertLess(min(f["value"] for f in angles if .31 <= f["time"] <= .36), 15)
             self.assertLess(max(f["value"] for f in angles if .36 < f["time"] <= .55), 45)
             self.assertNotIn("react_guard", {e["name"] for e in clip["events"]})
@@ -215,6 +238,7 @@ class StatusEffects(unittest.TestCase):
             "card_combo_skewer": "aGhFDd", "card_combo_return": "dHgHd", "card_combo_drive": "dDeIiIedFha",
         }
         self.assertEqual(set("".join(faces.values())), set("abcdefghiABCDEFGHI"))
+        variants = constant(text(ART / "scripts/hakimi_director.gd"), "POSE_FAMILIES")
         for name, clip in self.rig["animations"].items():
             for slot, tracks in clip.get("slots", {}).items():
                 for key in tracks.get("attachment", []):
@@ -222,6 +246,7 @@ class StatusEffects(unittest.TestCase):
                     if art.startswith(TURN_PREFIXES):
                         self.assertIn(name, {
                             *faces, "idle_loop", "card_defend", "card_deflect", "card_shiv",
+                            *variants,
                             "card_backflip_star", "card_brew_deadly_poison", "card_brew_poisoned_stab", "card_brew_haze",
                         })
                         self.assertIn(art, skins[slot])
@@ -735,6 +760,31 @@ class StatusEffects(unittest.TestCase):
             self.assertEqual(head[0], head[-1])
             expressions.add(tuple(head))
         self.assertEqual(len(expressions), 3)
+
+    def test_acting_variants(self):
+        director = text(ART / "scripts/hakimi_director.gd")
+        families = constant(director, "POSE_FAMILIES")
+        expected = {"card_" + key: row["anim"] for key, row in self.routes.items()
+                    if row["anim"] in ("card_defend", "card_shiv") and key not in ("defend_silent", "shiv")}
+        self.assertEqual(families, expected)
+        clips = self.rig["animations"]
+        poses = set()
+        for name, family in families.items():
+            clip, source = clips[name], clips[family]
+            self.assertEqual(clip["events"], source["events"])
+            self.assertEqual(clip["drawOrder"], source["drawOrder"])
+            for bone, axis in (("body_root", "translate"), ("arm_l_upper", "rotate"), ("hand_r", "rotate")):
+                motion = clip["bones"][bone][axis]
+                reference = source["bones"][bone][axis]
+                self.assertNotEqual(motion, reference)
+                for k in (-1, 0):
+                    for field in ("time", "x", "y", "value"):
+                        self.assertAlmostEqual(motion[k].get(field, 0), reference[k].get(field, 0), places=3)
+            poses.add(json.dumps(clip["bones"]["body_root"]["translate"]))
+            if family == "card_shiv":
+                self.assertEqual(clip["slots"]["vfx_blade_01"], source["slots"]["vfx_blade_01"])
+                self.assertFalse(any(r["name"] for r in clip["slots"]["vfx_moon_easter"]["attachment"]))
+        self.assertEqual(len(poses), 7)
 
     def test_backflip(self):
         self.assertEqual(self.routes["backflip"]["anim"], "card_backflip_star")

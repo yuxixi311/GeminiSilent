@@ -58,30 +58,30 @@ public static class CardActionPatch
 
     // A card can be cancelled before AfterCardPlayed, and teammates may
     // overlap. Bind the pose to one play and its native attack, never a timer.
-    private sealed record SkewerCue(CombatId? Combat, Node Director,
-        Godot.Collections.Array Targets, Godot.Collections.Array Enemies)
+    private sealed record AttackCue(CombatId? Combat, Node Director,
+        Godot.Collections.Array Targets, Godot.Collections.Array Enemies, string? ThrowKey = null)
     {
         public int Beat;
     }
 
-    private static readonly ConditionalWeakTable<CardPlay, SkewerCue> Skewers = new();
-    private static readonly AsyncLocal<SkewerCue?> Swing = new();
+    private static readonly ConditionalWeakTable<CardPlay, AttackCue> AttackCues = new();
+    private static readonly AsyncLocal<AttackCue?> Swing = new();
 
     // The original async command captures its own scope across awaits.
     // Nested attacks must not consume a stroke belonging to the caller.
     [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
     [HarmonyPrefix]
-    private static void EnterAttack(AttackCommand __instance, out SkewerCue? __state)
+    private static void EnterAttack(AttackCommand __instance, out AttackCue? __state)
     {
         __state = Swing.Value;
         try
         {
             if (__state != null) Swing.Value = null;
-            if (__instance.CardPlay is not { Card: Skewer } play
-                || !Skewers.TryGetValue(play, out var cue)
+            if (__instance.CardPlay is not { } play
+                || !AttackCues.TryGetValue(play, out var cue)
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
-                || !ReferenceEquals(__instance.SingleTarget, play.Target)) return;
+                || (cue.ThrowKey != "ricochet" && !ReferenceEquals(__instance.SingleTarget, play.Target))) return;
             Swing.Value = cue;
         }
         catch (Exception ex)
@@ -92,7 +92,7 @@ public static class CardActionPatch
 
     [HarmonyPatch(typeof(AttackCommand), nameof(AttackCommand.Execute))]
     [HarmonyFinalizer]
-    private static void LeaveAttack(SkewerCue? __state)
+    private static void LeaveAttack(AttackCue? __state)
     {
         if (!ReferenceEquals(Swing.Value, __state)) Swing.Value = __state;
     }
@@ -271,7 +271,7 @@ public static class CardActionPatch
 
             if (cardPlay.Card is Skewer && director.HasMethod("trigger_skewer_beat"))
             {
-                Skewers.AddOrUpdate(cardPlay, new SkewerCue(CombatManager.Instance.CurrentCombatId,
+                AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
                     director, targetPositions, allEnemyPositions));
                 return;
             }
@@ -286,6 +286,9 @@ public static class CardActionPatch
                 SetStarCapacity(director, cardPlay);
 
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
+            if (cardKey is "flechettes" or "ricochet" && director.HasMethod("repeat_throw"))
+                AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
+                    director, targetPositions, allEnemyPositions, cardKey));
         }
         catch (Exception ex)
         {
@@ -333,7 +336,7 @@ public static class CardActionPatch
     [HarmonyPrefix]
     public static void ResolveFinalePrefix(CardPlay cardPlay)
     {
-        if (cardPlay?.Card is Skewer) Skewers.Remove(cardPlay);
+        if (cardPlay != null) AttackCues.Remove(cardPlay);
         if (cardPlay == null || !ReferenceEquals(cardPlay, KillShowPatch.ResolvingFinale)) return;
         try
         {
@@ -505,6 +508,10 @@ public static class CardActionPatch
                 && Swing.Value is { } swing && ReferenceEquals(swing.Director, director)
                 && CombatManager.Instance.IsCurrentLiveCombat(swing.Combat))
             {
+                // The opening was cued by the card hook. Each subsequent
+                // native Attack belongs to this exact play, even beyond 300ms.
+                if (swing.ThrowKey is { } key)
+                    return !director.Call("repeat_throw", key, swing.Beat++).AsBool();
                 return !director.Call("trigger_skewer_beat", swing.Beat++, swing.Targets, swing.Enemies).AsBool();
             }
 

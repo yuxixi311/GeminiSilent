@@ -1334,6 +1334,37 @@ func trigger_skewer_beat(beat: int, targets: Array, enemies: Array) -> bool:
 	return _play_card_route("skewer", route, targets, enemies)
 
 
+# Choose an acting track independently of the family that owns the
+# shield, stage cues, gameplay callbacks and rim timing. Older atlases
+# keep the shared pose. Ghosts follow the actual Spine track.
+const POSE_FAMILIES := {
+	"card_hand_trick": "card_defend", "card_mirage": "card_defend",
+	"card_untouchable": "card_defend", "card_dagger_throw": "card_shiv",
+	"card_flechettes": "card_shiv", "card_pinpoint": "card_shiv",
+	"card_ricochet": "card_shiv",
+}
+
+# Repeat the hand only. Do not replay the opening effects, start another
+# card, guess the next target or override a hurt / death interruption.
+func repeat_throw(key: String, beat: int) -> bool:
+	if key not in ["flechettes", "ricochet"] or _cue_card_key != key or not is_instance_valid(_spine_sprite):
+		return false
+	var state = _spine_sprite.call("get_animation_state")
+	var clip := "card_" + key
+	if state == null or _entry_name(state.call("get_current", 0)) != clip:
+		return false
+	if beat == 0:
+		return true
+	# The animation-start callback consumes this latch once. Renew it
+	# for every handoff, preserving the cue and the original stage.
+	_stage_vfx_latched_anim = POSE_FAMILIES[clip]
+	if state.call("set_animation", clip, false, 0) == null:
+		_stage_vfx_latched_anim = ""
+		return false
+	state.call("add_animation", "idle_loop", 0.0, true, 0)
+	return true
+
+
 func _play_card_route(card_id: String, route: Dictionary, target_world_positions: Array, all_enemy_world_positions: Array) -> bool:
 	var anim_name := str(route.get("anim", ""))
 	if anim_name == "":
@@ -1344,12 +1375,16 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 	if state == null:
 		return false
 
+	var pose_name := anim_name
 	var skel = _spine_sprite.call("get_skeleton") if _spine_sprite.has_method("get_skeleton") else null
 	if skel != null:
 		var data = skel.call("get_data")
 		if data != null and data.has_method("find_animation"):
 			if data.call("find_animation", anim_name) == null:
 				return false
+			var variant := "card_" + str(route.get("card_key", ""))
+			if POSE_FAMILIES.get(variant,"") == anim_name and data.call("find_animation",variant) != null:
+				pose_name = variant
 
 	var routed_rim := str(route.get("rim", "")).strip_edges().to_lower()
 	var default_rim := _default_rim_for_anim_name(anim_name)
@@ -1392,7 +1427,7 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 			var t := float(previous.call("get_track_time"))
 			# Release before the descending left wrist crosses the torso.
 			flip_weight = smoothstep(0.21, 0.34, t) * (1.0 - smoothstep(0.42, 0.48, t))
-	var action = state.call("set_animation", anim_name, false, 0)
+	var action = state.call("set_animation", pose_name, false, 0)
 	if flip_weight > 0.0 and action != null and action.has_method("set_mix_duration") and action.has_method("get_mix_duration"):
 		var original := float(action.call("get_mix_duration"))
 		if original < 0.14:
@@ -1454,7 +1489,8 @@ func _on_animation_started(_sprite, _state, track_entry) -> void:
 	var anim = track_entry.call("get_animation") if track_entry.has_method("get_animation") else null
 	if anim == null:
 		return
-	var aname := str(anim.call("get_name")) if anim.has_method("get_name") else ""
+	var pose_name := str(anim.call("get_name")) if anim.has_method("get_name") else ""
+	var aname := str(POSE_FAMILIES.get(pose_name,pose_name))
 	if aname == "":
 		return
 	if track_entry.has_method("get_track_index") and int(track_entry.call("get_track_index")) == 0:

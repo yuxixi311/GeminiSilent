@@ -523,7 +523,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 				var stab:=_chapter == "card_brew_poisoned_stab"
 				var origin = sk.call("find_bone","dagger_l" if stab else "potion_flask_hand")
 				if is_instance_valid(origin):
-					var p:Vector2 = origin.call("local_to_world",Vector2(26,19) if stab else Vector2.ZERO)
+					var p:Vector2 = origin.call("local_to_world",Vector2(26,19) if stab else (Vector2(-4.4,25) if _chapter=="card_brew_deadly_poison" else Vector2.ZERO))
 					_flask_lip = p/3.
 					if stab:
 						var q:Vector2 = origin.call("local_to_world",Vector2(146,110))
@@ -2555,11 +2555,53 @@ func _draw() -> void:
 
 # Small, rig-bound cues are part of the casting gesture. They do not
 # travel to an enemy or imply a successful application of poison.
+# The bottle rises while the wrist opens. Once a crest breaks away it
+# follows its own parabola instead of sticking to the withdrawing hand.
+func _pour(t:float, lip:Vector2) -> void:
+	var glass:=Color("42358e")
+	var mint:=Color("56e6c3")
+	var pearl:=Color("effed4")
+	var wet:=smoothstep(.186,.252,t)*(1.-smoothstep(.316,.393,t))
+	if wet>.003:
+		_glow(lip,24.,mint,wet*.74)
+		draw_circle(lip,4.5,Color(pearl,.83*wet),true,-1.,true)
+	var u:=(t-.239)/.327
+	if u<=0. or u>=1.:return
+	var envelope:=smoothstep(0.,.21,u)*(1.-smoothstep(.60,.989,u))
+	var reach:=.65 if _packed_party() else 1.
+	var origin:=lip.lerp(Vector2(121,-188),smoothstep(.267,.326,t))
+	var head:=origin+Vector2((19.+113.*u)*reach,-24.-100.*u+177.*u*u)
+	var tail:=lip.lerp(head-Vector2(33.*reach,57.*u-27.),smoothstep(.298,.409,t))
+	var bend:=tail.lerp(head,.56)+Vector2(0,-15.-5.*sin(PI*u))
+	_stroke(tail,bend+Vector2(0,4),head,15.1,glass,Color("3c7c9f"),envelope*.91)
+	_stroke(tail,bend,head,10.7,Color("c8c4ff"),mint,envelope)
+	_stroke(tail,bend+Vector2(0,-5),head,3.4,mint,pearl,envelope)
+	var r:=11.*(.60+.40*sin(PI*u))
+	_glow(head,26.,mint,.44*envelope)
+	draw_circle(head,r,Color(glass,envelope),true,-1.,true)
+	draw_circle(head+Vector2(0,-1.3),r*.855,Color(mint,envelope),true,-1.,true)
+	draw_circle(head+Vector2(-.4,-1.9),r*.67,Color("3a9fb9",envelope*.84),true,-1.,true)
+	draw_arc(head+Vector2(0,-1.3),r*.62,.20,1.85,9,Color(mint,envelope),1.65,true)
+	draw_circle(head+Vector2(2.3,-4.2),r*.34,Color(pearl,envelope),true,-1.,true)
+	draw_circle(head+Vector2(-3,-1.5),r*.14,Color(pearl,envelope*.75),true,-1.,true)
+	for i in (4 if _high else 2):
+		var v:=u-i*.062
+		if v<.01:continue
+		var cross:=(-1. if i%2==0 else 1.)*(15.+4.*i)
+		var fleck:=origin+Vector2((11.+(115.-5.*i)*v)*reach,-20.-87.*v+152.*v*v+cross*sin(v*PI))
+		var shine:=envelope*smoothstep(.018,.24,v)
+		draw_circle(fleck,5.3-.76*i,Color(mint,shine*.95),true,-1.,true)
+		draw_circle(fleck+Vector2(1,-1),2.2-.31*i,Color(pearl,shine),true,-1.,true)
+
+
 func _decant() -> void:
 	var t:=_time
 	var mist:=_chapter=="card_brew_haze"
 	var stab:=_chapter=="card_brew_poisoned_stab"
-	var beat:=.64 if mist else (.16 if stab else .26)
+	if not mist and not stab:
+		_pour(t,_flask_lip)
+		return
+	var beat:=.64 if mist else .16
 	var x:=t-beat
 	var appear:=smoothstep(-.114,.012,x)*(1.-smoothstep(.066,.302,x))
 	if appear<.005:
@@ -2578,29 +2620,117 @@ func _decant() -> void:
 		_glow(shine,11,teal,appear*.90)
 		return
 	_glow(spout,16,teal,appear*.58)
-	if not mist:
-		# A narrow meniscus breaks into a single, falling drop.
-		var u:=smoothstep(-.02,.275,x)
-		var drop:=spout+Vector2(11.+u*47.,-11.-sin(u*PI)*15.+u*u*29.)
-		_stroke(spout,spout+Vector2(12,-31),drop,6.2,blue,teal,appear*.8)
-		_glow(drop,10.,teal,appear)
-		draw_circle(drop,3.8,Color(teal,appear))
-		draw_circle(drop+Vector2(1,-1),1.65,Color(opal,appear))
-	else:
-		# One broad fan follows the open wrist. The strands have different
-		# radii but share a taper, leaving the hand and face uncovered.
-		for j in 3:
-			var u:=smoothstep(-.084+.026*j,.205+.021*j,x)
-			var tip:=spout+Vector2(9+u*(101.-j*12),6.+(j-1)*u*48.-17.*sin(u*PI))
-			var bend:=spout.lerp(tip,.45)+Vector2(11,-12.-j*3)
-			_stroke(spout,bend,tip,12.-j,blue,teal,appear*.55)
-			_stroke(spout,bend+Vector2(-1,1),tip,2.6,teal,opal,appear*.91)
-			_glow(tip,9,teal,appear*.8)
+	# One broad fan follows the open wrist. The strands have different
+	# radii but share a taper, leaving the hand and face uncovered.
+	for j in 3:
+		var u:=smoothstep(-.084+.026*j,.205+.021*j,x)
+		var tip:=spout+Vector2(9+u*(101.-j*12),6.+(j-1)*u*48.-17.*sin(u*PI))
+		var bend:=spout.lerp(tip,.45)+Vector2(11,-12.-j*3)
+		_stroke(spout,bend,tip,12.-j,blue,teal,appear*.55)
+		_stroke(spout,bend+Vector2(-1,1),tip,2.6,teal,opal,appear*.91)
+		_glow(tip,9,teal,appear*.8)
+
 
 
 # Stage units are rig units / 3. The sweep stays on the ground, away from
 # the target layer. It is a pose cue and cannot report or resolve a hit.
+# R21: the backflip borrows the night landscape, never the status timer.
+# The source image includes a tower, the Milky Way, a valley and a gold hem.
+# Bend its horizon as a single sheet. UVs and the index grid survive each draw.
+var _sky_uv:=PackedVector2Array()
+var _sky_vertices:=PackedVector2Array()
+var _sky_tints:=PackedColorArray()
+
+func _sky_valley(t:float,opening:float,fold:float,alpha:float) -> void:
+	var count:=19 if _high else 13
+	var rows:=6 if _high else 5
+	var size:=(count+1)*(rows+1)
+	if _sky_uv.size()!=size:
+		_sky_uv.resize(size)
+		_sky_vertices.resize(size)
+		_sky_tints.resize(size)
+		for i in count+1:
+			for j in rows+1:
+				_sky_uv[i*(rows+1)+j]=Vector2(float(i)/count,float(j)/rows)
+	var left:=minf(235.,_rear*.58) if _rear>0. else 235.
+	var right:=minf(245.,_ahead*.58) if _ahead>0. else 245.
+	var sail:=clampf((left+right)/464.,.54,1.)
+	var wide:=(.58+.42*opening)*(1.-.45*fold)
+	var lift:=.46+.54*opening-.35*fold
+	var clear:=smoothstep(.407,.524,t)
+	var cursor:=0
+	for i in count+1:
+		var u:=float(i)/count
+		var x:=lerpf(-left,right,u)*wide
+		var crown:=sin(PI*u)
+		var height:=(175.+49.*crown)*lift
+		var y:=-240.-opening*(40.+105.*crown)+62.*fold
+		y+=sin(6.8*u-6.2*t)*8.+sin(14.*u+6.*t)*3.
+		var op:=alpha*(.72+.28*crown)
+		var band:=1.-.09*sin(9.*u+5.*t)
+		var hem:=clear*(1.-smoothstep(.35,.68,u))
+		for j in rows+1:
+			var v:=float(j)/rows
+			var curl:=sin(6.*u-7.*t+v*2.)*5.
+			_sky_vertices[cursor]=Vector2(x,y+height*(v-.53)+curl)
+			var lit:=band*(.93+v*.18)
+			var fringe:=1.-hem*.72*smoothstep(.61,.91,v)
+			_sky_tints[cursor]=Color(lit,lit*.99,lit*1.04,op*fringe)
+			cursor+=1
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_grid_index(count,rows),_sky_vertices,_sky_tints,_sky_uv,PackedInt32Array(),PackedFloat32Array(),NIGHT.get_rid())
+	if _cue_only:return
+	# Small moon over the ruined tower. No second moon beside an active one.
+	var moon:=_sky_vertices[(count/4)*(rows+1)+2]+Vector2(0,3)
+	if _chart<.1 or _lit(TRACK)<.03:
+		var pale:=alpha*smoothstep(.17,.82,opening)*smoothstep(49.,85.,moon.distance_to(_eyes))
+		if pale>.01:
+			if _moon_points.is_empty():_cut_moon()
+			var radius:=(9.+3.*opening)*sail
+			_glow(moon,radius*3.,GOLD,pale*.44)
+			var disk:=Transform2D(-.21,Vector2.ONE*radius,0.,moon)*_moon_points
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_moon_faces,disk,PackedColorArray([Color(PEARL,pale)]))
+	# A few flecks in the Milky Way. Leave dark sky around the two live stars.
+	for k in (10 if _high else 5):
+		var u:=.145+.56*fposmod(float(k)*.618+.11,1.)
+		var p:=Vector2(lerpf(-left,right,u)*wide,-231.-opening*(78.+101.*sin(PI*u))+56.*fold)
+		p.y+=(u-.38)*109.+sin(k*13.17+t*5.)*10.
+		var flicker:=.55+.38*sin(t*16.+k*7.1)
+		var value:=alpha*flicker*smoothstep(45.,82.,p.distance_to(_eyes))
+		if value>.01:
+			draw_circle(p,1.+.75*flicker,Color(PEARL,value),true,-1.,true)
+
+# Short grains flake away from the falling partner. No string to the horizon.
+func _sky_peel(j:int,t:float) -> void:
+	var beat:=.386 if j==0 else .497
+	var landing:=smoothstep(beat-.214,beat-.104,t)*(1.-smoothstep(beat-.023,beat+.008,t))
+	if landing<.005:return
+	var pos:=_near if j==0 else _far
+	var hue:=Color("ffd090") if j==0 else Color("a1eeff")
+	landing*=smoothstep(51.,74.,pos.distance_to(_eyes))
+	var slope:=smoothstep(beat-.122,beat-.019,t)
+	var tilt:=lerpf(-.58 if j==0 else -.16,1.41,slope)
+	_glow(pos,42.,hue,.27*landing)
+	for k in (6 if _high else 3):
+		var u:=fposmod((t-beat)*4.77+.618*k,1.)
+		var p:=pos+Vector2(sin(16.*k+8.*t)*u*12.,-16.-u*50.).rotated(tilt-.41*u)
+		var w:=landing*(1.-u)*smoothstep(39.,66.,p.distance_to(_eyes))
+		if w>.01:draw_circle(p,1.1+1.3*w,Color(hue,w),true,-1.,true)
+
+func _sky_reach() -> void:
+	var t:=_time
+	var reveal:=smoothstep(.018,.179,t)
+	var fold:=smoothstep(.477,.774,t)
+	var alpha:=reveal*(1.-fold)
+	if alpha<.003:return
+	var value:=.75 if _cue_only else .97
+	_sky_valley(t,reveal,fold,alpha*value)
+	if _posed:
+		for j in _star_capacity:
+			_sky_peel(j,t)
+# End R21 sky.
+
 func _passage() -> void:
+	_sky_reach()
 	var t:=_time
 	var weight:=smoothstep(.128,.195,t)*(1.-smoothstep(.406,.506,t))
 	if weight>.003:
@@ -3983,7 +4113,12 @@ func _gesture(sk:Object) -> void:
 
 
 func _respond(sprite: Node) -> void:
-	if not visible or not is_instance_valid(sprite) or not _rest.is_empty():
+	if not is_instance_valid(sprite) or not _rest.is_empty():
+		return
+	# A long first Spine step can reach the card attachments before advance()
+	# wakes this canvas. Read this play's limit even when the canvas was hidden.
+	var capacity:=int(sprite.get_meta("hakimi_star_capacity",2))
+	if not visible and capacity >= 2:
 		return
 	var sk = sprite.call("get_skeleton")
 	if not is_instance_valid(sk):
@@ -3997,11 +4132,11 @@ func _respond(sprite: Node) -> void:
 	if not is_instance_valid(entry):
 		return
 	var current=entry.call("get_animation")
-	if _star_capacity < 2 and is_instance_valid(current) and str(current.call("get_name"))=="card_backflip_star":
+	if capacity < 2 and is_instance_valid(current) and str(current.call("get_name"))=="card_backflip_star":
 		# Spine reapplies attachments every frame. Restore them before the
 		# next apply, even if a queued action interrupts the somersault.
 		for name in ["vfx_card_01","vfx_card_02","vfx_star_burst"]:
-			if _star_capacity == 1 and name == "vfx_card_01":
+			if capacity == 1 and name == "vfx_card_01":
 				continue
 			var slot=sk.call("find_slot",name)
 			if is_instance_valid(slot):
@@ -4009,6 +4144,8 @@ func _respond(sprite: Node) -> void:
 				if is_instance_valid(ink):
 					_turns.append([slot,"set_attachment",ink])
 					slot.call("set_attachment",null)
+	if not visible:
+		return
 	if is_instance_valid(current) and str(current.call("get_name"))=="cast" and neutral_card_cast():
 		# A generic PowerUp sometimes borrows the poison clip. Hide only its
 		# three poison pictures for a confirmed colorless power, keeping its track.
