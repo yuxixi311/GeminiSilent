@@ -7,27 +7,30 @@ def bell(rig):
     # Separate the deep bell from the gathered resting cuff. Its mouth
     # follows the wrist but floats just behind the exposed knife hand.
     ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
-    hull, tri, uv = grid(10, 8)
+    hull, tri, uv = grid(16, 10)
     vertices = []
     for u, v in uv:
         # Local tangent of the braced forearm and transverse pleat.
-        along = -13 + 51 * u
-        side = (v - 0.42) * (91 + 9 * u) - 15 * (1 - u) ** 2 - 3 * u
+        along = -24 + 70 * u - 6 * u * (1 - u)
+        side = (v - 0.50) * (94 + 27 * u) - 10 * (1 - u) ** 2 - u
         x = 0.60 * along - 0.80 * side
         y = -0.80 * along - 0.60 * side
-        vertices.append(1 if u in (0, 1) else 2)
-        if u < 1:
+        t = min(1, u / 0.94)
+        vertices.append(1 if t in (0, 1) else 2)
+        if t < 1:
             vertices.extend(
-                [ids["arm_r_forearm"], round(x, 5), round(y, 5), round(1 - u, 6)]
+                [ids["arm_r_forearm"], round(x, 5), round(y, 5), round(1 - t, 6)]
             )
-        if u > 0:
+        if t > 0:
             vertices.extend(
-                [ids["turn4_hem_r"], round(x - 30, 5), round(y + 35, 5), round(u, 6)]
+                [ids["turn4_hem_r"], round(x - 30, 5), round(y + 35, 5), round(t, 6)]
             )
     slot = "arm_r_forearm_sleeve"
-    rig["skins"][0]["attachments"][slot]["turn13_bell"] = {
+    skin = rig["skins"][0]["attachments"][slot]
+    skin.pop("turn13_bell", None)
+    skin["turn14_silk"] = {
         "type": "mesh",
-        "path": "turn9_trail",
+        "path": "turn14_silk",
         "width": 113,
         "height": 96,
         "uvs": [n for pair in uv for n in pair],
@@ -36,11 +39,7 @@ def bell(rig):
         "hull": hull,
     }
     keys = rig["animations"]["card_heavy_predator"]["slots"][slot]["attachment"]
-    keys[1:2] = [
-        {"time": 0.084, "name": "turn9_trail_r"},
-        {"time": 0.124, "name": "turn13_bell"},
-        {"time": 0.317, "name": "turn9_trail_r"},
-    ]
+    keys[1]["name"] = "turn14_silk"
 
 
 def wake(rig, channel, signal):

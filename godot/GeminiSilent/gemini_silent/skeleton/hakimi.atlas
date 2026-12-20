@@ -470,3 +470,19 @@ filter: Linear, Linear
 pma: false
 turn12_dive
   bounds: 0, 0, 1536, 1024
+
+hakimi_uncoil.png
+size: 1536, 1024
+filter: Linear, Linear
+pma: false
+turn14_roll
+  bounds: 0, 0, 768, 1024
+turn14_rise
+  bounds: 768, 0, 768, 1024
+
+hakimi_bell.png
+size: 1774, 887
+filter: Linear, Linear
+pma: false
+turn14_silk
+  bounds: 0, 0, 1774, 887

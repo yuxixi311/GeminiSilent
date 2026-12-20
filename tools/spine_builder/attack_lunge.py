@@ -114,6 +114,15 @@ def pose_vertex(x, y, ids):
     facing = ease((x - 878) / 243) * ease((1380 - x) / 155) * ease((y - 189) / 183)
     X -= 7 * facing * ease((766 - y) / 345)
     Y -= 3.5 * facing * ease((705 - y) / 274)
+    # Foreshorten the star as its plane turns away from the viewer.
+    inset = (
+        ease((x - 1050) / 133)
+        * ease((1535 - x) / 155)
+        * ease((y - 194) / 116)
+        * ease((577 - y) / 128)
+    )
+    X += ((1290 - x) * 0.032 - 3) * inset
+    Y -= (x - 1270) * 0.044 * inset
     # Unroll the fabric just above the sash without moving its anchors.
     Y += (
         4
