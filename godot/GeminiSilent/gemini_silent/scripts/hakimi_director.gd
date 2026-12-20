@@ -1596,6 +1596,8 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 		"vfx_ghost_snapshot":
 			spawn_ghost_snapshot(payload if payload != "" else "cyan|0.78|0.52")
 		"vfx_particle_burst", "vfx_gpu_burst":
+			if payload.begins_with("burst_shield_sparks|") and _using_ward_scene():
+				return
 			if payload != "":
 				trigger_particle_burst(payload)
 
@@ -1605,9 +1607,20 @@ func confirm_escape_guard() -> void:
 		_stage_vfx.confirm_escape_guard()
 
 
+func _using_ward_scene() -> bool:
+	return (_last_anim_name == "card_defend" and _cue_card_key in ["hand_trick", "untouchable"]
+			and is_instance_valid(_stage_vfx) and _stage_vfx.has_ward(_cue_card_key))
+
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	if _using_ward_scene():
+		var skel = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(skel):
+			for name in ["vfx_shield_wall", "vfx_shield_ring", "vfx_shield_prism", "vfx_shield_sparks"]:
+				var slot = skel.call("find_slot", name)
+				if is_instance_valid(slot):
+					slot.call("set_color", Color(1, 1, 1, 0))
 	# Older rigs can fall back to the flip. Its old draw and block slots cannot promise
 	# rewards on these cards, even at low quality or with the stage disabled.
 	if _last_anim_name == "card_backflip" and _cue_card_key in ["sidestep", "anticipate", "escape_plan"]:

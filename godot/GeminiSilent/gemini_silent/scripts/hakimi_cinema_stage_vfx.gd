@@ -523,6 +523,8 @@ func _hide_all_nodes() -> void:
 const STEPS := preload("res://gemini_silent/scripts/hakimi_step_scenes.gd")
 const BLADES := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
 const STEP_KEYS := ["sidestep", "anticipate", "escape_plan"]
+const WARDS := preload("res://gemini_silent/scripts/hakimi_ward_scenes.gd")
+const WARD_KEYS := ["hand_trick", "untouchable"]
 const BLADE_KEYS := ["blade_dance", "blade_symphony"]
 var _scene_reach := 1650.0
 var _front_seat := 0.0
@@ -549,7 +551,13 @@ func _measure_scene(positions: Array) -> void:
 	_scene_reach = maxf(_scene_reach, 760.0)
 
 
+func has_ward(key: String) -> bool:
+	return (_active_mode == "skill_scene" and key == _active_card_key and key in WARD_KEYS
+			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
+
 func clear_active() -> void:
+	if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
+		_back_canvas.material = _add_mat
 	_guarded_at = -1.0
 	_throw_beat = -1
 	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
@@ -567,7 +575,7 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
-	if _active_card_key in STEP_KEYS or _active_card_key in BLADE_KEYS:
+	if _active_card_key in STEP_KEYS or _active_card_key in BLADE_KEYS or _active_card_key in WARD_KEYS:
 		return "skill_scene"
 	if _active_anim == "card_grand_finale":
 		return "grand_finale"
@@ -639,6 +647,8 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
 		_measure_scene(all_enemy_world_positions)
+		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
+			_back_canvas.material = null
 	_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
 
 	if _active_mode == "serpent_form" and is_instance_valid(_auras_ctrl) and _auras_ctrl.has_method("trigger_serpent_cast_flare"):
@@ -1429,9 +1439,15 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	var t := _elapsed_sec
 	var dur := maxf(0.80, _duration_sec)
 	if _active_mode == "skill_scene":
-		if layer_id == "front":
+		# Both layers sample the same play clock. Never leave a far arc
+		# on the foreground canvas after the corresponding blade has crossed.
+		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
+			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
+		elif layer_id == "front":
 			if _active_card_key in STEP_KEYS:
 				STEPS.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _guarded_at)
+			elif _active_card_key in WARD_KEYS:
+				WARDS.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat)
 			else:
 				BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat)
 		return

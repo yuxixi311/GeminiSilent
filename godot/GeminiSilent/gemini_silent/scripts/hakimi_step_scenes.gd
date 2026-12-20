@@ -24,9 +24,9 @@ static func paint(c:Node2D, key:String, t:float, dur:float, tier:int, reach:floa
 	var u := t/dur
 	match key:
 		"sidestep":
-			_side(c,u+2.1*u*pow(1.-u,3.),tier,w,z)
+			_side(c,u+2.1*u*pow(1.-u,3.),tier,minf(w,1640.),z)
 		"anticipate":
-			_fork(c,u,tier,minf(w,1230.),z)
+			_fork(c,u+.84*u*(1.-u)*(1.-u),tier,minf(w,1220.),z)
 		"escape_plan":
 			_escape(c,u,tier,minf(w,1160.),z,guarded_at/dur)
 
@@ -105,7 +105,12 @@ static func _paw(c:Node2D,p:Vector2,z:float,tilt:float,a:float,wet:float) -> voi
 
 static func _side(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 	var n:=18 if tier>1 else 11
-	var floor_y:=-90.*z
+	var floor_y:=-112.*z
+	# The instep leaves a pool of reflected light, then the gold lifts away.
+	var tide:=_gate(u,.002,.15,.55,.80)
+	var source:=Vector2(.26*w,-86.*z)
+	var edge:=Vector2(.905*w,-129.*z)
+	_silk(c,source,Vector2(.47*w,-256.*z),Vector2(.62*w,-5.*z),edge,81.*z,.65*tide,INK,BLUE,smoothstep(.01,.254,u),n)
 	var far:=Vector2(.844*w,floor_y-46.*z)
 	var step:=Vector2(.33*w,floor_y-9.*z)
 	var q:=Vector2(.657*w,42.*z)
@@ -120,21 +125,31 @@ static func _side(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 		var appear:=_gate(age,.0,.093,.24,.50)
 		if appear<.005:continue
 		var ripple:=smoothstep(.0,.38,age)
-		var radius:=(71.+109.*ripple)*z
+		var radius:=(86.+128.*ripple)*z
 		var bounce:=sin(PI*ripple)
 		var lift:=Vector2(0.,-16.*bounce*z)
 		_silk(c,p+Vector2(-radius,0.),p+Vector2(-radius,-radius*.43),p+Vector2(radius,-radius*.47),p+Vector2(radius,-2.),12.*z,appear*.81,BLUE,MILK,1.,n)
 		_silk(c,p+Vector2(-radius,0.),p+Vector2(-radius,radius*.46),p+Vector2(radius,radius*.43),p+Vector2(radius,0.),17.*z,appear*.85,LILAC,HONEY,1.,n)
-		_paw(c,p+lift,z*(.86+.31*bounce),.36 if i==1 else -.39,appear,1.-ripple)
+		# The heel and toes break the surface at separate times.
+		for j in (4 if tier>1 else 2):
+			var side:=1. if j%2 else -1.
+			var h:=clampf((age-.017*j)*3.62,0.,1.)
+			var splash:=sin(h*PI)
+			var foot:= p+Vector2(side*46.,-1.)*z
+			var drop:=foot+Vector2(side*(71.+17.*j)*h,-splash*(89.+j*19.))*z
+			var tail:=foot.lerp(drop,.70)
+			_silk(c,foot,tail+Vector2(-side*26.,16.)*z,tail,drop,10.*z,splash*appear*.85,BLUE,MILK,1.,6)
+			_star(c,drop,(48.+20.*splash)*z,splash,appear*splash,j%2==1)
+		_paw(c,p+lift,z*(1.04+.34*bounce),.36 if i==1 else -.39,appear,1.-ripple)
 		if tier>1:
 			_star(c,p+Vector2(-radius*.65,-radius*.26),45.*z+bounce*25.,age*2.,appear*.85)
 	# Gather the light into a single gold star, then cradle it with two crescents.
 	var a:=_gate(u,.225,.42,.846,.996)
 	if a<.005:return
 	var rise:=smoothstep(.251,.698,u)
-	var center:=_bead(Vector2(.75*w,-108.*z),Vector2(.74*w,-444.*z),Vector2(.46*w,-466.*z),Vector2(.353*w,-286.*z),rise)
+	var center:=_bead(Vector2(.678*w,-108.*z),Vector2(.61*w,-423.*z),Vector2(.51*w,-528.*z),Vector2(.42*w,-398.*z),rise)
 	center.y-=sin(PI*rise)*54.*z
-	var size:=z*(93.+91.*rise+37.*sin(PI*rise))
+	var size:=z*(136.+105.*rise+44.*sin(PI*rise))
 	var curl:=smoothstep(.451,.779,u)
 	_silk(c,Vector2(.83*w,-135.*z),Vector2(.76*w,-400.*z),Vector2(.55*w,-577.*z),center,43.*z,a*(1.-curl)*.73,HONEY,MILK,1.,n)
 	for j in 2:
@@ -142,7 +157,8 @@ static func _side(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 		var arch:=axis.orthogonal()*(.52+.83*curl)
 		_silk(c,center-axis,center-axis+arch,center+axis+arch,center+axis,19.*z,curl*a,BLUE,HONEY,1.,n)
 		_star(c,center+axis,52.*z,.35*u,curl*a,true)
-	_star(c,center,size,-.55+1.03*rise,a)
+	_star(c,center,size*(1.-curl*.46),-.55+1.03*rise,a*(1.-.6*curl))
+	_paw(c,center,z*(.6+.72*curl),.99+.54*curl,a*curl,1.-curl)
 
 # Two possible evasions appear together. The near path loses its compass
 # points first. The high path curls back on itself, with no impact or projectile.
@@ -152,20 +168,20 @@ static func _fork(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 	var split:=Vector2(.394*w,-197.*z)
 	var lead:=smoothstep(.014,.247,u)
 	_silk(c,root,Vector2(.266*w,-180.*z),Vector2(.33*w,-84.*z),split,60.*z,_gate(u,.018,.124,.73,.971),LILAC,SNOW,lead,n)
-	var choose:=smoothstep(.439,.671,u)
+	var choose:=smoothstep(.484,.701,u)
 	for i in 2:
 		var high:=i==1
-		var a:=_gate(u,.089,.237,.794,.991) if high else _gate(u,.07,.209,.39,.65)
+		var a:=_gate(u,.089,.237,.794,.991) if high else _gate(u,.07,.209,.462,.703)
 		if a<.006:continue
 		var way:=smoothstep(.086,.467,u)
 		if not high:way*=1.-.69*choose
-		var q:=Vector2(.47*w,-470.*z) if high else Vector2(.55*w,-68.*z)
-		var r:=Vector2(.635*w,-519.*z) if high else Vector2(.71*w,-128.*z)
-		var end:=Vector2(.832*w,-416.*z) if high else Vector2(.872*w,-233.*z)
+		var q:=Vector2(.44*w,-639.*z) if high else Vector2(.55*w,-68.*z)
+		var r:=Vector2(.642*w,-709.*z) if high else Vector2(.71*w,-128.*z)
+		var end:=Vector2(.802*w,-535.*z) if high else Vector2(.812*w,-207.*z)
 		var light:=SNOW.lerp(MILK,choose) if high else Color("ffdbef")
 		var shade:=POOL if high else LILAC
 		var wing:=Vector2(0.,(-53. if high else 48.)*z)
-		_silk(c,split,q,r,end,z*(47.+14.*choose),a,shade,light,way,n)
+		_silk(c,split,q,r,end,z*(60.+18.*choose),a,shade,light,way,n)
 		_silk(c,split,q+wing,r+wing*1.64,end,19.*z,a*.74,shade,light,way,n)
 		var count:=6 if tier>1 else 4
 		for j in count:
@@ -183,9 +199,15 @@ static func _fork(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 		var axis:=Vector2(74.,0.).rotated((-.27 if high else .29)+.45*choose)*z*open
 		var normal:=axis.orthogonal()*(1.08+.33*choose)
 		_silk(c,d-normal,d-normal+1.68*axis,d+normal+1.47*axis,d+normal,z*32.,a,shade,light,1.,n)
-		_star(c,d,117.*z*open,.84*way-.44,a,high)
+		_star(c,d,(158.+21.*choose)*z*open,.84*way-.44,a,high)
+		# A cat-shaped constellation takes the high escape. Its reflection
+		# takes the other path, fading first as the motion resolves.
+		var shown:=smoothstep(.13,.39,u)*a
+		if shown>.02:
+			var place:=d+Vector2(-68.,-132. if high else 30.)*z
+			_cat_map(c,place,z*(.67+.28*open),shown,high,u,n)
 	# Selection travels home along the curve, settling at the fork.
-	var tip:=_bead(split,Vector2(.47*w,-470.*z),Vector2(.635*w,-519.*z),Vector2(.832*w,-416.*z),1.-smoothstep(.46,.776,u))
+	var tip:=_bead(split,Vector2(.44*w,-639.*z),Vector2(.642*w,-709.*z),Vector2(.802*w,-535.*z),1.-smoothstep(.46,.776,u))
 	_star(c,tip,133.*z,u*.58,_gate(u,.46,.56,.758,.917))
 	_star(c,split,(100.+48.*choose)*z,-.25,_gate(u,.112,.23,.824,.987),true)
 
@@ -248,3 +270,30 @@ static func _escape(c:Node2D,u:float,tier:int,w:float,z:float,guard_time:float) 
 	c.draw_texture_rect(GUARD,Rect2(-dims*.5,dims),false,Color(1.,1.,1.,turn*a))
 	c.draw_set_transform(Vector2.ZERO)
 	_star(c,center,132.*z,-.16,a*sin(PI*turn))
+
+# Swept ears and a curved tail join points on the chart. Two stances, one sky.
+static func _cat_map(c:Node2D,p:Vector2,z:float,a:float,high:bool,u:float,n:int) -> void:
+	var tilt:=-.31 if high else .14
+	c.draw_set_transform(p,tilt,Vector2(z,z))
+	var fur:=Color("75deff") if high else Color("f8b96d")
+	var ink:=Color("6561ba") if high else Color("b65997")
+	var lift:=sin(PI*smoothstep(.29,.74,u))
+	var rump:=Vector2(-162.,4.-28.*lift)
+	var fore:=Vector2(-39.,-6.)
+	var ear:=Vector2(6.,-30.)
+	var end:=Vector2(-294.,-38.-67.*lift)
+	_silk(c,rump,Vector2(-227.,37.),Vector2(-248.,-150.),end,21.,a,ink,fur,1.,n)
+	_silk(c,rump,Vector2(-145.,-32.),Vector2(-81.,-42.),fore,39.,a*.92,ink,fur,1.,n)
+	var outline:=PackedVector2Array([rump,Vector2(-115.,-30.-16.*lift),fore,Vector2(-53.,-58.),Vector2(-22.,-39.),ear,Vector2(3.,-2.),Vector2(-25.,17.),fore])
+	for j in 2:
+		var knee:=Vector2(-177.+j*43.,41.+19.*j)
+		var paw:=Vector2(-218.+j*92.,54.+26.*j)
+		var claw:=Vector2(68.-j*38.,17.+39.*j)
+		_silk(c,rump,knee,knee,paw,14.,a,ink,fur,1.,7)
+		_silk(c,fore,Vector2(-19.,32.),claw+Vector2(-30.,9.),claw,12.,a,ink,fur,1.,7)
+		c.draw_circle(claw,8.,Color(MILK,a))
+	c.draw_polyline(outline,Color(fur,a*.83),8.,true)
+	for pt in [rump,fore,ear,end,outline[1],outline[3]]:
+		c.draw_circle(pt,14.,Color(fur,a*.37))
+		c.draw_circle(pt,7.,Color(MILK,a))
+	c.draw_set_transform(Vector2.ZERO)
