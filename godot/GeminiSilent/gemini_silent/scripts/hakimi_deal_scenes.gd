@@ -5,7 +5,7 @@ extends RefCounted
 const Art := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const FOLIO := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
 const DUSK := preload("res://gemini_silent/vfx_hd/hakimi_equinox.png")
-const DREAM := preload("res://gemini_silent/vfx_hd/hakimi_moonlit_atlas.png")
+const WAKE := preload("res://gemini_silent/vfx_hd/hakimi_dreamwake_atlas.png")
 
 # UVs only. The dealing prop is a single painted packet throughout.
 const PACKET := Rect2(865,831,348,370)
@@ -14,8 +14,9 @@ const CASE := Rect2(8,451,399,319)
 const HONEY := Rect2(26,833,387,387)
 const FROST := Rect2(444,833,367,387)
 const CHIP := Rect2(112,468,378,369)
-const MOON := Rect2(564,47,396,401)
-const CAT := Rect2(87,529,449,432)
+const DREAMER := Rect2(713,22,493,589)
+const HILLS := Rect2(1,783,627,293)
+const MOTH := Rect2(641,633,598,611)
 
 
 static func paint(c:Node2D,key:String,t:float,tier:int,hand:Vector2) -> void:
@@ -137,41 +138,38 @@ static func _pocket(c:Node2D,t:float,palm:Vector2) -> void:
 	_star(c,clasp,137.,lean+.37*snap,a*sin(PI*snap))
 
 
-# A fan closes over the exposed corner, drawing in toward the body.
-# No barrier, shield, or thrown-away card is emitted.
+# One card folds flat against the guard, leaving a gold glint on the seam.
+# A fan would read as Fan of Knives. No invented shield or discard count.
 static func _fold(c:Node2D,t:float,palm:Vector2) -> void:
-	var a := smoothstep(.0,.068,t)*(1.-smoothstep(.453,.728,t))
+	var a := smoothstep(.0,.076,t)*(1.-smoothstep(.417,.705,t))
 	if a<.008:return
-	var brace := smoothstep(.0,.201,t)
-	var fold := smoothstep(.268,.585,t)
-	var grip := palm.lerp(Vector2(533.,-236.),brace)
-	grip=grip.lerp(palm+Vector2(16.,91.),fold)
-	var angle := .93-.76*brace-.63*fold
-	var spread := .32+.68*brace-.69*fold
-	var top := grip+Vector2(157.-186.*fold,-431.+148.*fold).rotated(angle)
-	_packet(c,top,412.,angle+.18-.31*fold,a*(1.-smoothstep(.22,.46,t)),.28+fold)
-	Art.image(c,Art.PAPER,Art.FAN,grip,Vector2(919.*spread,574.-69.*fold),
-			angle,a,Vector2(.506,.922))
+	var lift := smoothstep(.0,.19,t)
+	var brace := smoothstep(.194,.55,t)
+	var edge := palm.lerp(Vector2(638.,-391.),lift)
+	edge=edge.lerp(Vector2(294.,-265.),brace)
+	_packet(c,edge,414.+106.*lift-206.*brace,.49-.74*lift-.58*brace,a,.31+1.18*brace)
+	var shield := sin(PI*smoothstep(.13,.59,t))
+	var glint := edge+Vector2(-95.+192.*brace,141.-47.*brace)
+	Art.streak(c,glint,326.*shield,69.,-.52,a*shield)
+	_star(c,glint,145.*shield,.29+brace,a*shield)
 
 
-# A single unchosen back sinks into the moon's cradle. A sleeping shadow
-# stays there for a breath instead of dealing next turn's copies now.
+# The selected memory rests inside the fold. No extra dealt cards.
+# Keep the cradle low, beneath the game's own reaching claws.
 static func _lull(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(.0,.101,t)*(1.-smoothstep(.712,1.028,t))
+	var a := smoothstep(.0,.114,t)*(1.-smoothstep(.677,1.015,t))
 	if a<.008:return
-	var rise := smoothstep(.0,.291,t)
-	var sleep := smoothstep(.271,.586,t)
-	var sink := smoothstep(.711,1.028,t)
-	var p := palm.lerp(Vector2(608.,-727.),rise)+Vector2(-48.,164.)*sink
-	var h := 497.+238.*rise-191.*sink
-	var tilt := -.32-.68*rise+.18*sleep-.31*sink
-	var shadow := smoothstep(.106,.35,t)
-	var cat := p+Vector2(99.-68.*sleep,-124.+45.*sleep-40.*sin(PI*shadow))
-	_packet(c,p+Vector2(115.*rise,-126.+271.*sleep),402.,-.71+.62*rise+.36*sleep,
-			a*(1.-smoothstep(.227,.494,t)),.93*sleep)
-	Art.image(c,DREAM,CAT,cat,Vector2(493.,483.-93.*sleep),-.36+.49*sleep,
-			shadow*a,Vector2(.5,.53),Color(.94,.93,1.))
-	Art.image(c,DREAM,MOON,p,Vector2(.99,1.)*h,tilt,a)
+	var rise := smoothstep(.018,.302,t)
+	var sleep := smoothstep(.243,.592,t)
+	var sink := smoothstep(.648,.995,t)
+	var p := palm.lerp(Vector2(596.,-417.),rise)+Vector2(-41.*sink,40.*sleep+120.*sink)
+	var handoff := smoothstep(.097,.246,t)
+	var h := 386.+228.*rise-167.*sink
+	_packet(c,p,372.,-.5+.38*rise,a*(1.-handoff),.62*rise)
+	Art.image(c,WAKE,HILLS,p+Vector2(-31.,.269*h),Vector2(666.,226.)*(.69+.31*rise),.083-.18*sleep,a*.87)
+	var cat := p+Vector2(-22.,-.113*h)
+	Art.image(c,WAKE,DREAMER,cat,Vector2(h*.838,h),.24-.29*sleep,a*handoff)
 	if tier>1:
-		var horn := p+Vector2(.367,-.413).rotated(tilt)*h
-		_star(c,horn,163.-51.*sleep,-.33+.46*sleep,a*.93,true)
+		var moth := cat+Vector2(193.+65.*sleep,-205.-46.*sin(PI*rise)+71.*sleep)
+		var wing := .54+.46*absf(cos(14.*t))
+		Art.image(c,WAKE,MOTH,moth,Vector2(146.*wing,137.),.34-.77*sleep,a*handoff)

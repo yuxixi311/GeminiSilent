@@ -108,15 +108,25 @@ internal static class FlaskWarmupPatch
         {
             busy = false;
             if (GodotObject.IsInstanceValid(tree)) tree.ProcessFrame -= Step;
-            if (view != null && GodotObject.IsInstanceValid(view)) view.QueueFree();
+            // Drop only our queue references. The game owns the resident materials.
+            todo.Clear();
+            if (view != null && GodotObject.IsInstanceValid(view) && !view.IsQueuedForDeletion())
+                view.QueueFree();
+            view = null;
             if (Trace) GD.Print($"[GeminiSilent] Flask preparation ended. drawn={submitted} remaining={remaining.Count} ticks={ticks}");
         }
         private static Resource? Read(SceneState state, int index, string prop, int depth = 0)
         {
             if (index < 0 || index >= state.GetNodeCount()) return null;
-            for (int k = 0; k < state.GetNodePropertyCount(index); ++k)
-                if (state.GetNodePropertyName(index, k) == prop)
-                    return state.GetNodePropertyValue(index, k).AsGodotObject() as Resource;
+            int count = state.GetNodePropertyCount(index);
+            for (int k = 0; k < count; ++k)
+            {
+                using var name = state.GetNodePropertyName(index, k);
+                if (name != prop) continue;
+                // The temporary Variant owns an extra reference, not the borrowed Resource.
+                using var value = state.GetNodePropertyValue(index, k);
+                return value.AsGodotObject() as Resource;
+            }
             var sub = state.GetNodeInstance(index);
             return sub == null || depth >= 3 ? null : Read(sub.GetState(), 0, prop, depth + 1);
         }
@@ -178,6 +188,12 @@ internal static class FlaskWarmupPatch
             }
             if (Trace) GD.Print($"[GeminiSilent] Resident dissolve samples={count} tick={ticks}.");
         }
+
+        // Serpent Form can be the first blunt hit even in a skills-only hand.
+        // Reuse the actual cached GPUParticles2D materials. A sprite sample
+        // would warm a different Canvas pipeline. Do not instantiate the attack.
+        private bool bluntQueued;
+        private const string BluntCore = "res://scenes/vfx/common/vfx_common_blunt_impact_core.tscn";
 
         private void PrimeStackFlash()
         {
@@ -297,7 +313,7 @@ internal static class FlaskWarmupPatch
             }
             else if (index == 0)
             {
-                var data = new Godot.Collections.Array();
+                using var data = new Godot.Collections.Array();
                 data.Resize((int)Mesh.ArrayType.Max);
                 data[(int)Mesh.ArrayType.Vertex] = new Vector2[] { new(2,2), new(18,2), new(2,18) };
                 data[(int)Mesh.ArrayType.TexUV] = new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down };
@@ -397,6 +413,7 @@ internal static class FlaskWarmupPatch
                 if (ticks > tickLimit || !Enabled || scope != Requested ||
                     run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
                     !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
+                    (view != null && (!GodotObject.IsInstanceValid(view) || view.IsQueuedForDeletion() || !view.IsInsideTree())) ||
                     (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
                 {
                     Stop();
@@ -520,6 +537,16 @@ internal static class FlaskWarmupPatch
                 }
                 // Some cached materials arrive after the first scan, even in a solo run.
                 // Limit any retry to the existing load pass, without forcing scene loads.
+                // Late arrivals only. Stop polling when the ordinary load pass ends.
+                if (!bluntQueued && !multiplayer && scope == Scope.Stage && view != null &&
+                    NCombatRoom.Instance == null && RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer &&
+                    ResourceLoader.HasCached(BluntCore))
+                {
+                    bluntQueued = true;
+                    int prior = todo.Count;
+                    Collect(BluntCore);
+                    if (Trace) GD.Print($"[GeminiSilent] Resident blunt core queued={todo.Count - prior} tick={ticks}.");
+                }
                 if (multiplayer && (!collectedPoison || !collectedExhaust)) CheckResidentEffects();
                 else if (!multiplayer && !collectedExhaust && view != null && ticks % 8 == 0
                     && RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer

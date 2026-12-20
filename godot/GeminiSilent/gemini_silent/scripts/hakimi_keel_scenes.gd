@@ -43,8 +43,12 @@ static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],gr
 			var p := Vector2(487.+164.*sin(PI*u),-288.-269.*u)
 			Art.image(c,SHEET,FEATHER,p,Vector2(394.,395.),.75-1.12*u,a)
 		"tactician":
-			var p := Vector2(573.,-398.-82.*sin(PI*u))
-			Art.image(c,SHEET,COMPASS,p,Vector2(364.,440.),-.47+.63*u+.11*sin(TAU*u),a)
+			var fall := smoothstep(.237,.682,t)
+			var p := Vector2(609.-417.*fall,-373.-119.*sin(PI*u)+312.*fall)
+			var size := 402.-204.*fall
+			Art.image(c,SHEET,COMPASS,p,Vector2(size,size*.89),.25-1.02*u,a)
+			var r := p+Vector2(-56.-53.*fall,62.+36.*fall)
+			Art.streak(c,r,194.*u,42.,-.62,.78*a,1)
 
 
 static func _forge(c:Node2D,key:String,t:float,u:float,a:float,grants:Array[float]) -> void:

@@ -424,9 +424,23 @@ func _read_action(sprite: Node) -> void:
 		_chapter = str(clip.call("get_name"))
 		_time = float(entry.call("get_track_time"))
 
+# Keep the persistent silhouette and reacting signals. Only competing
+# light and foreground fog recede for a short cast, even at a crowded table.
+var _clearance := 0.
+var _remaining := 0.
+
+
+func reserve_cast_space(seconds:float) -> void:
+	if seconds>0.:
+		_remaining=maxf(_remaining,minf(.67,seconds))
+
+
 func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node, alpha_changed:=true) -> void:
 	_clock = clock
 	_high = tier >= 2
+	_remaining=maxf(0.,_remaining-maxf(dt,0.))
+	var focus := 0. if tier<=0 or _remaining<=0. else .55+.45*smoothstep(2.,10.,_density)
+	_clearance=move_toward(_clearance,focus,maxf(dt,0.)*(10.5 if focus>_clearance else 4.8))
 	_age = minf(BEAT,_age+dt)
 	_advance_signals(dt)
 	if _counts.has("corrosive_wave"):
@@ -923,8 +937,15 @@ func _moon() -> void:
 		cen=_pendant(4)+(Vector2(-37.,-10.) if _packed_above() else Vector2(-29.,-42.)*lerpf(.42,1.,_side_span()))
 	var r:=13.+_dusk*5.3+_flare(TRACK)*3.5
 	var opacity:=_lit(TRACK)
+	var quiet := _clearance*(1.-_herald(TRACK))
+	opacity*=1.-.29*quiet
+	if not _packed_party():
+		# Keep the crescent on the upper hem, away from the planner's pages.
+		var occupied := maxf(_lit(PLAN),_lit("master_planner"))
+		cen+=Vector2(-7.,-17.)*occupied
+		r*=1.-.16*occupied
 	if opacity>0.005:
-		_glow(cen,r*2.6,GOLD,opacity*0.44)
+		_glow(cen,r*2.1,GOLD,opacity*.33*(1.-.41*quiet))
 		if _moon_points.is_empty():
 			_cut_moon()
 		var disk:=Transform2D(0.,Vector2(r,r),0.,cen)*_moon_points
@@ -4491,10 +4512,11 @@ func _g25_mist(bank:Vector2,fog:float) -> void:
 	var pulse:=_herald("noxious_fumes")
 	var t:=_clock*1.72
 	var far:=.43+.57*_side_span()
-	var a:=minf(1.,fog*1.25)*(.88+.12*pulse)
-	var origin:=bank+Vector2(-25.,10.)
-	var width:=(158.+23.*pulse)*far
-	var rise:=(93.+28.*pulse)*(.81+.19*far)
+	var quiet:=_clearance*(1.-maxf(pulse,_answer("noxious_fumes")))
+	var a:=minf(1.,fog*1.25)*(.88+.12*pulse)*(1.-.49*quiet)
+	var origin:=bank+Vector2(-25.-16.*quiet,10.+3.*quiet)
+	var width:=(158.+23.*pulse)*far*(1.-.26*quiet)
+	var rise:=(93.+28.*pulse)*(.81+.19*far)*(1.-.29*quiet)
 	# The low tail picks up the reflections of the cloak. Its far edge
 	# thins into the same water as the opposite end of the hem.
 	var floor_light:=Vector2(origin.x+width*.28,-17.+1.35*sin(t*.53))
@@ -4832,9 +4854,11 @@ func _library() -> void:
 	var focus:=maxf(_herald("nightmare"),maxf(_herald("tools_of_the_trade"),_herald("master_planner")))
 	var busy:=_crowd
 	if _lit("serpent_form")>.01:base=_land(.51,.508)
+	var coexist := minf(_lit(TRACK),maxf(plan,thinker))
+	base+=Vector2(7.,15.)*coexist
 	if book>.004:
 		var a:=minf(1.,book*1.32)*(.72+.28*focus)*(1.-.64*busy*(1.-focus))
-		var scale0:=(.84-.34*busy)*(1.+.34*focus)
+		var scale0:=(.84-.34*busy)*(1.+.34*focus)*(1.-.12*coexist*(1.-focus))
 		var spread:=maxf(dream,maxf(page,keep))
 		var amount:=3 if spread>.01 else 2
 		var shade:=Color("fff0fd")

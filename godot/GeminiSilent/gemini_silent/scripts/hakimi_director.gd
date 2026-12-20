@@ -1609,7 +1609,9 @@ func _trigger_rim_for_anim_name(anim_name: String) -> void:
 		_ambient_emitter.emitting = (_quality_tier >= 2 and (anim_name == "idle_loop" or anim_name == "relaxed_loop"))
 	match anim_name:
 		"attack", "card_strike", "card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive", "card_neutralize", "card_shiv": trigger_rim_preset("cyan", 0.40)
-		"card_blade_dance", "card_after_image": trigger_prismatic_overdrive(0.62)
+		"card_blade_dance", "card_after_image":
+			if _cue_card_key!="fade":
+				trigger_prismatic_overdrive(0.62)
 		"cast", "card_deadly_poison": trigger_rim_preset("emerald", 0.48)
 		"card_defend", "card_survivor", "card_acrobatics", "card_backflip", "card_backflip_star": trigger_rim_preset("gold", 0.45)
 		"hurt", "die":

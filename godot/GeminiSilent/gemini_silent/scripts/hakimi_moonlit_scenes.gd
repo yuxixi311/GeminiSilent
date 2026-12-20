@@ -4,7 +4,8 @@ extends RefCounted
 const PAGE := preload("res://gemini_silent/vfx_hd/hakimi_moonlit_atlas.png")
 const Paint := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const GLASS := Rect2(112,39,350,450)
-const ARC := Rect2(564,47,396,401)
+const WAKE := preload("res://gemini_silent/vfx_hd/hakimi_dreamwake_atlas.png")
+const BREAKER := Rect2(3,146,638,375)
 const WISP := Rect2(1025,106,461,310)
 const SHADE := Rect2(87,529,449,432)
 const SEA := Rect2(608,513,407,452)
@@ -40,15 +41,24 @@ static func _parry(c:Node2D,t:float,hand:Vector2) -> void:
 	if flash>.001: Paint.streak(c,touch,373.*flash,42.*flash,-.84,a*flash)
 
 
-# The crescent appears under the leading foot first. Its trailing point
-# rotates up beside the roll. No second shield is shown for a future turn.
+# A low wake curls over the forward boot. Its trailing edge stays planted
+# until the leading edge crests. Do not add a second shield on this turn.
 static func _turn(c:Node2D,t:float) -> void:
-	var open := smoothstep(.0,.255,t)
-	var coast := smoothstep(.201,.772,t)
-	var alpha := smoothstep(.005,.12,t)*(1.-smoothstep(.45,.81,t))
-	var pivot := Vector2(167.+446.*open-201.*coast,-222.-239.*open+80.*coast)
-	var size := 348.+467.*open-343.*coast
-	Paint.image(c,PAGE,ARC,pivot,Vector2(size*.99,size),-1.08-2.29*open-1.37*coast,alpha)
+	var open := smoothstep(.015,.234,t)
+	var roll := smoothstep(.154,.479,t)
+	var tail := smoothstep(.415,.772,t)
+	var a := smoothstep(.004,.119,t)*(1.-smoothstep(.433,.74,t))
+	if a<.006:return
+	var foot := Vector2(128.+116.*open+298.*tail,-61.-71.*roll)
+	var span := 264.+511.*open-259.*tail
+	var crest := .47+.18*open+.13*roll
+	var angle := .08-.34*open-.25*roll+.32*tail
+	Paint.image(c,WAKE,BREAKER,foot,Vector2(span,span*crest),angle,a,Vector2(.091,.766))
+	# Only the crest sends out a little white spray. No enemy cue.
+	var spray := sin(PI*smoothstep(.189,.543,t))
+	if spray>.005:
+		var tip := foot+Vector2(span*.64,-span*crest*.40).rotated(angle)
+		Paint.streak(c,tip+Vector2(-54.*roll,-31.*roll),214.*spray,33.*spray,angle-.42,.74*a*spray)
 
 
 # A pale double takes the longer, higher line over the guard and fades.
@@ -57,7 +67,7 @@ static func _skip(c:Node2D,t:float) -> void:
 	var u := 1.-pow(1.-f,1.64)
 	var a := smoothstep(.0,.106,t)*(1.-smoothstep(.411,.769,t))
 	if a<.01:return
-	var pos := Vector2(134.+993.*u,-225.-566.*sin(f*PI))
+	var pos := Vector2(175.+696.*u-83.*smoothstep(.52,.96,f),-225.-532.*sin(f*PI))
 	var size := 310.+409.*sin(f*PI)
 	var pitch := -.42*cos(PI*f)
 	Paint.image(c,PAGE,WISP,pos,Vector2(size,size*.672),pitch,a)
@@ -74,8 +84,8 @@ static func _sink(c:Node2D,t:float) -> void:
 	var crouch := smoothstep(.211,.376,t)
 	var return_to_feet := smoothstep(.422,.714,t)
 	var sink := smoothstep(.553,.826,t)
-	var at := Vector2(318.+278.*arrive+76.*crouch-426.*return_to_feet,-52.-54.*arrive+55.*sink)
-	var size := 372.+238.*arrive+37.*crouch-195.*return_to_feet
+	var at := Vector2(318.+345.*arrive+59.*crouch-466.*return_to_feet,-52.-54.*arrive+55.*sink)
+	var size := 395.+246.*arrive+26.*crouch-221.*return_to_feet
 	var alpha := smoothstep(.008,.155,t)*(1.-sink)
 	if alpha<.005:return
 	var h := size*(.82-.086*crouch)*(1.-.74*sink)

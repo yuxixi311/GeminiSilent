@@ -46,20 +46,20 @@ static func _glass(c:Node2D,p:Vector2,d:float,a:float,angle:float) -> void:
 # The potion and the silk can only travel to an explicit cardPlay.Target.
 # Stay below intervening faces and dissolve on the near side of the recipient.
 static func _send(c:Node2D,p:Vector2,targets:Array[Vector2],t:float,veil:bool) -> void:
-	var a := B._gate(t,.018,.108,.47,.78)
+	var a := B._gate(t,.018,.108,.60,.86)
 	if a<.01:return
 	var point := p+Vector2(68.,38.)
 	var dest := point
-	var directed := not targets.is_empty() and absf(targets[0].x)>346.
+	var directed := not targets.is_empty() and absf(targets[0].x)>165.
 	if directed:
 		var target := targets[0]
 		var side := signf(target.x)
-		dest = Vector2(target.x-170.*side,clampf(target.y+105.,-413.,-270.))
-		if side<0.:point = Vector2(139.,-312.)
+		dest = Vector2(target.x-63.*side,clampf(target.y+198.,-275.,-140.))
+		if side<0.:point = Vector2(-124.,-312.)
 	else:
 		dest += Vector2(71.,-46.)
 	var dist := dest.x-point.x
-	var u := smoothstep(.055,.51,t)
+	var u := smoothstep(.045,.405,t)
 	var front := Vector2(point.x+.29*dist,-172.)
 	var back := Vector2(point.x+.76*dist,-214.)
 	var where := B._bead(point,front,back,dest,u)
@@ -71,14 +71,14 @@ static func _send(c:Node2D,p:Vector2,targets:Array[Vector2],t:float,veil:bool) -
 			B._silk(c,point,front+twist,back-twist,dest,27.-12.*i,a*(.82-.17*i),pigment,rim,u,14)
 	if veil:
 		var fan := smoothstep(.25,.52,t)
-		Art.image(c,Art.VIOLET,SILK,where,Vector2(191.,165.)*(.85+.45*fan),-.23+.43*u,.82*a)
+		Art.image(c,Art.VIOLET,SILK,where,Vector2(223.,187.)*(.85+.45*fan),-.23+.43*u,.82*a)
 		for i in 3:
 			var k := float(i-1)
 			var offset := Vector2(k*74.*fan,-44.-50.*fan+absf(k)*41.)
 			Art.image(c,KEEL,QUILL,where+offset,Vector2(102.,116.)*(.75+.65*fan),-.62+k*.72*fan,a)
 	else:
 		var tilt := -.53+.99*u+.22*sin(12.*t)
-		Art.image(c,FOLIO,VIAL,where,Vector2(185.,181.)*(.86+.15*sin(PI*u)),tilt,a,Vector2(.5,.5),Color("cafce3"))
+		Art.image(c,FOLIO,VIAL,where,Vector2(218.,214.)*(.86+.15*sin(PI*u)),tilt,a,Vector2(.5,.5),Color("cafce3"))
 		for i in 4:
 			var angle := float(i)*1.57+8.*t
 			_glass(c,where+Vector2.from_angle(angle)*(78.+16.*sin(angle)),28.+i*6.,a*.76,angle)
@@ -88,8 +88,8 @@ static func _flank(c:Node2D,hit:Vector2,t:float) -> void:
 	var a := B._gate(t,.054,.19,.55,.96)
 	if a<.01:return
 	var pinch := smoothstep(.056,.295,t)
-	var place := hit+Vector2(0.,72.)
-	var radius := 223.-89.*pinch+15.*sin(8.*t)
+	var place := hit+Vector2(0.,127.)
+	var radius := 384.-142.*pinch+21.*sin(8.*t)
 	for k in [-1.,1.]:
 		var side := float(k)
 		var p := place+Vector2(side*radius,0.)

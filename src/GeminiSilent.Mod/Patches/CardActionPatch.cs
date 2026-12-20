@@ -60,7 +60,7 @@ public static class CardActionPatch
     // A card can be cancelled before AfterCardPlayed, and teammates may
     // overlap. Bind the pose to one play and its native attack, never a timer.
     private sealed record AttackCue(CombatId? Combat, Node Director,
-        Godot.Collections.Array Targets, Godot.Collections.Array Enemies, string? ThrowKey = null)
+        Godot.Collections.Array? Targets = null, Godot.Collections.Array? Enemies = null, string? ThrowKey = null)
     {
         public int Beat;
         public CardPlay? ContactPlay;
@@ -256,10 +256,10 @@ public static class CardActionPatch
             if (director == null) return;
 
             var targetPositions = new Godot.Collections.Array();
-            if (cardPlay.Target != null && TryGetCreatureVfxPosition(combatRoom, cardPlay.Target, out var targetPos))
-            {
-                targetPositions.Add(targetPos);
-            }
+            var target = cardPlay.Target;
+            var targetPos = Vector2.Zero;
+            bool hasTarget = target != null && TryGetCreatureVfxPosition(combatRoom, target, out targetPos);
+            if (hasTarget) targetPositions.Add(targetPos);
 
             var allEnemyPositions = new Godot.Collections.Array();
             try
@@ -278,10 +278,12 @@ public static class CardActionPatch
                 {
                     foreach (var enemy in hittableEnemies)
                     {
-                        if (enemy != null && enemy.IsAlive && TryGetCreatureVfxPosition(combatRoom, enemy, out var enemyPos))
-                        {
+                        if (enemy == null || !enemy.IsAlive) continue;
+                        // Same synchronous snapshot. Do not look up the selected enemy twice.
+                        if (hasTarget && ReferenceEquals(target, enemy))
+                            allEnemyPositions.Add(targetPos);
+                        else if (TryGetCreatureVfxPosition(combatRoom, enemy, out var enemyPos))
                             allEnemyPositions.Add(enemyPos);
-                        }
                     }
                 }
             }
@@ -306,6 +308,10 @@ public static class CardActionPatch
                 return;
             }
 
+            // Only Grand Finale and Skewer above need the managed arrays later.
+            // GDScript takes its own native references during Call. Never Clear shared arrays.
+            using var localTargets = targetPositions;
+            using var localEnemies = allEnemyPositions;
             if (cardPlay.Card is Shiv && director.Get("_spine_sprite").AsGodotObject() is Node sprite
                 && GodotObject.IsInstanceValid(sprite))
             {
@@ -338,7 +344,7 @@ public static class CardActionPatch
                 var serial = director.Call("ink_serial", cardKey).AsInt64();
                 if (serial > 0)
                     AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
-                        director, targetPositions, allEnemyPositions) { SkyKey = cardKey, SkySerial = serial });
+                        director) { SkyKey = cardKey, SkySerial = serial });
                 return;
             }
             if (cardKey is "dagger_spray" or "flick_flack" or "leading_strike" or "echoing_slash" or "finisher"
@@ -347,13 +353,13 @@ public static class CardActionPatch
                 var serial = director.Call("sky_serial", cardKey).AsInt64();
                 if (serial > 0)
                     AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
-                        director, targetPositions, allEnemyPositions) { SkyKey = cardKey, SkySerial = serial });
+                        director) { SkyKey = cardKey, SkySerial = serial });
                 return;
             }
             if (cardKey is "flechettes" or "ricochet" && director.HasMethod("repeat_throw"))
             {
                 var cue = new AttackCue(CombatManager.Instance.CurrentCombatId,
-                    director, targetPositions, allEnemyPositions, cardKey);
+                    director, ThrowKey: cardKey);
                 AttackCues.AddOrUpdate(cardPlay, cue);
                 if (GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("throw_contact"))
                 {
@@ -396,10 +402,15 @@ public static class CardActionPatch
     private static void PlayAction(Node director, string key, Godot.Collections.Array targets,
         Godot.Collections.Array enemies)
     {
+        using Variant card = key;
         if (director.HasMethod("trigger_card_action_ex"))
-            director.Call("trigger_card_action_ex", key, targets, enemies);
+        {
+            using Variant selected = targets;
+            using Variant all = enemies;
+            director.Call("trigger_card_action_ex", card, selected, all);
+        }
         else
-            director.Call("trigger_card_action", key);
+            director.Call("trigger_card_action", card);
     }
 
     // OnPlay has finished here. Decide before post-play effects can deal unrelated damage.
@@ -578,7 +589,7 @@ public static class CardActionPatch
         hits[target] = pass + 1;
         if (pass <= cue.LastContact || NCombatRoom.Instance is not { } room) return;
         cue.LastContact = pass;
-        var points = new Godot.Collections.Array();
+        using var points = new Godot.Collections.Array();
         foreach (var foe in state.HittableEnemies)
             if (foe.IsAlive && TryGetCreatureVfxPosition(room, foe, out var pos)) points.Add(pos);
         if (!target.IsAlive && TryGetCreatureVfxPosition(room, target, out var last)) points.Add(last);
@@ -761,6 +772,7 @@ public static class CardActionPatch
                     return !director.Call("sky_attack", sky, swing.SkySerial, swing.Beat++).AsBool();
                 if (swing.ThrowKey is { } key)
                     return !director.Call("repeat_throw", key, swing.Beat++).AsBool();
+                if (swing.Targets == null || swing.Enemies == null) return true;
                 return !director.Call("trigger_skewer_beat", swing.Beat++, swing.Targets, swing.Enemies).AsBool();
             }
 

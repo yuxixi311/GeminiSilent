@@ -816,6 +816,10 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	_noxious_fog_peak_alpha = 0.0
 	_shield_visible_ever = false
 	_active_mode = _select_visual_mode()
+	if _quality_tier>0 and _active_mode=="skill_scene" and is_instance_valid(_auras_ctrl) and _auras_ctrl.get("_auras_enabled"):
+		var scenery = _auras_ctrl.get("_constellation")
+		if is_instance_valid(scenery) and scenery.has_method("reserve_cast_space"):
+			scenery.reserve_cast_space(.63 if _active_card_key in ["nightmare","mirage","shadowmeld"] else .42)
 	# Keep refracted shadows on bright backgrounds, isolated to this cast.
 	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
 		_front_canvas.material = null
