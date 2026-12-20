@@ -231,19 +231,20 @@ internal static class FlaskWarmupPatch
         }
 
         private static GDScript? poisonImpact;
-        private static readonly Shader?[] PaintShaders = new Shader?[3];
+        private static readonly Shader?[] PaintShaders = new Shader?[4];
         private void PrimeCanvas(int index)
         {
             if (view == null) return;
-            string path = index == 2 ? "res://gemini_silent/shaders/hakimi_sonic_ink.gdshader"
+            string path = index == 3 ? "res://gemini_silent/shaders/hakimi_ghost_holo.gdshader"
+                : index == 2 ? "res://gemini_silent/shaders/hakimi_sonic_ink.gdshader"
                 : "res://gemini_silent/shaders/vfx_toxic_" +
                 (index == 0 ? "haze_veil" : "fog_bank") + ".gdshader";
             if (!ResourceLoader.Exists(path)) return;
             var shader = PaintShaders[index] ??= ResourceLoader.Load<Shader>(path);
             if (shader == null) return;
             var paint = new ShaderMaterial { Shader = shader };
-            if (index != 2) paint.SetShaderParameter("u_alpha_scale", 0.1f);
-            if (index == 2)
+            if (index < 2) paint.SetShaderParameter("u_alpha_scale", 0.1f);
+            if (index >= 2)
             {
                 // Spine submits indexed Canvas triangles with vertex colours.
                 // A MeshInstance2D alone leaves the polygon variant cold.
@@ -272,11 +273,12 @@ internal static class FlaskWarmupPatch
                     Texture = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() }
                 });
             }
-            if (Trace) GD.Print(index == 2 ? "[GeminiSilent] Shiv ink prepared."
+            if (Trace) GD.Print(index == 3 ? "[GeminiSilent] Ghost canvas prepared."
+                : index == 2 ? "[GeminiSilent] Shiv ink prepared."
                 : $"[GeminiSilent] Mist pipeline prepared pass={index}.");
         }
 
-        private bool foilTried;
+        private bool foilTried, ghostTried;
         private int visualPass;
 
         // The first foil accent uses the default, untextured Canvas AA
@@ -300,7 +302,11 @@ internal static class FlaskWarmupPatch
                 // FadeOut can resolve one render tick before the opaque overlay settles.
                 ++ticks;
                 if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;
-                if (ticks > 240 || !Enabled || scope != Requested ||
+                // A slow character load can still be collecting the debuff material
+                // at tick 240. Give an active solo pass up to 30 more two-tick
+                // submissions, without keeping the transition or task alive.
+                int tickLimit = !multiplayer && !coveredOnly && submitted > 0 ? 300 : 240;
+                if (ticks > tickLimit || !Enabled || scope != Requested ||
                     run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
                     !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
                     (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
@@ -370,6 +376,15 @@ internal static class FlaskWarmupPatch
                         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Trail preparation skipped: {ex.Message}"); }
                         return;
                     }
+                    // The two blades use the first Spine afterimage at 320 ms. Prime
+                    // its Canvas polygon on a spare load tick, outside combat.
+                    if (!ghostTried && !multiplayer && scope == Scope.Stage && iconPass >= 7 && view != null)
+                    {
+                        ghostTried = true;
+                        try { PrimeCanvas(3); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Ghost preparation skipped: {ex.Message}"); }
+                        return;
+                    }
                     if (!foilTried && scope == Scope.Native && view != null && iconPass >= 4)
                     {
                         foilTried = true;
@@ -398,7 +413,13 @@ internal static class FlaskWarmupPatch
                     }
                     return;
                 }
+                // Some cached materials arrive after the first scan, even in a solo run.
+                // Limit any retry to the existing load pass, without forcing scene loads.
                 if (multiplayer && (!collectedPoison || !collectedExhaust)) CheckResidentEffects();
+                else if (!multiplayer && !collectedExhaust && view != null && ticks % 8 == 0
+                    && RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer
+                    && NCombatRoom.Instance == null && ResourceLoader.HasCached(Exhaust))
+                    CheckResidentEffects();
                 foreach (var path in scope == Scope.Stage ? Scenes : NativeBuff)
                 {
                     if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;

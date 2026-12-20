@@ -61,7 +61,7 @@ const CONJURE_SHIV_COUNTS := {
 
 # Exact poison-mist enemy-interacting cards (hazy translucent <= 0.50, 0 hose; NEVER flanking!)
 const POISON_ENEMY_CARDS := {
-	"noxious_fumes": true, "corrosive_wave": true, "outbreak": true, "malaise": true,
+	"noxious_fumes": true, "corrosive_wave": true, "outbreak": true,
 	"deadly_poison": true, "bouncing_flask": true, "bubble_bubble": true, "haze": true,
 	"poisoned_stab": true, "snakebite": true,
 }
@@ -520,6 +520,13 @@ func _hide_all_nodes() -> void:
 
 
 # Skill scenes measure the available lane without registering attack targets.
+# Cast anchors never enter the attack list or its fallback targets.
+const BINDS := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
+const WAVES := preload("res://gemini_silent/scripts/hakimi_wave_scenes.gd")
+const BIND_KEYS := ["leg_sweep", "malaise", "expose"]
+const WAVE_KEYS := ["piercing_wail", "shockwave"]
+var _cast_points: Array[Vector2] = []
+var _cast_tension := 1
 const STEPS := preload("res://gemini_silent/scripts/hakimi_step_scenes.gd")
 const BLADES := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
 const STEP_KEYS := ["sidestep", "anticipate", "escape_plan"]
@@ -551,11 +558,21 @@ func _measure_scene(positions: Array) -> void:
 	_scene_reach = maxf(_scene_reach, 760.0)
 
 
+# These arcs carry the hand or foot through the whole gesture. Keep
+# the legacy Spine echo for any route without its own active arc.
+func owns_motion_arc(key: String) -> bool:
+	return (key in ["blade_dance", "blade_symphony", "leg_sweep"]
+			and _active_mode == "skill_scene" and key == _active_card_key
+			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
+
+
 func has_ward(key: String) -> bool:
 	return (_active_mode == "skill_scene" and key == _active_card_key and key in WARD_KEYS
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
 func clear_active() -> void:
+	_cast_points.clear()
+	_cast_tension = 1
 	if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 		_back_canvas.material = _add_mat
 	_guarded_at = -1.0
@@ -575,6 +592,8 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
+	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
+		return "skill_scene"
 	if _active_card_key in STEP_KEYS or _active_card_key in BLADE_KEYS or _active_card_key in WARD_KEYS:
 		return "skill_scene"
 	if _active_anim == "card_grand_finale":
@@ -646,7 +665,18 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
-		_measure_scene(all_enemy_world_positions)
+		if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
+			_active_enemy_hit_allowed = false
+			_cast_tension = maxi(0, int(route_info.get("tension", 1)))
+			var group := _active_card_key in WAVE_KEYS
+			var points := all_enemy_world_positions if group else target_world_positions
+			for point in points:
+				if point is Vector2 and point.is_finite():
+					_cast_points.append(_front_root.to_local(point))
+					if not group:
+						break
+		else:
+			_measure_scene(all_enemy_world_positions)
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
 	_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
@@ -710,6 +740,14 @@ func _rim_tint_color() -> Color:
 
 
 func _update_nodes_for_time() -> void:
+	# clear_active already hid pooled sprites at the transition. Skill scenes
+	# draw only these canvases and never need to walk the sprite pool per tick.
+	if _active_mode == "skill_scene":
+		if is_instance_valid(_front_canvas):
+			_front_canvas.queue_redraw()
+		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
+			_back_canvas.queue_redraw()
+		return
 	_hide_all_nodes()
 	if _quality_tier <= 0 or not _extended_vfx_enabled:
 		return
@@ -857,7 +895,7 @@ func _update_noxious_halfscreen_fog(t: float) -> void:
 			_fire_hit_once("nox_e%d" % ei, ei, "emerald" if ei % 2 == 0 else "violet")
 
 
-# --- SINGLE-TARGET HAZY POISON MIST (`malaise`, `deadly_poison`, `poisoned_stab`, `bubble_bubble`, `snakebite`) ---
+# --- SINGLE-TARGET HAZY POISON MIST (`deadly_poison`, `poisoned_stab`, `bubble_bubble`, `snakebite`) ---
 func _update_poison_single(t: float) -> void:
 	if _targets_local.is_empty():
 		return
@@ -1139,7 +1177,7 @@ func _update_self_power_buff(_t:float) -> void:
 	# Keep the body animation even if the player has disabled its ornaments.
 	pass
 
-# --- SINGLE & AoE ENEMY ATTACKS (`suppress`, `the_hunt`, `knife_trap`, `assassinate`, `murder`, `leg_sweep`, `leading_strike`, `shiv`, `strike_silent`, `memento_mori`, `ricochet`, `dagger_spray`...) ---
+# --- SINGLE & AoE ENEMY ATTACKS (`suppress`, `the_hunt`, `knife_trap`, `assassinate`, `murder`, `leading_strike`, `shiv`, `strike_silent`, `memento_mori`, `ricochet`, `dagger_spray`...) ---
 const CONTACT_LEADS := {
 	"card_light_strike": 0.02,
 	"card_heavy_predator": 0.035,
@@ -1229,7 +1267,7 @@ func _update_attack_enemies(t: float) -> void:
 	var volley := close_cut and _active_anim.begins_with("card_combo_")
 	var flight := _shiv_flight_active()
 
-	# Dual-purpose attack+block cards (`leg_sweep`, `dash`) ALSO pop crisp `vfx_hd_03` shield on recovery!
+	# Dual-purpose attack+block cards (`dash`) ALSO pop crisp `vfx_hd_03` shield on recovery!
 	if SHIELD_CARDS.has(_active_card_key):
 		var sh_a := _env_alpha(t, dur * 0.46, dur * 0.58, dur * 0.80, dur - 0.04)
 		if is_instance_valid(_shield_sprite) and is_instance_valid(_shield_mat):
@@ -1444,7 +1482,11 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in STEP_KEYS:
+			if _active_card_key in BIND_KEYS:
+				BINDS.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cast_tension)
+			elif _active_card_key in WAVE_KEYS:
+				WAVES.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points)
+			elif _active_card_key in STEP_KEYS:
 				STEPS.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _guarded_at)
 			elif _active_card_key in WARD_KEYS:
 				WARDS.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat)

@@ -274,11 +274,11 @@
       "target_mode": "none"
     },
     "expose": {
-      "anim": "card_neutralize",
-      "rim": "gold",
+      "anim": "card_wear_accuracy",
+      "rim": "cyan",
       "luxury_tier": "tier_b",
-      "mechanic_boundary_class": "poison_aoe_debuff",
-      "enemy_hit_allowed": true,
+      "mechanic_boundary_class": "skill_debuff",
+      "enemy_hit_allowed": false,
       "target_mode": "single_enemy"
     },
     "fade": {
@@ -397,16 +397,16 @@
       "anim": "card_leg_sweep",
       "rim": "gold",
       "luxury_tier": "tier_a",
-      "mechanic_boundary_class": "attack_single",
-      "enemy_hit_allowed": true,
+      "mechanic_boundary_class": "skill_debuff",
+      "enemy_hit_allowed": false,
       "target_mode": "single_enemy"
     },
     "malaise": {
-      "anim": "card_malaise",
-      "rim": "emerald",
+      "anim": "card_wear_well_laid_plans",
+      "rim": "gold",
       "luxury_tier": "tier_a",
-      "mechanic_boundary_class": "poison_single",
-      "enemy_hit_allowed": true,
+      "mechanic_boundary_class": "skill_debuff",
+      "enemy_hit_allowed": false,
       "target_mode": "single_enemy"
     },
     "master_planner": {
@@ -482,11 +482,11 @@
       "target_mode": "none"
     },
     "piercing_wail": {
-      "anim": "card_neutralize",
-      "rim": "cyan",
+      "anim": "card_wear_burst",
+      "rim": "prismatic",
       "luxury_tier": "tier_b",
-      "mechanic_boundary_class": "poison_aoe_debuff",
-      "enemy_hit_allowed": true,
+      "mechanic_boundary_class": "skill_debuff",
+      "enemy_hit_allowed": false,
       "target_mode": "all_enemies"
     },
     "pinpoint": {

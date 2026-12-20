@@ -159,6 +159,8 @@ public static class CardActionPatch
             // Fallback to CLR card class name below
         }
 
+        // Admit this specific colourless skill, not arbitrary third-party IDs.
+        if (card is Shockwave) return "shockwave";
         if (!IsSilentOrShivCard(card, entry)) return null;
 
         if (!string.IsNullOrWhiteSpace(entry))
@@ -288,6 +290,13 @@ public static class CardActionPatch
             if (cardKey == "backflip")
                 SetStarCapacity(director, cardPlay);
 
+            // Use the captured spend. Never run X-value modifiers a second time for visuals.
+            if (cardPlay.Card is Malaise malaise && director.HasMethod("trigger_malaise_cast"))
+            {
+                int tension = malaise.EnergyCost.CapturedXValue + (malaise.IsUpgraded ? 1 : 0);
+                director.Call("trigger_malaise_cast", targetPositions, allEnemyPositions, tension);
+                return;
+            }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
             if (cardKey is "flechettes" or "ricochet" && director.HasMethod("repeat_throw"))
             {

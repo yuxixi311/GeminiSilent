@@ -1255,6 +1255,10 @@ func resolve_card_route(card_id: String) -> Dictionary:
 		return {}
 	if norm.begins_with("card."):
 		norm = norm.substr(5)
+	# Colourless casts are opt-in, outside the Silent pool's 92-entry catalogue.
+	if norm in ["shockwave", "card_shockwave"]:
+		return {"card_key": "shockwave", "anim": "card_wear_serpent_form", "rim": "cyan",
+				"mechanic_boundary_class": "skill_debuff", "enemy_hit_allowed": false, "target_mode": "all_enemies"}
 	if _card_routes.has(norm):
 		return (_card_routes[norm] as Dictionary).duplicate()
 	if norm.begins_with("card_"):
@@ -1319,6 +1323,15 @@ func trigger_card_action_ex(card_id: String, target_world_positions: Array = [],
 	if not is_instance_valid(_spine_sprite):
 		return false
 	return _play_card_route(card_id, resolve_card_route(card_id), target_world_positions, all_enemy_world_positions)
+
+
+# X is visual tension only. Read the per-play snapshot, never the player's remaining energy.
+func trigger_malaise_cast(targets: Array, enemies: Array, tension: int) -> bool:
+	if not is_instance_valid(_spine_sprite):
+		return false
+	var route := resolve_card_route("malaise")
+	route["tension"] = maxi(tension, 0)
+	return _play_card_route("malaise", route, targets, enemies)
 
 
 # One pose per native Attack. An interrupted or zero-energy Skewer never
@@ -1594,6 +1607,8 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 		"rim_impact_flash":
 			trigger_rim_preset("impact", 0.22)
 		"vfx_ghost_snapshot":
+			if is_instance_valid(_stage_vfx) and _stage_vfx.owns_motion_arc(_cue_card_key):
+				return
 			spawn_ghost_snapshot(payload if payload != "" else "cyan|0.78|0.52")
 		"vfx_particle_burst", "vfx_gpu_burst":
 			if payload.begins_with("burst_shield_sparks|") and _using_ward_scene():

@@ -1,6 +1,6 @@
 extends RefCounted
-## Pure front-canvas decoration. The paired blades are motifs, never a count
-## of created cards. No state, timers, enemy contacts or scene-tree changes.
+## Two-layer canvas decoration. The paired blades are motifs, never a count
+## of created cards. No play state, timers, enemy contacts or scene-tree changes.
 
 const STEEL := preload("res://gemini_silent/vfx_hd/hakimi_moonsteel.png")
 const GLINT := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
@@ -13,6 +13,34 @@ const INK := Color("7458ba")
 const IRIS := Color("9e9af6")
 const OPAL := Color("aaf4ee")
 const PEARL := Color("fff6de")
+
+# Shared read-only topology, independent of actor, quality and play time.
+# The biggest stave has 24 spans. Only vertex colours and positions change.
+static var _knife_grid := _grid(10,3)
+static var _ribbon_grids := _make_grids()
+
+static func _grid(rows:int,cols:int) -> PackedInt32Array:
+	var indices := PackedInt32Array()
+	indices.resize(6*rows*(cols-1))
+	var i := 0
+	for row in rows:
+		for col in range(cols-1):
+			var h := row*cols+col
+			indices[i] = h
+			indices[i+1] = h+1
+			indices[i+2] = h+cols
+			indices[i+3] = h+1
+			indices[i+4] = h+cols+1
+			indices[i+5] = h+cols
+			i += 6
+	return indices
+
+static func _make_grids() -> Array[PackedInt32Array]:
+	var grids:Array[PackedInt32Array] = []
+	var full := _grid(24,5)
+	for n in 25:
+		grids.append(full.slice(0,n*24))
+	return grids
 
 static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,reach:float,rear:float=0.,back:bool=false) -> void:
 	if tier <= 0 or t <= 0.0 or dur <= 0.0 or t >= dur or reach < 500.0:
@@ -42,7 +70,10 @@ static func _knife(c:Node2D,p:Vector2,angle:float,length_px:float,roll:float,fla
 	var vv := PackedVector2Array()
 	var cc := PackedColorArray()
 	var uv := PackedVector2Array()
-	var ix := PackedInt32Array()
+	vv.resize(33)
+	cc.resize(33)
+	uv.resize(33)
+	var sheet := STEEL.get_size()
 	var dir := Vector2.from_angle(angle)
 	var side := Vector2(-dir.y,dir.x)
 	var warm := OPAL if cold else AMBER
@@ -54,15 +85,13 @@ static func _knife(c:Node2D,p:Vector2,angle:float,length_px:float,roll:float,fla
 		var center := p+dir*((.5-y)*length_px)
 		for column in 3:
 			var x := float(column-1)
-			vv.append(center+side*(length_px*.2*x))
-			uv.append((tile+Vector2(128.+x*127.,1.+638.*y))/STEEL.get_size())
+			var k := row*3+column
+			vv[k] = center+side*(length_px*.2*x)
+			uv[k] = (tile+Vector2(128.+x*127.,1.+638.*y))/sheet
 			var metal := edge.lerp(warm,clampf(.53+.48*x*roll,0.,1.)).lerp(Color.WHITE,.48)
 			if y > .6: metal = Color.WHITE.lerp(warm,.18)
-			cc.append(Color(metal*(1.+.19*flare),fade))
-			if row < 10 and column < 2:
-				var k := row*3+column
-				ix.append_array(PackedInt32Array([k,k+1,k+3,k+1,k+4,k+3]))
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ix,vv,cc,uv,PackedInt32Array(),PackedFloat32Array(),STEEL.get_rid())
+			cc[k] = Color(metal*(1.+.19*flare),fade)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_knife_grid,vv,cc,uv,PackedInt32Array(),PackedFloat32Array(),STEEL.get_rid())
 	var glint := sin(PI*flash)
 	_light(c,p+dir*((.5-glint_u)*length_px)+side*(.028*length_px*roll),length_px*(.15+.16*glint),angle+.36,.83*fade*glint,cold)
 
@@ -72,8 +101,10 @@ static func _silk(c:Node2D,line:PackedVector2Array,width:float,pigment:Color,tin
 	if a < .004 or line.size() < 2: return
 	var vv := PackedVector2Array()
 	var cc := PackedColorArray()
-	var ix := PackedInt32Array()
 	var n := line.size()-1
+	var ix := _ribbon_grids[n] if n < _ribbon_grids.size() else _grid(n,5)
+	vv.resize((n+1)*5)
+	cc.resize((n+1)*5)
 	for i in range(n+1):
 		var f := float(i)/n
 		var axis := (line[mini(n,i+1)]-line[maxi(0,i-1)]).normalized().orthogonal()
@@ -81,12 +112,17 @@ static func _silk(c:Node2D,line:PackedVector2Array,width:float,pigment:Color,tin
 		var r := axis*(width*(.09+edge*.91))
 		var color := pigment.lerp(tint,f)
 		var k := 5*i
-		vv.append_array(PackedVector2Array([line[i]-r,line[i]-r*.33,line[i]+r*.19,line[i]+r*.39,line[i]+r]))
-		cc.append_array(PackedColorArray([Color(pigment,0.),Color(pigment,a*edge*.48),Color(color,a*edge*.78),Color(tint,a*edge),Color(tint,0.)]))
-		if i < n:
-			for j in 4:
-				var h := k+j
-				ix.append_array(PackedInt32Array([h,h+1,h+5,h+1,h+6,h+5]))
+		var pos := line[i]
+		vv[k] = pos-r
+		vv[k+1] = pos-r*.33
+		vv[k+2] = pos+r*.19
+		vv[k+3] = pos+r*.39
+		vv[k+4] = pos+r
+		cc[k] = Color(pigment,0.)
+		cc[k+1] = Color(pigment,a*edge*.48)
+		cc[k+2] = Color(color,a*edge*.78)
+		cc[k+3] = Color(tint,a*edge)
+		cc[k+4] = Color(tint,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ix,vv,cc)
 
 # Opposite wrists alternate depth at the two ends of the orbit.
@@ -106,6 +142,8 @@ static func _orbit(q:float,w:float,s:float,b:int,compact:bool) -> Vector2:
 	if q > .73:
 		var settle := (q-.73)/.27
 		if b == 0:
+			# Arrive at the wrist early and brake without moving the depth cut.
+			settle += settle*settle*(1.-settle)
 			return west.bezier_interpolate(west+Vector2(0.,103.),Vector2(90.,-195.),Vector2(205.,-445.),settle)
 		return east.bezier_interpolate(east-Vector2(0.,103.),Vector2(96.,-607.),Vector2(-57.,-528.),settle)
 	var angle := TAU * (q - .23) + PI * b
@@ -131,8 +169,9 @@ static func _dance_ribbon(c:Node2D,u:float,w:float,s:float,b:int,compact:bool,ti
 			continue
 		var line := PackedVector2Array()
 		var n := maxi(4, ceili((hi - lo) * (105. if tier >= 2 else 63.)))
+		line.resize(n+1)
 		for j in range(n + 1):
-			line.append(_orbit(lerpf(lo, hi, float(j) / n), w, s, b, compact))
+			line[j] = _orbit(lerpf(lo, hi, float(j) / n), w, s, b, compact)
 		var z := _dance_depth((lo + hi) * .5, b)
 		var k := s * (.78 if compact else 1.) * (.80 + .26 * z)
 		var ink := a * smoothstep(.0, .055, hi - lo) * (.49 if back else .80)
@@ -142,12 +181,33 @@ static func _dance_ribbon(c:Node2D,u:float,w:float,s:float,b:int,compact:bool,ti
 			var t := lerpf(lo,hi,.62)
 			_light(c,_orbit(t,w,s,b,compact),43. * k,u * 4. + b,ink * .73,cold)
 
+# Only sample the slot near the handover. The pose can lag the stage by a
+# render tick, especially after a long frame. Never move or set the attachment.
+static func _hilt_in_hand(c: Node2D) -> bool:
+	var host: Object = c.get("owner_vfx")
+	if not is_instance_valid(host):
+		return false
+	var sprite: Object = host.get("_spine_sprite")
+	if not is_instance_valid(sprite) or not sprite.has_method("get_skeleton"):
+		return false
+	var rig: Object = sprite.call("get_skeleton")
+	if not is_instance_valid(rig):
+		return false
+	var slot: Object = rig.call("find_slot", "dagger_l")
+	return is_instance_valid(slot) and is_instance_valid(slot.call("get_attachment"))
+
+
 static func _dance(c:Node2D,q:float,w:float,s:float,tier:int,compact:bool,back:bool=false) -> void:
-	if tier <= 0 or q <= .18 or q >= .95:
+	if tier <= 0 or q <= .18 or q >= .985:
 		return
 	for b in 2:
-		var u := clampf((q - .18 - .026 * b) / .74, .0, 1.)
-		var a := smoothstep(.0,.105,u) * (1. - smoothstep(.83,.998,u))
+		var phase := (q - .18 - .026 * b) / .74
+		var u := clampf(phase,.0,1.)
+		# Keep the warm hilt readable until the rig takes over at 0.98 s.
+		if b == 0 and phase >= .95 and _hilt_in_hand(c):
+			continue
+		var fade := smoothstep(.989,1.087,phase) if b == 0 else smoothstep(.83,.998,u)
+		var a := smoothstep(.0,.105,u) * (1. - fade)
 		if a < .005:
 			continue
 		_dance_ribbon(c,u,w,s,b,compact,tier,back,a)
@@ -179,7 +239,7 @@ static func _bar(x:float,w:float,s:float,_q:float,b:int,rear:float) -> Vector2:
 			return crest.bezier_interpolate(Vector2(85.,-1500.),Vector2(-span*.78,-1488.),Vector2(-span,-970.),x)
 		return crest.bezier_interpolate(Vector2(135.,-1138.),Vector2(-span*.48,-1050.),Vector2(-span+88.,-920.),x)
 	# Keep the turn below the floating card, and the return to its left.
-	var east := minf(1138.,w-145.*s)
+	var east := minf(1138.,w-145.*s) - 68.*smoothstep(800.,1140.,w)
 	var left := minf(392.,east-108.)
 	var fold := Vector2(east,-238.)
 	if b == 0:
@@ -214,24 +274,27 @@ static func _conduct(c:Node2D,sk:Object,cold:bool,q:float,start:float,s:float,le
 	if not is_instance_valid(bone) or not bone.has_method("local_to_world"): return
 	var p:Vector2 = bone.call("local_to_world",Vector2.ZERO)
 	if not p.is_finite() or absf(p.x) < 173.: return
-	var beat := smoothstep(start-.123,start,q)*(1.-smoothstep(start,start+.145,q))
+	var cue := smoothstep(start-.095,start,q)*(1.-smoothstep(start,start+.098,q))
+	var beat := cue
 	# The same crossing that lights a note drives a smaller answering cut.
 	# No second clock: speed changes, interruption and the simplified score agree.
 	beat = maxf(beat,.68*accent)
 	var hue := Color("67caff") if cold else Color("ffbc54")
 	var side := 1. if p.x > 0. else -1.
-	var width := (154.+83.*beat)*s
+	var width := (154.+83.*beat+30.*cue)*s
 	var ink := level*(.68+.32*beat)
 	c.draw_circle(p,width*.31,Color(hue,.19*ink))
 	_light(c,p,width,side*(.31-.57*beat),ink,cold)
 	# A short baton dips on the downbeat, then lifts. Keep it outside the face.
 	var arm := PackedVector2Array()
+	arm.resize(9)
 	for j in 9:
 		var u := j*.125
-		arm.append(p+Vector2(side*(39.+111.*u),-41.-90.*u+beat*167.*u*u)*s)
+		arm[j] = p+Vector2(side*(39.+111.*u),-41.-90.*u+beat*167.*u*u)*s
 	_silk(c,arm,18.*s,hue,PEARL,ink)
-	if accent > .06:
-		_light(c,arm[-1],s*(39.+41.*accent),side*.41,ink*accent,cold)
+	var spark := maxf(accent,cue)
+	if spark > .06:
+		_light(c,arm[-1],s*(39.+41.*spark),side*.41,ink*spark,cold)
 	c.draw_circle(arm[-1],s*(8.+7.*beat),Color(hue,ink))
 
 static func _score(c:Node2D,q:float,w:float,s:float,tier:int,rear:float) -> void:
@@ -244,12 +307,21 @@ static func _score(c:Node2D,q:float,w:float,s:float,tier:int,rear:float) -> void
 		var sprite:Object = host.get("_spine_sprite")
 		if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
 			sk = sprite.call("get_skeleton")
+	# One warped clock for both downbeats and both blade responses.
+	var gold_cue := .126
+	var blue_cue := .247
 	var beats := Vector2.ZERO
+	var path := PackedVector2Array()
+	var offsets := PackedVector2Array()
+	var stave := PackedVector2Array()
+	path.resize(n+1)
+	offsets.resize(n+1)
+	stave.resize(n+1)
 	for b in 3:
 		var intro := b == 0
 		var cold := b == 2
-		var start := .012 if intro else (.318 if cold else .193)
-		var span := .20 if intro else (.578 if cold else .614)
+		var start := .012 if intro else (blue_cue if cold else gold_cue)
+		var span := .122 if intro else (.649 if cold else .681)
 		var u := clampf((q-start)/span,0.,1.)
 		# Slight ease at the bow, a crisp attack through the middle notes.
 		var tip := lerpf(u,smoothstep(0.,1.,u),.44)
@@ -261,20 +333,17 @@ static func _score(c:Node2D,q:float,w:float,s:float,tier:int,rear:float) -> void
 		var dye := Color("658aff") if cold else CORAL
 		var head := minf(1.,tip+.20)
 		var tail := maxf(0.,tip-(.83 if intro else .71))
-		var path := PackedVector2Array()
-		var offsets := PackedVector2Array()
 		for k in range(n+1):
 			var x := lerpf(tail,head,float(k)/n)
-			path.append(_bar(x,w,s,q,b,rear))
+			path[k] = _bar(x,w,s,q,b,rear)
 		for k in range(n+1):
 			var axis := path[mini(n,k+1)]-path[maxi(0,k-1)]
-			offsets.append(axis.normalized().orthogonal()*16.*s)
+			offsets[k] = axis.normalized().orthogonal()*16.*s
 		_silk(c,path,56.*s,INK,dye,a*.68)
 		for k in range(-2,3):
 			if tier == 1 and abs(k)==2: continue
-			var stave := PackedVector2Array()
 			for j in range(n+1):
-				stave.append(path[j]+offsets[j]*k)
+				stave[j] = path[j]+offsets[j]*k
 			_silk(c,stave,(9. if k==0 else 6.5)*s,dye,tint,a*.88)
 		if intro: continue
 		var count := 4 if tier >= 2 else 3
@@ -288,7 +357,7 @@ static func _score(c:Node2D,q:float,w:float,s:float,tier:int,rear:float) -> void
 		for j in count:
 			# Offset the two grids so the note heads light on alternating beats.
 			var f := float(j)/(count-1)
-			var at := lerpf(.074,.805,f) if cold else lerpf(.13,.876,f)
+			var at := lerpf(.100,.805,f) if cold else lerpf(.112,.876,f)
 			var d := tip-at
 			var visible := smoothstep(-.19,-.07,d)*(1.-smoothstep(.37,.69,d))
 			if visible <= .004: continue
@@ -298,11 +367,14 @@ static func _score(c:Node2D,q:float,w:float,s:float,tier:int,rear:float) -> void
 			beats[b-1] = maxf(beats[b-1],tap)
 			var note := _bar(at,w,s,q,b,rear)
 			var size := s*(23.+10.*hit)
+			# A short glint travels on the tip as it answers the first note.
+			if j == 0 and hit > .04:
+				_light(c,blade,s*(68.+74.*hit),tangent.angle(),life*hit,cold)
 			_note(c,note,size,a*visible*(.43+.57*smoothstep(-.017,.01,d)),cold,hit)
 		# A soft last chord in the air, never a strike on the recipient.
 		var end := _bar(1.,w,s,q,b,rear)
 		var chord := smoothstep(.81,.99,u)*a
 		if chord > .01:
 			_note(c,end,31.*s,chord,cold,.8)
-	_conduct(c,sk,false,q,.193,s,level,beats.x)
-	_conduct(c,sk,true,q,.318,s,level,beats.y)
+	_conduct(c,sk,false,q,gold_cue,s,level,beats.x)
+	_conduct(c,sk,true,q,blue_cue,s,level,beats.y)
