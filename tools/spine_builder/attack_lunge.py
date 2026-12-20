@@ -176,11 +176,26 @@ def pose_vertex(x, y, ids):
         * ease((y - 437) / 105)
         * ease((722 - y) / 150)
     )
+    # Round the shoulder towards the far elbow. Keep the gem on the
+    # same arc as the chest, leaving air between the ribs and thigh.
+    arch = ease((x - 540) / 280) * ease((1190 - x) / 256) * ease((550 - y) / 275)
+    X -= 8 * arch
+    Y += 7 * arch
+    bust = ease((x - 909) / 337) * ease((y - 127) / 188) * ease((707 - y) / 246)
+    X += (6 + 0.028 * (x - 1186)) * bust
+    Y += (10 + 0.016 * (x - 1160)) * bust
+    # The axillary piping stays on the rib cage as the near arm rises.
+    roll = ease((x - 667) / 209) * ease((1264 - x) / 202)
+    roll *= ease((y - 86) / 186) * ease((524 - y) / 185)
+    Y -= 7 * roll
     # The upper-left corner has no drawing. A wider weight gradient
     # keeps even that unused corner oriented during the turn.
     fade = ease((422 - x) / 220)
     arm = ease((1085 - x) / 460) * ease((468 + 46 * fade - y) / (224 + 109 * fade))
-    hip = ease((y - 270 - 0.38 * (x - 920)) / 457) * (1 - arm)
+    # Extend the weight ramp into the transparent lower-right margin.
+    # A sharp blend in that corner would invert the unused hem.
+    corner = ease((x - 1180) / 301)
+    hip = ease((y - 270 - 0.38 * (x - 920)) / (457 + 475 * corner)) * (1 - arm)
     thigh = ease((y - 697) / 240) * ease((x - 520) / 415) * 0.52 * hip
     weights = [
         ("chest", 1 - arm - hip),
@@ -208,9 +223,9 @@ def panel(rig):
     skin = rig["skins"][0]["attachments"]
     slots = rig["animations"]["card_heavy_predator"]["slots"]
     for slot, suffix, x0, x1, y0, y1 in [
-        ("torso_chest_bodice", "", 15, 36, 0, 14),
-        ("arm_r_upper", "_r", 0, 15, 0, 14),
-        ("torso_waist_belt", "_belt", 0, 36, 14, 24),
+        ("torso_chest_bodice", "", 15, 36, 0, 11),
+        ("arm_r_upper", "_r", 0, 15, 0, 11),
+        ("torso_waist_belt", "_belt", 0, 36, 11, 24),
     ]:
         hull, tri, uv = grid(x1 - x0, y1 - y0)
         vertices = []

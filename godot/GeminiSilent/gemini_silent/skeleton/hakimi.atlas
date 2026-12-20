@@ -511,3 +511,12 @@ filter: Linear, Linear
 pma: false
 turn17_bell
   bounds: 0, 0, 1774, 887
+
+hakimi_cascade.png
+size: 1536, 1024
+filter: Linear, Linear
+pma: false
+turn18_bank
+  bounds: 0, 0, 768, 1024
+turn18_wheel
+  bounds: 768, 0, 768, 1024

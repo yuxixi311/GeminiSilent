@@ -98,23 +98,23 @@ def spring(rig, channel, signal):
 
     add("body_root", pelvis, 7, -17)
     add("hip", pelvis, -5)
-    add("spine_lower", ribs, -5.5)
-    add("chest", ribs, 1.5)
-    add("neck", ribs, 9)
+    add("spine_lower", ribs, -15)
+    add("chest", ribs, -1.5)
+    add("neck", ribs, 21.5)
     # Extend the trailing arm from the scapula. The wrist is in the
     # same frame as the cuff throughout the arc.
-    add("arm_r_upper", elbow, 12)
+    add("arm_r_upper", elbow, 23)
     add("arm_r_upper", elbow, -7, -15)
     add("arm_r_forearm", elbow, 3)
     for name in ("hand_r", "turn4_hem_r"):
         add(name, elbow, 6, -13)
     add("hand_r", elbow, -5)
     # Compensate for the lower shoulder to keep the tip off the floor.
-    add("arm_l_upper", ribs, 17)
+    add("arm_l_upper", ribs, 34)
     add("arm_l_upper", ribs, -12, 1)
-    add("arm_l_forearm", ribs, -1)
+    add("arm_l_forearm", ribs, 5)
     add("arm_l_forearm", lead, -6, 10)
-    add("hand_l", ribs, -6)
+    add("hand_l", ribs, -11.8)
 
     add("turn4_socket_l", ribs, -15, 8)
     add("turn4_socket_l", ribs, 12)

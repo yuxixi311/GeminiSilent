@@ -76,6 +76,32 @@ def bind(ids, x, y, rising):
     return local_vertex(ids, X, Y, weights, BIND[rising])
 
 
+def bank(ids, x, y, exiting):
+    # The deltoid rolls up sooner on the exit drawing. Align the band
+    # and collar independently on the downstroke's rib cage.
+    band = ease((492 - x) / 280) * ease((516 - y) / 165)
+    lift = (48 if exiting else 4) * band + 30 * (1 - band)
+    elbow = ease((363 - x) / 355) * ease((640 - y) / 218)
+    inset = 59 if exiting else 70
+    u, v = x + 6 + inset * elbow, y + lift + 4 * band
+    X, Y, arm = project(u, v, False)
+    # Follow the gold piping across the shoulder into the dive.
+    turn = ease((x - 183) / 159) * ease((690 - x) / 158)
+    turn *= ease((y - 122) / 188) * ease((565 - y) / 167)
+    Y += (10 if exiting else 14) * turn
+    # Gradually hand the underside of the folded sleeve to the rib cage.
+    tip = ease((285 - x) / 220)
+    arm = (1 - tip) * arm + tip * ease((523 - y) / 287)
+    pelvis = ease((v - 320 - 0.29 * (u - 441)) / 365) * (1 - arm)
+    return local_vertex(
+        ids,
+        X,
+        Y,
+        [("chest", 1 - arm - pelvis), ("arm_r_upper", arm), ("turn14_sash", pelvis)],
+        BIND[0],
+    )
+
+
 def local_vertex(ids, X, Y, weights, transforms):
     result = [0]
     for key, share in weights:
@@ -248,7 +274,9 @@ def rise(rig, channel):
         "translate": channel(
             [
                 0,
-                0.14,
+                0.120,
+                0.140,
+                0.155,
                 0.165,
                 0.206,
                 0.24,
@@ -267,7 +295,9 @@ def rise(rig, channel):
             ],
             [
                 (0, 0),
-                (-3, 4),
+                (-13, 8),
+                (-5, 4),
+                (-1, 1),
                 (0, 0),
                 (0, 0),
                 (-1, 1),
@@ -291,7 +321,9 @@ def rise(rig, channel):
         "translate": channel(
             [
                 0,
-                0.14,
+                0.120,
+                0.140,
+                0.155,
                 0.171,
                 0.218,
                 0.257,
@@ -306,7 +338,9 @@ def rise(rig, channel):
             ],
             [
                 (0, 0),
-                (-12, -6),
+                (-17, 1),
+                (-8, -2),
+                (-3, -1),
                 (0, 0),
                 (0, 0),
                 (0, -4),
@@ -327,8 +361,9 @@ def rise(rig, channel):
         ("torso_chest_bodice", "", 9, 24, 0, 20),
         ("torso_waist_belt", "_belt", 0, 24, 20, 32),
     ]:
-        hull, tri, uv = grid(x1 - x0, y1 - y0)
         for rising, name, project_vertex in (
+            (0, "turn18_bank", bank),
+            (1, "turn18_wheel", bank),
             (0, "turn14_roll", bind),
             (1, "turn14_rise", bind),
             (0, "turn15_press", bridge),
@@ -336,13 +371,20 @@ def rise(rig, channel):
             (0, "turn16_draw", recover),
             (1, "turn16_settle", recover),
         ):
+            # Move the split above the waist so that the front tabard
+            # covers the seam when the ribs turn towards the knee.
+            ya = 16 if y0 == 20 and project_vertex is bank else y0
+            yb = 16 if y1 == 20 and project_vertex is bank else y1
+            hull, tri, uv = grid(x1 - x0, yb - ya)
             vertices = []
             tex = []
             for u, v in uv:
                 x = x0 + round(u * (x1 - x0))
-                y = y0 + round(v * (y1 - y0))
+                y = ya + round(v * (yb - ya))
                 point = project_vertex(ids, x * 32, y * 32, rising)
-                if rising and project_vertex is not recover:
+                if name == "turn18_bank" or (
+                    rising and project_vertex not in (recover, bank)
+                ):
                     for i in range(1, len(point), 4):
                         if point[i] == ids["arm_r_upper"]:
                             point[i] = ids["turn15_scapula"]
@@ -360,12 +402,19 @@ def rise(rig, channel):
                 "uvs": tex,
                 "vertices": vertices,
             }
+        # Balance the skin in the dive and first rise against both
+        # neighbouring angles. Keep the shared face and hand untouched.
+        skin[slot]["turn12_dive" + suffix]["color"] = "fff1eaff"
+        skin[slot]["turn15_press" + suffix]["color"] = "fff8f4ff"
         keys = clip["slots"][slot]["attachment"]
         assert keys[2]["name"] == "turn12_dive" + suffix
-        keys[3:5] = [
+        keys[2:5] = [
             {"time": time, "name": key + suffix}
             for time, key in (
-                (0.257, "turn14_roll"),
+                (0.120, "turn18_bank"),
+                (0.155, "turn12_dive"),
+                (0.244, "turn18_wheel"),
+                (0.273, "turn14_roll"),
                 (0.29, "turn15_press"),
                 (0.308, "turn15_open"),
                 (0.337, "turn14_rise"),
