@@ -60,12 +60,15 @@ func run():
 			expect(stage._cut_count==(3 if edge=="precise_cut" else -1),edge+" hand reset")
 			expect(stage._cast_points.size()==1 and stage._cast_points[0].is_equal_approx(stage._front_root.to_local(focus[0])),edge+" one selected target")
 			expect(stage._targets_local==stage._cast_points,edge+" actual contact location")
+			expect(stage._front_canvas.z_index+stage._front_root.z_index==0,edge+" behind readouts")
 			expect(stage.owns_motion_arc(edge),edge+" no ghost")
 			stage.update_stage_vfx(.17)
 			await process_frame
 			expect(stage._effect_enemy_hit_count==0,edge+" no synthetic hit")
 			expect(director.trigger_card_action_ex(edge,[],foes),edge+" missing target")
 			expect(stage._cast_points.is_empty() and stage._targets_local.is_empty(),edge+" no retargeting")
+			stage.clear_active()
+			expect(stage._front_canvas.z_index==0,edge+" restores drawing plane")
 		for dist in [-342.,-240.,240.,342.,500.]:
 			var near_target=stage._front_root.to_global(Vector2(dist,-115.))
 			expect(director.trigger_card_action_ex("shockwave",[],[near_target]),"near wave")
@@ -106,6 +109,8 @@ func run():
 				expect(director.trigger_card_action_ex(key,[] if group else focus,foes),key+" started")
 				poses[stage._active_anim]=true
 				expect(stage._active_card_key==key and stage._active_mode=="skill_scene",key+" cast")
+				var overlay:bool = key in ["shockwave","malaise"]
+				expect(stage._front_canvas.z_index==(-stage._front_root.z_index if overlay else 0),key+" correct plane")
 				expect(stage._cast_points.size()==(4 if group else 1),key+" point count")
 				expect(stage._cast_points[0].is_equal_approx(stage._front_root.to_local(foes[0 if group else 1])),key+" correct target")
 				for dt in [.045,.125,.07,.06]:
@@ -116,6 +121,7 @@ func run():
 				expect(stage._front_canvas.material==null,key+" normal blend")
 				expect(director.trigger_card_action_ex("blade_dance",[],foes),"dance")
 				expect(stage._cast_points.is_empty() and stage._back_canvas.material==null,"clean takeover")
+				expect(stage._front_canvas.z_index==0,"dance reclaims drawing plane")
 				expect(director.trigger_card_action_ex(key,[],[]),"missing")
 				expect(stage._cast_points.is_empty() and stage._targets_local.is_empty(),"no dummy foes")
 				stage.update_stage_vfx(.2)

@@ -31,24 +31,23 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		if p.x > east.x: east = p
 		if p.x < west.x: west = p
 	if east.x == 0. and west.x == 0.: return
+	if not sound:
+		_storm(c,targets,u,level,strength,fine,1.)
+		if west.x < 0.:
+			_storm(c,targets,u,level,strength,fine,-1.)
+		return
 	var sk:Object = null
-	if sound:
-		var host:Object = c.get("owner_vfx")
-		if is_instance_valid(host):
-			var sprite:Object = host.get("_spine_sprite")
-			if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
-				sk = sprite.call("get_skeleton")
-		_resonate(c,sk,u,level)
+	var host:Object = c.get("owner_vfx")
+	if is_instance_valid(host):
+		var sprite:Object = host.get("_spine_sprite")
+		if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
+			sk = sprite.call("get_skeleton")
+	_resonate(c,sk,u,level)
 	for edge in [east,west]:
 		var far:Vector2 = edge
 		if far.x == 0.: continue
 		var side := signf(far.x)
-		var start := Vector2(side*minf(342.,absf(far.x)*.45),-111.)
-		if sound:
-			start = _orb(sk,side > 0.)
-			_song(c,start,far,u,level,fine)
-		else:
-			_fault(c,start,far,u,level,fine)
+		_song(c,_orb(sk,side > 0.),far,u,level,fine)
 	for p in targets:
 		if not p.is_finite() or p.x == 0.: continue
 		var extent := east.x if p.x > 0. else -west.x
@@ -56,16 +55,7 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		if z <= 0. or z >= .665: continue
 		var a := level*smoothstep(0.,.056,z)*(1.-smoothstep(.465,.665,z))
 		var center := Vector2(p.x,minf(p.y,-111.))
-		if sound:
-			_echo(c,center+Vector2(0.,21.),z,a,strength*.91,fine)
-		else:
-			var room := 610.
-			for other in targets:
-				if other.is_finite() and absf(other.x-p.x)>1.:
-					room = minf(room,absf(other.x-p.x))
-			var size := minf(strength,clampf(room/492.,.62,1.13))
-			_fissure(c,center,z,a,size,fine)
-			_plume(c,center,z,a,size,fine)
+		_echo(c,center+Vector2(0.,21.),z,a,strength*.91,fine)
 
 static func _orb(sk:Object,right:bool) -> Vector2:
 	if is_instance_valid(sk) and sk.has_method("find_bone"):
@@ -162,90 +152,163 @@ static func _echo(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
 		c.draw_line(tail,broken,Color(CREAM,a),10.*k,true)
 	_arc(c,p+Vector2(-126.-47.*sink,-22.),-1.,133.,84.,21.,a*.86,HONEY)
 
-# One travelling crest carries the split in the ground. Keep the floor visible
-# between clusters, with the tallest shards centred on the actual enemies.
-static var _faces := PackedInt32Array([0,1,2, 2,1,3, 0,2,4, 2,3,4])
-static func _shard(c:Node2D,b:Vector2,d:Vector2,r:float,a:float) -> void:
-	if d.length_squared()<2. or r<1. or a<.01: return
-	var tip:=b+d
-	var n:=d.orthogonal().normalized()*r
-	var ridge:=b+d*.44-n*.17
-	var left:=b+d*.19+n
-	var right:=b+d*.26-n*.82
-	var low:=b-d*.04
-	var g:=Color("fff6ef")
-	var night:=Color("482554")
-	var berry:=Color("b23968")
-	var face:=PackedVector2Array([low,left,ridge,tip,right])
-	var ink:=PackedColorArray([Color(night,.01),Color(berry,.73*a),Color(CORAL,.94*a),Color(g,a),Color(ROSE,.87*a)])
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_faces,face,ink)
-	if r < 42.: return
-	Brush._silk(c,left,left.lerp(tip,.25),left.lerp(tip,.72),tip,9.,a,ROSE,g,1.,6)
-	Brush._silk(c,low,ridge,ridge,tip,12.,a,CORAL,g,1.,7)
+# A single travelling barrel. Five samples across each water section carry
+# the translucent rim, refracted colour, shadow and disappearing underside.
+const DEEP := Color("302954")
+const BASIN := Color("4a5190")
+const JADE := Color("64b6c1")
+const GLASS := Color("aeebdf")
+const SPUME := Color("fff4e0")
+const DUSK := Color("9161a0")
+const CLARET := Color("893960")
+const PETAL := Color("ed8192")
+const SHELL := Color("ffcebe")
 
-static func _fault(c:Node2D,p:Vector2,end:Vector2,u:float,a:float,fine:bool) -> void:
-	var side:=signf(end.x)
-	var span:=absf(end.x-p.x)
-	if span<110.: return
-	var count:=clampi(ceili(span/690.),1,9)
-	var dx:=span/count
-	var head:=smoothstep(0.,.215,u)
-	var tail:=smoothstep(.24,.77,u)
-	for j in count:
-		var age:=u-.142*(j+.5)/count
-		if age<=0. or age>.68: continue
-		var f:=float(j)/count
-		var k:=smoothstep(.0,.086,age)*(1.-smoothstep(.22,.62,age))
-		var phase:=sin(j*4.31)
-		var lift:=k*(153.+phase*54.)
-		var origin:=Vector2(p.x+side*dx*j,-43.-11.*phase)
-		var run:=Vector2(dx*side,0.)
-		var high:=origin+run*.61+Vector2(0.,-lift)
-		var next:=origin+run
-		var line:=clampf(head*count-j,0.,1.)
-		if line < .01: continue
-		var dusk:=a*k*(1.-smoothstep(f,f+.29,tail))
-		var q:=origin+run*.31+Vector2(0.,lift*.32)
-		Brush._silk(c,origin,q,high,next,92.,dusk*.69,INDIGO,ROSE,line,14)
-		Brush._silk(c,origin,q,high,next,34.,dusk,ROSE,CORAL,line,14)
-		if fine:
-			var foam:=Vector2(0.,-lift*.39)
-			Brush._silk(c,origin,q+foam,high+foam,next,14.,dusk,SKY,ICE,line,14)
-			dusk *= smoothstep(.36,.60,line)
-			var crest:=origin+run*.56+Vector2(0.,-lift*.4)
-			_shard(c,crest,Vector2(side*82.,-lift*.92),41.*k,dusk*.88)
-			_shard(c,crest+run*.09,Vector2(side*26.,-lift*.65),30.*k,dusk*.67)
-			Brush._star(c,crest+Vector2(side*127.*age,-lift*(1.1+age)),33.+24.*k,j*.4,dusk,true)
+static func _breakwater(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],age:float,a:float,n:int,lip:bool) -> void:
+	var xy := PackedVector2Array()
+	var col := PackedColorArray()
+	xy.resize((n+1)*5)
+	col.resize((n+1)*5)
+	var roll := smoothstep(.12,.68,age)
+	var drop := 165.*roll
+	var peak := Vector2(-130.,-712.)
+	var throat := Vector2(-135.,-340.)
+	for j in n+1:
+		var f := float(j)/n
+		var top:Vector2
+		var low:Vector2
+		if lip:
+			top = peak.bezier_interpolate(Vector2(190.,-794.),Vector2(480.,-578.),Vector2(252.,-330.+drop),f)
+			low = throat.bezier_interpolate(Vector2(80.,-476.),Vector2(246.,-481.),Vector2(170.,-304.+drop),f)
+		else:
+			top = Vector2(-1660.,-21.).bezier_interpolate(Vector2(-650.,-55.),Vector2(-732.,-566.),peak,f)
+			low = Vector2(-1660.,-8.).bezier_interpolate(Vector2(-782.,42.),Vector2(-83.,-8.),throat,f)
+		var t := f if lip else f-1.
+		var ripple := sin(t*15.-age*14.)+.5*sin(t*36.+age*23.)
+		top.y += 10.*ripple
+		var v := o+top*k
+		var w := o+low*k
+		# Leave transparent pockets along the intent columns. The water
+		# around the feet remains continuous even as a crest passes a HUD.
+		var air := 1.
+		for p in foes:
+			if p.is_finite() and p.x != 0.:
+				air = minf(air,smoothstep(38.,176.,absf(v.x-p.x)))
+		var mask := lerpf(1.,.16+.84*air,smoothstep(308.,538.,-v.y))
+		var tint := JADE.lerp(GLASS,.52+.21*ripple)
+		var body := BASIN.lerp(JADE,.54+.31*sin(4.8*t+age*8.))
+		var ink := a*(1.-smoothstep(.69,1.,t))*smoothstep(-1.,-.48,t)
+		var i := j*5
+		xy[i] = v
+		xy[i+1] = v.lerp(w,.13+.035*ripple)
+		xy[i+2] = v.lerp(w,.36+.07*ripple)
+		xy[i+3] = v.lerp(w,.76)
+		xy[i+4] = w
+		col[i] = Color(GLASS,.02*ink)
+		col[i+1] = Color(tint,.90*ink*mask)
+		col[i+2] = Color(body,.63*ink*lerpf(mask,1.,.24))
+		col[i+3] = Color(DEEP.lerp(DUSK,.37+.18*ripple),.67*ink*lerpf(mask,1.,.50))
+		col[i+4] = Color(DEEP,.0)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Brush.rails(n),xy,col)
 
-static func _fissure(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
-	var b:=p+Vector2(37.,96.)
-	var spread:=smoothstep(.08,.47,z)
-	var rise:=(.35+.65*smoothstep(.0,.133,z))*(1.-.39*spread)*s
-	var lead:=Vector2(67.+94.*spread,-248.)*rise
-	_shard(c,b,lead,83.*rise,a)
-	_shard(c,b+Vector2(39.,2.),Vector2(162.,-143.)*rise,52.*rise,a*.90)
-	if fine:
-		_shard(c,b-Vector2(69.,9.),Vector2(-85.,-144.)*rise,47.*rise,a*.91)
-		Brush._star(c,b+lead,78.*rise,z*2.,a)
-	var line:=PackedVector2Array([b+lead*.92,b+Vector2(10.,-121.)*rise,b+Vector2(54.,-107.)*rise,b-Vector2(2.,19.)*rise])
-	c.draw_polyline(line,Color(SHADE,a*.8),19.,true)
-	c.draw_polyline(line,Color(CREAM,a*.9),6.,true)
+static func _roller(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float,a:float,fine:bool) -> void:
+	if a < .01 or k.x < .02 or k.y < .03: return
+	_breakwater(c,o,k,foes,u,a,29 if fine else 17,false)
+	_breakwater(c,o,k,foes,u,a,18 if fine else 11,true)
+	var clear := 1.
+	for p in foes:
+		if p.is_finite() and p.x != 0.:
+			clear = minf(clear,smoothstep(30.,188.,absf(o.x+85.*k.x-p.x)))
+	var foam := a*(.34+.66*clear)
+	var fall := smoothstep(.12,.68,u)
+	c.draw_set_transform(o,0.,k)
+	# Cool backwash folds into a dusk-coloured hollow under the lip.
+	Brush._silk(c,Vector2(-1600.,-14.),Vector2(-980.,-232.),Vector2(-351.,191.),Vector2(-113.,-323.),139.,a*.67,DEEP,DUSK,1.,18)
+	Brush._silk(c,Vector2(-1368.,-16.),Vector2(-601.,-12.),Vector2(-590.,-411.),Vector2(-148.,-530.),102.,a*.72,BASIN,JADE,1.,20)
+	Brush._silk(c,Vector2(-732.,-124.),Vector2(-175.,-186.),Vector2(-82.,-604.),Vector2(154.,-454.),68.,a*.50,DUSK,SHELL,1.,14)
+	# The broken lip spills ahead of the hollow and turns back on itself.
+	var end := Vector2(198.-97.*fall,-338.+173.*fall)
+	Brush._silk(c,Vector2(-567.,-426.),Vector2(-135.,-752.),Vector2(126.,-805.),Vector2(292.,-508.),70.,foam,JADE,SPUME,1.,19)
+	Brush._silk(c,Vector2(-128.,-675.),Vector2(210.,-799.),Vector2(437.,-498.),end,101.,foam,GLASS,SPUME,1.,19)
+	Brush._silk(c,Vector2(201.,-628.),Vector2(398.,-430.),end+Vector2(-71.,132.),end-Vector2(92.,48.),71.,foam*.85,JADE,GLASS,1.,15)
+	Brush._silk(c,Vector2(-630.,-27.),Vector2(-309.,-97.),Vector2(15.,-36.),Vector2(359.,-145.),80.,a*.70,DUSK,GLASS,1.,16)
+	# Airborne spray, each tuft born on the lip and drawn out by the wind.
+	for j in (15 if fine else 7):
+		var h := sin(j*9.341)
+		var t := fposmod(u*2.75+j*.618,1.)
+		var size := 9.+17.*(.5+.5*h)
+		var pos := Vector2(35.+133.*h-645.*t,-665.+69.*h-333.*t+438.*t*t)
+		var drift := Vector2(-98.-73.*h,-38.+93.*t)
+		Brush._silk(c,pos-drift,pos-drift*.54-Vector2(0.,size),pos-drift*.19,pos,size,foam*sin(t*PI)*.87,JADE,SPUME,1.,5)
+	c.draw_set_transform(Vector2.ZERO)
 
+# A split carmine sail and a bent moon feather follow the passing water.
+static func _relics(c:Node2D,p:Vector2,t:float,a:float,s:float,fine:bool) -> void:
+	if t <= 0. or t >= .50 or s < .08: return
+	var phase := sin(p.x*.018)
+	var r := smoothstep(0.,.116,t)*(1.-smoothstep(.24,.48,t))
+	var blue := smoothstep(.058,.194,t)*(1.-smoothstep(.30,.50,t))
+	if r > .025:
+		var b := p+Vector2(5.,-21.-t*99.)*s
+		var tip := b+Vector2(171.+74.*phase+186.*t,-368.-63.*phase)*s*r
+		var left := b+Vector2(-36.,-186.)*s*r
+		var split := b.lerp(tip,.49)+Vector2(42.,22.)*s*r
+		var wing := b+Vector2(211.,-112.)*s*r
+		var v := PackedVector2Array([b,left,split,tip,wing,b.lerp(wing,.58)])
+		var ink := a*r
+		var palette := PackedColorArray([Color(CLARET,0.),Color(CLARET,.74*ink),Color(SHELL,.95*ink),Color(PETAL,.86*ink),Color(DUSK,.48*ink),Color(CLARET,.28*ink)])
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_sail,v,palette)
+		Brush._silk(c,b,left,split,tip,51.*s*r,ink*.97,CLARET,PETAL,1.,10)
+		Brush._silk(c,b.lerp(wing,.53),split,wing,tip+Vector2(62.,68.)*s*r,44.*s*r,ink,PETAL,SHELL,1.,9)
+	if blue > .025:
+		var m := p+Vector2(-8.,-36.-137.*t)*s
+		var d := s*blue
+		var high := m+Vector2(-162.+57.*phase,-373.+49.*phase)*d
+		var bend := m+Vector2(-348.,-169.)*d
+		Brush._silk(c,high,bend,m+Vector2(-122.,57.)*d,m+Vector2(86.,-65.)*d,105.*d,a*blue,BASIN,GLASS,1.,16)
+		Brush._silk(c,high,bend+Vector2(0.,77.)*d,m-Vector2(125.,-6.)*d,m,53.*d,a*blue,JADE,ICE,1.,14)
+		for j in (3 if fine else 1):
+			var barb := m+Vector2(-309.+13.*j,-292.+69.*j)*d
+			Brush._silk(c,barb,barb+Vector2(53.,122.)*d,m-Vector2(131.,55.)*d,m,32.*d,a*blue*.8,BASIN,GLASS,1.,8)
 
-static func _plume(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
-	var u := smoothstep(0.,.47,z)
-	var k := s*(.9+.1*sin(PI*u))
-	var root := p+Vector2(-69.+42.*u,-34.+47.*u)
-	var top := root+Vector2(83.-62.*u,-161.)*k
-	var tip := root+Vector2(102.,72.-9.*u)*k
-	var low := root+Vector2(-122.,108.)*k
-	var high := root+Vector2(-165.,-58.)*k
-	Brush._silk(c,top,high,low,tip,77.*k,a,Color("2672cf"),SKY,1.,20)
-	Brush._silk(c,top,high+Vector2(21.,3.),low-Vector2(0.,25.),tip,27.*k,a,SKY,ICE,1.,17)
-	for i in (4 if fine else 2):
-		var f := .32+.107*i
-		var at := top.bezier_interpolate(high,low,tip,f)
-		var off := Vector2(-122.+18.*i,-72.+16.*i)*k
-		Brush._silk(c,at,at+off*.36+Vector2(0.,23.),at+off*.81,at+off,21.*k,a,SKY,ICE,1.,8)
-	if fine:
-		_shard(c,tip+Vector2(16.,8.),Vector2(40.,-63.),39.,a*.94)
+static var _sail := PackedInt32Array([0,1,2,1,3,2,2,3,4,0,2,5,5,2,4])
+
+static func _storm(c:Node2D,foes:Array[Vector2],u:float,a:float,strength:float,fine:bool,side:float) -> void:
+	var left := INF
+	var right := -INF
+	for p in foes:
+		if not p.is_finite() or p.x*side <= 0.: continue
+		left = minf(left,p.x)
+		right = maxf(right,p.x)
+	if left > right: return
+	var span := right-left
+	var start := left-274.
+	var finish := right+240.
+	var progress := clampf((u-.026)/.62,0.,1.)
+	var x := lerpf(start,finish,progress)
+	var grow := smoothstep(0.,.149,u)*(1.-smoothstep(.57,.87,u))
+	var width := minf(1.,(.71+span/4300.))
+	var room := x-324. if side>0. else -x-324.
+	var sx := minf(width,room/(1660. if side>0. else 502.))
+	var height := grow*minf(1.,maxf(.0,sx*2.2))*(.95+.05*sin(u*18.))
+	var base_y := -22.
+	# Open a broad seam and leave a thinning wash at the waterline.
+	var begin := maxf(start,354.) if side>0. else start
+	var reach := minf(x+156.,-354.) if side<0. else x+156.
+	if reach > begin:
+		var origin := Vector2(begin,base_y)
+		var end := Vector2(reach,base_y-24.)
+		Brush._silk(c,origin,origin.lerp(end,.28)-Vector2(0.,41.),origin.lerp(end,.69)+Vector2(0.,28.),end,83.*grow,a*.89,CLARET,PETAL,1.,19)
+	_roller(c,Vector2(x,base_y),Vector2(sx,height),foes,u,a*grow,fine)
+	for p in foes:
+		if not p.is_finite() or p.x*side <= 0.: continue
+		var arrival := .026+.62*(p.x-start)/(finish-start)
+		var age := u-arrival+.034
+		var gap := 845.
+		for other in foes:
+			if other.is_finite() and absf(other.x-p.x)>1.:
+				gap = minf(gap,absf(other.x-p.x))
+		var k := minf(strength,clampf(gap/663.,.47,1.07))
+		k = minf(k,maxf(0.,(absf(p.x)-158.)/395.))
+		var foot := Vector2(p.x,clampf(p.y+132.,-97.,-13.))
+		_relics(c,foot,age,a,k,fine)

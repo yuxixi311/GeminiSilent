@@ -1,5 +1,5 @@
 extends RefCounted
-## R27. Draw once in the normal-blend front canvas. The stage owns targets,
+## Draw once in the normal-blend front canvas. The stage owns targets,
 ## animation time, game effects and all persistent marks. No random state.
 const Brush := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
 const Steel := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
@@ -56,42 +56,80 @@ static func _steel(c:Node2D,p:Vector2,angle:float,length_px:float,roll:float,a:f
 	Steel._knife(c,Vector2(p.x*side,p.y),angle if side > 0. else PI-angle,length_px,roll,.5+.46*roll,a,cold)
 	c.draw_set_transform(Vector2.ZERO,0.,Vector2(side,1.))
 
-# A single direction of flow. Every filament carries its flecks along the curve.
-static func _wake(c:Node2D,p:Vector2,q:Vector2,r:Vector2,e:Vector2,w:float,dye:Color,light:Color,a:float,n:int,lo:float,hi:float,cold:bool) -> void:
-	if a < .008 or hi-lo < .012: return
-	Brush._band(c,p,q,r,e,w,dye,light,.82*a,n,lo,hi)
-	var axis := (e-p).normalized().orthogonal()
-	for j in (3 if n>12 else 1):
-		var off := axis*w*(.38 if j==0 else (-.77 if j==1 else 1.05))
-		Brush._band(c,p+off*.45,q+off*1.42,r-off*.73,e+off*.23,10.+3.*j,dye,light,a*.94,n,lo,hi)
-	for j in (6 if n>12 else 2):
-		var f := (j+.31)/6.
-		var v := lerpf(hi,lo,f)
-		var pos := p.bezier_interpolate(q,r,e,v)+axis*(w*sin(23.*f+5.*hi)*.94)
-		_glow(c,pos,34.+42.*(1.-f),a*(1.-.6*f),cold)
+# R28. A folded wash with a soft, uneven selvage. The glint follows a
+# crease in the pigment, not an outline. Fixed topology for all three acts.
+static var _wash_grid := Steel._grid(16,8)
+static func _wash(c:Node2D,b:Vector2,q:Vector2,r:Vector2,e:Vector2,width:float,base:Color,tone:Color,pearl:Color,a:float,seed:float) -> void:
+	if a < .006: return
+	var xy := PackedVector2Array()
+	var cc := PackedColorArray()
+	xy.resize(136)
+	cc.resize(136)
+	for i in 17:
+		var v := i*.0625
+		var k := i*8
+		var t := (q-b).lerp(r-q,v).lerp((r-q).lerp(e-r,v),v).normalized().orthogonal()
+		var f := maxf(0.,sin(PI*v))
+		var span := t*width*sqrt(f)*(.77+.36*v+.048*sin(seed+31.*v))
+		var mid := b.bezier_interpolate(q,r,e,v)
+		var fold := mid+span*(.39+.20*sin(v*5.+seed))
+		var w := a*minf(1.,f*4.)
+		var gleam := .55+.44*sin(PI*v*1.7+seed)
+		xy[k]=mid-span*1.19
+		xy[k+1]=mid-span*.77
+		xy[k+2]=mid-span*.40
+		xy[k+3]=mid+span*.03
+		xy[k+4]=fold
+		xy[k+5]=fold.lerp(mid+span,.38)
+		xy[k+6]=mid+span*.87
+		xy[k+7]=mid+span*1.10
+		cc[k]=Color(base,0.)
+		cc[k+1]=Color(base,w*.73)
+		cc[k+2]=Color(base.lerp(tone,.33),w)
+		cc[k+3]=Color(tone,w)
+		cc[k+4]=Color(tone.lerp(pearl,.38+.58*gleam),w)
+		cc[k+5]=Color(tone.lerp(pearl,.24),w*.93)
+		cc[k+6]=Color(base.lerp(tone,.74),w*.61)
+		cc[k+7]=Color(tone,0.)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_wash_grid,xy,cc)
 
-# Azure undercut. The feathered wake turns upward; only the back of one blade leads.
-static func _bird(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float) -> void:
-	var a := Brush._gate(u,.0,.066,.39,.81)
-	var v := smoothstep(.0,.27,u)
-	var up := smoothstep(.10,.39,u)
-	var toe := p+Vector2(-137.,37.)
-	var q := h.lerp(toe,.36)+Vector2(-60.,364.)
-	var r := h.lerp(toe,.77)+Vector2(40.,-64.)
-	_wake(c,h,q,r,toe,77.,SKY,ICE,a,n,smoothstep(.19,.64,u),v,true)
-	var root := h.bezier_interpolate(q,r,toe,v)
-	var open := .43+.57*smoothstep(.025,.23,u)
-	var sweep := root+Vector2(-123.+135.*up,-38.-53.*up)
-	_stamp(c,WING,sweep,Vector2(480.,363.)*open,-.59+.75*up,a*.9,side)
-	for i in (4 if n>12 else 2):
-		var b := toe+Vector2(-413.+67.*i,6.-22.*i)
-		var e := toe+Vector2(345.-41.*i,-197.+37.*i)
-		var lit := Brush._gate(u,.07+.018*i,.205+.016*i,.39,.69)
-		Brush._band(c,b,b+Vector2(268.,106.),toe+Vector2(229.,-17.),e,39.-5.*i,SKY,ICE,lit,n,0.,up)
-	var edge := root+Vector2(29.+134.*up,3.-139.*up)
-	_steel(c,edge,.18-1.06*up,376.*open,sin(5.7*u),a,true,side)
-	_glow(c,edge+Vector2(97.,-81.)*up,129.,a*up,true)
-	Brush._feather(c,p+Vector2(-105.-97.*u,-103.+157.*smoothstep(.25,.74,u)),1.24,-.64+u,Brush._gate(u,.22,.34,.52,.84))
+# The fan drops out of the sky. Quills arrive in sequence and the broken
+# moon closes from both ends, leaving a notch where the steel turns.
+static func _bird(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int,side:float) -> void:
+	var a := Brush._gate(u,0.,.063,.39,.76)
+	if a < .006: return
+	var down := smoothstep(.015,.302,u)
+	var close := smoothstep(.236,.56,u)
+	var root := p+Vector2(-114.+69.*down,-344.+316.*down-58.*close)
+	var wide := .86+.18*down-.67*close
+	var ink := Color("192749")
+	var lake := Color("406d9f")
+	var fog := Color("9bcbd5")
+	var count := 7 if n>12 else 5
+	for i in count:
+		var z := 2.*i/(count-1.)-1.
+		var f := smoothstep(.015+.042*(z+1.),.302+.039*z,u)
+		var tip := root+Vector2((z*510.-62.)*wide,-689.+345.*z*z-45.*sin(i*4.)+112.*close)
+		var heel := root+Vector2(91.*z*wide,67.*(1.-f)-24.*z*z)
+		var q := tip+Vector2(-128.+122.*z,212.)
+		var r := heel+Vector2(-181.+164.*z,-80.-135.*f)
+		var mood := .43+.26*cos(5.*z+1.7*down)
+		_wash(c,tip,q,r,heel,101.+21.*(1.-absf(z)),ink,lake.lerp(fog,mood*.6),ICE,a*(.69+.23*f),i*2.44-3.*f)
+		if n>12:
+			var cut := tip.bezier_interpolate(q,r,heel,.23+.18*f)
+			Brush._band(c,tip+Vector2(20.,-26.),q+Vector2(49.,-12.),cut,heel,22.,lake,fog,.67*a,12)
+	var jaw := Brush._gate(u,.046,.17,.403,.66)
+	var gap := root+Vector2(64.,-16.)
+	for d:float in [-1.,1.]:
+		var horn := root+Vector2(d*518.*wide,-345.+d*107.-97.*close)
+		var elbow := root+Vector2(d*425.*wide,42.+d*42.)
+		var end := gap+Vector2(d*(73.-49.*down),d*15.)
+		_wash(c,horn,elbow,root+Vector2(d*188.*wide,91.),end,91.,ink,lake,ICE,jaw,d+down)
+		Brush._band(c,horn,elbow+Vector2(0.,66.),end+Vector2(144.*d,78.),end,24.,fog,ICE,.87*jaw,n)
+	_steel(c,gap+Vector2(-107.,-139.),1.34-.82*down,604.-174.*close,.38-.51*down,jaw,true,side)
+	_glow(c,gap,183.,jaw*.87,true)
+	if n>12:
+		Brush._feather(c,root+Vector2(-408.+131.*close,-217.+220.*close),1.72,-.86+.8*u,jaw*.85)
 
 # Curved enamel with an off-axis specular ridge and a soft rolled edge.
 static func _enamel(c:Node2D,p:Vector2,q:Vector2,radius:float,base:Color,tone:Color,shine:Color,a:float) -> void:
@@ -112,138 +150,193 @@ static func _enamel(c:Node2D,p:Vector2,q:Vector2,radius:float,base:Color,tone:Co
 
 static var _ENAMEL_GRID := Steel._grid(10,8)
 
-# Foreshortened star gauntlet. Four overlapping knuckles and a curled thumb
-# flatten against a pair of offset air pockets rather than a weapon stroke.
+# The shoulder of the gauntlet owns the midground. It squashes as the
+# knuckles stop, then three air folds peel away at different velocities.
 static func _punch(c:Node2D,h:Vector2,p:Vector2,u:float,n:int) -> void:
-	var a := Brush._gate(u,0.,.062,.355,.66)
-	var launch := smoothstep(.025,.256,u)
-	var crush := Brush._gate(u,.193,.284,.33,.48)
-	var q := h.lerp(p,.33)+Vector2(-16.,-152.)
-	var r := h.lerp(p,.67)+Vector2(-168.,125.)
-	var end := p+Vector2(-18.,-25.)
-	var hit := h.bezier_interpolate(q,r,end,launch)
-	var k := .48+.59*launch
-	var x := Vector2(1.,-.13)*(1.-.25*crush)*k
-	var y := Vector2(.13,1.)*(1.+.18*crush)*k
-	var jolt := hit-x*71.
-	var wrist := jolt-x*250.
-	for i:float in [-1.,1.]:
-		_wake(c,h+Vector2(0.,16.*i),q+Vector2(0.,i*116.),r-Vector2(0.,i*61.),end+y*77.*i,69.,OXIDE,GOLD,a*.74,n,smoothstep(.18,.51,u),launch,false)
-	_enamel(c,wrist-x*95.,jolt+x*28.,121.*k,NIGHT,IRIS,LILAC,a)
-	_enamel(c,wrist-y*109.,wrist+y*113.,47.*k,OXIDE,GOLD,SILVER,a)
-	for j in 4:
-		var row := j-1.5
-		var pos := jolt+y*row*54.-x*(row*row*13.)
-		_enamel(c,pos-x*113.,pos+x*91.,40.*k,OXIDE,ROSE,SILVER,a)
-		_enamel(c,pos-x*6.,pos+x*87.,37.*k,OXIDE,GOLD,SILVER,a)
-	_enamel(c,jolt-x*211.+y*29.,jolt-x*40.+y*89.,53.*k,NIGHT,IRIS,LILAC,a)
-	_glow(c,jolt-x*144.-y*14.,196.*k,a,false)
-	var air := Brush._gate(u,.13,.26,.38,.65)
-	for j in (3 if n>12 else 2):
-		var b := hit+Vector2(-54.+42.*j+114.*(u-.25),0.)
-		var high := Vector2(-117.+51.*crush,135.+37.*j)
-		Brush._band(c,b+Vector2(high.x,-high.y),b+Vector2(125.,-104.),b+Vector2(131.,78.),b+Vector2(high.x,high.y*.49),34.-5.*j,ROSE,SILVER,air*.9,n)
-	_glow(c,hit+Vector2(42.,-4.),153.,crush,false)
-
-# A quiet glimmer slips past; its hook opens on the far side and cuts back.
-static func _ambush(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float) -> void:
-	var slip := smoothstep(.0,.153,u)
-	var back := p+Vector2(313.,-172.)
-	var q := h.lerp(back,.46)+Vector2(0.,254.)
-	var r := back+Vector2(110.,260.)
-	var veil := Brush._gate(u,0.,.057,.19,.45)
-	_wake(c,h,q,r,back,53.,NIGHT,LILAC,veil,n,smoothstep(.122,.426,u),slip,true)
-	_glow(c,h.bezier_interpolate(q,r,back,slip),116.,veil,true)
-	var fold := smoothstep(.095,.405,u)
-	var a := Brush._gate(u,.06,.16,.38,.68)
-	var top := back+Vector2(42.,-72.)
-	var lower := p+Vector2(59.,64.)
-	var finish := p+Vector2(-296.,12.)
-	var mid := p+Vector2(303.,62.)
-	var over := back.bezier_interpolate(mid,lower,finish,fold)
+	var a := Brush._gate(u,0.,.058,.365,.61)
+	var launch:float = 1.-pow(1.-smoothstep(.0,.31,u),1.65)
+	var crush := Brush._gate(u,.157,.27,.34,.49)
+	var release := smoothstep(.34,.60,u)
+	var reach := minf(1560.,maxf(0.,(p.x-h.x)*.57))
+	var hit := p+Vector2(-reach*(1.-launch)+46.-194.*release,-158.+8.*launch-68.*release)
+	var k := (.65+.50*launch-.17*release)*minf(1.,.56+p.x*.00027)
+	var x := Vector2(1.,-.092)*(1.-.19*crush)*k
+	var y := Vector2(.092,1.)*(1.+.17*crush)*k
+	var wine := Color("4a2639")
+	var hide := Color("b15a4a")
+	var amber := Color("e69a60")
+	var silk := Color("ffe0ae")
+	var plum := Color("754758")
+	var palm := hit-x*314.
+	var cuff := hit-x*609.
+	if a>.005:
+		for d:float in [-1.,1.]:
+			var start := cuff-x*(610.+d*72.)+y*(119.*d-39.)
+			_wash(c,start,start+x*527.-y*d*115.,palm-x*267.+y*d*238.,palm+y*d*91.,115.*k,wine,hide,amber,a*.58,d+launch)
+		_enamel(c,cuff-x*262.,palm,198.*k,NIGHT,plum,hide,a)
+		_enamel(c,cuff-x*57.-y*184.,cuff+x*6.+y*183.,98.*k,wine,amber,silk,a)
+		_enamel(c,cuff-x*41.,hit-x*9.,235.*k,wine,hide,amber,a)
+		for j in 4:
+			var row := j-1.5
+			var end := hit+y*(row*94.)-x*(row*row*30.+11.*j)
+			var base := palm+y*(row*78.)-x*(89.-25.*j)
+			_enamel(c,base,end,82.*k,wine,hide,amber,a)
+			_enamel(c,end-x*(174.-11.*j)-y*14.,end+x*11.+y*12.,68.*k,wine,amber,silk,a)
+		# Folded thumb crosses the palm and disappears under the index.
+		_enamel(c,cuff+x*83.+y*54.,palm+x*161.+y*136.,95.*k,wine,hide,amber,a)
+		_enamel(c,palm-x*2.+y*133.,palm+x*132.+y*58.,67.*k,wine,amber,silk,a)
+		_wash(c,cuff-y*165.,palm-x*70.-y*245.,palm+x*210.-y*241.,hit-y*117.,42.*k,wine,amber,silk,a,launch)
+		_glow(c,cuff+x*137.-y*39.,282.*k,a,false)
 	for i in (3 if n>12 else 2):
-		var shift := Vector2(38.*i,-29.*i)
-		Brush._band(c,top+shift,mid+shift,lower-shift,finish,130.-i*25.,NIGHT,LILAC,a*(.87-.16*i),n,0.,fold)
-	_wake(c,back,mid,lower,finish,49.,IRIS,LILAC,a,n,smoothstep(.34,.61,u),fold,true)
-	# One dagger turns its bevel out of the shadow, point towards the caster.
-	_steel(c,over,2.42+.84*fold,423.-49.*fold,cos(PI*fold),a,true,side)
-	_glow(c,over+Vector2(-163.,22.),145.,a*sin(PI*fold),true)
+		var f := smoothstep(.132+.039*i,.60+.046*i,u)
+		var air := Brush._gate(u,.087+.042*i,.212+.033*i,.39+.018*i,.74+.04*i)
+		var axis := p+Vector2(-123.+126.*i+316.*f,-52.-38.*i)
+		var tall := 253.+i*68.+f*206.
+		for d:float in [-1.,1.]:
+			var tip := axis+Vector2(-273.+56.*i-153.*f,tall*d*(.81-.24*d))
+			_wash(c,axis+Vector2(97.,-32.*d),axis+Vector2(110.,tall*.46*d),tip+Vector2(260.,-8.*d),tip,91.-15.*i,hide,amber,silk,air*(.91-.12*i),f+d)
+			if n>12:
+				Brush._band(c,axis,axis+Vector2(166.,tall*.57*d),tip+Vector2(82.,d*48.),tip-x*149.,24.,amber,silk,air*.67,12)
+	_glow(c,hit+Vector2(34.,-71.),239.,crush*.74,false)
 
-# Narrow, edge-on leaves are an aperture, not new cards entering the hand.
+# A vertical split behind the foe opens onto a cool, lightless interior.
+# The knife plunges left from the split. Its trailing fold occludes the grip.
+static func _ambush(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int,side:float) -> void:
+	var a := Brush._gate(u,0.,.055,.414,.755)
+	if a < .006: return
+	var open := smoothstep(0.,.178,u)*(1.-smoothstep(.38,.681,u))
+	var drive := smoothstep(.063,.284,u)
+	var out := smoothstep(.352,.61,u)
+	var slit := p+Vector2(326.-47.*drive,-188.)
+	var top := slit+Vector2(200.-127.*open,-524.-108.*open)
+	var foot := slit+Vector2(-126.,300.)
+	var dark := Color("141325")
+	var plum := Color("523964")
+	var iris := Color("8b73ac")
+	var pearl := Color("e4d2ef")
+	var width := 28.+151.*open
+	Brush._band(c,top,slit+Vector2(-90.,-269.),slit+Vector2(63.,191.),foot,width*1.48,dark,dark,a,n)
+	for d:float in [-1.,1.]:
+		var q := slit+Vector2(width*d*1.65-115.,-314.)
+		var r := slit+Vector2(width*d*1.41+79.,115.)
+		_wash(c,top,q,r,foot,43.+71.*open,dark,plum,pearl,a,d*2.+drive)
+		if n>12:
+			_wash(c,top+Vector2(57.*d,132.),q+Vector2(104.*d,-84.),r+Vector2(87.*d,47.),foot-Vector2(55.*d,112.),44.,dark,iris,pearl,.64*a,d+out)
+	var blade := Brush._gate(u,.026,.134,.395,.602)
+	var dir := Vector2.from_angle(2.65+.20*drive+.11*out)
+	var cross_axis := dir.orthogonal()
+	var tip := slit+dir*(88.+742.*drive-141.*out)
+	var span := 464.+641.*drive
+	var heel := tip-dir*span
+	var guard := tip-dir*span*.65
+	_wash(c,heel,slit+Vector2(-61.,-179.),tip-dir*301.-cross_axis*116.,tip,182.,dark,plum,iris,blade*.91,drive)
+	_steel(c,tip-dir*span*.48,dir.angle(),span,.28-.41*drive,blade,true,side)
+	_wash(c,guard,guard+dir*180.+cross_axis*105.,tip-dir*315.+cross_axis*29.,tip,87.,dark,plum,iris,blade*.83,drive+1.)
+	Brush._band(c,guard,guard+dir*189.-cross_axis*116.,tip-dir*252.-cross_axis*53.,tip,39.,iris,pearl,blade,n)
+	_wash(c,top+Vector2(62.,116.),slit+Vector2(width*1.59,-302.),slit+Vector2(width*.58,32.),foot,84.*open,dark,plum,iris,a*open,2.*out)
+	_glow(c,guard-cross_axis*55.,167.,blade,true)
+	_glow(c,tip-dir*54.,137.,blade*drive,true)
+
+# Five paper leaves close like an iris. Only one cutting edge can leave it.
 static func _cut(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float,held:int) -> void:
-	var loose := clampf(float(held)/9.,0.,1.) if held >= 0 else .50
-	var focus := 1.-loose
-	var a := Brush._gate(u,.0,.053,.31,.60)
-	var seal := smoothstep(.098,.335,u)
+	var loose := clampf(held/9.,0.,1.) if held>=0 else .52
 	var d := (p-h).normalized()
-	var z := d.orthogonal()
-	var lens := h+d*minf(400.,h.distance_to(p)*.28)
-	var cross_at := lens+d*minf(330.,lens.distance_to(p)*.46)
-	var spread := (141.+191.*loose)*(1.-.78*seal)
-	var cards := 3 if n==12 else 5
-	for j in cards:
-		var f := float(j)/(cards-1)*2.-1.
-		var slot := lens+z*f*spread-d*(54.*absf(f))
-		_stamp(c,CARD,slot,Vector2(90.-43.*seal,211.-40.*absf(f)),d.angle()-.69+.64*f*(1.-seal),a*.90,side)
-		var end := cross_at
-		Brush._band(c,slot,slot.lerp(end,.33)+z*47.*f,slot.lerp(end,.69),end,26.+15.*loose,IRIS,ICE,a*(1.-.55*seal),n,0.,smoothstep(0.,.196,u))
-	var fire := Brush._gate(u,.125,.249,.34,.55)
-	_glow(c,cross_at,131.+92.*focus,fire*.91,true)
-	var tip := p+d*minf(146.,h.distance_to(p)*.18)
-	var lead := smoothstep(.0,.267,u)
-	var trail := smoothstep(.31,.565,u)
-	var hot := .69+.31*focus
-	Brush._band(c,cross_at,cross_at.lerp(p,.38),p,tip,88.-44.*focus,IRIS,AZURE,fire*.59,n,trail,lead)
-	Brush._band(c,cross_at,cross_at.lerp(p,.38),p,tip,21.-7.*focus,SKY,ICE,hot*fire,n,trail,lead)
-	for i in (6 if n>12 else 3):
-		var f := float(i)/(6. if n>12 else 3.)
-		var v := lerpf(trail,lead,f)
-		var at := cross_at.bezier_interpolate(cross_at.lerp(p,.38),p,tip,v)
-		_glow(c,at,56.+39.*focus,fire*.8,true)
-	_glow(c,p,168.+128.*focus,fire*hot,true)
-	# The moving silver ridge stays collinear with the seam. It is one cut.
-	var sweep := smoothstep(.178,.353,u)
-	var center := p+d*lerpf(-168.,85.,sweep)
-	Brush._band(c,center-d*189.,center-d*51.,center+d*31.,center+d*135.,39.-19.*focus,AZURE,ICE,fire*hot,n)
-	_glow(c,center,98.+56.*focus,fire*.83,true)
+	var v := d.orthogonal()
+	var dist := h.distance_to(p)
+	var scale_k := clampf(dist/1490.,.27,1.)
+	var length := minf(dist*.54,865.)
+	var point := h+d*length
+	var a := Brush._gate(u,.0,.062,.34,.59)
+	var closing := smoothstep(.099,.348,u)
+	var width := (438.+173.*loose)*(1.-.88*closing)*scale_k
+	var count := 5 if n>12 else 3
+	var g := smoothstep(.0,.114,u)
+	for j in count:
+		var t := 2.*j/(count-1)-1.
+		var s := h+d*(length*(.34+.17*absf(t)))+v*t*width*g
+		var axis := (point-s).normalized()
+		var wing := s+axis*133.*scale_k
+		var flare := 95.*(1.-.43*closing)*scale_k
+		var cool := IRIS.lerp(SKY,.5+.5*t)
+		Brush._band(c,s-d*100.,s,wing+v*t*53.,point,flare*2.,NIGHT,cool,a*.54,10)
+		Brush._band(c,s,wing,point-axis*119.,point,flare,cool,LILAC,a,n)
+		Brush._band(c,s,wing+v*36.,point-axis*69.,point,17.,AZURE,ICE,a,9)
+		_stamp(c,CARD,s,Vector2(153.,270.-56.*absf(t))*scale_k,axis.angle()-.56,a,side)
+		_glow(c,s+axis*54.*scale_k,126.*scale_k,a*.77,true)
+	# The negative space on both sides of the edge remains open at impact.
+	var pulse := Brush._gate(u,.102,.215,.371,.685)
+	var head := smoothstep(.097,.27,u)
+	var tail := smoothstep(.338,.675,u)
+	var impact := p+d*minf(175.,dist*.12)
+	var prism := point.lerp(impact,.45)
+	_glow(c,point,410.*scale_k,a,true)
+	if pulse<.01:return
+	var blade := (105.-44.*closing+26.*loose)*scale_k
+	Brush._band(c,point,prism,p,impact,blade*2.58,NIGHT,IRIS,pulse*.61,n,tail,head)
+	Brush._band(c,point,prism,p,impact,blade,IRIS,AZURE,pulse,n,tail,head)
+	Brush._band(c,point,prism,p,impact,28.*scale_k,AZURE,ICE,pulse,n,tail,head)
+	var snap := Brush._gate(u,.18,.25,.354,.591)
+	var notch := point.lerp(p,head)
+	_glow(c,notch,322.,pulse,true)
+	# A bevel opens at the selected target. Pale shards recede on the same axis.
+	for k:float in [-1.,1.]:
+		var corner := notch+v*k*193.*snap*scale_k-d*96.
+		var start := notch-d*526.*scale_k
+		Brush._band(c,start,start+d*310.,corner,notch,56.*scale_k,IRIS,ICE,snap,12)
+		Brush._band(c,start,start+d*228.,corner+v*92.*k,notch,22.*scale_k,LILAC,ICE,.82*snap,12)
+		for j in (4 if n>12 else 2):
+			var f := (j+1.)*.19
+			var q := notch+v*k*f*191.*scale_k-d*(37.+u*422.+f*163.)
+			_glow(c,q,38.+28.*sin(14.*f),snap,true)
 
-# Star cord under load. Recede on the back rim, cross at the throat of the
-# knot, then let the near braid roll over the fixed end in a single pull.
-static func _knot(c:Node2D,h:Vector2,p:Vector2,u:float,n:int) -> void:
-	var a := Brush._gate(u,0.,.07,.45,.81)
-	var pinch := smoothstep(.117,.29,u)
-	var recoil := sin(PI*clampf((u-.29)/.2,0.,1.))
-	var span := 337.-153.*pinch+23.*recoil
-	var depth := 125.-57.*pinch
-	var center := p+Vector2(0.,-37.+46.*pinch)
-	var latch := center+Vector2(-span*.56,depth*.68)
-	var lead := smoothstep(0.,.15,u)
-	for i:float in [-1.,1.]:
-		var bend := h.lerp(latch,.63)+Vector2(0.,i*(141.-116.*pinch))
-		var q := h.lerp(latch,.27)+Vector2(17.,i*(196.-123.*pinch)+65.)
-		_wake(c,h,q,bend,latch,34.,OXIDE,GOLD,a*.85,n,smoothstep(.30,.61,u),lead,false)
-	var open := smoothstep(.03,.177,u)
+# An amber sash winds down around a target. Its ends are pulled in opposite
+# directions, leaving the actual power node to carry the resting clasp.
+static func _knot(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int) -> void:
+	var a := Brush._gate(u,.004,.078,.428,.824)
+	if a<.006:return
+	var wrap := smoothstep(.0,.254,u)
+	var tug := smoothstep(.185,.398,u)
+	var fall := smoothstep(.13,.56,u)
+	var uncoil := smoothstep(.424,.746,u)
+	var spread := 594.-391.*tug+sin(PI*tug)*62.
+	var top := p+Vector2(-145.*(1.-tug),-334.+303.*fall)
+	var clasp := p+Vector2(-120.,61.)
+	var depth := 111.-61.*tug
+	var lc := Color("8a435e")
+	var orange := Color("f5a957")
+	var shadow := Color("532c55")
 	for j in 2:
-		var ring := PackedVector2Array()
-		var braid := PackedVector2Array()
-		var front := j==1
-		for k in range(n+1):
-			var v := float(k)/n
-			var theta := (-PI if not front else PI)*(1.-v*open)
-			var at := center+Vector2(span*cos(theta),depth*sin(theta)-42.*cos(theta))
-			var warp := sin(theta*13.+pinch*4.7)
-			ring.append(at)
-			braid.append(at+Vector2(9.*cos(theta),13.*warp))
-		if open < .01: continue
-		Steel._silk(c,ring,49. if front else 33.,NIGHT,BRASS,a)
-		Steel._silk(c,ring,23.,BRASS,GOLD,a*(1. if front else .78))
-		Steel._silk(c,braid,11.,GOLD,SILVER,a)
-	var knot_a := Brush._gate(u,.082,.18,.48,.80)
-	for b:float in [-1.,1.]:
-		var knot := latch+Vector2(19.*b,-9.*b)
-		var loop := Vector2(134.-69.*pinch,103.-46.*pinch)*b
-		var peak := knot+loop
-		Brush._band(c,knot,peak+Vector2(-66.,44.),peak+Vector2(49.,-59.),knot-Vector2(20.*b,0.),36.,BRASS,SILVER,knot_a,14)
-		var loose := knot+Vector2(-176.-106.*pinch,-49.+72.*b)
-		Brush._band(c,knot,knot+Vector2(-77.,36.*b),loose+Vector2(64.,65.*b),loose,24.,OXIDE,GOLD,knot_a,14)
-	_glow(c,latch,132.+68.*sin(PI*pinch),knot_a,false)
+		var shift := PI*j
+		var ribbon := PackedVector2Array()
+		var seam := PackedVector2Array()
+		var steps := 29 if n>12 else 17
+		for k in range(steps+1):
+			var f := float(k)/steps
+			var arc := shift+PI*(2.27*f*wrap+.58+.64*wrap)
+			var radius := spread*(1.-.16*f)
+			var along := top+Vector2(radius*cos(arc),depth*sin(arc)-149.*(1.-f)*(1.-fall)+f*91.-cos(arc)*73.)
+			var at := along.lerp(clasp,smoothstep(.77,1.,f)*tug)
+			ribbon.append(at)
+			seam.append(at+Vector2(0.,(13.+19.*sin(arc*2.))*(1.-.65*tug)))
+		var w := 103.-46.*tug
+		Steel._silk(c,ribbon,w*1.25,shadow,lc,.83*a)
+		Steel._silk(c,ribbon,w*.76,lc,orange,a)
+		Steel._silk(c,seam,17.,orange,SILVER,.77*a)
+		_glow(c,ribbon[-1],164.,a,false)
+	var snap := Brush._gate(u,.108,.258,.441,.766)
+	for side:float in [-1.,1.]:
+		var hook := top+Vector2(side*spread*.68,-31.-29.*tug)
+		var tip := hook+Vector2(side*(144.+336.*tug),-357.+116.*tug+118.*uncoil)
+		var q := hook+Vector2(side*224.,30.+88.*sin(PI*u))
+		var r := tip-Vector2(side*135.,213.+99.*side)
+		var curl := tip+Vector2(side*48.,79.)
+		Brush._band(c,hook,q,r,tip,102.-24.*tug,shadow,orange,a,n,uncoil,wrap)
+		Brush._band(c,hook,q,r,curl,50.,lc,GOLD,.92*a,n,uncoil,wrap)
+		Brush._band(c,hook,q+Vector2(0.,41.),r,tip,18.,orange,SILVER,a,12,uncoil,wrap)
+		for j in (5 if n>12 else 2):
+			var f := .17+j*.145
+			var qx := hook.bezier_interpolate(q,r,tip,f)
+			_glow(c,qx+Vector2(side*tug*84.,-u*(51.+54.*cos(j))),43.+16.*sin(f*12.),snap,false)
+		var bend := clasp+Vector2(side*(301.-152.*tug),-172.+91.*tug)
+		Brush._band(c,clasp,bend+Vector2(0.,-116.),bend+Vector2(55.,95.),clasp,62.,BRASS,SILVER,snap,13)
+	_glow(c,clasp,231.+154.*sin(PI*tug),snap,false)

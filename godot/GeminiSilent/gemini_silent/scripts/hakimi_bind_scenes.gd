@@ -138,14 +138,14 @@ class _NightLoom:
 			var v := axis*width*h*(1.32-.72*f)
 			var k := start+5*j
 			xy[k] = center-v
-			xy[k+1] = center-v*.57
-			xy[k+2] = center+v*.21
-			xy[k+3] = center+v*.32
+			xy[k+1] = center-v*.55
+			xy[k+2] = center-v*.08
+			xy[k+3] = center+v*.39
 			xy[k+4] = center+v
 			cc[k] = Color(shade,0.)
-			cc[k+1] = Color(shade,.52*a)
-			cc[k+2] = Color(dye,.68*a)
-			cc[k+3] = Color(rim,a)
+			cc[k+1] = Color(shade,.59*a)
+			cc[k+2] = Color(dye,.91*a)
+			cc[k+3] = Color(rim,.91*a)
 			cc[k+4] = Color(dye,0.)
 			if j == n: break
 			for b:int in 4:
@@ -158,151 +158,126 @@ class _NightLoom:
 				ix[index+5] = m+5
 				index += 6
 
-	func spark(p:Vector2,size:float,rim:Color,a:float) -> void:
-		if a < .012: return
-		var y := Vector2(.17,1.)*size
-		var x := Vector2(y.y,-y.x)*.71
-		var k := xy.size()
-		xy.append_array(PackedVector2Array([p,p-y,p+(x-y)*.14,p+x,p+(x+y)*.14,p+y,p+(y-x)*.14,p-x,p-(x+y)*.14]))
-		cc.append(Color(Color.WHITE,a))
-		for j:int in 8:
-			cc.append(Color(rim,a*(.83 if j%2==1 else .03)))
-			ix.append(k)
-			ix.append(k+j+1)
-			ix.append(k+1+(j+1)%8)
+# A single pool under the selected creature. Stagger the brush marks across
+# the floor so the reflected sky is broken by moving water, never an outline.
+static func _pool(m:_NightLoom,o:Vector2,u:float,breadth:float,a:float,n:int) -> void:
+	var w := 712.*breadth
+	var x := Vector2(w,0.)
+	var depth := Vector2(0.,101.*breadth)
+	m.vane(o-x,o-x*.59-depth*.16,o+x*.62-depth*.46,o+x,147.*breadth,Color("161633"),Color("372c50"),a,18)
+	m.vane(o-x*.96,o-x*.32-depth*.82,o+x*.61-depth*.44,o+x*.89,110.*breadth,Color("1c254a"),Color("18172c"),a,16)
+	var count := 9 if n>12 else 5
+	for side:float in [-1.,1.]:
+		var tint := Color("689abe") if side<0. else Color("cb8c57")
+		var sheen := Color("b4e3ea") if side<0. else Color("ffe0a2")
+		var r := x*side
+		m.vane(o+r,o+r*.55+depth*.4,o+r*.32+depth*.33,o-r*.2,56.*breadth,tint,sheen,.53*a,13)
+		for j:int in count:
+			var t := (j+.3)/count
+			var wave := sin(4.8*j+u*9.+side)
+			var p := o+r*(.47+.18*wave)+depth*(1.42*t-.78)
+			var d := r*(.36-.17*t+.12*cos(2.7*j+u*7.))
+			m.vane(p-d,p-d*.31+depth*.08,p+d*.56-depth*.09,p+d,(11.+13.*(1.-t))*breadth,tint,sheen,a*(.42+.20*wave),6)
 
-# A travelling star draws the two threads out of the wrist. Plumes are
-# anchored to the curve, so the cast can be interrupted without debris.
-static func _flight(mesh:_NightLoom,p:Vector2,q:Vector2,r:Vector2,s:Vector2,span:float,gold:bool,a:float,n:int,lo:float,hi:float,u:float) -> void:
-	if hi-lo < .015 or a < .01: return
-	var dye := Color("f6b567") if gold else Color("55bfda")
-	var light := Color("fff0c6") if gold else Color("d6fcff")
-	var offset := Vector2(0.,(1. if gold else -1.)*span)
-	var fade := a*minf(1.,(hi-lo)*4.)
-	mesh.vane(p,q,r,s,span*1.35,NAVY,IRIS,fade*.32,n,lo,hi)
-	mesh.vane(p,q,r,s,span*(1.02 if gold else 1.32),dye,light,fade*.93,n,lo,hi)
-	mesh.vane(p,q-offset*.92,r+offset*.98,s,span*.46,dye,light,fade*.91,n,lo,hi)
-	mesh.vane(p,q+offset*.72,r+offset*.46,s,maxf(10.,span*.205),light,PEARL,fade*.89,n,lo,hi)
-	var count := 4 if n>10 else 2
+# The two faces of the eclipse curl away from the exposed centre. Vary the
+# roots and trailing tips independently to let the primaries fold like silk.
+static func _wing(m:_NightLoom,o:Vector2,side:float,u:float,spread:float,height:float,fold:float,a:float,n:int) -> void:
+	var cold := side<0.
+	var ink := Color("222544") if cold else Color("482e47")
+	var body := Color("3765a0") if cold else Color("985441")
+	var silk := Color("78baca") if cold else Color("e4ac66")
+	var rim := Color("d6f0ef") if cold else Color("ffe4b5")
+	var x := Vector2(spread*side,0.)
+	var y := Vector2(0.,height*(1. if cold else .91))
+	var root := o+x*(109.+64.*fold)-y*(566.+27.*side)
+	var end := o+x*28.
+	var q := o+x*651.-y*799.
+	var r := o+x*762.-y*138.
+	var steps := 17 if n>12 else 11
+	m.vane(root,q,r,end,208.*spread,ink,body,.77*a,steps)
+	m.vane(root,q-x*93.,r-x*94.,end,133.*spread,body,silk,.88*a,steps)
+	var count := 6 if n>12 else 4
 	for j:int in count:
-		var f := .17+.69*float(j)/(count-1)
-		var z := fade*smoothstep(f-.09,f+.09,hi)*(1.-smoothstep(f-.04,f+.02,lo))
-		if z < .01: continue
-		var flutter := sin(19.*u+4.1*j)
-		var v := p.bezier_interpolate(q,r,s,f)
-		var w := p.bezier_interpolate(q,r,s,maxf(lo,f-.15))
-		var lift := offset*(.49+.26*flutter)
-		if gold:
-			var seed := v+lift*(1. if j%2==0 else -1.2)
-			mesh.vane(w,w+lift*.54,seed,seed,span*.27,AMBER,light,z*.96,4)
-			mesh.spark(seed,span*(.32+.093*flutter),light,z)
-		else:
-			mesh.vane(w+lift*1.47,w+lift,v+lift*.17,v,span*.57,dye,light,z*.88,5)
-			if n>10: mesh.vane(w-lift,w+lift*.28,v,v,span*.14,IRIS,PEARL,z*.8,4)
-	if hi < 1.:
-		var tip := p.bezier_interpolate(q,r,s,hi)
-		var back := p.bezier_interpolate(q,r,s,maxf(0.,hi-.24))
-		var k := fade*(1.-smoothstep(.90,1.,hi))
-		var star := tip.lerp(back,.13)
-		mesh.vane(back,back+offset*.42,tip,tip,span*.60,NAVY,IRIS,k,5)
-		for edge:float in [-1.,1.]:
-			mesh.vane(back,back+offset*edge*.53,star+offset*edge*.27,tip,span*.15,dye,PEARL,k,5)
-		mesh.spark(star,span*.64,light,k)
+		var f := float(j)/(count-1.)
+		var flutter := sin(10.*u+j*1.7+side)
+		var start := root+x*(155.*f)-y*(40.*sin(f*PI))
+		var tip := o+x*(644.-522.*f-93.*fold)-y*(293.*(1.-f)*(1.-fold)+13.*flutter)
+		var bend := o+x*(410.+51.*f)-y*(823.-211.*f+19.*flutter)
+		var curl := o+x*(611.-201.*f+15.*flutter)-y*(539.-469.*f)
+		var tone := body.lerp(silk,.31+.37*f)
+		m.vane(start,bend,curl,tip,(108.-19.*f)*spread,body,tone,.91*a,steps)
+		m.vane(start+x*25.,bend-y*15.,curl+x*23.,tip,(55.-13.*f)*spread,silk,rim,a*(.63+.13*flutter),steps)
+		if n>12:
+			m.vane(start.lerp(bend,.45),bend+x*9.,curl-x*18.,tip-y*21.,24.*spread,silk,rim,a*.51,10)
+	m.vane(root+x*38.,q-x*213.+y*80.,r-x*107.,end,68.*spread,ink,silk,.65*a,steps)
+	m.vane(root+x*25.,q-x*247.+y*79.,r-x*163.,end-x*52.,30.*spread,silk,rim,.84*a,steps)
 
-# The silver crescent folds down. The amber quills bend, break and point
-# down independently. This is a fleeting gesture, never a status marker.
-static func _fold(mesh:_NightLoom,at:Vector2,u:float,force:float,n:int) -> void:
-	var a := _gate(u,.138,.232,.485,.69)
-	if a < .006: return
-	var close := smoothstep(.177,.454,u)
-	var drop := smoothstep(.159,.49,u)
-	var center := at+Vector2(0.,-98.+69.*drop)
-	var reach := 352.-close*(33.+78.*force)
-	var down := center+Vector2(0.,83.-18.*close)
-	var count := 4 if n>10 else 3
-	for j:int in count:
-		var f := float(j)/(count-1)
-		var tip := center+Vector2(-reach*(1.-.24*f),-73.+116.*f+53.*close)
-		var q := center+Vector2(-reach*.42,-94.+61.*f)
-		var r := center+Vector2(-26.,14.+52.*f)
-		mesh.vane(tip,q,r,down,76.-29.*f,BLUE,ICE,a*(.95-.38*f),n)
-		mesh.vane(tip,q+Vector2(0.,17.),r,down,11.,ICE,PEARL,a*.94,6)
-	# The vanes fan out, then catch in a four-point clasp below the target.
-	var snap := _gate(u,.286,.412,.45,.664)
-	if snap > .01:
-		for sign_x:float in [-1.,1.]:
-			var far := center+Vector2(reach*sign_x,-64.)
-			var roll := center+Vector2((reach+90.)*sign_x,52.)
-			var base := down+Vector2(126.*sign_x,51.)
-			var dye := LIGHT if sign_x>0. else ICE
-			mesh.vane(far,roll,base,down,38.*snap,AMBER if sign_x>0. else BLUE,dye,a,n)
-			mesh.spark(far,28.*snap,dye,a)
-		mesh.spark(down-Vector2(0.,24.),41.*snap,LIGHT,.52*a)
-	var moon := center+Vector2(-.48*reach,0.)
-	mesh.vane(moon+Vector2(-58.,-81.),moon+Vector2(93.,-51.),moon+Vector2(88.,53.),moon+Vector2(-64.,98.),44.,BLUE,PEARL,a,n)
+# Each fallen feather has a curved fan. Across the hollow the interrupted
+# amber shafts split down their grain and flow towards the same waterline.
+static func _sinking(m:_NightLoom,o:Vector2,u:float,spread:float,height:float,fold:float,a:float,n:int) -> void:
+	var y := Vector2(0.,height)
+	var x := Vector2(spread,0.)
+	var frost := Color("b0e7ed")
+	var honey := Color("f7c479")
+	var cream := Color("fff2cc")
 	for j:int in 3:
-		var p := center+Vector2(94.+j*(reach-71.)*.50,-91.+absf(j-1.)*31.)
-		var v := Vector2(-.16-.14*close,1.)*(1.04-absf(j-1.)*.15)
-		var elbow := p+v*65.
-		var cut := elbow+v*(12.+12.*force*close)-Vector2(8.,0.)
-		var end := cut+v*89.
-		mesh.vane(p+Vector2(19.,-15.),p,elbow,elbow,31.,AMBER,LIGHT,a,5)
-		mesh.vane(cut,cut+v*29.,end-v*24.,end+v*10.,27.,AMBER,LIGHT,a,5)
+		var f := float(j)/2.
+		var fall := smoothstep(.16+.046*j,.57+.038*j,u)
+		var p := o-x*(203.+119.*j-81.*fall)-y*(501.-55.*j-158.*fall)
+		var tip := p-x*(67.-98.*fall)+y*(219.-43.*f)
+		m.vane(p,p+x*164.+y*102.,tip+x*94.,tip,65.*spread,Color("4474ac"),frost,a,12)
+		for k:int in 3:
+			var b := p.lerp(tip,.18+.19*k)+x*(21.+23.*sin(k*1.3))
+			m.vane(b-x*(98.-17.*k)-y*35.,b-x*36.+y*54.,b+x*35.,b+y*69.,37.*spread,Color("73b9cf"),frost,a*.86,7)
+		var top := o+x*(188.+124.*j+34.*fold)-y*(494.-44.*j-116.*fall)
+		var crack := top-x*24.+y*(104.-24.*f)
+		var broken := crack+x*(13.+36.*fold)+y*(14.+41.*fold)
+		var point := broken-x*(39.+64.*fall)+y*(167.-38.*f)
+		m.vane(top+x*29.,top+y*32.,crack-x*29.,crack,42.*spread,honey,cream,a,8)
+		m.vane(broken,broken+y*54.,point-y*33.,point+y*19.,39.*spread,honey,cream,a,9)
 		for side:float in [-1.,1.]:
-			var arm := end+Vector2(10.+side*51.,-45.)
-			mesh.vane(arm,arm.lerp(end,.35),end-v*3.,end+v*9.,33.,AMBER,LIGHT,a,5)
-		var chip := smoothstep(.22,.46,u)
-		var drift := elbow+Vector2(32.*chip,-35.*chip)
-		mesh.spark(drift,29.*(1.-chip),LIGHT,a)
-	mesh.vane(center+Vector2(reach,-65.),center+Vector2(.53*reach,-116.),down,down-Vector2(70.,0.),20.,AMBER,LIGHT,.59*a,n)
+			var barb := point+x*(22.+65.*side)-y*70.
+			m.vane(barb,barb+y*34.,point-y*19.,point+y*16.,34.*spread,honey,cream,a,7)
+		if n>12:
+			m.vane(crack-x*23.,crack-x*81.,broken-x*69.,point-x*55.,18.*spread,Color("da9356"),honey,a*fold,8)
+
+# Flecks drift down at different speeds. Their final resting shapes are
+# flattened, turning into petals on the surface rather than impact sparks.
+static func _petals(m:_NightLoom,o:Vector2,u:float,spread:float,height:float,a:float,n:int) -> void:
+	for j:int in (24 if n>12 else 12):
+		var side := -1. if j%2==0 else 1.
+		var phase := fposmod(j*.383+u*(.78+.15*(j%4)),1.)
+		var wind := sin(9.4*j+u*9.)
+		var pos := o+Vector2(side*(295.+295.*sin(j*5.3)*.61+181.+51.*wind)*spread,-height*(1.-phase)*(608.+98.*sin(j*1.1)))
+		var length_v := Vector2(23.*wind,32.-23.*phase)*(1.+.45*sin(2.45*j))
+		var bend := length_v.orthogonal()*.84
+		var alpha := a*sin(PI*phase)
+		var hue := Color("91cfdf") if side<0. else Color("efbd7d")
+		m.vane(pos-length_v,pos+bend,pos+bend*.6,pos+length_v,21.*spread,hue,Color("fff2db"),alpha,5)
+		if j%3==0:
+			m.vane(pos-length_v,pos-bend,pos-bend*.35,pos+length_v*.18,14.*spread,hue,PEARL,alpha*.78,5)
 
 static func _bind(c:Node2D,at:Vector2,u:float,n:int,power:int) -> void:
-	if u >= .782: return
-	var mesh := _NightLoom.new()
-	var detail := 12 if n>12 else 8
+	if u>=.933: return
 	var force := 1.-1./(1.+.6*float(power))
-	var hand := Vector2(246.,-408.)
-	var dx := at.x-hand.x
-	var scale_k := clampf(absf(dx)/2100.,.39,1.)
-	var a := _gate(u,.0,.053,.265,.517)
-	if a > .006:
-		var sway := scale_k*(1.-.41*smoothstep(.16,.44,u))
-		var cross := hand.lerp(at,.315)+Vector2(0.,-76.*sway)
-		cross.x = hand.x+clampf(.315*dx,-760.,760.)
-		var turn := hand.lerp(at,.822)+Vector2(0.,27.*sway)
-		turn.x = hand.x+clampf(dx*.61,-1310.,1310.)
-		var near := cross.x-hand.x
-		var middle := turn.x-cross.x
-		var far := at.x-turn.x
-		var head := smoothstep(.0,.222,u)
-		var tail := smoothstep(.221,.548,u)
-		# Three unequal sails. Exchange foreground at each crossing.
-		for part:int in 3:
-			var lo := clampf(tail*3.-part,0.,1.)
-			var hi := clampf(head*3.-part,0.,1.)
-			if hi-lo < .015: continue
-			for layer:int in 2:
-				var gold := (part+layer)%2 == 0
-				var side := (1. if gold else -1.)*sway
-				var alpha := a*(.73 if layer==0 else 1.)
-				if part == 0:
-					var rise := side*(319. if gold else 540.)
-					_flight(mesh,hand,hand+Vector2(near*.24,rise),cross+Vector2(-near*.46,rise*.78),cross,157.*sway,gold,alpha,detail,lo,hi,u)
-				elif part == 1:
-					var fall := -side*(337. if gold else 219.)
-					_flight(mesh,cross,cross+Vector2(middle*.29,fall),turn+Vector2(-middle*.405,fall*.64),turn,123.*sway,gold,alpha,detail,lo,hi,u)
-				else:
-					# Open into one long, oblique fold on the way across a wide enemy row.
-					var twist := smoothstep(490.,1440.,absf(far))
-					var end := at+Vector2(0.,side*lerpf(30.,-34.,twist))
-					var shoulder := turn+Vector2(far*.26,side*(71.+148.*twist))
-					var crest := end+Vector2(-far*.31,side*(55.-177.*twist))
-					_flight(mesh,turn,shoulder,crest,end,(72.+27.*twist)*sway,gold,alpha,detail,lo,hi,u)
-		mesh.spark(cross,47.*sway,LIGHT,a*smoothstep(.29,.41,head)*(1.-smoothstep(.21,.36,tail)))
-		mesh.spark(turn,35.*sway,ICE,a*smoothstep(.62,.73,head)*(1.-smoothstep(.55,.69,tail)))
-	_fold(mesh,at,u,force,detail)
-	if not mesh.ix.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),mesh.ix,mesh.xy,mesh.cc)
+	var rise := smoothstep(.014,.234,u)
+	var fold := smoothstep(.259,.622,u)
+	var sink := smoothstep(.487,.838,u)
+	var spread := (.35+.65*smoothstep(.0,.16,u))*(1.-fold*(.07+.14*force)-.54*sink)
+	var height := (.075+.925*rise)*(1.-fold*(.15+.11*force))*(1.-.97*sink)
+	var o := at+Vector2(0.,78.+15.*sink)
+	var m := _NightLoom.new()
+	var water := _gate(u,.0,.09,.636,.933)
+	var breadth := (.21+.79*smoothstep(0.,.144,u))*(1.-.77*smoothstep(.61,.936,u))
+	_pool(m,o,u,breadth,water,n)
+	var a := _gate(u,.028,.165,.573,.811)
+	if a>.006:
+		for side:float in [-1.,1.]:
+			_wing(m,o,side,u,spread,height,fold,a,n)
+		_sinking(m,o,u,spread,height,fold,a*smoothstep(.116,.234,u),n)
+	_petals(m,o,u,breadth,height,_gate(u,.075,.22,.557,.875),n)
+	if not m.ix.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),m.ix,m.xy,m.cc)
 
 # A fan of water at ankle height, with smaller vanes in the wake.
 static func _sweep(c:Node2D,at:Vector2,u:float,n:int) -> void:

@@ -583,6 +583,7 @@ func clear_active() -> void:
 	_throw_beat = -1
 	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
 		_front_canvas.material = _add_mat
+		_front_canvas.z_index = 0
 	_active_card_key = ""
 	_active_anim = ""
 	_active_mode = ""
@@ -668,6 +669,11 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	# Keep refracted shadows on bright backgrounds, isolated to this cast.
 	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
 		_front_canvas.material = null
+		# Wide casts share the combatants' drawing plane. Let the game's
+		# numbers, health bars and icons paint above them. Keep real hit
+		# callbacks and the actor's own effects on their original layers.
+		if _active_card_key in EDGE_KEYS or _active_card_key in ["malaise","shockwave"]:
+			_front_canvas.z_index = -_front_root.z_index
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
