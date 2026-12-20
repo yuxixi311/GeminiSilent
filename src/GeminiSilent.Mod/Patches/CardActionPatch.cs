@@ -290,6 +290,14 @@ public static class CardActionPatch
             if (cardKey == "backflip")
                 SetStarCapacity(director, cardPlay);
 
+            // Cards in play are no longer in hand. Take a snapshot before later
+            // draws or discards can change the width of this one cut.
+            if (cardKey == "precise_cut" && director.HasMethod("trigger_precise_cut"))
+            {
+                director.Call("trigger_precise_cut", targetPositions, allEnemyPositions,
+                    PileType.Hand.GetPile(cardPlay.Player).Cards.Count);
+                return;
+            }
             // Use the captured spend. Never run X-value modifiers a second time for visuals.
             if (cardPlay.Card is Malaise malaise && director.HasMethod("trigger_malaise_cast"))
             {

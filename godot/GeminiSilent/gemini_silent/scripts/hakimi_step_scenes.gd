@@ -1,3 +1,4 @@
+@static_unload
 extends RefCounted
 ## Three split-second skill scenes. Coordinates are local to the front canvas.
 ## No timers, damage callbacks or power queries. Negative guarded_at means no block.
@@ -47,14 +48,35 @@ static func _bead(p:Vector2, q:Vector2, r:Vector2, s:Vector2, f:float) -> Vector
 
 # Tapered veil with a soft dark underside and one moving light inside the fold.
 # Keep the path continuous when the frame clock advances by a large step.
+# All five-rail ribbons use the same topology. Packed arrays are read-only
+# after construction, shared by all of the waves in this scene.
+static var _rail_cache := {}
+static func rails(n:int) -> PackedInt32Array:
+	if _rail_cache.has(n):
+		return _rail_cache[n]
+	var ids := PackedInt32Array()
+	ids.resize(n*24)
+	for i in n:
+		for h in 4:
+			var k := 5*i+h
+			var b := 24*i+6*h
+			ids[b] = k
+			ids[b+1] = k+1
+			ids[b+2] = k+5
+			ids[b+3] = k+1
+			ids[b+4] = k+6
+			ids[b+5] = k+5
+	if n <= 48:
+		_rail_cache[n] = ids
+	return ids
+
 static func _silk(c:Node2D,p:Vector2,q:Vector2,r:Vector2,s:Vector2,half:float,a:float,ink:Color,light:Color,head:float,n:int) -> void:
 	if a<.006 or head<.01:return
 	var xy:=PackedVector2Array()
 	var colors:=PackedColorArray()
-	var indices:=PackedInt32Array()
+	var indices:=rails(n)
 	xy.resize((n+1)*5)
 	colors.resize((n+1)*5)
-	indices.resize(24*n)
 	for i in n+1:
 		var f:=float(i)/n
 		var x:=f*minf(head,1.)
@@ -75,16 +97,6 @@ static func _silk(c:Node2D,p:Vector2,q:Vector2,r:Vector2,s:Vector2,half:float,a:
 		colors[j+2]=Color(ink.lerp(light,.44+.56*crest),alpha*.93)
 		colors[j+3]=Color(light,alpha*(.41+.51*crest))
 		colors[j+4]=Color(ink,0.)
-		if i==n:break
-		for h in 4:
-			var k:=j+h
-			var b:=24*i+6*h
-			indices[b]=k
-			indices[b+1]=k+1
-			indices[b+2]=k+5
-			indices[b+3]=k+1
-			indices[b+4]=k+6
-			indices[b+5]=k+5
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),indices,xy,colors)
 
 # A cat's paw leaves a small pool of starlight. The toes point back towards her.

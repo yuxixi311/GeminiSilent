@@ -1,3 +1,4 @@
+@static_unload
 extends RefCounted
 ## Cast-only waves in CinemaFrontCanvas coordinates. No contact events,
 ## target selection, damage, status lifetimes or material changes.
@@ -42,7 +43,7 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		var far:Vector2 = edge
 		if far.x == 0.: continue
 		var side := signf(far.x)
-		var start := Vector2(side*342.,-111.)
+		var start := Vector2(side*minf(342.,absf(far.x)*.45),-111.)
 		if sound:
 			start = _orb(sk,side > 0.)
 			_song(c,start,far,u,level,fine)
@@ -58,8 +59,13 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		if sound:
 			_echo(c,center+Vector2(0.,21.),z,a,strength*.91,fine)
 		else:
-			_fissure(c,center,z,a,strength,fine)
-			_plume(c,center,z,a,strength,fine)
+			var room := 610.
+			for other in targets:
+				if other.is_finite() and absf(other.x-p.x)>1.:
+					room = minf(room,absf(other.x-p.x))
+			var size := minf(strength,clampf(room/492.,.62,1.13))
+			_fissure(c,center,z,a,size,fine)
+			_plume(c,center,z,a,size,fine)
 
 static func _orb(sk:Object,right:bool) -> Vector2:
 	if is_instance_valid(sk) and sk.has_method("find_bone"):
@@ -156,50 +162,75 @@ static func _echo(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
 		c.draw_line(tail,broken,Color(CREAM,a),10.*k,true)
 	_arc(c,p+Vector2(-126.-47.*sink,-22.),-1.,133.,84.,21.,a*.86,HONEY)
 
-static func _shard(c:Node2D,base:Vector2,d:Vector2,r:float,a:float) -> void:
-	var l := base-Vector2(r,0.)
-	var h := base+Vector2(r,0.)
-	var top := base+d
-	var mid := base+d*.39+Vector2(r*.19,0.)
-	_tri(c,l,top,mid,ROSE,a)
-	_tri(c,mid,top,h,Color("9d274f"),a)
-	_tri(c,l,mid,h,SHADE,a)
-	c.draw_line(top,mid,Color(CORAL,a),8.,true)
+# One travelling crest carries the split in the ground. Keep the floor visible
+# between clusters, with the tallest shards centred on the actual enemies.
+static var _faces := PackedInt32Array([0,1,2, 2,1,3, 0,2,4, 2,3,4])
+static func _shard(c:Node2D,b:Vector2,d:Vector2,r:float,a:float) -> void:
+	if d.length_squared()<2. or r<1. or a<.01: return
+	var tip:=b+d
+	var n:=d.orthogonal().normalized()*r
+	var ridge:=b+d*.44-n*.17
+	var left:=b+d*.19+n
+	var right:=b+d*.26-n*.82
+	var low:=b-d*.04
+	var g:=Color("fff6ef")
+	var night:=Color("482554")
+	var berry:=Color("b23968")
+	var face:=PackedVector2Array([low,left,ridge,tip,right])
+	var ink:=PackedColorArray([Color(night,.01),Color(berry,.73*a),Color(CORAL,.94*a),Color(g,a),Color(ROSE,.87*a)])
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_faces,face,ink)
+	if r < 42.: return
+	Brush._silk(c,left,left.lerp(tip,.25),left.lerp(tip,.72),tip,9.,a,ROSE,g,1.,6)
+	Brush._silk(c,low,ridge,ridge,tip,12.,a,CORAL,g,1.,7)
 
 static func _fault(c:Node2D,p:Vector2,end:Vector2,u:float,a:float,fine:bool) -> void:
-	var side := signf(end.x)
-	var span := absf(end.x-p.x)
-	var count := clampi(int(span/(127. if fine else 185.)),4,41)
-	var dx := span/count
+	var side:=signf(end.x)
+	var span:=absf(end.x-p.x)
+	if span<110.: return
+	var count:=clampi(ceili(span/690.),1,9)
+	var dx:=span/count
+	var head:=smoothstep(0.,.215,u)
+	var tail:=smoothstep(.24,.77,u)
 	for j in count:
-		var f := (j+.5)/count
-		var age := u-f*.145
-		if age < .0: continue
-		var rise := smoothstep(.0,.043,age)
-		var phase := 2.4*j+sin(5.7*j)
-		var pulse := .5+.5*cos(18.*age-phase)
-		var floor_y := -26.-14.*cos(phase)
-		var base := Vector2(p.x+side*f*span,floor_y)
-		var h := rise*(46.+83.*pulse+60.*absf(sin(phase)))
-		var tilt := side*(17.+63.*sin(phase))
-		if h < 1.: continue
-		_shard(c,base,Vector2(tilt,-h),dx*.74,a*(.57+.39*pulse))
+		var age:=u-.142*(j+.5)/count
+		if age<=0. or age>.68: continue
+		var f:=float(j)/count
+		var k:=smoothstep(.0,.086,age)*(1.-smoothstep(.22,.62,age))
+		var phase:=sin(j*4.31)
+		var lift:=k*(153.+phase*54.)
+		var origin:=Vector2(p.x+side*dx*j,-43.-11.*phase)
+		var run:=Vector2(dx*side,0.)
+		var high:=origin+run*.61+Vector2(0.,-lift)
+		var next:=origin+run
+		var line:=clampf(head*count-j,0.,1.)
+		if line < .01: continue
+		var dusk:=a*k*(1.-smoothstep(f,f+.29,tail))
+		var q:=origin+run*.31+Vector2(0.,lift*.32)
+		Brush._silk(c,origin,q,high,next,92.,dusk*.69,INDIGO,ROSE,line,14)
+		Brush._silk(c,origin,q,high,next,34.,dusk,ROSE,CORAL,line,14)
 		if fine:
-			_shard(c,base+Vector2(dx*.42,5.),Vector2(-tilt*.71,-h*.54),dx*.35,a*.91)
-			if j%3==1:
-				var crest := base+Vector2(tilt,-h-23.)
-				_tri(c,crest,crest+Vector2(-27.,-28.),crest+Vector2(18.,-46.),CORAL,a*.71)
+			var foam:=Vector2(0.,-lift*.39)
+			Brush._silk(c,origin,q+foam,high+foam,next,14.,dusk,SKY,ICE,line,14)
+			dusk *= smoothstep(.36,.60,line)
+			var crest:=origin+run*.56+Vector2(0.,-lift*.4)
+			_shard(c,crest,Vector2(side*82.,-lift*.92),41.*k,dusk*.88)
+			_shard(c,crest+run*.09,Vector2(side*26.,-lift*.65),30.*k,dusk*.67)
+			Brush._star(c,crest+Vector2(side*127.*age,-lift*(1.1+age)),33.+24.*k,j*.4,dusk,true)
 
 static func _fissure(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
-	var b := p+Vector2(33.,81.)
-	var rise := (.76+.24*smoothstep(0.,.12,z))*s
-	_shard(c,b,Vector2(74.,-228.)*rise,85.*s,a)
-	_shard(c,b+Vector2(59.,-7.),Vector2(114.,-149.)*rise,54.*s,a)
-	if fine: _shard(c,b-Vector2(44.,2.),Vector2(-71.,-156.)*rise,63.*s,a)
-	var fault := PackedVector2Array([b+Vector2(41.,-191.)*rise,b+Vector2(9.,-123.)*rise,b+Vector2(55.,-99.)*rise,b+Vector2(-6.,-20.)*rise])
-	c.draw_polyline(fault,Color(SHADE,a),26.,true)
-	c.draw_polyline(fault,Color(ROSE,a),15.,true)
-	c.draw_polyline(fault,Color(CORAL,a),8.,true)
+	var b:=p+Vector2(37.,96.)
+	var spread:=smoothstep(.08,.47,z)
+	var rise:=(.35+.65*smoothstep(.0,.133,z))*(1.-.39*spread)*s
+	var lead:=Vector2(67.+94.*spread,-248.)*rise
+	_shard(c,b,lead,83.*rise,a)
+	_shard(c,b+Vector2(39.,2.),Vector2(162.,-143.)*rise,52.*rise,a*.90)
+	if fine:
+		_shard(c,b-Vector2(69.,9.),Vector2(-85.,-144.)*rise,47.*rise,a*.91)
+		Brush._star(c,b+lead,78.*rise,z*2.,a)
+	var line:=PackedVector2Array([b+lead*.92,b+Vector2(10.,-121.)*rise,b+Vector2(54.,-107.)*rise,b-Vector2(2.,19.)*rise])
+	c.draw_polyline(line,Color(SHADE,a*.8),19.,true)
+	c.draw_polyline(line,Color(CREAM,a*.9),6.,true)
+
 
 static func _plume(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
 	var u := smoothstep(0.,.47,z)

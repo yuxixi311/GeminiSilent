@@ -82,7 +82,7 @@
       "target_mode": "none"
     },
     "backstab": {
-      "anim": "card_strike",
+      "anim": "card_combo_return",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -442,7 +442,7 @@
       "target_mode": "single_enemy"
     },
     "neutralize": {
-      "anim": "card_neutralize",
+      "anim": "card_light_strike",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -514,7 +514,7 @@
       "target_mode": "single_enemy"
     },
     "precise_cut": {
-      "anim": "card_strike",
+      "anim": "card_combo_skewer",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -642,7 +642,7 @@
       "target_mode": "none"
     },
     "strangle": {
-      "anim": "card_strike",
+      "anim": "card_neutralize",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",
@@ -658,7 +658,7 @@
       "target_mode": "single_enemy"
     },
     "sucker_punch": {
-      "anim": "card_neutralize",
+      "anim": "card_combo_drive",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "attack_single",

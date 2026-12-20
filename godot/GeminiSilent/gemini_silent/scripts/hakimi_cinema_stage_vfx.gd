@@ -523,6 +523,9 @@ func _hide_all_nodes() -> void:
 # Cast anchors never enter the attack list or its fallback targets.
 const BINDS := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
 const WAVES := preload("res://gemini_silent/scripts/hakimi_wave_scenes.gd")
+const EDGES := preload("res://gemini_silent/scripts/hakimi_edge_scenes.gd")
+const EDGE_KEYS := ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
+var _cut_count := -1
 const BIND_KEYS := ["leg_sweep", "malaise", "expose"]
 const WAVE_KEYS := ["piercing_wail", "shockwave"]
 var _cast_points: Array[Vector2] = []
@@ -561,7 +564,7 @@ func _measure_scene(positions: Array) -> void:
 # These arcs carry the hand or foot through the whole gesture. Keep
 # the legacy Spine echo for any route without its own active arc.
 func owns_motion_arc(key: String) -> bool:
-	return (key in ["blade_dance", "blade_symphony", "leg_sweep"]
+	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS)
 			and _active_mode == "skill_scene" and key == _active_card_key
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
@@ -572,6 +575,7 @@ func has_ward(key: String) -> bool:
 
 func clear_active() -> void:
 	_cast_points.clear()
+	_cut_count = -1
 	_cast_tension = 1
 	if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 		_back_canvas.material = _add_mat
@@ -592,6 +596,8 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
+	if _active_card_key in EDGE_KEYS:
+		return "skill_scene"
 	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
 		return "skill_scene"
 	if _active_card_key in STEP_KEYS or _active_card_key in BLADE_KEYS or _active_card_key in WARD_KEYS:
@@ -675,11 +681,21 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 					_cast_points.append(_front_root.to_local(point))
 					if not group:
 						break
+		elif _active_card_key in EDGE_KEYS:
+			_cut_count = int(route_info.get("hand_count",-1))
+			if not target_world_positions.is_empty():
+				var at = target_world_positions[0]
+				if at is Vector2 and at.is_finite() and not at.is_zero_approx():
+					_cast_points.append(_front_root.to_local(at))
 		else:
 			_measure_scene(all_enemy_world_positions)
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
-	_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
+	# A missing single target must never pick a different enemy or the fallback slot.
+	if _active_card_key in EDGE_KEYS:
+		_targets_local.assign(_cast_points)
+	else:
+		_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
 
 	if _active_mode == "serpent_form" and is_instance_valid(_auras_ctrl) and _auras_ctrl.has_method("trigger_serpent_cast_flare"):
 		_auras_ctrl.call("trigger_serpent_cast_flare")
@@ -1482,7 +1498,9 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in BIND_KEYS:
+			if _active_card_key in EDGE_KEYS:
+				EDGES.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cut_count)
+			elif _active_card_key in BIND_KEYS:
 				BINDS.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cast_tension)
 			elif _active_card_key in WAVE_KEYS:
 				WAVES.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points)

@@ -1325,6 +1325,29 @@ func trigger_card_action_ex(card_id: String, target_world_positions: Array = [],
 	return _play_card_route(card_id, resolve_card_route(card_id), target_world_positions, all_enemy_world_positions)
 
 
+const SNARE := preload("res://gemini_silent/scripts/hakimi_strangle_knot.gd")
+
+func tie_strangle(enemy: CanvasItem, point: Vector2) -> Node2D:
+	if not is_instance_valid(enemy) or not is_instance_valid(_stage_vfx_front) or not point.is_finite():
+		return null
+	var mark := SNARE.new()
+	mark.name = "HakimiKnot"
+	mark.director = self
+	mark.anchor = enemy
+	mark.socket = enemy.get_global_transform().affine_inverse() * point
+	_stage_vfx_front.add_child(mark)
+	mark.global_position = point
+	return mark
+
+
+func trigger_precise_cut(targets: Array, enemies: Array, count: int) -> bool:
+	if not is_instance_valid(_spine_sprite):
+		return false
+	var route := resolve_card_route("precise_cut")
+	route["hand_count"] = maxi(0, count)
+	return _play_card_route("precise_cut", route, targets, enemies)
+
+
 # X is visual tension only. Read the per-play snapshot, never the player's remaining energy.
 func trigger_malaise_cast(targets: Array, enemies: Array, tension: int) -> bool:
 	if not is_instance_valid(_spine_sprite):

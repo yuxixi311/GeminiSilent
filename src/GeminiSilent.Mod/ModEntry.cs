@@ -58,7 +58,8 @@ public static class ModEntry
             // hook must not stop character, UI and scene patches from loading.
             foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
             {
-                if (type == typeof(Patches.CardTrailPatch) ||
+                if (type == typeof(Patches.StrangleCue) ||
+                    type == typeof(Patches.CardTrailPatch) ||
                     type == typeof(Patches.FlaskWarmupPatch) ||
                     type == typeof(Patches.CharacterLoadWarmupPatch) ||
                     type == typeof(Patches.ShivStrikePatch) ||
@@ -79,6 +80,7 @@ public static class ModEntry
 
             // A third-party hook or a renamed method may disable one extra effect.
             foreach (var extra in new[] {
+                typeof(Patches.StrangleCue),
                 typeof(Patches.ShivStrikePatch), typeof(Patches.ShivFlightPatch),
                 typeof(Patches.FlaskWarmupPatch),
                 typeof(Patches.CharacterLoadWarmupPatch),

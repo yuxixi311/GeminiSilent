@@ -46,6 +46,53 @@ func run():
 		expect(director._ghost_cursor==cursor,key+" no full-body double")
 		stage.clear_active()
 		expect(not stage.owns_motion_arc(key),key+" releases motion")
+	var edge_poses = {}
+	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
+	for tier in [1,2]:
+		director.set_quality_tier(tier)
+		for edge in edge_keys:
+			if edge == "precise_cut":
+				expect(director.trigger_precise_cut(focus,foes,3),"hand snapshot")
+			else:
+				expect(director.trigger_card_action_ex(edge,focus,foes),edge+" starts")
+			edge_poses[stage._active_anim]=true
+			expect(stage._active_enemy_hit_allowed,edge+" permits real contact")
+			expect(stage._cut_count==(3 if edge=="precise_cut" else -1),edge+" hand reset")
+			expect(stage._cast_points.size()==1 and stage._cast_points[0].is_equal_approx(stage._front_root.to_local(focus[0])),edge+" one selected target")
+			expect(stage._targets_local==stage._cast_points,edge+" actual contact location")
+			expect(stage.owns_motion_arc(edge),edge+" no ghost")
+			stage.update_stage_vfx(.17)
+			await process_frame
+			expect(stage._effect_enemy_hit_count==0,edge+" no synthetic hit")
+			expect(director.trigger_card_action_ex(edge,[],foes),edge+" missing target")
+			expect(stage._cast_points.is_empty() and stage._targets_local.is_empty(),edge+" no retargeting")
+		for dist in [-342.,-240.,240.,342.,500.]:
+			var near_target=stage._front_root.to_global(Vector2(dist,-115.))
+			expect(director.trigger_card_action_ex("shockwave",[],[near_target]),"near wave")
+			stage.update_stage_vfx(.21)
+			await process_frame
+	expect(edge_poses.size()==5,"five attack tracks")
+	var enemy = Control.new()
+	holder.add_child(enemy)
+	var pt=enemy.get_global_transform()*Vector2(24.,32.)
+	var mark=director.tie_strangle(enemy,pt)
+	expect(mark!=null and mark.pulls==0,"attach to Control")
+	enemy.position+=Vector2(42.,17.)
+	mark._process(.02)
+	expect(mark.global_position.is_equal_approx(enemy.get_global_transform()*Vector2(24.,32.)),"track enemy")
+	mark.tighten()
+	director.trigger_card_action_ex("shockwave",[],foes)
+	mark.tighten()
+	expect(mark.pulls==2,"mark survives other casts")
+	director.set_cinema_options(false,false,false)
+	mark._process(.02)
+	expect(not mark.visible,"live toggle hides mark")
+	director.set_cinema_options(true,true,true)
+	mark._process(.02)
+	expect(mark.visible,"live toggle shows active mark")
+	enemy.free()
+	mark._process(.02)
+	expect(mark.is_queued_for_deletion(),"release stale enemy")
 	var poses = {}
 	for tier in [2,1]:
 		director.set_quality_tier(tier)
@@ -88,13 +135,13 @@ func run():
 	expect(director.trigger_card_action_ex("deadly_poison",focus,foes),"real poison")
 	expect(stage._active_mode=="poison_single" and stage._targets_local.size()==1,"poison unchanged")
 	director.set_quality_tier(0)
-	for key in keys:
+	for key in keys+edge_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		stage.update_stage_vfx(.36)
 		expect(stage._effect_enemy_hit_count==0,"low "+key)
 	director.set_quality_tier(2)
 	director.set_cinema_options(false,false,false)
-	for key in keys:
+	for key in keys+edge_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		expect(stage._cast_points.is_empty() and stage._active_mode.is_empty(),"off "+key)
 	holder.free()
