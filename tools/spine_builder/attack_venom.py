@@ -378,8 +378,19 @@ def star_layer(rig):
             raise ValueError(
                 "Expected explicit slot offsets from the combat pose builder"
             )
-        order.remove("star_orb_left")
-        order.insert(order.index("star_orb_right") + 1, "star_orb_left")
+        # Keep the star behind the body without renumbering the 60+ draw
+        # slots in between. This placeholder has no setup or animated image.
+        vacant = "vfx_blade_back_01"
+        if rig["slots"][names.index(vacant)].get("attachment") or any(
+            a.get("name")
+            for anim in rig["animations"].values()
+            for a in anim.get("slots", {}).get(vacant, {}).get("attachment", [])
+        ):
+            raise ValueError("Poison star handoff needs an unused rear slot")
+        star, rear = order.index("star_orb_left"), order.index(vacant)
+        if not order.index("star_orb_right") < rear < order.index("hair_back_main"):
+            raise ValueError("Poison star slot no longer sits behind the body")
+        order[star], order[rear] = order[rear], order[star]
         start = [
             {"slot": name, "offset": order.index(name) - i}
             for i, name in enumerate(names)

@@ -275,6 +275,24 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print(index == 2 ? "[GeminiSilent] Shiv ink prepared."
                 : $"[GeminiSilent] Mist pipeline prepared pass={index}.");
         }
+
+        private bool foilTried;
+        private int visualPass;
+
+        // The first foil accent uses the default, untextured Canvas AA
+        // primitives. Match its two draw commands without instantiating a
+        // card, touching the player's hand or drawing on the live viewport.
+        private static void PrimeFoil(SubViewport target)
+        {
+            var foil = new Node2D();
+            foil.Draw += () => {
+                var box = new Rect2(12, 10, 20, 30);
+                foil.DrawRect(box, Colors.White, false, 2.8f, true);
+                foil.DrawLine(box.Position, new Vector2(21, 10), Colors.White, 3.3f, true);
+            };
+            target.AddChild(foil);
+            if (Trace) GD.Print("[GeminiSilent] Backflip foil prepared.");
+        }
         private void Step()
         {
             try
@@ -350,6 +368,27 @@ internal static class FlaskWarmupPatch
                     {
                         try { CardTrailPatch.PrepareMask(view, trailPass++); }
                         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Trail preparation skipped: {ex.Message}"); }
+                        return;
+                    }
+                    if (!foilTried && scope == Scope.Native && view != null && iconPass >= 4)
+                    {
+                        foilTried = true;
+                        try { PrimeFoil(view); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Foil preparation skipped: {ex.Message}"); }
+                        return;
+                    }
+                    if (!multiplayer && scope == Scope.Stage && iconPass >= 7 && visualPass < 5)
+                    {
+                        try
+                        {
+                            PoisonImpactPatch.PrepareVisual(visualPass++);
+                            if (Trace) GD.Print($"[GeminiSilent] Poison visual ready pass={visualPass}.");
+                        }
+                        catch (Exception ex)
+                        {
+                            visualPass = 5;
+                            if (Trace) GD.Print($"[GeminiSilent] Poison preparation skipped: {ex.GetType().Name}");
+                        }
                         return;
                     }
                     if (iconPass < 2 && view != null)

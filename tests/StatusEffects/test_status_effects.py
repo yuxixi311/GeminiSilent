@@ -265,6 +265,37 @@ class StatusEffects(unittest.TestCase):
             keys = self.rig["animations"][name]["slots"][slot]["attachment"]
             self.assertIn("turn22_elbow_palm", [k["name"] for k in keys])
 
+    def test_poison_handoff_keeps_body_draw_indices(self):
+        slots = self.rig["slots"]
+        names = [s["name"] for s in slots]
+        empty = "vfx_blade_back_01"
+        star = "star_orb_left"
+        self.assertFalse(slots[names.index(empty)].get("attachment"))
+        for clip in self.rig["animations"].values():
+            self.assertFalse(any(key.get("name") for key in
+                                 clip.get("slots", {}).get(empty, {}).get("attachment", [])))
+
+        def order(record):
+            indices = names.copy()
+            for move in record["offsets"]:
+                i = names.index(move["slot"]) + move["offset"]
+                self.assertTrue(0 <= i < len(names))
+                indices[i] = move["slot"]
+            self.assertCountEqual(indices, names)
+            return indices
+
+        idle = order(self.rig["animations"]["idle_loop"]["drawOrder"][0])
+        for name in ("card_brew_poisoned_stab", "card_brew_deadly_poison"):
+            with self.subTest(name=name):
+                early, late = self.rig["animations"][name]["drawOrder"]
+                self.assertEqual((early["time"], late["time"]), (0, 0.15))
+                initial = order(early)
+                self.assertEqual(order(late), idle)
+                changed = [a for a, b in zip(initial, idle) if a != b]
+                self.assertCountEqual(changed, [star, empty])
+                self.assertLess(initial.index("star_orb_right"), initial.index(star))
+                self.assertLess(initial.index(star), initial.index("hair_back_lower_l"))
+
     def test_backflip_has_an_independent_sky(self):
         gd = text(ART / "scripts/hakimi_constellation.gd")
         sky = gd[gd.index("# R22 sky"):gd.index("func _passage()")]

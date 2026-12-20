@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildThisFileDirectory)</RestoreSources>
+    <ModDir>../../src/GeminiSilent.Mod</ModDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ModDir)/*.cs;$(ModDir)/Patches/*.cs"/>
+    <Reference Include="sts2" HintPath="$(Sts2ManagedDir)/sts2.dll" Private="false"/>
+    <Reference Include="GodotSharp" HintPath="$(Sts2ManagedDir)/GodotSharp.dll"/>
+    <Reference Include="0Harmony" HintPath="$(Sts2ManagedDir)/0Harmony.dll" Private="false"/>
+    <Reference Include="BaseLib" HintPath="$(BaseLibDir)/BaseLib.dll" Private="false"/>
+  </ItemGroup>
+</Project>

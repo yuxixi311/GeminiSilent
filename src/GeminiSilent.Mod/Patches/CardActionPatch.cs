@@ -417,6 +417,7 @@ public static class CardActionPatch
     [HarmonyPostfix]
     public static void HoldFinaleNumberPostfix(DamageResult result, NDamageNumVfx? __result)
     {
+        RicochetNumber.Observe(result, __result);
         if (KillShowPatch.ResolvingFinale == null || __result == null) return;
         try
         {

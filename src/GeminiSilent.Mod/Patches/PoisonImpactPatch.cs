@@ -173,6 +173,24 @@ internal static class PoisonImpactPatch
                Math.Abs(toLayer.Determinant()) > 0.000001f;
     }
 
+    // Compile one local helper at a time. Do not invoke it or synthesize
+    // damage, cards, target nodes, random draws or gameplay callbacks.
+    internal static void PrepareVisual(int pass)
+    {
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled) return;
+        Delegate? visual = pass switch
+        {
+            0 => (Delegate)Replace,
+            1 => (Delegate)Anchor,
+            2 => (Delegate)Match,
+            3 => (Delegate)Local,
+            4 => (Delegate)OffsetTitle,
+            _ => null
+        };
+        if (visual != null)
+            System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(visual.Method.MethodHandle);
+    }
+
     private static bool Anchor(Control layer, Creature enemy, out Vector2 origin, out Vector2 size)
     {
         origin = size = default;
