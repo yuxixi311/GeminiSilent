@@ -98,7 +98,7 @@ static func _pounce(c:Node2D,t:float,at:Vector2,side:float,scale:float) -> void:
 		var hit := Vector2(186.,-187.) if i==0 else (Vector2(277.,-85.) if i==1 else Vector2(357.,-27.))
 		# Open beyond the returning card, then rake the outer shoulder.
 		# Leave the middle clear for native damage and the prior block count.
-		var pull := Vector2(25.,338.)*(1.-dive)+Vector2(-48.,235.)*dive+Vector2(-29.,119.)*fold
+		var pull := Vector2(4.,526.)*(1.-dive)+Vector2(-48.,398.)*dive+Vector2(-29.,-37.)*fold
 		var start := (root+pull+Vector2(-35.,25.)*open)*reflect
 		var end := ((poised+Vector2(44.,181.))*reflect).lerp(hit*reflect,dive)
 		var axis := end-start

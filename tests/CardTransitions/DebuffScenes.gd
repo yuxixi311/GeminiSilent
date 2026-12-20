@@ -49,10 +49,13 @@ func run():
 	var edge_poses = {}
 	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
 	var ink_keys = ["memento_mori","murder","the_hunt","blade_of_ink","fan_of_knives",
-		"cloak_and_dagger","up_my_sleeve","pinpoint","adrenaline","bullet_time"]
-	var grants = {"blade_of_ink":2,"fan_of_knives":4,"cloak_and_dagger":1,"up_my_sleeve":3}
+		"cloak_and_dagger","up_my_sleeve","pinpoint","adrenaline","bullet_time",
+		"deflect","dodge_and_roll","blur","shadowmeld","mirage",
+		"acrobatics", "expertise", "prepared", "survivor", "nightmare", "calculated_gamble",
+		"hidden_daggers", "storm_of_steel", "shadow_step", "knife_trap", "reflex", "tactician", "neutral_voyage"]
+	var grants = {"blade_of_ink":2,"fan_of_knives":4,"cloak_and_dagger":1,"up_my_sleeve":3,"hidden_daggers":2,"storm_of_steel":5}
 	var sky_keys = ["dagger_spray","flick_flack","leading_strike","echoing_slash","finisher"]
-	var hunt_keys = ["slice","dash","pounce","suppress","assassinate"]
+	var hunt_keys = ["slice","dash","pounce","suppress","assassinate","dagger_throw","predator"]
 	for tier in [1,2]:
 		director.set_quality_tier(tier)
 		expect(director.trigger_card_action_ex("slice",focus,foes),"pre finisher")
@@ -61,7 +64,7 @@ func run():
 		expect(state.get_current(0).get_animation().get_name()==resting.get_animation().get_name(),"no invented thrust")
 		stage.clear_active()
 		for key in ink_keys:
-			var aimed = key in ["murder","the_hunt","pinpoint"]
+			var aimed = key in ["murder","the_hunt","pinpoint","knife_trap"]
 			expect(director.trigger_card_action_ex(key,focus,foes),key+" ready")
 			var serial = director.ink_serial(key)
 			expect(serial>0 and not stage._active_enemy_hit_allowed,key+" visual only")
@@ -78,6 +81,15 @@ func run():
 				director.ink_mark(serial,foes[1])
 				expect(stage._sky_beat==0 and stage._cast_points.size()==1 and stage._elapsed_sec>0,"single clock")
 				expect(stage._cast_points[0].is_equal_approx(stage._front_root.to_local(foes[3])),"actual victim")
+			elif key=="mirage":
+				expect(stage._mirror_earned<0.,"dry pool on zero")
+				director.mirror_gain(serial-1)
+				expect(stage._mirror_earned<0.,"old block ignored")
+				director.mirror_gain(serial)
+				var earned_at = stage._mirror_earned
+				stage.update_stage_vfx(.04)
+				director.mirror_gain(serial)
+				expect(earned_at>=0. and earned_at==stage._mirror_earned,"first valid mirror stays timed")
 			elif key in grants:
 				expect(stage._sky_gifts.is_empty(),key+" waits for real generation")
 				var count = grants[key]
@@ -86,6 +98,8 @@ func run():
 					director.ink_gift(key,serial,n)
 					stage.update_stage_vfx(.04)
 					await process_frame
+				if key in ["cloak_and_dagger","up_my_sleeve"]:
+					expect(stage._release_points.size()==count,key+" each blade has one launch position")
 				expect(stage._sky_gifts.size()==count and stage._sky_count==count,key+" count accepted gifts once")
 			else:
 				director.ink_gift(key,serial,1)
@@ -98,6 +112,8 @@ func run():
 			expect(director.trigger_card_action_ex(key,[],[]),key+" replay without target")
 			director.ink_mark(serial,foes[3])
 			director.ink_gift(key,serial,4)
+			director.mirror_gain(serial)
+			expect(stage._mirror_earned<0. and stage._release_points.is_empty(),key+" reset cast anchors")
 			expect(stage._cast_points.is_empty() and stage._sky_beat==-1 and stage._sky_gifts.is_empty(),key+" ignore stale cast")
 			stage.clear_active()
 			if key=="memento_mori":

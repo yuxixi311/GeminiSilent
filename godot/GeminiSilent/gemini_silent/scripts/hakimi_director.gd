@@ -1263,6 +1263,9 @@ func resolve_card_route(card_id: String) -> Dictionary:
 	if norm.begins_with("card."):
 		norm = norm.substr(5)
 	# Colourless casts are opt-in, outside the Silent pool's 92-entry catalogue.
+	if norm == "neutral_voyage":
+		return {"card_key": norm, "anim": "card_sneaky", "rim": "cyan",
+				"mechanic_boundary_class": "skill", "enemy_hit_allowed": false, "target_mode": "self"}
 	if norm in ["shockwave", "card_shockwave"]:
 		return {"card_key": "shockwave", "anim": "card_wear_serpent_form", "rim": "cyan",
 				"mechanic_boundary_class": "skill_debuff", "enemy_hit_allowed": false, "target_mode": "all_enemies"}
@@ -1366,6 +1369,11 @@ func trigger_malaise_cast(targets: Array, enemies: Array, tension: int) -> bool:
 
 func ink_serial(key: String) -> int:
 	return _stage_vfx.ink_serial(key) if is_instance_valid(_stage_vfx) else 0
+
+
+func mirror_gain(serial:int) -> void:
+	if serial>0 and serial==ink_serial("mirage") and _stage_vfx._mirror_earned<0.:
+		_stage_vfx._mirror_earned = _stage_vfx._elapsed_sec
 
 
 func ink_mark(serial: int, pos: Vector2) -> void:
@@ -1492,6 +1500,7 @@ const FIELD_POSES := {
 	"pounce": "card_combo_return",
 	"dagger_spray": "card_combo_drive",
 	"flick_flack": "card_combo_return",
+	"leading_strike": "card_light_strike",
 	"echoing_slash": "card_light_strike",
 	"finisher": "card_combo_skewer",
 }
@@ -1706,6 +1715,11 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 		payload = str(edata.call("get_string_value"))
 
 	if _last_anim_name=="cast" and (ename=="rim_emerald_cast" or payload.begins_with("stream_poison_droplets|")) and is_instance_valid(_persistent_auras) and _persistent_auras.call("neutral_card_cast"):return
+	# These two old stream events drift past the bottle long before the next turn.
+	# Do not filter real power triggers or other casts sharing the same preset.
+	if _cue_card_key == "noxious_fumes" and _last_anim_name == "card_noxious_fumes" \
+			and ename == "vfx_particle_burst" and payload.begins_with("stream_poison_droplets|"):
+		return
 	if _cue_card_key == "shockwave" and ename in ["vfx_ghost_snapshot", "vfx_particle_burst"]:
 		return
 	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
@@ -1741,9 +1755,20 @@ func _using_ward_scene() -> bool:
 	return (_last_anim_name == "card_defend" and _cue_card_key in ["hand_trick", "untouchable"]
 			and is_instance_valid(_stage_vfx) and _stage_vfx.has_ward(_cue_card_key))
 
+func apothecary_dose(key:String, world:Vector2) -> void:
+	if key == _cue_card_key and is_instance_valid(_stage_vfx):
+		_stage_vfx.apothecary_dose(key,world)
+
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	# Fade shares After Image but grants dexterity to an ally, not block.
+	if _cue_card_key=="fade" and _last_anim_name=="card_after_image" and is_instance_valid(_stage_vfx) and _stage_vfx.is_apothecary("fade"):
+		var fade_rig = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(fade_rig):
+			var wall = fade_rig.call("find_slot","vfx_shield_wall")
+			if is_instance_valid(wall) and wall.has_method("set_color"):
+				wall.call("set_color",Color(1.,1.,1.,0.))
 	if _using_ward_scene():
 		var skel = _spine_sprite.call("get_skeleton")
 		if is_instance_valid(skel):
@@ -1753,7 +1778,7 @@ func _on_before_world_transforms_change(_sprite) -> void:
 					slot.call("set_color", Color(1, 1, 1, 0))
 	# Older rigs can fall back to the flip. Its old draw and block slots cannot promise
 	# rewards on these cards, even at low quality or with the stage disabled.
-	if _last_anim_name == "card_backflip" and _cue_card_key in ["sidestep", "anticipate", "escape_plan"]:
+	if _last_anim_name == "card_backflip" and _cue_card_key in ["sidestep", "anticipate", "escape_plan", "speedster"]:
 		var rig = _spine_sprite.call("get_skeleton")
 		if is_instance_valid(rig):
 			for slot_name in ["vfx_card_01", "vfx_card_02", "vfx_shield_prism", "vfx_shield_wall"]:

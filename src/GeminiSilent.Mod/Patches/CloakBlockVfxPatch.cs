@@ -2,6 +2,8 @@ using System;
 using System.Threading;
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -15,10 +17,9 @@ namespace GeminiSilent.Patches;
 [HarmonyPatch]
 internal static class CloakBlockVfxPatch
 {
-    private const string Key = "cloak_and_dagger";
     private const string BlockPath = "vfx/vfx_block";
     private const string BlockScene = "res://scenes/vfx/vfx_block.tscn";
-    private sealed record Cast(Creature Owner, Node Director, long Serial);
+    private sealed record Cast(Creature Owner, Node Director, long Serial, CardModel Source, string Key);
     private static readonly AsyncLocal<Cast?> Active = new();
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_CLOAK_TRACE") == "1";
 
@@ -40,15 +41,41 @@ internal static class CloakBlockVfxPatch
         if (__state != null) { Active.Value = null; return; }
         try
         {
-            if (fast || cardPlay?.Card is not CloakAndDagger card || !Enabled() ||
+            if (cardPlay?.Card is not { } card || !Enabled()) return;
+            string? key = card.Id.Entry switch
+            {
+                "CLOAK_AND_DAGGER" => "cloak_and_dagger",
+                "DEFLECT" => "deflect",
+                "DODGE_AND_ROLL" => "dodge_and_roll",
+                "BLUR" => "blur",
+                "MIRAGE" => "mirage",
+                _ => null
+            };
+            if (key == null || (fast && key != "mirage") ||
                 !ReferenceEquals(card.Owner, cardPlay.Player) || !ReferenceEquals(cardPlay.Player.Creature, creature) ||
                 !CreatureVisualsPatch.IsLocalSilentOwner(cardPlay.Player) ||
                 CreatureVisualsPatch.TryFindLocalSilentDirector(creature) is not { } director ||
                 !Live(director) || !director.HasMethod("ink_serial")) return;
-            long serial = director.Call("ink_serial", Key).AsInt64();
-            if (serial > 0) Active.Value = new Cast(creature, director, serial);
+            long serial = director.Call("ink_serial", key).AsInt64();
+            if (serial > 0) Active.Value = new Cast(creature, director, serial, card, key);
         }
         catch (Exception) { /* Native gain and visual remain unchanged. */ }
+    }
+
+    // Shadowmeld can multiply a real gain. Never infer the outcome from a
+    // count of poison stacks or from a preview. Keep the dry mirror on zero.
+    [HarmonyPrefix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterBlockGained))]
+    private static void Confirm(Creature? creature, decimal amount, CardModel? cardSource)
+    {
+        if (amount <= 0 || Active.Value is not { Key: "mirage" } cast ||
+            !ReferenceEquals(creature, cast.Owner) || !ReferenceEquals(cardSource, cast.Source)) return;
+        try
+        {
+            if (!Enabled() || !Live(cast.Director) || !cast.Director.HasMethod("mirror_gain")) return;
+            cast.Director.Call("mirror_gain", cast.Serial);
+            if (Trace) GD.Print($"GS_MIRROR gained={amount} serial={cast.Serial}");
+        }
+        catch (Exception) { /* Original shield and status remain authoritative. */ }
     }
 
     [HarmonyFinalizer, HarmonyPatch(typeof(CreatureCmd), nameof(CreatureCmd.GainBlock),
@@ -67,7 +94,7 @@ internal static class CloakBlockVfxPatch
             if (path != BlockPath || Active.Value is not { } cast || !ReferenceEquals(target, cast.Owner) ||
                 !Enabled() || !Live(cast.Director) || !CreatureVisualsPatch.IsLocalSilentOwner(target.Player) ||
                 !ReferenceEquals(cast.Director, CreatureVisualsPatch.TryFindLocalSilentDirector(target)) ||
-                cast.Director.Call("ink_serial", Key).AsInt64() != cast.Serial) return;
+                cast.Director.Call("ink_serial", cast.Key).AsInt64() != cast.Serial) return;
             var parent = target.GetVfxContainer();
             if (parent != null && Live(parent)) __state = (parent, parent.GetChildCount());
         }
@@ -85,7 +112,7 @@ internal static class CloakBlockVfxPatch
                 parent.GetChild(__state.Index) is not Sprite2D shield || !Live(shield) ||
                 shield.SceneFilePath != BlockScene || !shield.Visible || shield.GetParent() != parent ||
                 Active.Value is not { } cast || !Live(cast.Director) ||
-                cast.Director.Call("ink_serial", Key).AsInt64() != cast.Serial) return;
+                cast.Director.Call("ink_serial", cast.Key).AsInt64() != cast.Serial) return;
 
             var scale = shield.Scale;
             var pos = shield.Position;

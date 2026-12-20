@@ -527,6 +527,13 @@ const EDGES := preload("res://gemini_silent/scripts/hakimi_edge_scenes.gd")
 const HUNT := preload("res://gemini_silent/scripts/hakimi_hunt_scenes.gd")
 const INK_CAST := preload("res://gemini_silent/scripts/hakimi_ink_scenes.gd")
 const VIOLET := preload("res://gemini_silent/scripts/hakimi_violet_scenes.gd")
+const MOON := preload("res://gemini_silent/scripts/hakimi_moonlit_scenes.gd")
+const DEAL := preload("res://gemini_silent/scripts/hakimi_deal_scenes.gd")
+const DEAL_KEYS := ["acrobatics", "expertise", "prepared", "survivor", "nightmare", "calculated_gamble"]
+const KEEL := preload("res://gemini_silent/scripts/hakimi_keel_scenes.gd")
+const KEEL_KEYS := ["hidden_daggers", "storm_of_steel", "shadow_step", "knife_trap", "reflex", "tactician", "neutral_voyage"]
+const MOON_KEYS := ["deflect","dodge_and_roll","blur","shadowmeld","mirage"]
+var _mirror_earned := -1.
 const VIOLET_KEYS := ["cloak_and_dagger", "up_my_sleeve", "pinpoint", "adrenaline", "bullet_time"]
 const INK_KEYS := ["memento_mori", "murder", "the_hunt", "blade_of_ink", "fan_of_knives"]
 const SKY := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
@@ -537,7 +544,21 @@ var _sky_serial := 0
 var _sky_beat := -1
 var _sky_count := 0
 var _sky_gifts: Array[float] = []
-const HUNT_KEYS := ["slice","dash","pounce","suppress","assassinate"]
+var _release_points: Array[Vector2] = []
+
+
+func _blade_wrist() -> Vector2:
+	if is_instance_valid(_spine_sprite) and _spine_sprite.has_method("get_skeleton"):
+		var sk = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(sk) and sk.has_method("find_bone"):
+			var joint = sk.call("find_bone","hand_l")
+			if is_instance_valid(joint) and joint.has_method("local_to_world"):
+				var pos:Vector2 = joint.call("local_to_world",Vector2(16.,0.))
+				if pos.is_finite(): return pos
+	return Vector2(202.,-474.)
+
+const SWIFT := preload("res://gemini_silent/scripts/hakimi_swift_scenes.gd")
+const HUNT_KEYS := ["slice","dash","pounce","suppress","assassinate","dagger_throw","predator"]
 const EDGE_KEYS := ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
 var _cut_count := -1
 const BIND_KEYS := ["leg_sweep", "malaise", "expose"]
@@ -547,6 +568,7 @@ var _cast_tension := 1
 const STEPS := preload("res://gemini_silent/scripts/hakimi_step_scenes.gd")
 const BLADES := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
 const STEP_KEYS := ["sidestep", "anticipate", "escape_plan"]
+const LOCAL_POWER_KEYS := ["infinite_blades", "noxious_fumes", "speedster"]
 const WARDS := preload("res://gemini_silent/scripts/hakimi_ward_scenes.gd")
 const WARD_KEYS := ["hand_trick", "untouchable"]
 const BLADE_KEYS := ["blade_dance", "blade_symphony"]
@@ -554,6 +576,26 @@ var _scene_reach := 1650.0
 var _front_seat := 0.0
 var _rear_seat := 0.0
 var _guarded_at := -1.0
+const APOTHECARY := preload("res://gemini_silent/scripts/hakimi_apothecary_scenes.gd")
+const APOTHECARY_KEYS := ["bubble_bubble", "concoct", "corrosive_wave", "fade", "flanking", "outbreak"]
+var _dose_points: Array[Vector2] = []
+var _dose_times: Array[float] = []
+
+func apothecary_dose(key:String, world:Vector2) -> void:
+	if key != _active_card_key or _active_mode!="skill_scene" or not _extended_vfx_enabled or _quality_tier<=0:return
+	if key not in ["bubble_bubble","outbreak"] or not is_instance_valid(_front_root):return
+	if world.is_zero_approx() or not world.is_finite():return
+	var point := _front_root.to_local(world)
+	if not point.is_finite():return
+	for existing in _dose_points:
+		if existing.distance_squared_to(point)<144.:return
+	_dose_points.append(point)
+	_dose_times.append(_elapsed_sec)
+
+func is_apothecary(key:String) -> bool:
+	return (_active_mode=="skill_scene" and _active_card_key==key and key in APOTHECARY_KEYS
+			and _extended_vfx_enabled and _quality_tier>0 and is_instance_valid(_front_canvas))
+
 
 func set_party_seats(rear: float, gap: float) -> void:
 	_rear_seat = 3.0 * rear if is_finite(rear) and rear > 0.0 else 0.0
@@ -578,7 +620,9 @@ func _measure_scene(positions: Array) -> void:
 # These arcs carry the hand or foot through the whole gesture. Keep
 # the legacy Spine echo for any route without its own active arc.
 func owns_motion_arc(key: String) -> bool:
-	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS or key in VIOLET_KEYS)
+	if key in ["dagger_throw","predator"] and _cast_points.is_empty():
+		return false
+	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS or key in VIOLET_KEYS or key in MOON_KEYS or key in DEAL_KEYS or key in KEEL_KEYS)
 			and _active_mode == "skill_scene" and key == _active_card_key
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
@@ -594,7 +638,7 @@ func has_ward(key: String) -> bool:
 # Ink attacks share the per-cast generation. An automatic target is
 # supplied only by a real damage callback, not a screen position guess.
 func ink_serial(key: String) -> int:
-	return _sky_serial if (key in INK_KEYS or key in VIOLET_KEYS) and owns_motion_arc(key) else 0
+	return _sky_serial if (key in INK_KEYS or key in VIOLET_KEYS or key in MOON_KEYS or key in DEAL_KEYS or key in KEEL_KEYS) and owns_motion_arc(key) else 0
 
 
 func ink_mark(serial: int, at: Vector2) -> void:
@@ -609,12 +653,13 @@ func ink_mark(serial: int, at: Vector2) -> void:
 
 
 func ink_gift(key: String, serial: int, count: int) -> void:
-	if key not in ["blade_of_ink", "fan_of_knives", "up_my_sleeve", "cloak_and_dagger"] or serial <= 0 or serial != ink_serial(key):
+	if key not in ["blade_of_ink", "fan_of_knives", "up_my_sleeve", "cloak_and_dagger", "hidden_daggers", "storm_of_steel"] or serial <= 0 or serial != ink_serial(key):
 		return
 	if count <= _sky_count or _sky_gifts.size() >= 10:
 		return
 	_sky_count = count
 	_sky_gifts.append(_elapsed_sec)
+	if key in VIOLET_KEYS: _release_points.append(_blade_wrist())
 
 
 func sky_serial(key: String) -> int:
@@ -658,10 +703,14 @@ func sky_shiv(serial: int, count: int) -> void:
 
 
 func clear_active() -> void:
+	_dose_points.clear()
+	_dose_times.clear()
 	_sky_serial += 1
 	_sky_beat = -1
 	_sky_count = 0
 	_sky_gifts.clear()
+	_release_points.clear()
+	_mirror_earned = -1.
 	_cast_points.clear()
 	_cut_count = -1
 	_cast_tension = 1
@@ -686,11 +735,14 @@ func clear_active() -> void:
 
 # These cues own their target list, which can deliberately remain empty.
 func _uses_cast_points() -> bool:
+	if _active_card_key in APOTHECARY_KEYS: return true
 	return (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS
-			or _active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS)
+			or _active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS or _active_card_key in MOON_KEYS or _active_card_key in DEAL_KEYS or _active_card_key in KEEL_KEYS)
 
 
 func _select_visual_mode() -> String:
+	if _active_card_key in LOCAL_POWER_KEYS:
+		return "skill_scene"
 	if _uses_cast_points():
 		return "skill_scene"
 	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
@@ -749,6 +801,10 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	_active_class = str(route_info.get("mechanic_boundary_class", "skill_power_buff")).strip_edges().to_lower()
 	_active_enemy_hit_allowed = bool(route_info.get("enemy_hit_allowed", false))
 	_active_target_mode = str(route_info.get("target_mode", "none")).strip_edges().to_lower()
+	# This cast equips its owner. Later poison, damage and cards use the native proc hooks.
+	if _active_card_key in LOCAL_POWER_KEYS:
+		_active_enemy_hit_allowed = false
+		_active_target_mode = "none"
 	if _active_anim == "":
 		return
 	_duration_sec = float(ANIM_DURATIONS.get(_active_anim, 1.25))
@@ -771,10 +827,14 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
-		if (_active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS):
+		if _active_card_key in APOTHECARY_KEYS:
+			_active_enemy_hit_allowed = false
+			if _active_card_key in ["fade","concoct","flanking"]:
+				_cast_points = _sky_points(target_world_positions)
+		elif (_active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS or _active_card_key in MOON_KEYS or _active_card_key in DEAL_KEYS or _active_card_key in KEEL_KEYS):
 			_active_enemy_hit_allowed = false
 			_duration_sec = 1.85
-			if _active_card_key in ["murder","the_hunt","pinpoint"]:
+			if _active_card_key in ["murder","the_hunt","pinpoint","knife_trap"]:
 				_cast_points = _sky_points(target_world_positions)
 		elif _active_card_key in SKY_KEYS:
 			_active_enemy_hit_allowed = false
@@ -1600,6 +1660,50 @@ func _ward_ink(c:CinemaStageCanvas,at:Vector2,t:float,a:float,span:float) -> voi
 		_fleck(c,6,point,Vector2.ONE*(22.+24.*wave),float(i)*.32,a*.88,pale)
 	_fleck(c,7,at,Vector2.ONE*(92.-30.*wave),.1,a*.49)
 
+# Short, player-side substitutes only when the status costume is switched off.
+# They never reach a target and never claim a card, block or damage result.
+func _draw_local_power(c: CinemaStageCanvas, t: float) -> void:
+	var a := _env_alpha(t, .03, .17, .46, .72)
+	if a < .005:
+		return
+	var u := smoothstep(.03, .69, t)
+	var lift := sin(PI * u)
+	var z := clampf(_scene_reach / 1100., .66, 1.)
+	var pale := Color("ecfffc")
+	match _active_card_key:
+		"infinite_blades":
+			# A scabbard closes over a returning pair of glints. Nothing is dealt.
+			var clasp := Vector2(414., -281. - 42. * lift) * z
+			_fleck(c, 3, clasp, Vector2(278., 173.) * z, .04 - .19 * lift, a * .97)
+			for side: float in [-1., 1.]:
+				var end := clasp + Vector2(side * 152., -67.) * z
+				var hinge := clasp + Vector2(0., -33.) * z
+				var arch := Vector2(side * 86., -150.) * z
+				_wash(c, hinge, hinge + arch, end, 18. * z, .72 * a, Color("9672ce"), pale)
+				_wash(c, end, end - arch * .59, hinge, 13. * z, .53 * a, Color("87cafa"), pale)
+				var pos := hinge + Vector2(side * 152. * lift, -34. * lift - 49. * side * sin(TAU * u)) * z
+				_fleck(c, 7, pos, Vector2(48., 106.) * z, side * (.62 - u), .94 * a)
+		"noxious_fumes":
+			# Keep the opening vapour wound around the stopper, away from enemies.
+			var glass := Vector2(373., -243. - 19. * lift) * z
+			var lip := glass + Vector2(36., -77.) * z
+			for i in 3:
+				var f := clampf((t - .061 * i) / .49, 0., 1.)
+				var curl := Vector2(57. * sin(f * TAU + 2.06 * i), -152. * f) * z
+				var tint := Color("83dac6") if i != 1 else Color("aaa4ef")
+				_ink28(c, BREW_MIST, lip + curl, Vector2(267., 157.) * z, f - .65, tint, .38 * a * sin(PI * f))
+			_fleck(c, 2, glass, Vector2(196., 199.) * z, -.14, .95 * a)
+			_fleck(c, 7, lip, Vector2.ONE * (38. + 43. * lift) * z, t, .83 * a)
+		"speedster":
+			# Three low foot wakes shorten on the rebound. No shield or enemy stroke.
+			for i in 3:
+				var f := smoothstep(.041 * i, .52 + .041 * i, t)
+				var toe := Vector2(169. + f * (446. - 55. * i), -77. - 37. * i) * z
+				var heel := Vector2(57. + 302. * u * u, -94. - 15. * i) * z
+				var arc := heel.lerp(toe, .56) + Vector2(0., 52. - 44. * i) * z
+				_wash(c, heel, arc, toe, (31. - 5. * i) * z, a, Color("9885ec"), pale)
+				_fleck(c, 7, toe, Vector2(97., 55.) * z, -.13 * i, a)
+
 func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	if _active_mode == "" or _quality_tier <= 0 or not _extended_vfx_enabled:
 		return
@@ -1608,17 +1712,38 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 	if _active_mode == "skill_scene":
 		# Both layers sample the same play clock. Never leave a far arc
 		# on the foreground canvas after the corresponding blade has crossed.
+		if _active_card_key in APOTHECARY_KEYS:
+			if layer_id=="front":
+				var palm := _blade_wrist()
+				if _active_card_key=="bubble_bubble" and is_instance_valid(_spine_sprite):
+					palm = _tap_point28("potion_flask_hand",Vector2(0.,25.))
+				APOTHECARY.paint(c,_active_card_key,t,palm,_cast_points,_dose_points,_dose_times,_quality_tier)
+			return
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in VIOLET_KEYS:
-				VIOLET.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
+			if _active_card_key in LOCAL_POWER_KEYS:
+				# The normal opening is owned by PowerOpeningPatch and the costume.
+				if not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):
+					_draw_local_power(c, t)
+			elif _active_card_key in DEAL_KEYS:
+				DEAL.paint(c, _active_card_key, t, _quality_tier, _blade_wrist())
+			elif _active_card_key in KEEL_KEYS:
+				KEEL.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
+			elif _active_card_key in MOON_KEYS:
+				var wrist := _blade_wrist() if _active_card_key=="deflect" else Vector2.ZERO
+				MOON.paint(c,_active_card_key,t,wrist,_mirror_earned)
+			elif _active_card_key in VIOLET_KEYS:
+				var hand := _blade_wrist() if _active_card_key in ["up_my_sleeve","cloak_and_dagger"] else Vector2.ZERO
+				VIOLET.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts, hand, _release_points)
 			elif _active_card_key in INK_KEYS:
 				INK_CAST.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
 			elif _active_card_key in ["dagger_spray", "flick_flack"]:
 				SKY.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _sky_beat)
 			elif _active_card_key in SKY_KEYS:
 				STORM.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_beat, _sky_gifts)
+			elif _active_card_key in ["dagger_throw","predator"]:
+				SWIFT.paint(c, _active_card_key, t, _cast_points, _spine_sprite, _front_seat)
 			elif _active_card_key in HUNT_KEYS:
 				HUNT.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points)
 			elif _active_card_key in EDGE_KEYS:

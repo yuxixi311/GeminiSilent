@@ -89,6 +89,7 @@ public static class CardActionPatch
             if (__instance.CardPlay is not { } play
                 || !AttackCues.TryGetValue(play, out var cue)
                 || cue.SkyKey is "blade_of_ink" or "fan_of_knives" or "memento_mori" or "cloak_and_dagger" or "up_my_sleeve"
+                or "hidden_daggers" or "storm_of_steel"
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
                 || (cue.SkyKey is not ("dagger_spray" or "flick_flack" or "echoing_slash")
@@ -167,8 +168,24 @@ public static class CardActionPatch
             // Fallback to CLR card class name below
         }
 
-        // Admit this specific colourless skill, not arbitrary third-party IDs.
+        // The regular colourless pool shares a single visual cue. Preserve the real
+        // card in all game callbacks and never claim a modded look-alike.
         if (card is Shockwave) return "shockwave";
+        if (card.GetType().Assembly == typeof(Shockwave).Assembly && entry is (
+                "ALCHEMIZE" or "ANOINTED" or "AUTOMATION" or "BEACON_OF_HOPE" or "BEAT_DOWN"
+                or "BELIEVE_IN_YOU" or "BOLAS" or "CALAMITY" or "CATASTROPHE" or "COORDINATE"
+                or "DARK_SHACKLES" or "DISCOVERY" or "DRAMATIC_ENTRANCE" or "ENTROPY" or "EQUILIBRIUM"
+                or "ETERNAL_ARMOR" or "FASTEN" or "FINESSE" or "FISTICUFFS" or "FLASH_OF_STEEL"
+                or "GANG_UP" or "GOLD_AXE" or "HAND_OF_GREED" or "HIDDEN_GEM" or "HUDDLE_UP"
+                or "IMPATIENCE" or "INTERCEPT" or "JACK_OF_ALL_TRADES" or "JACKPOT" or "KNOCKDOWN"
+                or "LIFT" or "MASTER_OF_STRATEGY" or "MAYHEM" or "MIMIC" or "MIND_BLAST"
+                or "MY_SHINIES" or "NOSTALGIA" or "OMNISLICE" or "PANACHE" or "PANIC_BUTTON"
+                or "PREP_TIME" or "PRODUCTION" or "PROLONG" or "PROWESS" or "PURITY"
+                or "RALLY" or "REND" or "RESTLESSNESS" or "ROLLING_BOULDER" or "SALVO"
+                or "SCRAWL" or "SECRET_TECHNIQUE" or "SECRET_WEAPON" or "SEEKER_STRIKE" or "SPLASH"
+                or "STRATAGEM" or "TAG_TEAM" or "THE_BALL" or "THE_BOMB" or "THE_GAMBIT"
+                or "THINKING_AHEAD" or "THRUMMING_HATCHET" or "ULTIMATE_DEFEND" or "ULTIMATE_STRIKE" or "VOLLEY"))
+            return "neutral_voyage";
         if (!IsSilentOrShivCard(card, entry)) return null;
 
         if (!string.IsNullOrWhiteSpace(entry))
@@ -315,6 +332,7 @@ public static class CardActionPatch
             }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
             if (cardKey is "blade_of_ink" or "fan_of_knives" or "memento_mori" or "cloak_and_dagger" or "up_my_sleeve"
+                or "hidden_daggers" or "storm_of_steel"
                 && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("ink_serial"))
             {
                 var serial = director.Call("ink_serial", cardKey).AsInt64();
@@ -497,6 +515,18 @@ public static class CardActionPatch
     [HarmonyFinalizer, HarmonyPatch(typeof(FanOfKnives), "OnPlay")]
     private static void EndFanOfKnives(CardPlay? __state) => EndEcho(__state);
 
+    [HarmonyPrefix, HarmonyPatch(typeof(HiddenDaggers), "OnPlay")]
+    private static void BeginHiddenDaggers(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(HiddenDaggers), "OnPlay")]
+    private static void EndHiddenDaggers(CardPlay? __state) => EndEcho(__state);
+
+    [HarmonyPrefix, HarmonyPatch(typeof(StormOfSteel), "OnPlay")]
+    private static void BeginStormOfSteel(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(StormOfSteel), "OnPlay")]
+    private static void EndStormOfSteel(CardPlay? __state) => EndEcho(__state);
+
     private static AttackCue? LiveSky(CardPlay play, string key, ICombatState state)
     {
         if (!AttackCues.TryGetValue(play, out var cue) || cue.SkyKey != key ||
@@ -525,6 +555,8 @@ public static class CardActionPatch
                 UpMySleeve => "up_my_sleeve",
                 BladeOfInk => "blade_of_ink",
                 FanOfKnives => "fan_of_knives",
+                HiddenDaggers => "hidden_daggers",
+                StormOfSteel => "storm_of_steel",
                 _ => null
             };
             if (key == null || LiveSky(play, key, combatState) is not { } cue ||
