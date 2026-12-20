@@ -56,6 +56,81 @@ class StatusEffects(unittest.TestCase):
             self.assertTrue(all(e["name"] in {"rim_cyan_slash", "vfx_ghost_snapshot"}
                                 for e in pose["events"]))
 
+    def test_active_guard_and_release(self):
+        clips = self.rig["animations"]
+        idle = clips["idle_loop"]["slots"]
+        for card, name, length, events in (
+            ("defend_silent", "card_defend", .88, [.14, .28, .28]),
+            ("deflect", "card_deflect", 1.2, [.384, .528, .552]),
+            ("shiv", "card_shiv", .66, [.18, .20]),
+        ):
+            self.assertEqual(self.routes[card]["anim"], name)
+            clip = clips[name]
+            self.assertEqual([f["time"] for f in clip["events"]], events)
+            bones, slots = clip["bones"], clip["slots"]
+            for part in ("torso_chest_bodice", "torso_waist_belt", "arm_r_upper",
+                         "arm_l_forearm_sleeve", "head_face_base"):
+                art = [f["name"] for f in slots[part]["attachment"]]
+                self.assertEqual(art[0], idle[part]["attachment"][0]["name"])
+                self.assertEqual(art[-1], art[0])
+            self.assertEqual(bones["hand_r"]["translate"], bones["turn4_hem_r"]["translate"])
+            if card != "shiv":
+                # Guards turn the elbow across the chest independently.
+                for part, key in (("arm_r_upper", "turn9_elbow_r"),
+                                  ("torso_chest_bodice", "turn9_ready"),
+                                  ("torso_waist_belt", "turn9_midriff"),
+                                  ("arm_l_forearm_sleeve", "turn9_cuff_l")):
+                    keys = slots[part]["attachment"]
+                    self.assertEqual([k["time"] for k in keys], [0, .047, round(length - .079, 3)])
+                    self.assertEqual(keys[1]["name"], key)
+                for part, key in (("leg_l_thigh", "turn9_lead"), ("leg_l_shin_sock", "turn9_sock_l"),
+                                  ("earring_star_l", "earring_star_l"), ("shoe_r_bow", "shoe_r_bow")):
+                    default = next(s.get("attachment") for s in self.rig["slots"] if s["name"] == part)
+                    track = slots.get(part, {"attachment": [{"name": default}]})
+                    self.assertEqual({k["name"] for k in track["attachment"]}, {key})
+            for joint, kind in (("body_root", "translate"), ("hand_l", "rotate"),
+                                ("hand_r", "rotate"), ("chest", "rotate")):
+                keys = bones[joint][kind]
+                self.assertEqual((keys[0]["time"], keys[-1]["time"]), (0, length))
+                for field in ("value",) if kind == "rotate" else ("x", "y"):
+                    self.assertEqual(keys[0][field], keys[-1][field])
+            for bone, tracks in bones.items():
+                for rows in tracks.values():
+                    self.assertTrue(all(a["time"] < b["time"] for a, b in pairwise(rows)), bone)
+        brace, slip = [clips[k]["bones"] for k in ("card_defend", "card_deflect")]
+        self.assertGreater(max(f["x"] for f in brace["body_root"]["translate"]), 30)
+        self.assertLess(min(f["x"] for f in slip["body_root"]["translate"]), -50)
+        self.assertGreater(min(f["x"] for f in brace["vfx_shield_prism"]["translate"]), 300)
+        shiv = clips["card_shiv"]["slots"]
+        for slot, release in (("dagger_l", None), ("hand_l_swap", "hand_l_open_palm"),
+                              ("hand_l_fingers_front", None)):
+            keys = shiv[slot]["attachment"]
+            self.assertEqual((keys[1]["time"], keys[1]["name"]), (.18, release))
+            self.assertEqual((keys[2]["time"], keys[2]["name"]), (.381, keys[0]["name"]))
+
+    def test_guard_crossing_releases_before_next_card(self):
+        # At full brace the near elbow crosses the body. It must have
+        # released well before the fast queue mixes in another attack.
+        for key in ("card_defend", "card_deflect"):
+            clip = self.rig["animations"][key]
+            angles = clip["bones"]["arm_r_upper"]["rotate"]
+            self.assertGreater(max(f["value"] for f in angles if .16 <= f["time"] <= .27), 60)
+            self.assertLess(min(f["value"] for f in angles if .31 <= f["time"] <= .36), 15)
+            self.assertLess(max(f["value"] for f in angles if .36 < f["time"] <= .55), 45)
+            self.assertNotIn("react_guard", {e["name"] for e in clip["events"]})
+
+    def test_active_block_overlay_scope(self):
+        patch = text(PATCHES / "PowerBadgePatch.cs").split("class BlurBlockVfxPatch", 1)[1]
+        for condition in ('path != "vfx/vfx_block"', "!GeminiSilentConfig.EnableMod",
+                          "!GeminiSilentConfig.EnableCardDirector", "!GeminiSilentConfig.EnableSkeleton",
+                          "!CreatureVisualsPatch.IsLocalSilentOwner(target.Player)",
+                          '!director.Call("is_card_action_locked")', 'animation != "card_deflect"',
+                          'animation is "card_backflip_star" or "card_defend"'):
+            self.assertIn(condition, patch)
+        self.assertIn('shield.SceneFilePath != "res://scenes/vfx/vfx_block.tscn"', patch)
+        self.assertIn("parent.GetChildCount() != index + 1", patch)
+        self.assertNotIn("QueueFree", patch)
+
     def test_weighted_attack_parts(self):
         rig = self.rig
         atlas = text(ART / "skeleton/hakimi.atlas").splitlines()
@@ -145,7 +220,7 @@ class StatusEffects(unittest.TestCase):
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
                     if art.startswith(TURN_PREFIXES):
-                        self.assertIn(name, {*faces, "idle_loop"})
+                        self.assertIn(name, {*faces, "idle_loop", "card_defend", "card_deflect", "card_shiv"})
                         self.assertIn(art, skins[slot])
             if name not in faces:
                 continue
@@ -465,7 +540,7 @@ class StatusEffects(unittest.TestCase):
         skin = rig["skins"][0]["attachments"]
         setup = {s["name"]: s.get("attachment") for s in rig["slots"]}
         bones = [b["name"] for b in rig["bones"]]
-        active = ("idle_loop", "card_light_strike", "card_heavy_predator",
+        active = ("idle_loop", "card_shiv", "card_light_strike", "card_heavy_predator",
                   "card_combo_skewer", "card_combo_return", "card_combo_drive")
         for side, art in (("r", "support"), ("l", "lead")):
             # The R thigh carries the star strap. The shoe and the separate

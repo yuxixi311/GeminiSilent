@@ -89,6 +89,12 @@ def bank(ids, x, y, exiting):
     turn = ease((x - 183) / 159) * ease((690 - x) / 158)
     turn *= ease((y - 122) / 188) * ease((565 - y) / 167)
     Y += (10 if exiting else 14) * turn
+    # Register the small waist star and leading edge of the sash
+    # over the pelvis before the shoulder passes the knee.
+    star = ease((x - 242) / 204) * ease((776 - x) / 177)
+    star *= ease((y - 271) / 190) * ease((795 - y) / 227)
+    X -= (6 if exiting else 9) * star
+    Y += (4 if exiting else 9) * star
     # Gradually hand the underside of the folded sleeve to the rib cage.
     tip = ease((285 - x) / 220)
     arm = (1 - tip) * arm + tip * ease((523 - y) / 287)
@@ -252,10 +258,29 @@ def rise(rig, channel):
             i = end
     clip["bones"]["turn14_sash"] = {
         "translate": channel(
-            [0, 0.22, 0.255, 0.28, 0.31, 0.335, 0.36, 0.385, 0.42, 0.96],
+            [
+                0,
+                0.120,
+                0.145,
+                0.155,
+                0.22,
+                0.244,
+                0.255,
+                0.28,
+                0.31,
+                0.335,
+                0.36,
+                0.385,
+                0.42,
+                0.96,
+            ],
             [
                 (0, 0),
+                (-6, 12),
+                (-4, 4),
+                (-3, 1),
                 (0, 0),
+                (0, 2),
                 (3, -4),
                 (-4, 1),
                 (-8, 4),

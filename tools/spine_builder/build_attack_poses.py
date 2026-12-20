@@ -1,4 +1,4 @@
-"""Build five action tracks in the approved 4.2.43 rig. Pass its path and optional --check."""
+"""Build eight action tracks in the approved 4.2.43 rig. Pass its path and optional --check."""
 
 import json
 import math
@@ -9,6 +9,7 @@ from pathlib import Path
 
 import attack_expression
 import attack_motion
+import attack_throw
 import attack_views
 
 source = Path(sys.argv[1])
@@ -484,6 +485,8 @@ for k, an in new.items():
                 times, [signal(t, ch, "rotate")[0] + d * weight for d, t in zip(delta, times)], "rotate"
             )
 
+attack_throw.throw(rig, channel)
+
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:
     if json.loads(raw) != rig:
@@ -492,4 +495,4 @@ else:
     if len(rig["animations"]) != 80:
         sys.exit("Unexpected source rig")
     source.write_bytes(result.encode())
-print("5 combat clips checked")
+print("8 combat clips checked")

@@ -649,3 +649,8 @@ def animate(rig, channel, signal):
     sock(rig)
     stream(rig)
     spring(rig, channel, signal)
+
+    from attack_guard import barrier, guard
+
+    guard(rig, channel, signal)
+    barrier(rig, channel)

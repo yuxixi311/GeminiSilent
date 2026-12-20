@@ -140,9 +140,10 @@ public static class BlurBlockVfxPatch
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);
             if (director == null || !director.Call("is_card_action_locked").AsBool()) return;
             string animation = director.Get("_last_anim_name").AsString();
-            bool ownShield = animation == "card_backflip_star";
-            if (!ownShield && (animation != "card_wear_blur" ||
-                               !GeminiSilentConfig.EnablePersistentStatusAuras)) return;
+            bool ownShield = animation is "card_backflip_star" or "card_defend";
+            if (!ownShield && animation != "card_deflect" &&
+                (animation != "card_wear_blur" ||
+                 !GeminiSilentConfig.EnablePersistentStatusAuras)) return;
             var parent = target.GetVfxContainer();
             if (parent != null && GodotObject.IsInstanceValid(parent))
                 __state = (parent, parent.GetChildCount(), ownShield);
@@ -164,7 +165,7 @@ public static class BlurBlockVfxPatch
                 shield.SceneFilePath != "res://scenes/vfx/vfx_block.tscn") return;
             if (ownShield)
             {
-                // The rig draws a star barrier at the take-off point. Keep the
+                // Backflip and Defend provide their own barrier. Keep the
                 // game's node, timers, block number and all combat effects intact.
                 shield.Visible = false;
                 return;

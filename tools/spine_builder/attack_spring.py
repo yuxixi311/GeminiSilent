@@ -103,12 +103,12 @@ def spring(rig, channel, signal):
     add("neck", ribs, 21.5)
     # Extend the trailing arm from the scapula. The wrist is in the
     # same frame as the cuff throughout the arc.
-    add("arm_r_upper", elbow, 23)
-    add("arm_r_upper", elbow, -7, -15)
-    add("arm_r_forearm", elbow, 3)
+    add("arm_r_upper", elbow, 20)
+    add("arm_r_upper", elbow, -11, -25)
+    add("arm_r_forearm", elbow, 9)
     for name in ("hand_r", "turn4_hem_r"):
         add(name, elbow, 6, -13)
-    add("hand_r", elbow, -5)
+    add("hand_r", elbow, -9)
     # Compensate for the lower shoulder to keep the tip off the floor.
     add("arm_l_upper", ribs, 34)
     add("arm_l_upper", ribs, -12, 1)
@@ -124,3 +124,51 @@ def spring(rig, channel, signal):
     add("turn4_fall_l", ribs, -7, 8)
     add("turn4_hem_l", ribs, -7, 10)
     add("turn4_fold_l", ribs, -2, 4)
+
+    # Lift at the roots first, let the outer locks crest after contact.
+    crown = [
+        0,
+        0,
+        0.08,
+        0.61,
+        0.91,
+        1,
+        0.95,
+        0.68,
+        0.35,
+        0.16,
+        0.05,
+        -0.13,
+        -0.18,
+        -0.13,
+        0,
+        0,
+        0,
+    ]
+    wave = [
+        0,
+        0,
+        0,
+        0.17,
+        0.64,
+        0.9,
+        1,
+        0.91,
+        0.64,
+        0.32,
+        0.19,
+        0,
+        -0.2,
+        -0.24,
+        -0.12,
+        0,
+        0,
+    ]
+    add("hair_back_root", crown, -17)
+    add("hair_back_c1", crown, -8)
+    add("hair_back_u1", wave, -3)
+    add("hair_back_c2", wave, 6)
+    add("hair_back_c3", wave, 9)
+    add("hair_back_c4", wave, 13)
+    add("hair_back_root", crown, -25, 10)
+    add("arm_r_forearm", ribs, -11, -6)

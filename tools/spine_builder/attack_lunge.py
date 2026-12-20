@@ -188,6 +188,12 @@ def pose_vertex(x, y, ids):
     roll = ease((x - 667) / 209) * ease((1264 - x) / 202)
     roll *= ease((y - 86) / 186) * ease((524 - y) / 185)
     Y -= 7 * roll
+    # Flex the back above the belt while keeping the sternum and the
+    # clavicle on the same continuous painting as the loaded shoulder.
+    spine = ease((x - 535) / 235) * ease((1080 - x) / 256)
+    spine *= ease((y - 190) / 185) * ease((644 - y) / 209)
+    X -= 12 * spine
+    Y += 9 * spine
     # The upper-left corner has no drawing. A wider weight gradient
     # keeps even that unused corner oriented during the turn.
     fade = ease((422 - x) / 220)
