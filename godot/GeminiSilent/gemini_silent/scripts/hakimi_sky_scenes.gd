@@ -3,18 +3,38 @@ extends RefCounted
 ## Enemy-side sky gestures. Every call is a pure sample of ONE attack.
 ## The caller owns the hit clock, the targets and the combat/HUD layering.
 const Metal := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
-const DUSK := Color("373060")
 const IRIS := Color("7265aa")
-const TIDE := Color("508fc6")
 const ICE := Color("99edea")
-const PLUM := Color("935579")
 const ROSE := Color("e59691")
 const GOLD := Color("ffca7e")
 const PEARL := Color("fff7df")
 
-static var _long := Metal._grid(28,8)
-static var _medium := Metal._grid(16,8)
-static var _short := Metal._grid(6,8)
+# The existing weft atlas contains a hand-painted comet. Follow its curved
+# spine, keeping the dry edges and streaks of gouache inside a single stroke.
+# Sample the same pigment every frame so the grain sticks to the brush.
+const PAINT := preload("res://gemini_silent/vfx_hd/hakimi_weft.png")
+const Relics := preload("res://gemini_silent/scripts/hakimi_relics.gd")
+static var _long := Metal._grid(28,5)
+static var _medium := Metal._grid(16,5)
+static var _short := Metal._grid(6,5)
+static var _uv_long := _comet_uv(28)
+static var _uv_medium := _comet_uv(16)
+static var _uv_short := _comet_uv(6)
+
+static func _comet_uv(n:int) -> PackedVector2Array:
+	var uv := PackedVector2Array()
+	uv.resize((n+1)*5)
+	var sheet := PAINT.get_size()
+	for j in n+1:
+		var u := float(j)/n
+		var focus := Vector2(627.+275.*u,777.-353.*u+171.*u*u)
+		var k := j*5
+		uv[k] = (focus-Vector2(0.,44.))/sheet
+		uv[k+1] = uv[k]
+		uv[k+2] = focus/sheet
+		uv[k+3] = (focus+Vector2(0.,47.))/sheet
+		uv[k+4] = uv[k+3]
+	return uv
 
 static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[Vector2],beat:int) -> void:
 	if tier < 1 or beat < 0 or targets.is_empty() or not is_instance_valid(c): return
@@ -46,91 +66,86 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 		else:
 			_vault(c,side,near_x,far_x,base,t,a,aa,tier>=2)
 
-# A silk fold with a dark reverse, a wandering pearly reflection and a
-# narrow coverage fringe. Width is a half-width in local stage units.
+# Pressure builds toward the last third. The opposite edges follow unequal
+# curves, and only the outside pixel feathers down to zero coverage.
 static func _fold(c:Node2D,p:Vector2,q:Vector2,r:Vector2,s:Vector2,width:float,dye:Color,lit:Color,a:float,aa:float,n:int,phase:float) -> void:
-	if a < .009 or width < 1.: return
+	if a < .009 or width < 1. or p.distance_squared_to(s) < 4.: return
 	var xy := PackedVector2Array()
 	var colors := PackedColorArray()
-	xy.resize((n+1)*8)
-	colors.resize((n+1)*8)
-	var deep := DUSK.lerp(dye,.31)
-	var pearl := lit.lerp(PEARL,.64)
+	xy.resize((n+1)*5)
+	colors.resize((n+1)*5)
 	var d0 := q-p
 	var d1 := r-q
 	var d2 := s-r
+	var load_color := lit.lerp(PEARL,.18)
+	var base := dye.lerp(lit,.47)
 	for j in n+1:
 		var u := float(j)/n
-		var center := p.bezier_interpolate(q,r,s,u)
+		var pos := p.bezier_interpolate(q,r,s,u)
 		var normal := d0.lerp(d1,u).lerp(d1.lerp(d2,u),u).normalized().orthogonal()
 		var arch := maxf(0.,sin(PI*u))
-		var twist := sin(6.4*u+phase)
-		var h := width*sqrt(arch)*(.88+.12*twist)
-		var w := normal*h
-		var fringe := normal*minf(aa,h*.8)
-		var alpha := a*minf(1.,arch*6.)
-		var dye_mid := dye.lerp(lit,.37+.18*twist)
-		var k := j*8
-		xy[k] = center-w-fringe
-		xy[k+1] = center-w
-		xy[k+2] = center-w*.76
-		xy[k+3] = center-w*(.31-.17*twist)
-		xy[k+4] = center+w*(.23+.19*twist)
-		xy[k+5] = center+w*(.54+.12*twist)
-		xy[k+6] = center+w
-		xy[k+7] = center+w+fringe
-		colors[k] = Color(deep,0.)
-		colors[k+1] = Color(deep,.86*alpha)
-		colors[k+2] = Color(deep.lerp(dye,.64),alpha)
-		colors[k+3] = Color(dye_mid,alpha)
-		colors[k+4] = Color(lit,alpha)
-		colors[k+5] = Color(pearl,alpha)
-		colors[k+6] = Color(dye_mid,.95*alpha)
-		colors[k+7] = Color(dye_mid,0.)
+		var flow := sin(8.1*u+phase*.36)
+		var pressure := width*arch*(.53+.88*u)
+		var up := pos-normal*pressure*(.98+.21*flow)
+		var low := pos+normal*pressure*(.9-.13*flow+.1*sin(17.*u))
+		var edge := normal*minf(aa,.75*pressure)
+		var tone := base.lerp(load_color,smoothstep(.05,.74,u))
+		var ink := a*minf(1.,7.*arch)
+		var k := j*5
+		xy[k] = up-edge
+		xy[k+1] = up
+		xy[k+2] = pos
+		xy[k+3] = low
+		xy[k+4] = low+edge
+		colors[k] = Color(tone,0.)
+		colors[k+1] = Color(tone,ink)
+		colors[k+2] = Color(tone.lerp(PEARL,.16),ink)
+		colors[k+3] = Color(tone,ink)
+		colors[k+4] = Color(tone,0.)
 	var indices := _long if n==28 else (_medium if n==16 else _short)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),indices,xy,colors)
+	var uv := _uv_long if n==28 else (_uv_medium if n==16 else _uv_short)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),indices,xy,colors,uv,PackedInt32Array(),PackedFloat32Array(),PAINT.get_rid())
 
-# Broken clusters rather than a repeated row. The glints drift with the
-# far side of the silk, at a different speed from the falling steel.
+# A few clear points of light leave the moving silhouettes legible.
 const LIGHTS := [
-	Vector3(.12,-41.,102.),Vector3(.38,35.,65.),Vector3(.69,-37.,133.),
-	Vector3(.89,21.,81.),Vector3(.21,73.,51.),Vector3(.58,52.,60.),
-	Vector3(.75,-79.,48.),Vector3(.16,-106.,41.),Vector3(.49,-94.,83.),
-	Vector3(.83,74.,39.),Vector3(.32,113.,43.)]
+	Vector3(.18,-54.,95.),Vector3(.62,48.,66.),Vector3(.79,-39.,119.),
+	Vector3(.26,32.,44.),Vector3(.72,-113.,47.)]
 
 static func _lights(c:Node2D,p:Vector2,q:Vector2,r:Vector2,s:Vector2,t:float,a:float,fine:bool,cold:bool) -> void:
-	for j in (LIGHTS.size() if fine else 5):
+	if a < .02: return
+	for j in (LIGHTS.size() if fine else 3):
 		var pin:Vector3 = LIGHTS[j]
-		var v := pin.x+.056*t
-		var spot := p.bezier_interpolate(q,r,s,v)
+		var spot := p.bezier_interpolate(q,r,s,pin.x+.056*t)
 		spot.y += pin.y-69.*t
-		var flicker := .83+.17*sin(t*16.+j*4.3)
-		Metal._light(c,spot,pin.z*flicker,.34*sin(j*3.8)+t,a*flicker,cold if j%3 != 0 else not cold)
+		var flicker := .84+.16*sin(t*16.+j*4.3)
+		Metal._light(c,spot,pin.z*flicker,.34*sin(j*3.8)+t,a*flicker,cold if j!=1 else not cold)
 
 static func _rain(c:Node2D,targets:Array[Vector2],side:float,lo:float,hi:float,base:float,t:float,a:float,aa:float,fine:bool,turn:bool) -> void:
-	# Flip the sky, lean and travelling reflection only on a real new beat.
-	var slope := -1. if turn else 1.
-	var near_x := maxf(365.,lo-maxf(355.,(1080.-hi+lo)*.5))
-	var far_x := maxf(near_x+730.,hi+maxf(279.,(1080.-hi+lo)*.5))
-	var y := base-1105.-103.*smoothstep(.23,.56,t)
-	var p := Vector2(side*(far_x if turn else near_x),y+166.)
-	var s := Vector2(side*(near_x if turn else far_x),y-66.)
-	var q := p.lerp(s,.26)+Vector2(0.,-395.)
-	var r := p.lerp(s,.71)+Vector2(0.,193.)
-	var n := 28 if fine else 16
-	var color := ROSE if turn else TIDE
-	var light := GOLD if turn else ICE
-	var sky := a*(1.-smoothstep(.25,.54,t))
-	_fold(c,p,q,r,s,173.,DUSK,IRIS,.84*sky,aa,n,t*8.)
-	_fold(c,p,q+Vector2(0.,138.),r-Vector2(0.,187.),s,52.,color,light,.89*sky,aa,n,t*9.)
+	# One signed slope per genuine attack. The new cast inverts both the
+	# brush direction and the lean of the steel, without a second clock.
+	var wind := -side if turn else side
+	var pad := clampf((1220.-hi+lo)*.5,209.,585.)
+	var near_x := maxf(398.,lo-pad)
+	var far_x := maxf(near_x+782.,hi+pad)
+	var y := base-1124.-94.*smoothstep(.18,.53,t)
+	var p := Vector2(side*(far_x if turn else near_x),y+121.)
+	var s := Vector2(side*(near_x if turn else far_x),y-133.)
+	var q := p.lerp(s,.25)+Vector2(0.,-401.)
+	var r := p.lerp(s,.62)+Vector2(0.,261.)
+	var sky := a*(1.-smoothstep(.17,.47,t))
+	# A single dry cut across the night sky, with open space below.
+	var sweep := s-p
+	var span := sweep.length()
+	if sky > .012:
+		Relics.streak(c,(p+s)*.5,span,minf(319.,span*.143),sweep.angle(),sky*.88,1 if turn else 0,false)
 	_lights(c,p,q,r,s,t,sky,fine,not turn)
-	# Shorter blades sit in the gaps. They belong to the same descent as
-	# the hero blades. Never restart a trajectory or schedule another hit.
+	# A single foe gets two receding flank blades. On a long row, keep
+	# foreground hilts clear of one another and of the incoming numbers.
 	if hi-lo < 96.:
 		for j in 2:
-			var x := (lo+hi)*.5+(-238. if j==0 else 251.)
+			var x := (lo+hi)*.5+(-316. if j==0 else 358.)
 			if x > 450.:
-				_drop(c,Vector2(x*side,base),side*slope,.69,j*.72-.47,t,a*.84,aa,turn)
+				_drop(c,Vector2(x*side,base-75.),wind,.66,j*.72-.47,t,a*.83,aa,turn)
 	elif fine:
 		for v in targets:
 			if not v.is_finite() or v.x*side <= 0.: continue
@@ -138,40 +153,35 @@ static func _rain(c:Node2D,targets:Array[Vector2],side:float,lo:float,hi:float,b
 			for w in targets:
 				if w.is_finite() and (w.x-v.x)*side > 1.:
 					gap = minf(gap,(w.x-v.x)*side)
-			if gap > 416. and gap < INF:
-				_drop(c,Vector2(v.x+gap*side*.47,base),side*slope,.65,sin(v.x*.023),t,a*.81,aa,turn)
+			if gap > 596. and gap < INF:
+				_drop(c,Vector2(v.x+gap*side*.49,base-88.),wind,.61,sin(v.x*.023),t,a*.82,aa,turn)
 	for v in targets:
 		if not v.is_finite() or v.x*side <= 0.: continue
 		var seed := sin(v.x*.011+side*1.6)
 		var anchor := Vector2(v.x,clampf(v.y,-342.,-78.))
-		_drop(c,anchor,side*slope,1.+seed*.088,seed,t,a,aa,turn)
+		_drop(c,anchor,wind,1.+seed*.066,seed,t,a,aa,turn)
 
 static func _drop(c:Node2D,anchor:Vector2,lean:float,k:float,seed:float,t:float,a:float,aa:float,turn:bool) -> void:
-	var fall := smoothstep(.008,.221+.022*seed,t)
-	var melt := smoothstep(.247,.493,t)
+	var fall := smoothstep(.009,.206+.015*seed,t)
+	var melt := smoothstep(.238,.479,t)
 	var fade := a*(1.-melt)
 	if fade < .01: return
-	var rise := (1.-fall)*(895.+108.*seed)
-	var blade := (704.+34.*fall)*k
-	# Keep steel on the enemy's side, including the first knife at close range.
-	var slant := lean*(.43+.094*seed)
+	var rise := (1.-fall)*(809.+87.*seed)
+	var length_k := (713.+125.*fall)*k*(1.-.23*melt)
+	var slant := lean*(.47+.073*seed+.08*(1.-fall))
 	if absf(anchor.x) < 480.:
 		slant = -signf(anchor.x)*.56
 	elif anchor.x*slant > 0.:
-		slant = signf(slant)*minf(absf(slant),maxf(0.,absf(anchor.x)-411.)/1170.)
+		slant = signf(slant)*minf(absf(slant),maxf(0.,absf(anchor.x)-410.)/1740.)
 	var axis := Vector2(slant,1.).normalized()
-	var point := anchor-Vector2(slant,1.)*(rise+11.+73.*melt)
-	var length_k := blade*(1.-.37*melt)
-	var pommel := point-axis*length_k
-	var trail := pommel-axis*(86.+318.*fall)
-	var offset := Vector2(-lean*(39.+seed*17.),0.)
-	var ink := ROSE if turn else TIDE
-	var lit := GOLD if turn else ICE
-	_fold(c,trail,trail.lerp(pommel,.3)+offset,pommel+offset,pommel+axis*length_k*.36,56.*k,ink,lit,fade*.74,aa,6,t*13.+seed)
-	Metal._knife(c,point-axis*length_k*.5,axis.angle(),length_k,.34*seed+.19*lean,fall,fade,not turn)
-	if k > .80:
-		var flash := smoothstep(.134,.21,t)*(1.-smoothstep(.225,.375,t))
-		Metal._light(c,point-axis*42.,(166.+46.*seed)*k,lean*.31,flash*fade,turn)
+	var tip := anchor-Vector2(slant,1.)*(rise+13.+49.*melt)
+	var pommel := tip-axis*length_k
+	if k>.80:
+		var tail := pommel-axis*(164.+316.*fall)
+		var curl := Vector2(-lean*(73.+seed*23.),0.)
+		_fold(c,tail,tail.lerp(pommel,.39)+curl,pommel+curl*.45,pommel+axis*98.,39.*k,ROSE if turn else IRIS,GOLD if turn else ICE,fade*.79,aa,6,t*8.+seed)
+	var roll := lean*(.28-.54*fall)+.21*seed
+	Relics.blade(c,tip-axis*length_k*.5,axis.angle(),length_k,roll,fall,fade,not turn)
 
 # Trim a cubic to the visible interval. Both stars stay attached to its
 # ends as the leading star vaults over the row and the rear one follows.
@@ -195,15 +205,10 @@ static func _vault(c:Node2D,side:float,lo:float,hi:float,base:float,t:float,a:fl
 	var left := heel+(q-p).lerp(r-q,follow).lerp((r-q).lerp(s-r,follow),follow)*(lead-follow)
 	var right := toe-(q-p).lerp(r-q,lead).lerp((r-q).lerp(s-r,lead),lead)*(lead-follow)
 	var spread := smoothstep(.018,.144,t)*(1.-smoothstep(.36,.59,t))
-	var depth := Vector2(0.,spread*height)
+	# A single surface strung between the orbiting stars. Both ends of
+	# the painted trail recede with the actual section of the bridge.
 	var n := 28 if fine else 16
-	# The cool underside hangs below the crown, leaving open air between
-	# the two folds. The narrow warm fold turns over it on the way down.
-	_fold(c,heel,left+depth*.52,right+depth*.11,toe,78.*spread,IRIS,ICE,.87*a,aa,n,t*9.)
-	_fold(c,heel,left,right,toe,134.*spread,TIDE,ICE,a,aa,n,t*10.+.8)
-	_fold(c,heel,left-depth*.17,right+depth*.31,toe,49.*spread,PLUM,GOLD,a,aa,n,t*12.)
-	if fine:
-		_fold(c,heel,left+depth*.24,right-depth*.20,toe,23.*spread,ROSE,PEARL,a*.9,aa,16,t*14.)
+	_fold(c,heel,left,right,toe,132.*spread,IRIS,ICE,a,aa,n,t*8.)
 	_lights(c,heel,left,right,toe,t,a*spread,fine,true)
 	var width := smoothstep(0.,.091,t)
 	var turn := side*(.37+.44*lead-.79*follow)

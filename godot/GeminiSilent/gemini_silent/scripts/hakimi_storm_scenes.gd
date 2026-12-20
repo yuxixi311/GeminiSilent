@@ -3,9 +3,9 @@ extends RefCounted
 ## Read-only samples. One real cast owns the entire row and returns the
 ## canvas on handoff. No precomputed hit count, target fallback or timers.
 const Loom := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
+const Relics := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const Steel := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
 const INDIGO := Color("585187")
-const LILAC := Color("c8adff")
 const MULBERRY := Color("9b496f")
 const HONEY := Color("ffc67c")
 const MINT := Color("8bf2e8")
@@ -34,28 +34,19 @@ static func paint(c:Node2D,key:String,t:float,tier:int,points:Array[Vector2],bea
 				_lead(c,target,t,gifts,aa,fine)
 
 
-# Four tapered facets surround an inset. A narrow bright facet gives the
-# glint its silhouette even against the lit wall of a room.
+# Reuse the painted light instead of constructing flat star facets.
 static func _gem(c:Node2D,p:Vector2,r:float,angle:float,dye:Color,a:float) -> void:
-	if a<.018 or r<3.: return
-	var v := Vector2.from_angle(angle)*r
-	var w := v.orthogonal()*.64
-	var rim := PackedVector2Array([p+v,p+.25*(v+w),p+w,p+.25*(w-v),p-v,p-.25*(v+w),p-w,p+.25*(v-w)])
-	var col := PackedColorArray()
-	for i in 8:
-		col.append(Color(WHITE.lerp(dye,.09 if i%2==0 else .88),a))
-	c.draw_polygon(rim,col)
-	c.draw_colored_polygon(PackedVector2Array([p+v*.46,p+w*.49,p-v*.46,p-w*.49]),Color(WHITE,a))
-
+	if a < .018 or r < 3.: return
+	Steel._light(c,p,r*2.16,angle,a,dye.b>dye.r)
 
 static func _lead(c:Node2D,p:Vector2,t:float,gifts:Array[float],aa:float,fine:bool) -> void:
 	var side := signf(p.x)
-	var src := Vector2(315.*side,-380.)
+	var src := Vector2(490.*side,-410.)
 	var n := 28 if fine else 16
 	var k := smoothstep(.005,.19,t)
 	var a := smoothstep(0.,.06,t)*(1.-smoothstep(.22,.49,t))
 	var bend := Vector2(0.,-710.)
-	var stop := p+Vector2(100.*side,70.)
+	var stop := p
 	var q := src.lerp(stop,.36)+bend
 	var r := src.lerp(stop,.77)+bend*.87
 	var head := src.bezier_interpolate(q,r,stop,k)
@@ -63,8 +54,9 @@ static func _lead(c:Node2D,p:Vector2,t:float,gifts:Array[float],aa:float,fine:bo
 		var b := src.lerp(q,k)
 		var e := b.lerp(q.lerp(r,k),k)
 		Loom._fold(c,src,b,e,head,66.,INDIGO,MINT,a,aa,n,t*8.)
-		Loom._fold(c,src,b+Vector2.UP*100.,e+Vector2.UP*164.,head,12.,MULBERRY,HONEY,a,aa,16,t*12.)
-		Steel._knife(c,head,(head-e).angle(),566.,sin(t*18.),k,a,true)
+		var axis := (head-e).normalized()
+		var reach := 627.*(.68+.32*k)
+		Relics.blade(c,head-axis*(reach*.5),axis.angle(),reach,.4*sin(t*18.),k,a,true)
 		_gem(c,p,132.,t*4.,MINT,a*smoothstep(.10,.20,t))
 	# Only blades that entered the hand travel back. Stagger their turns.
 	for i in gifts.size():
@@ -78,8 +70,7 @@ static func _lead(c:Node2D,p:Vector2,t:float,gifts:Array[float],aa:float,fine:bo
 		var here := p.bezier_interpolate(u,v,end,f)
 		var tail := p.bezier_interpolate(u,v,end,maxf(0.,f-.40))
 		Loom._fold(c,tail,tail.lerp(here,.3)+Vector2.UP*45.,here.lerp(tail,.28),here,38.,MULBERRY,HONEY,alpha,aa,16,f*7.)
-		Steel._knife(c,here,PI*.59+side*(f*3.5+i*.66),480.,sin(f*4.+i),f,alpha,i%2==0)
-		_gem(c,here,56.,time*3.,HONEY,alpha)
+		Relics.blade(c,here,PI*.59+side*(f*3.5+i*.66),502.,.51*sin(f*4.+i),f,alpha,i%2==0)
 
 
 static func _echo(c:Node2D,points:Array[Vector2],side:float,t:float,back:bool,aa:float,fine:bool) -> void:
@@ -107,72 +98,75 @@ static func _echo(c:Node2D,points:Array[Vector2],side:float,t:float,back:bool,aa
 	var p1 := src.lerp(u,f)
 	var p2 := p1.lerp(u.lerp(v,f),f)
 	var n := 28 if fine else 16
-	Loom._fold(c,src,p1,p2,end,107. if back else 83.,dye,lit,a,aa,n,t*9.)
-	for i in (3 if fine else 1):
-		var lift := Vector2.UP*(140.+i*117.)*(1.-smoothstep(.22,.54,t)*.7)
-		Loom._fold(c,src,p1+lift,p2+lift*1.5,end,19.-4.*i,INDIGO,LILAC,a*(.9-.15*i),aa,n,1.+t*11.)
-	_gem(c,end,127.,t*4.,lit,a)
-	Loom._lights(c,src,p1,p2,end,t,a,fine,not back)
-	# Sounding crescents at the far end become gold on the return.
-	for i in (3 if fine else 2):
-		var amp := smoothstep(.067+i*.026,.25+i*.038,t)
-		var x := hi+Vector2(-side*(116.+125.*i)*amp,0.)
-		var z := Vector2(side*174.,0.)
-		var h := Vector2(0.,(198.+i*72.)*amp)
-		Loom._fold(c,x-z-h,x+z-h*.69,x+z+h*.69,x-z+h,31.-4.*i,dye,lit,a*amp,aa,16,t*11.)
+	Loom._fold(c,src,p1,p2,end,111. if back else 97.,dye,lit,a,aa,n,t*8.)
+	_gem(c,end,110.,t*2.,lit,a)
+	Loom._lights(c,src,p1,p2,end,t,a*.71,fine,not back)
+	# One answering flick opens at the far end of the sounding arc.
+	var amp := smoothstep(.08,.265,t)
+	var x := hi+Vector2(-side*161.*amp,0.)
+	var z := Vector2(side*208.,0.)
+	var h := Vector2(0.,324.*amp)
+	Loom._fold(c,x-z-h,x+z-h*.69,x+z+h*.69,x-z+h,47.,dye,lit,a*amp*.88,aa,16,t*7.)
 
 
-# Different approaches share one moving centre. The retained facets above it
-# tell how many strokes have actually begun, never how many might follow.
+# A loose constellation above the damage lane records confirmed strokes.
+# Front/back cuts have different pitches. There is no speculative final hit.
+const STARS := [
+	Vector2(-.39,-.14), Vector2(.22,-.29), Vector2(-.76,.05), Vector2(.61,-.12),
+	Vector2(-.12,-.42), Vector2(.85,.14), Vector2(-.95,.32), Vector2(.45,.13)]
+
 static func _end(c:Node2D,p:Vector2,t:float,beat:int,aa:float,fine:bool) -> void:
 	var side := signf(p.x)
-	var left := minf(absf(p.x)*.76,2320.)
-	var offsets := [Vector2(-left,-1190.),Vector2(460.,-1220.),Vector2(-left,-465.),Vector2(-left*.47,-1430.)]
-	var from:Vector2 = p+offsets[beat%4]*Vector2(side,1.)
-	var warm := beat%2==1
-	var dye := MULBERRY if warm else INDIGO
-	var lit := HONEY if warm else MINT
-	var f := smoothstep(.003,.174,t)
-	var a := smoothstep(0.,.04,t)*(1.-smoothstep(.23,.53,t))
-	var arc := Vector2(0.,-362.) if beat%2==0 else Vector2(-620.*side,-43.)
-	var u := from.lerp(p,.34)+arc
-	var v := from.lerp(p,.73)+arc*.63
-	var head := from.bezier_interpolate(u,v,p,f)
-	var b := from.lerp(u,f)
-	var e := b.lerp(u.lerp(v,f),f)
-	var n := 28 if fine else 16
-	# Assemble a crown above the target from the confirmed strokes.
-	# Its arms curve inward, clear of the centre damage lane.
-	var crown := p+Vector2(0.,-1000.)
-	var span := minf(780.,maxf(265.,absf(p.x)*.67))
-	var tip := crown+Vector2(0.,-365.)
-	var start := crown+Vector2(-side*span,115.)
-	var end := crown+Vector2(side*span,115.)
-	var reach := minf(1.,.34+.22*beat)
-	var crest := start.bezier_interpolate(tip,tip,end,reach)
-	var first := start.lerp(tip,reach)
-	var second := first.lerp(tip,reach)
-	Loom._fold(c,start,first,second,crest,44.,INDIGO,LILAC,.84*a,aa,n,t*5.)
-	Loom._fold(c,start,first+Vector2.DOWN*144.,second+Vector2.DOWN*144.,crest,14.,MULBERRY,HONEY,a,aa,16,t*6.)
-	for j in mini(beat+1,8):
-		var u_star := .16+.105*j
-		var pos := start.bezier_interpolate(tip,tip,end,u_star)
-		_gem(c,pos,86. if j==beat else 48.,-.28,HONEY if j%2 else MINT,a)
-	Loom._fold(c,from,b,e,head,76.,dye,lit,a,aa,n,t*12.)
-	for j:float in [-1.,1.]:
-		var shift := arc*(j*.43)
-		Loom._fold(c,from,b+shift,e+shift,head,18.,INDIGO,LILAC,a,aa,n,2.+t*15.)
-	_gem(c,from,132.,-.75+t,lit,a)
-	Loom._lights(c,from,b,e,head,t,a,fine,not warm)
-	var angle := (head-e).angle()
-	Steel._knife(c,head-Vector2.from_angle(angle)*355.,angle,1036.,sin(t*14.),f,a,not warm)
-	var flash := smoothstep(.086,.161,t)*(1.-smoothstep(.22,.45,t))
-	if flash>.01:
-		var spin := .31*beat+t*1.4
-		for j in (9 if fine else 5):
-			var d := Vector2.from_angle(spin+j*TAU/9.)
-			var cross := d.orthogonal()
-			var radius := 330.+93.*cos(j*8.)+256.*t
-			if d.y>0.: radius *= .36
-			Loom._fold(c,p+d*39.,p+d*128.+cross*33.,p+d*radius*.70,p+d*radius,26.,dye,lit,flash,aa,6,t*9.)
-		_gem(c,p,212.*flash,spin,lit,flash)
+	if side == 0.: return
+	var cold := beat%2 == 0
+	var hand := side if cold and absf(p.x)>=1120. else -side
+	var low := beat%4 == 2
+	var steep := beat%4 == 3
+	var lit := MINT if cold else HONEY
+	var f := smoothstep(.006,.164,t)
+	var a := smoothstep(.0,.044,t)*(1.-smoothstep(.216,.467,t))
+	var space := absf(p.x)
+	var scale_k := clampf((space-235.)/1430.,.40,1.)
+	var crown := p-Vector2(0.,1090.)
+	var span := minf(769.,maxf(178.,space*.61))
+	var retain := 1.-smoothstep(.386,.555,t)
+	var newest := mini(beat,STARS.size()-1)
+	for j in newest+1:
+		var point:Vector2 = STARS[j]
+		var at := crown+point*Vector2(side*span,526.)
+		var hot := j==newest
+		var pulse := smoothstep(.005,.074,t) if hot else 1.
+		var size := 58.+(59.*(1.-smoothstep(.096,.31,t)) if hot else 0.)
+		_gem(c,at,size,-.22+point.x*.29,MINT if j%2==0 else HONEY,retain*pulse)
+	if a < .01: return
+	# Move the blade as a rigid body. Rotate about the centre, then derive
+	# the centre from the actual tip so the full pommel-to-tip span is used.
+	var reach := (1060. if low else 915.) if cold else (337. if steep else 522.)
+	var lift := (652. if low else 1114.) if cold else (1320. if steep else 1045.)
+	var origin := p+Vector2(-hand*reach*scale_k,-lift)
+	var drive := (1.42 if low else .93) if cold else (.48 if steep else .82)
+	var angle := Vector2(hand*drive,1.).angle()+hand*(.32 if cold else -.25)*(1.-f)
+	var axis := Vector2.from_angle(angle)
+	var length_k := (973.+65.*f)*scale_k
+	var start := origin+axis*length_k*.43
+	var bend := Vector2(-hand*127.,-283. if not low else -144.)
+	var q := start.lerp(p,.37)+bend
+	var r := p-axis*minf(219.,start.distance_to(p)*.34)
+	var head := start.bezier_interpolate(q,r,p,f)
+	var hilt := head-axis*length_k
+	var wake := origin-axis*length_k*.61
+	var tip := hilt+axis*length_k*.21
+	# Keep a single original brush mark tangent to the retreating hilt.
+	var stroke := tip-wake
+	var trail := stroke.length()
+	if trail > 7.*aa and a*f > .012:
+		Relics.streak(c,(wake+tip)*.5,trail,trail*.147,stroke.angle(),a*f*(.91 if fine else .78),0 if cold else 1,hand<0.)
+	Relics.blade(c,head-axis*length_k*.5,angle,length_k,hand*(.45-.79*f),f,a,cold)
+	# One short painted contact. Leave the lane above it to the native number.
+	var spark := smoothstep(.118,.169,t)*(1.-smoothstep(.186,.346,t))
+	if spark > .01:
+		var size := (352.+105.*spark)*scale_k
+		var ink := WHITE.lerp(lit,.54)
+		c.draw_set_transform(p-axis*24.,hand*.19)
+		c.draw_texture_rect_region(Loom.PAINT,Rect2(-size*.5,-size*.5,size,size),Rect2(16.,470.,500.,500.),Color(ink,spark))
+		c.draw_set_transform(Vector2.ZERO)

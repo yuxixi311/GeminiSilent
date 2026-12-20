@@ -898,7 +898,14 @@ func is_shiv_pose_locked() -> bool:
 
 
 func is_power_pose_locked() -> bool:
-	return is_card_action_locked() and POWER_POSES.get(_cue_card_key,null)==_last_anim_name
+	if not is_card_action_locked():
+		return false
+	# Queuing a power can emit PowerUp before the preceding random hit.
+	# Keep the actual draw stage alive until its recipient is known. Never
+	# reserve the generic light strike for other cards or disabled effects.
+	if _cue_card_key == "memento_mori" and _last_anim_name == "card_light_strike":
+		return ink_serial(_cue_card_key) > 0
+	return POWER_POSES.get(_cue_card_key,null)==_last_anim_name
 
 func notify_power_flash(raw_key: String) -> void:
 	if _persistent_auras_enabled and _quality_tier>0 and is_instance_valid(_persistent_auras):
@@ -1357,6 +1364,20 @@ func trigger_malaise_cast(targets: Array, enemies: Array, tension: int) -> bool:
 	return _play_card_route("malaise", route, targets, enemies)
 
 
+func ink_serial(key: String) -> int:
+	return _stage_vfx.ink_serial(key) if is_instance_valid(_stage_vfx) else 0
+
+
+func ink_mark(serial: int, pos: Vector2) -> void:
+	if is_instance_valid(_stage_vfx):
+		_stage_vfx.ink_mark(serial, pos)
+
+
+func ink_gift(key: String, serial: int, count: int) -> void:
+	if is_instance_valid(_stage_vfx):
+		_stage_vfx.ink_gift(key, serial, count)
+
+
 func sky_serial(key: String) -> int:
 	return _stage_vfx.sky_serial(key) if is_instance_valid(_stage_vfx) else 0
 
@@ -1464,6 +1485,7 @@ func repeat_throw(key: String, beat: int) -> bool:
 # torso, hands and legs at once stalls the first Spine mesh submission.
 # Keep the card's target and effect route, fall back on older skeletons.
 const FIELD_POSES := {
+	"memento_mori": "card_light_strike",
 	"shockwave": "card_deflect",
 	"slice": "card_light_strike",
 	"dash": "card_combo_drive",

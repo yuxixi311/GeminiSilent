@@ -88,6 +88,7 @@ public static class CardActionPatch
             if (__state != null) Swing.Value = null;
             if (__instance.CardPlay is not { } play
                 || !AttackCues.TryGetValue(play, out var cue)
+                || cue.SkyKey is "blade_of_ink" or "fan_of_knives" or "memento_mori"
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
                 || (cue.SkyKey is not ("dagger_spray" or "flick_flack" or "echoing_slash")
@@ -313,6 +314,15 @@ public static class CardActionPatch
                 return;
             }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
+            if (cardKey is "blade_of_ink" or "fan_of_knives" or "memento_mori"
+                && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("ink_serial"))
+            {
+                var serial = director.Call("ink_serial", cardKey).AsInt64();
+                if (serial > 0)
+                    AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
+                        director, targetPositions, allEnemyPositions) { SkyKey = cardKey, SkySerial = serial });
+                return;
+            }
             if (cardKey is "dagger_spray" or "flick_flack" or "leading_strike" or "echoing_slash" or "finisher"
                 && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("sky_serial"))
             {
@@ -457,6 +467,24 @@ public static class CardActionPatch
     [HarmonyFinalizer, HarmonyPatch(typeof(LeadingStrike), "OnPlay")]
     private static void EndLead(CardPlay? __state) => SkySource.Value = __state;
 
+    [HarmonyPrefix, HarmonyPatch(typeof(MementoMori), "OnPlay")]
+    private static void BeginMementoMori(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(MementoMori), "OnPlay")]
+    private static void EndMementoMori(CardPlay? __state) => EndEcho(__state);
+
+    [HarmonyPrefix, HarmonyPatch(typeof(BladeOfInk), "OnPlay")]
+    private static void BeginBladeOfInk(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(BladeOfInk), "OnPlay")]
+    private static void EndBladeOfInk(CardPlay? __state) => EndEcho(__state);
+
+    [HarmonyPrefix, HarmonyPatch(typeof(FanOfKnives), "OnPlay")]
+    private static void BeginFanOfKnives(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(FanOfKnives), "OnPlay")]
+    private static void EndFanOfKnives(CardPlay? __state) => EndEcho(__state);
+
     private static AttackCue? LiveSky(CardPlay play, string key, ICombatState state)
     {
         if (!AttackCues.TryGetValue(play, out var cue) || cue.SkyKey != key ||
@@ -477,9 +505,18 @@ public static class CardActionPatch
         {
             if (card is not Shiv || SkySource.Value is not { } play || creator == null ||
                 !ReferenceEquals(play.Player, creator) || !ReferenceEquals(creator, card.Owner) ||
-                card.Pile?.Type != PileType.Hand || LiveSky(play, "leading_strike", combatState) is not { } cue ||
+                card.Pile?.Type != PileType.Hand) return;
+            var key = play.Card switch
+            {
+                LeadingStrike => "leading_strike",
+                BladeOfInk => "blade_of_ink",
+                FanOfKnives => "fan_of_knives",
+                _ => null
+            };
+            if (key == null || LiveSky(play, key, combatState) is not { } cue ||
                 !(cue.Generated ??= new(ReferenceEqualityComparer.Instance)).Add(card)) return;
-            cue.Director.Call("sky_shiv", cue.SkySerial, cue.Generated.Count);
+            if (key == "leading_strike") cue.Director.Call("sky_shiv", cue.SkySerial, cue.Generated.Count);
+            else cue.Director.Call("ink_gift", key, cue.SkySerial, cue.Generated.Count);
         }
         catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Shiv cue skipped: {ex.Message}"); }
     }
@@ -509,6 +546,19 @@ public static class CardActionPatch
     {
         try
         {
+            // The game chooses the lowest-HP target itself. Never predict ties,
+            // or substitute the first enemy when the played card has no target.
+            if (cardSource is MementoMori && SkySource.Value is { } owner &&
+                ReferenceEquals(owner.Card, cardSource) && ReferenceEquals(dealer, owner.Player.Creature) &&
+                target?.IsEnemy == true && ReferenceEquals(target.CombatState, combatState) &&
+                results != null && ReferenceEquals(target, results.Receiver) &&
+                ReferenceEquals(target, results.OriginalTarget) &&
+                LiveSky(owner, "memento_mori", combatState) is { LastContact: 0 } contact &&
+                NCombatRoom.Instance is { } battle && TryGetCreatureVfxPosition(battle, target, out var at))
+            {
+                contact.LastContact = 1;
+                contact.Director.Call("ink_mark", contact.SkySerial, at);
+            }
             if (cardSource is EchoingSlash && SkySource.Value is { } echo &&
                 ReferenceEquals(echo.Card, cardSource) && ReferenceEquals(dealer, echo.Player.Creature))
                 EchoContact(echo, combatState, target, results);

@@ -48,6 +48,7 @@ func run():
 		expect(not stage.owns_motion_arc(key),key+" releases motion")
 	var edge_poses = {}
 	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
+	var ink_keys = ["memento_mori","murder","the_hunt","blade_of_ink","fan_of_knives"]
 	var sky_keys = ["dagger_spray","flick_flack","leading_strike","echoing_slash","finisher"]
 	var hunt_keys = ["slice","dash","pounce","suppress","assassinate"]
 	for tier in [1,2]:
@@ -57,6 +58,44 @@ func run():
 		expect(director.trigger_card_action_ex("finisher",focus,foes),"empty finisher")
 		expect(state.get_current(0).get_animation().get_name()==resting.get_animation().get_name(),"no invented thrust")
 		stage.clear_active()
+		for key in ink_keys:
+			var aimed = key in ["murder","the_hunt"]
+			expect(director.trigger_card_action_ex(key,focus,foes),key+" ready")
+			var serial = director.ink_serial(key)
+			expect(serial>0 and not stage._active_enemy_hit_allowed,key+" visual only")
+			if key=="memento_mori":
+				expect(director.is_power_pose_locked(),"queue does not interrupt an unresolved random hit")
+			expect(stage._cast_points.size()==(1 if aimed else 0),key+" no guessed targets")
+			stage.update_stage_vfx(.064)
+			await process_frame
+			if key=="memento_mori":
+				director.ink_mark(serial,Vector2.ZERO)
+				expect(stage._sky_beat==-1 and stage._cast_points.is_empty(),"ignore missing contact")
+				director.ink_mark(serial,foes[3])
+				stage.update_stage_vfx(.04)
+				director.ink_mark(serial,foes[1])
+				expect(stage._sky_beat==0 and stage._cast_points.size()==1 and stage._elapsed_sec>0,"single clock")
+				expect(stage._cast_points[0].is_equal_approx(stage._front_root.to_local(foes[3])),"actual victim")
+			elif not aimed:
+				var count = 2 if key=="blade_of_ink" else 4
+				for n in range(1,count+1):
+					director.ink_gift(key,serial,n)
+					director.ink_gift(key,serial,n)
+					stage.update_stage_vfx(.04)
+					await process_frame
+				expect(stage._sky_gifts.size()==count and stage._sky_count==count,key+" count accepted gifts once")
+			for dt in [.07,.108,.134,.19,.22]:
+				stage.update_stage_vfx(dt)
+				body.update_skeleton(dt)
+				await process_frame
+			expect(stage._effect_enemy_hit_count==0,key+" no synthetic hit")
+			expect(director.trigger_card_action_ex(key,[],[]),key+" replay without target")
+			director.ink_mark(serial,foes[3])
+			director.ink_gift(key,serial,4)
+			expect(stage._cast_points.is_empty() and stage._sky_beat==-1 and stage._sky_gifts.is_empty(),key+" ignore stale cast")
+			stage.clear_active()
+			if key=="memento_mori":
+				expect(not director.is_power_pose_locked(),"no lock on a cleared random hit")
 		for key in sky_keys:
 			var group = key in ["dagger_spray","flick_flack","echoing_slash"]
 			expect(director.trigger_card_action_ex(key,focus,foes),key+" ready")
@@ -201,14 +240,14 @@ func run():
 	expect(director.trigger_card_action_ex("deadly_poison",focus,foes),"real poison")
 	expect(stage._active_mode=="poison_single" and stage._targets_local.size()==1,"poison unchanged")
 	director.set_quality_tier(0)
-	for key in keys+edge_keys+hunt_keys+sky_keys:
+	for key in keys+edge_keys+hunt_keys+sky_keys+ink_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		stage.update_stage_vfx(.36)
 		expect(stage._effect_enemy_hit_count==0,"low "+key)
 		expect(not stage.has_target_arc(key),key+" low fallback")
 	director.set_quality_tier(2)
 	director.set_cinema_options(false,false,false)
-	for key in keys+edge_keys+hunt_keys+sky_keys:
+	for key in keys+edge_keys+hunt_keys+sky_keys+ink_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		expect(stage._cast_points.is_empty() and stage._active_mode.is_empty(),"off "+key)
 	holder.free()
