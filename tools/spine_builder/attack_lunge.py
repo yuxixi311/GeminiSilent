@@ -101,11 +101,11 @@ def pose_vertex(x, y, ids):
     # the crown of the shoulder. Follow the full sweep from the collar
     # into the cuff, softening the crease as it turns under the arm.
     Y += (y - 187) * 0.011 * cap
-    arc = ease((1160-x)/424) * ease((446-y)/160)
-    Y += (5 + (197-y)*.023) * arc
-    band = ease((774-x)/377)*arc
+    arc = ease((1160 - x) / 424) * ease((446 - y) / 160)
+    Y += (5 + (197 - y) * 0.023) * arc
+    band = ease((774 - x) / 377) * arc
     X += 10 * arc + 16 * band
-    Y -= (17 + (194-y)*.055)*band
+    Y -= (17 + (194 - y) * 0.055) * band
     # The lower frill runs into the side hem on the rear leg.
     X += 4 * ease((y - 370) / 234) * ease((832 - x) / 420)
     # Raise the front edge away from the thigh. At the back the gathered
@@ -138,6 +138,43 @@ def pose_vertex(x, y, ids):
         * ease((1315 - x) / 159)
         * ease((y - 348) / 155)
         * ease((596 - y) / 99)
+    )
+    # The near deltoid comes towards the camera. Keep the clavicle
+    # inside the collar and roll the seam under the arm, instead of
+    # pitching the head and both wrists with the entire torso.
+    top = ease((y - 66) / 84) * ease((454 - y) / 171)
+    shoulder = ease((x - 665) / 218) * ease((1198 - x) / 175) * top
+    X -= 9 * shoulder
+    Y += (5 + 0.025 * (236 - y)) * shoulder
+    X += 8 * ease((x - 920) / 225) * ease((515 - y) / 276)
+    # The gold side seam sweeps across the ribs. Let the belt turn
+    # against it around the pelvis, keeping the waist and skirt anchored.
+    side = ease((x - 748) / 190) * ease((1394 - x) / 152)
+    rib = side * ease((y - 215) / 168) * ease((603 - y) / 138)
+    waist = side * ease((y - 406) / 144) * ease((776 - y) / 149)
+    X += rib - 2 * waist
+    Y += (4 - 0.026 * (x - 989)) * rib + 0.039 * (x - 1054) * waist
+    # Counter the foreshortening of the small chest star and carry the
+    # lower corner of the sash away from the chain, opening up the side.
+    X += (0.068 * (x - 1316) - 1) * inset
+    Y += (4 + 0.042 * (x - 1316)) * inset
+    Y += (
+        6
+        * ease((x - 677) / 225)
+        * ease((1290 - x) / 212)
+        * ease((y - 325) / 170)
+        * ease((765 - y) / 224)
+    )
+    # Carry the gathered band a little higher at the point of the elbow.
+    Y += 2 * ease((840 - x) / 200) * ease((364 - y) / 154)
+    # Distribute the compression along the whole side seam. This leaves
+    # space between the gold piping and sash at maximum forward rotation.
+    Y -= (
+        4
+        * ease((x - 1050) / 129)
+        * ease((1345 - x) / 143)
+        * ease((y - 437) / 105)
+        * ease((722 - y) / 150)
     )
     # The upper-left corner has no drawing. A wider weight gradient
     # keeps even that unused corner oriented during the turn.

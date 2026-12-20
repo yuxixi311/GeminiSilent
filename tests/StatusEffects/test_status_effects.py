@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "godot/GeminiSilent/gemini_silent"
 PATCHES = ROOT / "src/GeminiSilent.Mod/Patches"
-TURN_PREFIXES = tuple(f"turn{i}_" for i in range(4, 17))
+TURN_PREFIXES = tuple(f"turn{i}_" for i in range(4, 18))
 
 
 def text(path):
@@ -124,7 +124,7 @@ class StatusEffects(unittest.TestCase):
                     if key == cuff and (side == "r" or name not in ("card_combo_skewer", "card_combo_drive")):
                         expected[1:1] = ["turn9_trail_r" if side == "r" else "turn9_cuff_l", expected[0]]
                         if side == "r" and name == "card_heavy_predator":
-                            expected[1] = "turn15_cuff"
+                            expected[1:2] = ["turn15_cuff", "turn17_bell", "turn15_cuff"]
                     self.assertGreater(frames[-1]["time"], 0.425)
                     self.assertEqual([f["name"] for f in frames], expected)
                     self.assertEqual(frames[0]["time"], 0)
@@ -166,7 +166,8 @@ class StatusEffects(unittest.TestCase):
             reach = [((k["x"] + 29.344)**2 + (k["y"] - 36.679)**2)**.5 for k in wrist]
             # The counter-arm is shown in profile at full extension only
             # in Predator. All other clips keep the foreshortened wrist.
-            target = 141.7 if name == "card_heavy_predator" else 80
+            # The lateral sleeve now reveals the grip with a shorter reach.
+            target = 136.7 if name == "card_heavy_predator" else 80
             self.assertAlmostEqual(max(reach), target, delta=.1)
             if name == "card_heavy_predator":
                 extended = [f["time"] for f, length in zip(wrist, reach) if length > 120]
@@ -239,7 +240,7 @@ class StatusEffects(unittest.TestCase):
                 elif slot == "arm_r_forearm_sleeve":
                     opening = ["turn9_trail_r"]
                     if name == "card_heavy_predator":
-                        opening = ["turn15_cuff"]
+                        opening = ["turn15_cuff", "turn17_bell", "turn15_cuff"]
                     self.assertEqual([k["name"] for k in keys], [art, *opening, art, rest])
                     keys = [keys[0], keys[-1]]
                 self.assertEqual(keys,
@@ -361,7 +362,7 @@ class StatusEffects(unittest.TestCase):
         skin = self.rig["skins"][0]["attachments"]
         for slot, art, texture, start, end in (
             ("leg_l_thigh", "turn13_lunge", "turn10_lunge", .125, .302),
-            ("arm_r_forearm_sleeve", "turn15_cuff", "turn15_cuff", .084, .52),
+            ("arm_r_forearm_sleeve", "turn17_bell", "turn17_bell", .133, .287),
             ("ribbon_starry_r", "turn14_stream_r", "ribbon_starry_r", 0, .932),
         ):
             self.assertEqual(skin[slot][art]["path"], texture)
@@ -380,6 +381,28 @@ class StatusEffects(unittest.TestCase):
             self.assertTrue(any(abs(k["x"]) > 10 for k in path))
             for frame in (path[0], path[-1]):
                 self.assertEqual((frame["x"], frame["y"]), (0, 0))
+
+    def test_predator_sleeve_projection(self):
+        slot = "arm_r_forearm_sleeve"
+        clip = self.rig["animations"]["card_heavy_predator"]
+        frames = clip["slots"][slot]["attachment"]
+        self.assertEqual([(a["time"], b["time"]) for a, b in pairwise(frames)
+                          if a["name"] == "turn15_cuff"], [(.084, .133), (.287, .52)])
+        mesh = self.rig["skins"][0]["attachments"][slot]["turn17_bell"]
+        self.assertEqual((mesh["width"], mesh["height"]), (1774, 887))
+        bones = self.rig["bones"]
+        stream = iter(mesh["vertices"])
+        for u in mesh["uvs"][::2]:
+            joints = set()
+            for _ in range(next(stream)):
+                joints.add(bones[next(stream)]["name"])
+                next(stream), next(stream), next(stream)
+            if u == 0:
+                self.assertEqual(joints, {"arm_r_forearm"})
+            elif u == 1:
+                self.assertEqual(joints, {"turn4_hem_r"})
+            elif u < .94:
+                self.assertEqual(joints, {"arm_r_forearm", "turn4_hem_r"})
 
     def test_predator_recovery(self):
         clip = self.rig["animations"]["card_heavy_predator"]
@@ -557,17 +580,17 @@ class StatusEffects(unittest.TestCase):
         pages = text(base / "hakimi.atlas").strip().split("\n\n")
         for page in pages:
             filename = page.splitlines()[0]
-            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc", "crescent", "uncoil", "bell", "pivoting", "recover")}:
+            if filename not in {f"hakimi_{part}.png" for part in ("yaw", "axis", "locks", "grip", "link", "form", "weave", "crest", "mane", "paired", "blink", "brace", "cinch", "flex", "pivot", "lunge", "meridian", "scapula", "arc", "crescent", "uncoil", "bell", "pivoting", "recover", "mantle")}:
                 continue
             width, height = struct.unpack(">II", (base / filename).read_bytes()[16:24])
             self.assertIn(f"size: {width}, {height}", page)
             self.assertIn("process/premult_alpha=false", text(base / (filename + ".import")))
-            for art, x, y, w, h in re.findall(r"(turn(?:[4-9]|1[0-6])_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
+            for art, x, y, w, h in re.findall(r"(turn(?:[4-9]|1[0-7])_\w+)\n +bounds: (\d+), (\d+), (\d+), (\d+)", page):
                 self.assertLessEqual(int(x) + int(w), width)
                 self.assertLessEqual(int(y) + int(h), height)
                 self.assertNotIn(art, declared)
                 declared.add(art)
-        self.assertEqual(len(declared), 81)
+        self.assertEqual(len(declared), 82)
         self.assertEqual(used, declared)
 
 

@@ -46,6 +46,13 @@ def project(x, y, rising):
     else:
         Y += 7 * ease((480 - y) / 203)
         X -= 6 * arm
+        # The rear of the armband rolls into the near cuff before the
+        # shoulder opens, so the tab does not stick out above the elbow.
+        tab = ease((306 - x) / 174) * ease((424 - y) / 126)
+        X += 12 * tab
+        Y -= 14 * tab
+        X += 6 * ease((x - 445) / 218) * ease((690 - y) / 198)
+
     weight = ease((y - 470) / 260)
     X += (5 if rising else -6) * weight
     Y += (-7 if rising else 6) * weight
@@ -199,6 +206,24 @@ def rise(rig, channel):
     ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
     skin = rig["skins"][0]["attachments"]
     clip = rig["animations"]["card_heavy_predator"]
+    # Roll through the flanking poses before and after the cut. These
+    # controls share their parents' bind transforms. Keep the seam vertex
+    # weights identical on the three layers, including the hip edge.
+    for slot, suffix in (
+        ("arm_r_upper", "_r"),
+        ("torso_chest_bodice", ""),
+        ("torso_waist_belt", "_belt"),
+    ):
+        vertices = skin[slot]["turn12_dive" + suffix]["vertices"]
+        i = 0
+        while i < len(vertices):
+            end = i + 1 + 4 * vertices[i]
+            for j in range(i + 1, end, 4):
+                if vertices[j] == ids["arm_r_upper"]:
+                    vertices[j] = ids["turn15_scapula"]
+                elif vertices[j] == ids["chest"]:
+                    vertices[j] = ids["turn15_sternum"]
+            i = end
     clip["bones"]["turn14_sash"] = {
         "translate": channel(
             [0, 0.22, 0.255, 0.28, 0.31, 0.335, 0.36, 0.385, 0.42, 0.96],
@@ -223,6 +248,11 @@ def rise(rig, channel):
         "translate": channel(
             [
                 0,
+                0.14,
+                0.165,
+                0.206,
+                0.24,
+                0.257,
                 0.290,
                 0.308,
                 0.32,
@@ -236,6 +266,11 @@ def rise(rig, channel):
                 0.96,
             ],
             [
+                (0, 0),
+                (-3, 4),
+                (0, 0),
+                (0, 0),
+                (-1, 1),
                 (0, 0),
                 (0, 0),
                 (-4, -8),
@@ -254,8 +289,36 @@ def rise(rig, channel):
     }
     clip["bones"]["turn15_sternum"] = {
         "translate": channel(
-            [0, 0.337, 0.354, 0.374, 0.394, 0.424, 0.45, 0.96],
-            [(0, 0), (0, 0), (1, -1), (3, -4), (-4, -4), (-10, -3), (0, 0), (0, 0)],
+            [
+                0,
+                0.14,
+                0.171,
+                0.218,
+                0.257,
+                0.29,
+                0.337,
+                0.354,
+                0.374,
+                0.394,
+                0.424,
+                0.45,
+                0.96,
+            ],
+            [
+                (0, 0),
+                (-12, -6),
+                (0, 0),
+                (0, 0),
+                (0, -4),
+                (0, 0),
+                (0, 0),
+                (1, -1),
+                (3, -4),
+                (-4, -4),
+                (-10, -3),
+                (0, 0),
+                (0, 0),
+            ],
             "translate",
         )
     }

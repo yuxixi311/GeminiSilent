@@ -3,16 +3,23 @@
 from attack_expression import grid
 
 
-def bell(rig):
+def bell(rig, profile=False):
     # Separate the deep bell from the gathered resting cuff. Its mouth
     # follows the wrist but floats just behind the exposed knife hand.
     ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
-    hull, tri, uv = grid(16, 10)
+    hull, tri, uv = grid(24, 14) if profile else grid(16, 10)
     vertices = []
     for u, v in uv:
         # Local tangent of the braced forearm and transverse pleat.
         along = -24 + 72 * u - 19 * u * (1 - u)
         side = (v - 0.516) * (102 + 20 * u) - 10 * (1 - u) ** 2 - u
+        if profile:
+            # Open the trailing fold, keeping the binding buried in the
+            # white band and the narrow wrist in the knife hand.
+            flare = 4 * u * (1 - u)
+            along -= 7 * (1 - u) ** 2 + 3 * (v - 0.51) * flare
+            side = (v - 0.511) * (112 + 15 * flare) - 8 * (1 - u) ** 2
+            side += (4 - 15 * u) * flare
         x = 0.60 * along - 0.80 * side
         y = -0.80 * along - 0.60 * side
         t = min(1, u / 0.94)
@@ -29,9 +36,10 @@ def bell(rig):
     skin = rig["skins"][0]["attachments"][slot]
     skin.pop("turn13_bell", None)
     skin.pop("turn14_silk", None)
-    skin["turn15_cuff"] = {
+    art = "turn17_bell" if profile else "turn15_cuff"
+    skin[art] = {
         "type": "mesh",
-        "path": "turn15_cuff",
+        "path": art,
         "width": 1774,
         "height": 887,
         "uvs": [n for pair in uv for n in pair],
@@ -40,11 +48,18 @@ def bell(rig):
         "hull": hull,
     }
     keys = rig["animations"]["card_heavy_predator"]["slots"][slot]["attachment"]
-    keys[1]["name"] = "turn15_cuff"
+    if profile:
+        keys[2:2] = [
+            {"time": 0.133, "name": art},
+            {"time": 0.287, "name": "turn15_cuff"},
+        ]
+    else:
+        keys[1]["name"] = art
 
 
 def wake(rig, channel, signal):
     bell(rig)
+    bell(rig, profile=True)
     b = rig["animations"]["card_heavy_predator"]["bones"]
 
     def add(name, times, values, kind="rotate"):
@@ -73,6 +88,29 @@ def wake(rig, channel, signal):
     add("turn4_socket_l", load, [(0.72 * w, 0.08 * w) for w in reach], "scale")
     add("hand_r", load, [-16 * w for w in reach])
     add("dagger_r", load, [12 * w for w in reach])
+    # Counter-rotate the rear elbow against the roll of the near shoulder.
+    # The hilt rises after the elbow, while the two blade tips diverge.
+    arc = [
+        0,
+        0.091,
+        0.123,
+        0.143,
+        0.165,
+        0.185,
+        0.209,
+        0.231,
+        0.257,
+        0.276,
+        0.307,
+        0.96,
+    ]
+    lift = [0, 0, 0.14, 0.46, 0.86, 1, 0.93, 0.57, 0.22, 0.08, 0, 0]
+    sweep = [0, 0, 0.07, 0.27, 0.63, 0.91, 1, 0.82, 0.43, 0.18, 0, 0]
+    add("arm_r_upper", arc, [-6 * k for k in lift])
+    add("arm_r_forearm", arc, [8.5 * k for k in sweep])
+    for name in ("hand_r", "turn4_hem_r"):
+        add(name, arc, [(-7 * k, 1 * k) for k in sweep], "translate")
+    add("hand_r", arc, [2 * k for k in sweep])
     # The roots stay attached. Carry the lift down the hair and cloth,
     # then let the weighted bottle settle about the top of its stopper.
     for group, turns, delay in [

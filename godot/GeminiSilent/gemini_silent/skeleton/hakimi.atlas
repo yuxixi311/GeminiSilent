@@ -504,3 +504,10 @@ turn16_draw
   bounds: 0, 0, 768, 1024
 turn16_settle
   bounds: 768, 0, 768, 1024
+
+hakimi_mantle.png
+size: 1774, 887
+filter: Linear, Linear
+pma: false
+turn17_bell
+  bounds: 0, 0, 1774, 887
