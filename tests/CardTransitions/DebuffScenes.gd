@@ -48,9 +48,54 @@ func run():
 		expect(not stage.owns_motion_arc(key),key+" releases motion")
 	var edge_poses = {}
 	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
+	var sky_keys = ["dagger_spray","flick_flack","leading_strike","echoing_slash","finisher"]
 	var hunt_keys = ["slice","dash","pounce","suppress","assassinate"]
 	for tier in [1,2]:
 		director.set_quality_tier(tier)
+		expect(director.trigger_card_action_ex("slice",focus,foes),"pre finisher")
+		var resting = state.get_current(0)
+		expect(director.trigger_card_action_ex("finisher",focus,foes),"empty finisher")
+		expect(state.get_current(0).get_animation().get_name()==resting.get_animation().get_name(),"no invented thrust")
+		stage.clear_active()
+		for key in sky_keys:
+			var group = key in ["dagger_spray","flick_flack","echoing_slash"]
+			expect(director.trigger_card_action_ex(key,focus,foes),key+" ready")
+			var serial = director.sky_serial(key)
+			expect(serial>0 and stage._cast_points.size()==(4 if group else 1),key+" scoped anchors")
+			expect(stage._front_canvas.z_index+stage._front_root.z_index==0,key+" below readouts")
+			expect(stage._sky_beat==(0 if key in ["echoing_slash","flick_flack"] else -1),key+" awaits a real attack")
+			stage.update_stage_vfx(.08)
+			await process_frame
+			expect(director.sky_attack(key,serial,0),key+" first attack")
+			stage.update_stage_vfx(.115)
+			body.update_skeleton(.115)
+			await process_frame
+			var elapsed = stage._elapsed_sec
+			expect(director.sky_attack(key,serial,0) and stage._elapsed_sec==elapsed,key+" duplicate")
+			if key=="echoing_slash":
+				director.sky_echo(serial,1,[foes[0],foes[2]])
+				expect(stage._sky_beat==1 and stage._cast_points.size()==2,key+" survivors")
+			elif key=="leading_strike":
+				director.sky_shiv(serial,1)
+				stage.update_stage_vfx(.17)
+				await process_frame
+				director.sky_shiv(serial,2)
+				expect(stage._sky_count==2,key+" hand")
+			else:
+				expect(director.sky_attack(key,serial,1),key+" second cue")
+				expect(stage._sky_beat==(0 if key=="flick_flack" else 1),key+" real beats")
+			for step in [.048,.122,.135,.165,.17]:
+				stage.update_stage_vfx(step)
+				await process_frame
+			expect(stage._effect_enemy_hit_count==0,key+" decoration only")
+			expect(director.trigger_card_action_ex(key,focus,foes),key+" same card new cast")
+			expect(not director.sky_attack(key,serial,2),key+" rejects prior play")
+			director.sky_echo(serial,2,[foes[3]])
+			director.sky_shiv(serial,3)
+			expect(stage._sky_count==0 and stage._sky_beat<1,key+" no late echo or blade")
+			expect(director.trigger_card_action_ex(key,[],[]),key+" missing target")
+			expect(director.sky_serial(key)==0 and stage._cast_points.is_empty(),key+" no fallback")
+			stage.clear_active()
 		for edge in edge_keys+hunt_keys:
 			if edge == "precise_cut":
 				expect(director.trigger_precise_cut(focus,foes,3),"hand snapshot")
@@ -156,14 +201,14 @@ func run():
 	expect(director.trigger_card_action_ex("deadly_poison",focus,foes),"real poison")
 	expect(stage._active_mode=="poison_single" and stage._targets_local.size()==1,"poison unchanged")
 	director.set_quality_tier(0)
-	for key in keys+edge_keys+hunt_keys:
+	for key in keys+edge_keys+hunt_keys+sky_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		stage.update_stage_vfx(.36)
 		expect(stage._effect_enemy_hit_count==0,"low "+key)
 		expect(not stage.has_target_arc(key),key+" low fallback")
 	director.set_quality_tier(2)
 	director.set_cinema_options(false,false,false)
-	for key in keys+edge_keys+hunt_keys:
+	for key in keys+edge_keys+hunt_keys+sky_keys:
 		director.trigger_card_action_ex(key,focus,foes)
 		expect(stage._cast_points.is_empty() and stage._active_mode.is_empty(),"off "+key)
 	holder.free()

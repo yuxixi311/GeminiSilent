@@ -1357,6 +1357,45 @@ func trigger_malaise_cast(targets: Array, enemies: Array, tension: int) -> bool:
 	return _play_card_route("malaise", route, targets, enemies)
 
 
+func sky_serial(key: String) -> int:
+	return _stage_vfx.sky_serial(key) if is_instance_valid(_stage_vfx) else 0
+
+
+func sky_attack(key: String, serial: int, beat: int) -> bool:
+	if serial < 1 or sky_serial(key) != serial or not is_instance_valid(_spine_sprite):
+		return false
+	if key == "echoing_slash" and beat > 0:
+		return true
+	if key == "finisher" and beat >= 0 and beat <= _stage_vfx._sky_beat:
+		return true
+	if not _stage_vfx.sky_beat(key, serial, beat):
+		return false
+	if key == "finisher":
+		var state = _spine_sprite.call("get_animation_state")
+		if state == null:
+			return false
+		var pose := "card_combo_skewer" if beat == 0 else ("card_combo_return" if beat % 2 == 1 else "card_combo_drive")
+		var data = _spine_sprite.call("get_skeleton").call("get_data")
+		if data == null or data.call("find_animation", pose) == null:
+			return false
+		_stage_vfx_latched_anim = pose
+		_cue_card_key = key
+		state.call("set_animation", pose, false, 0)
+		state.call("add_animation", "idle_loop", 0., true, 0)
+		_card_action_lock_timer = .30
+	return true
+
+
+func sky_echo(serial: int, beat: int, positions: Array) -> void:
+	if not positions.is_empty() and is_instance_valid(_stage_vfx):
+		_stage_vfx.sky_beat("echoing_slash", serial, beat, positions)
+
+
+func sky_shiv(serial: int, count: int) -> void:
+	if is_instance_valid(_stage_vfx):
+		_stage_vfx.sky_shiv(serial, count)
+
+
 # One pose per native Attack. An interrupted or zero-energy Skewer never
 # anticipates a blow. Repeated attacks alternate the return and driving hands.
 func trigger_skewer_beat(beat: int, targets: Array, enemies: Array) -> bool:
@@ -1421,6 +1460,20 @@ func repeat_throw(key: String, beat: int) -> bool:
 	return true
 
 
+# Prefer the attachments already worn in idle. Replacing the old head,
+# torso, hands and legs at once stalls the first Spine mesh submission.
+# Keep the card's target and effect route, fall back on older skeletons.
+const FIELD_POSES := {
+	"shockwave": "card_deflect",
+	"slice": "card_light_strike",
+	"dash": "card_combo_drive",
+	"pounce": "card_combo_return",
+	"dagger_spray": "card_combo_drive",
+	"flick_flack": "card_combo_return",
+	"echoing_slash": "card_light_strike",
+	"finisher": "card_combo_skewer",
+}
+
 func _play_card_route(card_id: String, route: Dictionary, target_world_positions: Array, all_enemy_world_positions: Array) -> bool:
 	var anim_name := str(route.get("anim", ""))
 	if anim_name == "":
@@ -1438,6 +1491,12 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 		if data != null and data.has_method("find_animation"):
 			if data.call("find_animation", anim_name) == null:
 				return false
+			var field := str(FIELD_POSES.get(route.get("card_key",""),""))
+			if not field.is_empty() and data.call("find_animation", field) != null:
+				pose_name = field
+				route = route.duplicate()
+				route["anim"] = field
+				anim_name = field
 			var variant := "card_" + str(route.get("card_key", ""))
 			if POSE_FAMILIES.get(variant,"") == anim_name and data.call("find_animation",variant) != null:
 				pose_name = variant
@@ -1445,6 +1504,15 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 				var step_pose := str(STEP_POSES.get(str(route.get("card_key", "")), ""))
 				if not step_pose.is_empty() and data.call("find_animation", step_pose) != null:
 					pose_name = step_pose
+
+	# A zero-attack Finisher closes the small glint in the hand. Only a
+	# real Attack callback may put the body into the first thrust.
+	if route.get("card_key","") == "finisher" and pose_name == "card_combo_skewer" and is_instance_valid(_stage_vfx):
+		_stage_vfx.trigger_for_route(route, target_world_positions, all_enemy_world_positions, false)
+		if sky_serial("finisher") > 0:
+			_clear_active_card_rim_latch()
+			_cancel_fullscreen_ultimate()
+			return true
 
 	var routed_rim := str(route.get("rim", "")).strip_edges().to_lower()
 	var default_rim := _default_rim_for_anim_name(anim_name)
@@ -1616,6 +1684,8 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 		payload = str(edata.call("get_string_value"))
 
 	if _last_anim_name=="cast" and (ename=="rim_emerald_cast" or payload.begins_with("stream_poison_droplets|")) and is_instance_valid(_persistent_auras) and _persistent_auras.call("neutral_card_cast"):return
+	if _cue_card_key == "shockwave" and ename in ["vfx_ghost_snapshot", "vfx_particle_burst"]:
+		return
 	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
 	match ename:
 		"rim_cyan_slash", "rim_emerald_cast", "rim_gold_ward", "rim_gold_guard", "rim_prismatic_overdrive", "rim_prismatic_burst":
@@ -1671,7 +1741,7 @@ func _on_before_world_transforms_change(_sprite) -> void:
 	# The moon cut, shield rush and paw already have a distinct leading
 	# edge. Keep the small hand smear, let Spine restore keyed colour on
 	# handoff, and leave the fallback alone when no target is available.
-	if _cue_card_key in ["slice", "dash", "pounce"] and is_instance_valid(_stage_vfx) and _stage_vfx.has_target_arc(_cue_card_key):
+	if is_instance_valid(_stage_vfx) and _cue_card_key not in ["suppress","assassinate"] and _stage_vfx.has_target_arc(_cue_card_key):
 		var rig = _spine_sprite.call("get_skeleton")
 		if is_instance_valid(rig):
 			for slot_name in ["vfx_slash_hero", "vfx_slash_cross", "vfx_impact_ring", "vfx_star_burst"]:

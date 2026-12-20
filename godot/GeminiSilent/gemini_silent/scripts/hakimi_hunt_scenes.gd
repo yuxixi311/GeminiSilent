@@ -12,11 +12,15 @@ const HONEY := Color("ffa852")
 const ROSE := Color("e86588")
 const LILAC := Color("cdacff")
 
-# Each curved brush stroke has a soft shadow, a broad lit belly, a brushed
-# highlight and a feathered outer edge. Reuse topology for every cast.
+# Each profile is opaque up to the last screen pixel. Keep the reflected
+# light inside the silhouette, where it describes the turning surface.
 static var _large := Metal._grid(18,7)
 static var _small := Metal._grid(10,7)
 static var _round := Metal._grid(24,5)
+static var _facet_grid := Metal._grid(5,9)
+
+static func _pixel(c:Node2D) -> float:
+	return clampf(1./maxf(.001,c.get_screen_transform().x.length()),.35,12.)
 
 static func _brush(c:Node2D, p:Vector2, q:Vector2, r:Vector2, s:Vector2, width:float, dark:Color, dye:Color, light:Color, a:float, n:int, bias:float=0.) -> void:
 	if a < .008: return
@@ -27,33 +31,38 @@ static func _brush(c:Node2D, p:Vector2, q:Vector2, r:Vector2, s:Vector2, width:f
 	var d1 := q-p
 	var d2 := r-q
 	var d3 := s-r
+	var aa := _pixel(c)*.5
+	var shade := dark.lerp(dye,.51)
+	var reflected := dye.lerp(light,.19)
 	for i in n+1:
 		var t := float(i)/n
 		var v := maxf(0.,sin(PI*t))
 		var mid := p.bezier_interpolate(q,r,s,t)
 		var axis := d1.lerp(d2,t).lerp(d2.lerp(d3,t),t).normalized().orthogonal()
-		var span := axis*width*sqrt(v)*(1.+bias*(t*2.-1.))
-		var w := a*minf(v*4.,1.)
+		var radius := width*sqrt(v)*(1.+bias*(t*2.-1.))
+		var lip := minf(aa,radius*.32)
+		var span := axis*radius
+		var w := a*minf(1.,radius/maxf(aa,.01))
 		var j := i*7
-		xy[j]=mid-span*1.44
-		xy[j+1]=mid-span*.86
+		xy[j]=mid-axis*(radius+lip)
+		xy[j+1]=mid-axis*(radius-lip)
 		xy[j+2]=mid-span*.32
 		xy[j+3]=mid+span*.19
 		xy[j+4]=mid+span*(.46+.14*v)
-		xy[j+5]=mid+span*.82
-		xy[j+6]=mid+span*1.14
+		xy[j+5]=mid+axis*(radius-lip)
+		xy[j+6]=mid+axis*(radius+lip)
 		colors[j]=Color(dark,0.)
-		colors[j+1]=Color(dark,w*.66)
-		colors[j+2]=Color(dark.lerp(dye,.78),w)
-		colors[j+3]=Color(dye.lerp(light,v*.32),w)
-		colors[j+4]=Color(light,w)
-		colors[j+5]=Color(dye,w*.85)
-		colors[j+6]=Color(dye,0.)
+		colors[j+1]=Color(dark,w)
+		colors[j+2]=Color(shade.lerp(dye,.49*v),w)
+		colors[j+3]=Color(reflected,w)
+		colors[j+4]=Color(dye.lerp(light,.31+.58*v),w)
+		colors[j+5]=Color(shade,w)
+		colors[j+6]=Color(shade,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_large if n==18 else _small,xy,colors)
 
 # The specular spot sits above and to the left of the centre of a raised
 # form, not on the contour. The rings share a centre even when squashed.
-static func _dome(c:Node2D, p:Vector2, radii:Vector2, angle:float, base:Color, color:Color, gleam:Color, a:float) -> void:
+static func _dome(c:Node2D, p:Vector2, radii:Vector2, angle:float, base:Color, color:Color, gleam:Color, a:float, pad:float=0.) -> void:
 	if a < .006: return
 	var vs := PackedVector2Array()
 	var col := PackedColorArray()
@@ -62,26 +71,30 @@ static func _dome(c:Node2D, p:Vector2, radii:Vector2, angle:float, base:Color, c
 	var axis := Vector2.from_angle(angle)
 	var normal := Vector2(-axis.y,axis.x)
 	var hot := -axis*radii.x*.14-normal*radii.y*.39
+	var aa := _pixel(c)*.5
 	for i in 25:
 		var ray := Vector2.from_angle(i*(TAU/24.))
 		var d := axis*(radii.x*ray.x)+normal*(radii.y*ray.y)
+		if pad>0.:
+			d *= 1.+pad*(.115*sin(3.*i*TAU/24.)-.052*cos(6.*i*TAU/24.))
+		var lip := (axis*(ray.x/radii.x)+normal*(ray.y/radii.y)).normalized()*aa
 		var k := i*5
 		vs[k]=p+hot
 		vs[k+1]=p+hot*.8+d*.22
 		vs[k+2]=p+hot*.25+d*.66
-		vs[k+3]=p+d*.94
-		vs[k+4]=p+d*1.09
+		vs[k+3]=p+d-lip
+		vs[k+4]=p+d+lip
 		col[k]=Color(gleam,a)
 		col[k+1]=Color(color.lerp(gleam,.43),a)
 		col[k+2]=Color(color,a)
-		col[k+3]=Color(base,a*.9)
+		col[k+3]=Color(base.lerp(color,.18),a)
 		col[k+4]=Color(base,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_round,vs,col)
 
 static func _flare(c:Node2D,p:Vector2,size:float,alpha:float,cold:bool=true) -> void:
 	if alpha > .01:
-		var span := Vector2.ONE*size
-		c.draw_texture_rect_region(Metal.GLINT,Rect2(p-span*.5,span),Metal.MOON if cold else Metal.SUN,Color(1.,1.,1.,alpha))
+		var span := Vector2.ONE*size*.63
+		c.draw_texture_rect_region(Metal.GLINT,Rect2(p-span*.5,span),Metal.MOON if cold else Metal.SUN,Color(1.,1.,1.,alpha*.72))
 
 static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[Vector2]) -> void:
 	if tier < 1 or targets.is_empty() or not is_finite(t) or t <= 0. or t >= dur or t >= .79: return
@@ -134,11 +147,24 @@ static func _dash(c:Node2D,t:float,n:int,lead:Vector2) -> void:
 	var center := lead.lerp(Vector2(-166.,-127.),drive)+Vector2(-60.*rebound,-163.*sin(PI*drive))
 	var span := .69+.54*drive-.15*rebound
 	var trail := minf(1340.,maxf(80.,center.x-lead.x+109.))
-	for i in (4 if n==18 else 3):
-		var f := i/3.
-		var root := center+Vector2(-45.,-143.+230.*f)
-		var tip := root+Vector2(-trail*(1.-.34*f),-220.+421.*f+122.*sin(t*10.+f*2.))
-		_brush(c,tip,tip+Vector2(280.,171.-275.*f),root+Vector2(-240.,-134.+277.*f),root,93.-28.*f,PLUM,HONEY.lerp(ROSE,.57*f),SNOW,a*drive,n,.45)
+	var count := 6 if n==18 else 4
+	for i in count:
+		var f := float(i)/(count-1)
+		var curl := sin(PI*f)
+		var root := center+Vector2(-35.-81.*curl,-166.+312.*f)
+		var length_k := trail*(.96-.48*f+.09*sin(5.3*f))
+		var tip := root+Vector2(-length_k,(-270.+442.*f+102.*sin(t*10.+f*2.))*drive)
+		var bend := tip+Vector2(length_k*.39,(222.-321.*f)*drive)
+		var stem := root+Vector2(-length_k*.23,(-133.+167.*f+62.*curl)*drive)
+		var width := 91.+25.*curl-37.*f
+		var tint := Color("e79a59").lerp(Color("be6078"),f)
+		var plume := a*drive
+		_brush(c,tip,bend,stem,root,width,Color("502a54"),tint,Color("ffdb99"),plume,n,.24)
+		# Stagger the overlapping coverts along the pinion, away from the face.
+		var barb := tip.lerp(bend,.84)+Vector2(33.,-61.*drive)
+		_brush(c,barb,bend+Vector2(64.,-89.*drive),stem+Vector2(33.,-51.*drive),root,width*.53,PLUM,tint,SNOW,plume*.84,10,.32)
+		if i<3 and n==18:
+			_brush(c,tip.lerp(bend,.16),bend,stem,root,14.,tint,Color("ffdc98"),SNOW,plume*.72,10)
 	var crown := center+Vector2(-42.,-374.)*span
 	var foot := center+Vector2(-160.,299.)*span
 	var nose := center+Vector2(342.,-27.)*span
@@ -148,65 +174,132 @@ static func _dash(c:Node2D,t:float,n:int,lead:Vector2) -> void:
 	_flare(c,center+Vector2(105.,-37.),414.*span,a,false)
 	_flare(c,nose-Vector2(82.,23.),525.,a*drive)
 
-# A high pouncing arc ends in a soft paw print. The three slanting
-# claw trails shear away together, never marking three separate hits.
+# The heel rolls into the landing and the four toes splay in sequence.
+# Rest the pad beside the damage column. Only the rake crosses the target.
 static func _pounce(c:Node2D,t:float,n:int) -> void:
 	var u := smoothstep(.005,.175,t)
 	var lift := smoothstep(.21,.56,t)
 	var a := smoothstep(.0,.061,t)*(1.-smoothstep(.317,.554,t))
 	if a <= .008: return
-	var p := Vector2(520.-163.*u-14.*lift,-563.+301.*u+95.*lift)
-	var k := .95+.16*u-.20*lift
-	_brush(c,p+Vector2(420.,-553.),p+Vector2(150.,-420.),p+Vector2(130.,-351.),p,199.,INK,PLUM,LILAC,a*.7,n)
-	_dome(c,p,Vector2(221.,179.)*k,-.39,INK,PLUM,LILAC,a)
-	_dome(c,p+Vector2(-6.,4.),Vector2(146.,108.)*k,-.28,PLUM,ROSE,Color("ffedcd"),a)
+	var squash := smoothstep(.105,.185,t)*(1.-smoothstep(.194,.29,t))
+	var spring := sin(PI*smoothstep(.193,.342,t))
+	var reach := smoothstep(.013,.132,t)*(1.-smoothstep(.218,.435,t))
+	var roll := .46-.28*u+.13*lift-.09*spring
+	var p := Vector2(568.-222.*u+31.*lift,-603.+387.*u+39.*squash-53.*spring-131.*lift)
+	var sx := .92+.13*u+.12*squash-.055*spring
+	var sy := (1.+.16*(1.-u)-.21*squash+.10*spring)*(1.-.14*lift)
+	var x := Vector2.from_angle(roll)*sx
+	var y := Vector2(-sin(roll),cos(roll))*sy
+	var fur := Color("5f416f")
+	var suede := Color("a04769")
+	var coral := Color("f28d99")
+	var warm := Color("ffdfbd")
+	_brush(c,p+Vector2(408.,-497.),p+x*178.-y*384.,p+x*103.-y*229.,p,161.,INK,fur,LILAC,a*.41,n,.46)
+	for i in 3:
+		var f := i-1.
+		var heel := p+x*(67.+128.*f)-y*(43.-59.*f)
+		var tip := p+Vector2(-105.-(503.-58.*f)*reach+118.*f,52.+(178.+22.*f)*reach)
+		tip = tip.lerp(Vector2(-45.+107.*f,22.+55.*f),reach)
+		_brush(c,heel,heel+y*173.,tip+x*183.-y*47.,tip,53.-8.*absf(f),suede,Color("f5a7a2"),SNOW,a*reach,n,-.47)
+	_dome(c,p,Vector2(233.*sx,174.*sy),roll,INK,fur,Color("b494cc"),a,.31)
 	for i in 4:
 		var z := (i-1.5)/1.5
-		var at := p+Vector2(z*241.,-270.+119.*z*z).rotated(.31)*k
-		var size := Vector2(80.,109.)*(1.-.13*absf(z))*k
-		_dome(c,at,size,.24+.61*z,INK,PLUM,LILAC,a)
-		_dome(c,at+Vector2(0.,-13.),size*.64,.24+.61*z,PLUM,ROSE,SNOW,a)
-	for i in 3:
-		var x := i-1.
-		var v := smoothstep(.035,.187,t)
-		var heel := p+Vector2(69.+155.*x,-96.+61.*x)
-		var tip := p+Vector2(-63.-(322.-74.*x)*v+98.*x,-99.+(394.+62.*x)*v)
-		_brush(c,heel,heel+Vector2(26.,148.),tip-Vector2(-182.,69.),tip,61.,PLUM,Color("ffa3ab"),SNOW,a*v,n,-.49)
-	_flare(c,p+Vector2(-283.,194.),216.,a*u,false)
+		var pad := smoothstep(.118+.011*i,.174+.011*i,t)*(1.-smoothstep(.213,.311,t))
+		var toe := p+x*z*(213.+16.*pad)-y*(245.-103.*z*z+19.*sin(3.6*i)-21.*pad)
+		var angle := roll+z*(.38+.23*pad)
+		var size := Vector2((81.+10.*pad)*sx,(108.-19.*pad)*sy)*(1.-.14*absf(z))
+		var claw := Vector2(sin(angle),-cos(angle))
+		var tip := toe+claw*(size.y+89.*reach)+Vector2(-38.*reach,9.)
+		_brush(c,toe,toe+claw*85.,tip+Vector2(37.,22.),tip,28.,fur,Color("e3c8ba"),SNOW,a*reach,10,-.56)
+		_dome(c,toe,size,angle,INK,fur,Color("ceabc7"),a)
+		_dome(c,toe+claw*10.,size*Vector2(.69,.68),angle,suede,coral,warm,a)
+		_dome(c,toe+claw*31.-x*14.,size*Vector2(.21,.13),angle,coral,warm,SNOW,a*.68)
+	_dome(c,p+y*9.,Vector2((151.+18.*squash)*sx,116.*sy),roll,suede,coral,warm,a,1.)
+	_dome(c,p-x*39.-y*41.,Vector2(39.*sx,18.*sy),roll-.42,coral,warm,SNOW,a*.69)
+	_flare(c,p+Vector2(-278.,132.),143.,a*squash,false)
 
-# A heavy, wide mallet with a trailing handle. Its striking face
-# levels out at the bottom. Flat pressure ripples follow contact.
+# A forged bar has two chamfered ends, a rolled top bevel and a much
+# darker underside. Interpolate the finish across the planes, not the air.
+static func _forge(c:Node2D,p:Vector2,q:Vector2,h:float,bevel:float,dark:Color,body:Color,lit:Color,a:float) -> void:
+	var axis := (q-p).normalized()
+	var normal := -axis.orthogonal()
+	var length_px := p.distance_to(q)
+	var aa := minf(_pixel(c)*.5,h*.08)
+	var cut := minf(bevel,minf(length_px*.33,h*.54))
+	var run := PackedFloat32Array([-aa,aa,cut,length_px-cut,length_px-aa,length_px+aa])
+	var vs := PackedVector2Array()
+	var cc := PackedColorArray()
+	vs.resize(54)
+	cc.resize(54)
+	for j:int in 6:
+		var center := p+axis*run[j]
+		var d := h if j==2 or j==3 else h-cut
+		var end := j==0 or j==5
+		var shade := .24 if j==1 else (.39 if j==4 else 0.)
+		var metal := body.lerp(dark,shade)
+		var high := lit.lerp(body,shade+.05)
+		var base := dark.lerp(body,.12)
+		var offset := PackedFloat32Array([-d-aa,-d+aa,-d*.72,-d*.57,-d*.33,d*.35,d*.71,d-aa,d+aa])
+		var pigment := PackedColorArray([metal,metal,high,metal.lerp(high,.46),metal,metal.lerp(base,.36),base,metal,metal])
+		for k:int in 9:
+			vs[j*9+k]=center+normal*offset[k]
+			cc[j*9+k]=Color(pigment[k],0. if end or k==0 or k==8 else a)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_facet_grid,vs,cc)
+
+# Gold embossed on each cheek, leaving the central intent slot visible.
+static func _stamp_star(c:Node2D,p:Vector2,x:Vector2,y:Vector2,a:float) -> void:
+	for i in 4:
+		var ray := x.rotated(i*PI*.5)
+		var wing := -ray.orthogonal()
+		var tip := p+ray*(69. if i%2==0 else 104.)
+		_brush(c,p-ray*14.,p+ray*26.+wing*6.,tip-ray*37.,tip,27.,Color("84421f"),Color("f3b75f"),SNOW,a,10,-.54)
+	_dome(c,p-y*4.,Vector2(28.,29.),0.,Color("763e26"),Color("e69d48"),SNOW,a)
+
 static func _press(c:Node2D,t:float,n:int) -> void:
-	var fall := smoothstep(.033,.29,t)
-	var release := smoothstep(.302,.65,t)
+	var fall := smoothstep(.033,.338,t)
+	var release := smoothstep(.374,.65,t)
 	var a := smoothstep(.0,.095,t)*(1.-smoothstep(.365,.67,t))
 	if a <= .006:return
 	var p := Vector2(257.-257.*fall,-678.+579.*fall-110.*release)
 	var tilt := .65*(1.-fall)-.16*release
 	var x := Vector2.from_angle(tilt)
 	var y := -x.orthogonal()
-	var grip := p+x*744.-y*387.
-	var gold := Color("d99957")
-	var dusk := Color("39347b")
-	var under := p-y*130.
-	_brush(c,p-y*172.,p+x*138.-y*217.,grip-x*130.,grip,73.,INK,BLUE,MOON,a,n)
-	for j in 4:
-		var q := grip.lerp(p-y*172.,.053+.080*j)
-		_brush(c,q-x*42.-y*74.,q+x*12.-y*47.,q+x*18.+y*51.,q+x*28.+y*80.,21.,PLUM,gold,SNOW,a,10)
-	_dome(c,grip,Vector2(56.,86.),tilt-.29,dusk,gold,SNOW,a)
-	# A stylized forged head. The layered cheeks curve into the wider plate.
-	_brush(c,under-x*433.,under-x*300.-y*25.,under+x*251.-y*25.,under+x*429.,222.,INK,BLUE,MOON,a,n)
-	for v:float in [-1.,1.]:
-		var side := x*v
-		var head := under+side*276.
-		_brush(c,head-y*166.,head-y*80.-side*54.,head+y*67.-side*60.,head+y*201.,50.,PLUM,gold,SNOW,a,n)
-		_brush(c,p-y*301.+side*402.,p-y*224.+side*215.,p-y*125.+side*164.,p-y*31.,43.,INK,MOON,SNOW,a,10)
+	var iron := Color("181834")
+	var steel := Color("405381")
+	var glint := Color("bfdde6")
+	var bronze := Color("63352c")
+	var gold := Color("d7964b")
+	var sun := Color("ffdf98")
+	var neck := p-y*196.+x*17.
+	var grip := p+x*789.-y*610.
+	var shaft := (grip-neck).normalized()
+	var h := -shaft.orthogonal()
+	_forge(c,neck,grip,61.,19.,iron,steel,glint,a)
+	_forge(c,grip-shaft*338.,grip-shaft*31.,67.,16.,Color("311c39"),Color("6b364b"),Color("bc826d"),a)
+	for j in 5:
+		var wrap := grip-shaft*(53.+j*65.)
+		_forge(c,wrap-h*65.-shaft*17.,wrap+h*65.+shaft*17.,10.,4.,bronze,gold,sun,a)
+	_forge(c,grip-shaft*36.,grip+shaft*42.,82.,24.,bronze,gold,sun,a)
+	_forge(c,neck,neck+shaft*304.,93.,32.,bronze,gold,sun,a)
+	_forge(c,neck+shaft*96.,neck+shaft*231.,96.,23.,iron,steel,glint,a)
+	# A broad shoe remains level at contact. The gold collars wrap the
+	# narrower waist of the head, with steel showing between the castings.
+	var cheek := p-y*172.
+	_forge(c,cheek-x*392.,cheek+x*393.,177.,64.,iron,steel,glint,a)
+	_forge(c,cheek-x*347.-y*164.,cheek+x*349.-y*164.,29.,15.,bronze,gold,sun,a)
+	for side:float in [-1.,1.]:
+		var band := cheek+x*side*329.
+		_forge(c,band-y*183.,band+y*181.,64.,21.,bronze,gold,sun,a)
+		_forge(c,band-y*137.,band+y*128.,37.,15.,iron,steel,glint,a)
+		_stamp_star(c,cheek+x*side*201.,x,y,a)
+		for k:float in [-1.,1.]:
+			_dome(c,band+y*99.*k,Vector2(21.,21.),tilt,bronze,gold,sun,a)
 		var ripple := p+y*98.
-		var tip := ripple+side*(324.+486.*release)-y*125.*release
-		_brush(c,ripple,ripple+side*357.-y*50.,tip-side*125.+y*23.,tip,64.,BLUE,MOON,SNOW,a*fall,n)
-	_brush(c,p-x*495.+y*39.,p-x*318.+y*49.,p+x*296.+y*49.,p+x*473.+y*39.,77.,PLUM,gold,SNOW,a,n)
-	_flare(c,p-y*112.,260.,a,false)
-	_flare(c,p+y*78.,394.,a*fall)
+		var tip := ripple+x*side*(324.+486.*release)-y*125.*release
+		_brush(c,ripple,ripple+x*side*357.-y*50.,tip-x*side*125.+y*23.,tip,49.,BLUE,MOON,SNOW,a*fall*(1.-release),n)
+	_forge(c,p-x*431.-y*5.,p+x*431.-y*5.,51.,22.,bronze,gold,sun,a)
+	_forge(c,p-x*460.+y*54.,p+x*460.+y*54.,47.,22.,iron,steel,glint,a)
+	_flare(c,p-x*282.+y*77.,190.,a*fall*(1.-release))
 
 # A rose-coloured eclipse breaks in two around a descending stiletto.
 static func _eclipse(c:Node2D,t:float,n:int) -> void:

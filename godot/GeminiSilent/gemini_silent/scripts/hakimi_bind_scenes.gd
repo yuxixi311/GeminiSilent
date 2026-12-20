@@ -35,45 +35,68 @@ static func paint(c:Node2D, key:String, t:float, dur:float, tier:int, targets:Ar
 static func _gate(u:float, a:float, b:float, d:float, e:float) -> float:
 	return smoothstep(a,b,u)*(1.-smoothstep(d,e,u))
 
+# One screen pixel in the stage's local units. The stage is uniformly
+# scaled. Reflected casts have the same column length as forward casts.
+static func _pixel(c:Node2D) -> float:
+	return 1./maxf(.001,c.get_screen_transform().x.length())
+
+# Two outer samples cover only the antialias ramp. The remaining five
+# describe pigment and the rolled face, independent of the strip width.
+static var _strip_cache:Dictionary = {}
+static func _strip(n:int) -> PackedInt32Array:
+	if _strip_cache.has(n): return _strip_cache[n]
+	var ix := PackedInt32Array()
+	ix.resize(n*36)
+	for i in n:
+		for j in 6:
+			var m := 7*i+j
+			var b := 36*i+j*6
+			ix[b] = m
+			ix[b+1] = m+1
+			ix[b+2] = m+7
+			ix[b+3] = m+1
+			ix[b+4] = m+8
+			ix[b+5] = m+7
+	if n <= 64: _strip_cache[n] = ix
+	return ix
+
 # Curved woven stroke. Its leading and trailing ends move independently.
 static func _band(c:Node2D, p:Vector2, q:Vector2, r:Vector2, s:Vector2, w:float, dye:Color, edge:Color, a:float, n:int, lo:float=0., hi:float=1.) -> void:
 	if a < .005 or hi-lo < .008: return
 	var xy := PackedVector2Array()
 	var cc := PackedColorArray()
-	var ix := PackedInt32Array()
-	xy.resize((n+1)*5)
-	cc.resize((n+1)*5)
-	ix.resize(n*24)
+	var pixel := _pixel(c)
+	var shade := dye.darkened(.19)
+	var turn := dye.lerp(edge,.32)
+	xy.resize((n+1)*7)
+	cc.resize((n+1)*7)
 	for i in n+1:
 		var f := float(i)/n
 		var v := lerpf(lo,hi,f)
 		var h := sqrt(maxf(0.,sin(PI*f)))
 		var center := p.bezier_interpolate(q,r,s,v)
 		var axis := (q-p).lerp(r-q,v).lerp((r-q).lerp(s-r,v),v).normalized().orthogonal()
-		var span := axis*w*(.025+h)
-		var k := 5*i
-		xy[k] = center-span
-		xy[k+1] = center-span*.57
-		xy[k+2] = center+span*.18
-		xy[k+3] = center+span*.43
-		xy[k+4] = center+span
+		var half_width := w*(.015+.78*h)
+		var aa := minf(.5*pixel,.55*half_width)
+		var span := axis*(half_width-aa)
+		var outer := axis*(half_width+aa)
+		var k := 7*i
+		xy[k] = center-outer
+		xy[k+1] = center-span
+		xy[k+2] = center-span*.43
+		xy[k+3] = center+span*.11
+		xy[k+4] = center+span*.49
+		xy[k+5] = center+span
+		xy[k+6] = center+outer
 		var alpha := a*minf(1.,h*2.6)
-		cc[k] = Color(NAVY,0.)
-		cc[k+1] = Color(dye.darkened(.28),alpha*.76)
+		cc[k] = Color(shade,0.)
+		cc[k+1] = Color(shade,alpha*.95)
 		cc[k+2] = Color(dye,alpha)
-		cc[k+3] = Color(edge,alpha*.98)
-		cc[k+4] = Color(dye,0.)
-		if i == n: break
-		for j in 4:
-			var b := 24*i+j*6
-			var m := k+j
-			ix[b] = m
-			ix[b+1] = m+1
-			ix[b+2] = m+5
-			ix[b+3] = m+1
-			ix[b+4] = m+6
-			ix[b+5] = m+5
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ix,xy,cc)
+		cc[k+3] = Color(turn,alpha)
+		cc[k+4] = Color(edge,alpha)
+		cc[k+5] = Color(turn,alpha*.96)
+		cc[k+6] = Color(turn,0.)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_strip(n),xy,cc)
 
 static func _facet(c:Node2D, p:Vector2, q:Vector2, r:Vector2, base:Color, mid:Color, light:Color, a:float) -> void:
 	if a < .005 or absf((q-p).cross(r-p)) < .01: return
@@ -120,42 +143,53 @@ class _NightLoom:
 	var cc := PackedColorArray()
 	var ix := PackedInt32Array()
 
-	# A translucent vane with an off-centre silver rib and two pointed ends.
+	var pixel := 1.
+
+	# The feather's silver rib lies inside the edge so the silhouette
+	# stays crisp while its reflected light varies along the quill.
 	func vane(p:Vector2,q:Vector2,r:Vector2,s:Vector2,width:float,dye:Color,rim:Color,a:float,n:int,lo:float=0.,hi:float=1.) -> void:
 		if a < .006 or hi-lo < .012: return
 		var start := xy.size()
 		var index := ix.size()
-		var shade := dye.lerp(Color("342a62"),.55)
-		xy.resize(start+(n+1)*5)
+		var shade := dye.lerp(Color("342a62"),.34)
+		var face := dye.lerp(rim,.43)
+		xy.resize(start+(n+1)*7)
 		cc.resize(xy.size())
-		ix.resize(index+n*24)
+		ix.resize(index+n*36)
 		for j:int in n+1:
 			var f := float(j)/n
 			var t := lerpf(lo,hi,f)
 			var center := p.bezier_interpolate(q,r,s,t)
 			var axis := (q-p).lerp(r-q,t).lerp((r-q).lerp(s-r,t),t).normalized().orthogonal()
-			var h := sin(PI*f)
-			var v := axis*width*h*(1.32-.72*f)
-			var k := start+5*j
-			xy[k] = center-v
-			xy[k+1] = center-v*.55
-			xy[k+2] = center-v*.08
-			xy[k+3] = center+v*.39
-			xy[k+4] = center+v
+			var h := maxf(0.,sin(PI*f))
+			var radius := width*h*(1.32-.72*f)*.76
+			var aa := minf(.5*pixel,radius*.57)
+			var v := axis*(radius-aa)
+			var outer := axis*(radius+aa)
+			var k := start+7*j
+			xy[k] = center-outer
+			xy[k+1] = center-v
+			xy[k+2] = center-v*.48
+			xy[k+3] = center+v*.03
+			xy[k+4] = center+v*(.38+.14*h)
+			xy[k+5] = center+v
+			xy[k+6] = center+outer
 			cc[k] = Color(shade,0.)
-			cc[k+1] = Color(shade,.59*a)
-			cc[k+2] = Color(dye,.91*a)
-			cc[k+3] = Color(rim,.91*a)
-			cc[k+4] = Color(dye,0.)
+			cc[k+1] = Color(shade,.95*a)
+			cc[k+2] = Color(dye,.97*a)
+			cc[k+3] = Color(face,a)
+			cc[k+4] = Color(rim,a)
+			cc[k+5] = Color(face,.96*a)
+			cc[k+6] = Color(face,0.)
 			if j == n: break
-			for b:int in 4:
+			for b:int in 6:
 				var m := k+b
 				ix[index] = m
 				ix[index+1] = m+1
-				ix[index+2] = m+5
+				ix[index+2] = m+7
 				ix[index+3] = m+1
-				ix[index+4] = m+6
-				ix[index+5] = m+5
+				ix[index+4] = m+8
+				ix[index+5] = m+7
 				index += 6
 
 # A single pool under the selected creature. Stagger the brush marks across
@@ -294,6 +328,7 @@ static func _bind(c:Node2D,at:Vector2,u:float,n:int,power:int) -> void:
 	var height := (.075+.925*rise)*(1.-fold*(.15+.11*force))*(1.-.97*sink)
 	var o := at+Vector2(0.,78.+15.*sink)
 	var m := _NightLoom.new()
+	m.pixel = _pixel(c)
 	var water := _gate(u,.0,.09,.636,.933)
 	var breadth := (.21+.79*smoothstep(0.,.144,u))*(1.-.77*smoothstep(.61,.936,u))
 	_pool(m,o,u,breadth,water,n)

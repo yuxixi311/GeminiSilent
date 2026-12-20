@@ -525,6 +525,14 @@ const BINDS := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
 const WAVES := preload("res://gemini_silent/scripts/hakimi_wave_scenes.gd")
 const EDGES := preload("res://gemini_silent/scripts/hakimi_edge_scenes.gd")
 const HUNT := preload("res://gemini_silent/scripts/hakimi_hunt_scenes.gd")
+const SKY := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
+const STORM := preload("res://gemini_silent/scripts/hakimi_storm_scenes.gd")
+const SKY_ROW := ["dagger_spray", "flick_flack", "echoing_slash"]
+const SKY_KEYS := ["dagger_spray", "flick_flack", "echoing_slash", "finisher", "leading_strike"]
+var _sky_serial := 0
+var _sky_beat := -1
+var _sky_count := 0
+var _sky_gifts: Array[float] = []
 const HUNT_KEYS := ["slice","dash","pounce","suppress","assassinate"]
 const EDGE_KEYS := ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
 var _cut_count := -1
@@ -566,20 +574,64 @@ func _measure_scene(positions: Array) -> void:
 # These arcs carry the hand or foot through the whole gesture. Keep
 # the legacy Spine echo for any route without its own active arc.
 func owns_motion_arc(key: String) -> bool:
-	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS)
+	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS or key in SKY_KEYS)
 			and _active_mode == "skill_scene" and key == _active_card_key
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
 
 func has_target_arc(key: String) -> bool:
-	return key in HUNT_KEYS and not _cast_points.is_empty() and owns_motion_arc(key)
+	return (key in HUNT_KEYS or key in SKY_KEYS) and not _cast_points.is_empty() and owns_motion_arc(key)
 
 
 func has_ward(key: String) -> bool:
 	return (_active_mode == "skill_scene" and key == _active_card_key and key in WARD_KEYS
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
+func sky_serial(key: String) -> int:
+	return _sky_serial if key in SKY_KEYS and has_target_arc(key) else 0
+
+
+func _sky_points(points: Array) -> Array[Vector2]:
+	var local: Array[Vector2] = []
+	for point in points:
+		if point is Vector2 and point.is_finite() and not point.is_zero_approx():
+			local.append(_front_root.to_local(point))
+			if _active_card_key not in SKY_ROW:
+				break
+	return local
+
+
+func sky_beat(key: String, serial: int, beat: int, fresh: Array = []) -> bool:
+	if serial <= 0 or serial != sky_serial(key) or beat < 0:
+		return false
+	# A second vault trigger belongs to the same sweep. Echo waits for
+	# an actual second contact, and Finisher may have no beats at all.
+	if beat <= _sky_beat or (beat > 0 and key in ["flick_flack", "leading_strike"]):
+		return true
+	if not fresh.is_empty():
+		var updated := _sky_points(fresh)
+		if updated.is_empty():
+			return false
+		_cast_points = updated
+		_targets_local.assign(updated)
+	_sky_beat = beat
+	_elapsed_sec = 0.
+	return true
+
+
+func sky_shiv(serial: int, count: int) -> void:
+	if serial <= 0 or serial != sky_serial("leading_strike") or count <= _sky_count:
+		return
+	if _sky_gifts.size() < 6:
+		_sky_gifts.append(_elapsed_sec)
+	_sky_count = count
+
+
 func clear_active() -> void:
+	_sky_serial += 1
+	_sky_beat = -1
+	_sky_count = 0
+	_sky_gifts.clear()
 	_cast_points.clear()
 	_cut_count = -1
 	_cast_tension = 1
@@ -603,7 +655,7 @@ func clear_active() -> void:
 
 
 func _select_visual_mode() -> String:
-	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
+	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS):
 		return "skill_scene"
 	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
 		return "skill_scene"
@@ -678,12 +730,20 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		# Wide casts share the combatants' drawing plane. Let the game's
 		# numbers, health bars and icons paint above them. Keep real hit
 		# callbacks and the actor's own effects on their original layers.
-		if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS) or _active_card_key in ["malaise","shockwave"]:
+		if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS) or _active_card_key in ["malaise","shockwave"]:
 			_front_canvas.z_index = -_front_root.z_index
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
-		if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
+		if _active_card_key in SKY_KEYS:
+			_active_enemy_hit_allowed = false
+			# These two cards begin outside AttackCommand.Execute. Their
+			# later native cue (if any) must not restart the first arc.
+			if _active_card_key in ["flick_flack", "echoing_slash"]:
+				_sky_beat = 0
+			_duration_sec = maxf(1.7, _duration_sec)
+			_cast_points = _sky_points(all_enemy_world_positions if _active_card_key in SKY_ROW else target_world_positions)
+		elif _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
 			_active_enemy_hit_allowed = false
 			_cast_tension = maxi(0, int(route_info.get("tension", 1)))
 			var group := _active_card_key in WAVE_KEYS
@@ -693,7 +753,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 					_cast_points.append(_front_root.to_local(point))
 					if not group:
 						break
-		elif (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
+		elif _active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS:
 			_cut_count = int(route_info.get("hand_count",-1))
 			if not target_world_positions.is_empty():
 				var at = target_world_positions[0]
@@ -704,7 +764,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
 	# A missing single target must never pick a different enemy or the fallback slot.
-	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS):
+	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS):
 		_targets_local.assign(_cast_points)
 	else:
 		_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
@@ -1510,7 +1570,11 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in HUNT_KEYS:
+			if _active_card_key in ["dagger_spray", "flick_flack"]:
+				SKY.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _sky_beat)
+			elif _active_card_key in SKY_KEYS:
+				STORM.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_beat, _sky_gifts)
+			elif _active_card_key in HUNT_KEYS:
 				HUNT.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points)
 			elif _active_card_key in EDGE_KEYS:
 				EDGES.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _cut_count)

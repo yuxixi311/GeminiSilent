@@ -47,7 +47,7 @@ static func _stamp(c:Node2D,img:Texture2D,p:Vector2,sz:Vector2,rot:float,a:float
 
 static func _glow(c:Node2D,p:Vector2,size:float,a:float,cold:bool) -> void:
 	if a < .005: return
-	var span := Vector2.ONE*size
+	var span := Vector2.ONE*(size*.84)
 	c.draw_texture_rect_region(Steel.GLINT,Rect2(p-span*.5,span),Steel.MOON if cold else Steel.SUN,Color(1.,1.,1.,a))
 
 static func _steel(c:Node2D,p:Vector2,angle:float,length_px:float,roll:float,a:float,cold:bool,side:float) -> void:
@@ -56,11 +56,12 @@ static func _steel(c:Node2D,p:Vector2,angle:float,length_px:float,roll:float,a:f
 	Steel._knife(c,Vector2(p.x*side,p.y),angle if side > 0. else PI-angle,length_px,roll,.5+.46*roll,a,cold)
 	c.draw_set_transform(Vector2.ZERO,0.,Vector2(side,1.))
 
-# R28. A folded wash with a soft, uneven selvage. The glint follows a
-# crease in the pigment, not an outline. Fixed topology for all three acts.
+# The folded pigment reaches the silhouette. Only the final pixel fades.
+# Sweep, cuff and sash share the same eight-stop topology.
 static var _wash_grid := Steel._grid(16,8)
 static func _wash(c:Node2D,b:Vector2,q:Vector2,r:Vector2,e:Vector2,width:float,base:Color,tone:Color,pearl:Color,a:float,seed:float) -> void:
 	if a < .006: return
+	var pixel := Brush._pixel(c)
 	var xy := PackedVector2Array()
 	var cc := PackedColorArray()
 	xy.resize(136)
@@ -70,26 +71,28 @@ static func _wash(c:Node2D,b:Vector2,q:Vector2,r:Vector2,e:Vector2,width:float,b
 		var k := i*8
 		var t := (q-b).lerp(r-q,v).lerp((r-q).lerp(e-r,v),v).normalized().orthogonal()
 		var f := maxf(0.,sin(PI*v))
-		var span := t*width*sqrt(f)*(.77+.36*v+.048*sin(seed+31.*v))
+		var radius := width*sqrt(f)*(.77+.36*v+.048*sin(seed+31.*v))
+		var aa := t*minf(pixel*.5,radius*.21)
+		var span := t*radius
 		var mid := b.bezier_interpolate(q,r,e,v)
 		var fold := mid+span*(.39+.20*sin(v*5.+seed))
 		var w := a*minf(1.,f*4.)
 		var gleam := .55+.44*sin(PI*v*1.7+seed)
-		xy[k]=mid-span*1.19
-		xy[k+1]=mid-span*.77
+		xy[k]=mid-span*.97-aa
+		xy[k+1]=mid-span*.97+aa
 		xy[k+2]=mid-span*.40
 		xy[k+3]=mid+span*.03
 		xy[k+4]=fold
 		xy[k+5]=fold.lerp(mid+span,.38)
-		xy[k+6]=mid+span*.87
-		xy[k+7]=mid+span*1.10
+		xy[k+6]=mid+span*.99-aa
+		xy[k+7]=mid+span*.99+aa
 		cc[k]=Color(base,0.)
-		cc[k+1]=Color(base,w*.73)
+		cc[k+1]=Color(base.lerp(tone,.14),w*.96)
 		cc[k+2]=Color(base.lerp(tone,.33),w)
 		cc[k+3]=Color(tone,w)
 		cc[k+4]=Color(tone.lerp(pearl,.38+.58*gleam),w)
-		cc[k+5]=Color(tone.lerp(pearl,.24),w*.93)
-		cc[k+6]=Color(base.lerp(tone,.74),w*.61)
+		cc[k+5]=Color(tone.lerp(pearl,.24),w)
+		cc[k+6]=Color(base.lerp(tone,.79),w*.96)
 		cc[k+7]=Color(tone,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_wash_grid,xy,cc)
 
@@ -139,12 +142,18 @@ static func _enamel(c:Node2D,p:Vector2,q:Vector2,radius:float,base:Color,tone:Co
 	var axis := (q-p).normalized().orthogonal()
 	var vv := PackedVector2Array()
 	var colors := PackedColorArray()
-	var stop := PackedFloat32Array([-1.,-.87,-.48,.04,.39,.59,.89,1.])
-	var palette := PackedColorArray([Color(base,0.),Color(base,a),Color(base.lerp(tone,.46),a),Color(tone,a),Color(shine,a),Color(tone,a),Color(base,.86*a),Color(base,0.)])
+	var pixel := Brush._pixel(c)
+	var stop := PackedFloat32Array([0.,0.,-.48,.04,.39,.59,0.,0.])
+	var palette := PackedColorArray([Color(base,0.),Color(base,a),Color(base.lerp(tone,.46),a),Color(tone,a),Color(shine,a),Color(tone,a),Color(base.lerp(tone,.17),.98*a),Color(base,0.)])
 	for j in 11:
 		var x := j*.1
 		var bend := sqrt(maxf(.001,1.-pow(absf(x*2.-1.),4.)))
 		var center := p.lerp(q,x)+axis*radius*.12*sin(x*PI)
+		var aa := minf(.30,pixel*.5/maxf(.001,radius*bend))
+		stop[0] = -.94-aa
+		stop[1] = -.94+aa
+		stop[6] = .94-aa
+		stop[7] = .94+aa
 		for k in 8:
 			vv.append(center+axis*(stop[k]*radius*bend))
 			colors.append(palette[k])
@@ -231,7 +240,7 @@ static func _ambush(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int,side:float) -> v
 		_wash(c,top,q,r,foot,31.+46.*open,dark,plum,iris,a*.83,d*2.+drive)
 	if blade < .006: return
 	# Draw the wake on the shadow side only. No foreground fold over the steel.
-	_wash(c,heel,guard+cross_axis*214.,tip-dir*218.+cross_axis*127.,tip,140.,dark,plum,iris,blade*.81,drive)
+	_wash(c,heel,guard+cross_axis*214.,tip-dir*218.+cross_axis*127.,tip,117.,dark,plum,iris,blade*.76,drive)
 	if n>12:
 		_wash(c,heel+cross_axis*104.,guard+cross_axis*251.,tip-dir*262.+cross_axis*105.,tip,48.,plum,iris,pearl,blade*.65,out)
 	_wash(c,guard,guard+dir*160.-cross_axis*115.,tip-dir*190.-cross_axis*56.,tip,62.,plum,iris,pearl,blade*.93,1.6+drive)
@@ -274,7 +283,7 @@ static func _cut(c:Node2D,h:Vector2,p:Vector2,u:float,n:int,side:float,held:int)
 	_glow(c,point,410.*scale_k,a,true)
 	if pulse<.01:return
 	var blade := (112.-44.*closing+26.*loose)*scale_k
-	Brush._band(c,point,prism,shoulder,impact,blade*2.58,NIGHT,IRIS,pulse*.61,n,tail,head)
+	Brush._band(c,point,prism,shoulder,impact,blade*1.53,NIGHT,IRIS,pulse*.34,n,tail,head)
 	Brush._band(c,point,prism,shoulder,impact,blade,IRIS,AZURE,pulse,n,tail,head)
 	Brush._band(c,point,prism,shoulder,impact,28.*scale_k,AZURE,ICE,pulse,n,tail,head)
 	var snap := Brush._gate(u,.18,.25,.354,.591)
@@ -299,37 +308,42 @@ static func _drape(c:Node2D,b:Vector2,q:Vector2,r:Vector2,e:Vector2,w:float,phas
 	var cc := PackedColorArray()
 	xy.resize(136)
 	cc.resize(136)
+	var pixel := Brush._pixel(c)
 	var shade := Color("512b43")
 	var rust := Color("9f5042")
 	var honey := Color("e1995c")
 	var light := Color("ffe0ae")
+	# Reserve the last row for the diagonal hem's antialiasing. The cubic
+	# approaches its end at three times the final control segment length.
+	var lip := 1.-minf(.0625,pixel/maxf(.001,3.*e.distance_to(r)))
 	for i in 17:
-		var f := i*.0625
+		var f := lip if i==15 else i*.0625
 		var k := i*8
 		var tangent := (q-b).lerp(r-q,f).lerp((r-q).lerp(e-r,f),f).normalized()
 		var center := b.bezier_interpolate(q,r,e,f)
 		var roll := sin(phase+f*5.1)
 		var hem := smoothstep(.72,1.,f)
-		var span := (tangent.orthogonal()+tangent*hem*.51)*w
-		span *= (.55+.42*smoothstep(0.,.48,f)+.11*roll-.18*hem)
+		var radius := w*(.55+.42*smoothstep(0.,.48,f)+.11*roll-.18*hem)
+		var span := (tangent.orthogonal()+tangent*hem*.51)*radius
+		var aa := tangent.orthogonal()*minf(.5*pixel,.17*radius)
 		var ridge := center+span*(.16+.31*roll)
 		var shine := honey.lerp(light,.36+.33*cos(phase+f*8.4))
-		var opacity := a*(.36+.64*smoothstep(0.,.17,f))*(1.-smoothstep(.91,1.,f))
-		xy[k] = center-span*1.12
-		xy[k+1] = center-span*.82
+		var opacity := 0. if i==16 else a*(.55+.45*smoothstep(0.,.17,f))
+		xy[k] = center-span*.97-aa
+		xy[k+1] = center-span*.97+aa
 		xy[k+2] = center-span*.54
 		xy[k+3] = ridge-span*.25
 		xy[k+4] = ridge
 		xy[k+5] = ridge.lerp(center+span,.43)
-		xy[k+6] = center+span*.83
-		xy[k+7] = center+span*1.13
+		xy[k+6] = center+span*.98-aa
+		xy[k+7] = center+span*.98+aa
 		cc[k] = Color(shade,0.)
-		cc[k+1] = Color(shade,opacity*.78)
+		cc[k+1] = Color(shade.lerp(rust,.29),opacity*.97)
 		cc[k+2] = Color(rust,opacity)
 		cc[k+3] = Color(honey,opacity)
 		cc[k+4] = Color(shine,opacity)
 		cc[k+5] = Color(honey.lerp(rust,.46),opacity)
-		cc[k+6] = Color(rust,opacity*.85)
+		cc[k+6] = Color(rust,opacity*.97)
 		cc[k+7] = Color(rust,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_wash_grid,xy,cc)
 

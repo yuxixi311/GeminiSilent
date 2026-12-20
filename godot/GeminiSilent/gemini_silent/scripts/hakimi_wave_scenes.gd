@@ -3,6 +3,7 @@ extends RefCounted
 ## Cast-only waves in CinemaFrontCanvas coordinates. No contact events,
 ## target selection, damage, status lifetimes or material changes.
 const Brush := preload("res://gemini_silent/scripts/hakimi_step_scenes.gd")
+const Cloth := preload("res://gemini_silent/scripts/hakimi_bind_scenes.gd")
 const HONEY := Color("ffbd58")
 const COPPER := Color("f67939")
 const CREAM := Color("fff1b7")
@@ -68,7 +69,7 @@ static func _orb(sk:Object,right:bool) -> Vector2:
 
 static func _arc(c:Node2D,p:Vector2,side:float,h:float,bow:float,width:float,a:float,tint:Color) -> void:
 	var d := Vector2(side*bow,0.)
-	Brush._silk(c,p-Vector2(0.,h),p+d-Vector2(0.,h*.52),p+d+Vector2(0.,h*.52),p+Vector2(0.,h),width,a,INDIGO,tint,1.,12)
+	Cloth._band(c,p-Vector2(0.,h),p+d-Vector2(0.,h*.52),p+d+Vector2(0.,h*.52),p+Vector2(0.,h),width*.76,INDIGO,tint,a,12)
 
 static func _resonate(c:Node2D,sk:Object,u:float,a:float) -> void:
 	for j in 2:
@@ -95,11 +96,11 @@ static func _shell(c:Node2D,p:Vector2,side:float,h:float,r:float,a:float,fine:bo
 	var low := p+Vector2(-side*r*.34,h)
 	var bow := p+Vector2(side*r*.83,-h*.04)
 	var knee := p+Vector2(side*r*.75,h*.82)
-	Brush._silk(c,top,bow-Vector2(0.,h*.95),knee,low,58.,a*.90,COPPER,HONEY,1.,16)
-	Brush._silk(c,top,bow-Vector2(0.,h*.78),knee,low,22.,a,HONEY,CREAM,1.,16)
+	Cloth._band(c,top,bow-Vector2(0.,h*.95),knee,low,43.,COPPER,HONEY,a*.90,16)
+	Cloth._band(c,top,bow-Vector2(0.,h*.78),knee,low,14.,HONEY,CREAM,a,16)
 	if fine:
 		var inner := p-Vector2(side*r*.52,0.)
-		Brush._silk(c,top,inner-Vector2(0.,h*.51),bow+Vector2(0.,h*.44),low,12.,a*.84,COPPER,CREAM,1.,12)
+		Cloth._band(c,top,inner-Vector2(0.,h*.51),bow+Vector2(0.,h*.44),low,9.,COPPER,CREAM,a*.78,12)
 
 static func _song(c:Node2D,p:Vector2,end:Vector2,u:float,a:float,fine:bool) -> void:
 	var side := signf(end.x)
@@ -153,8 +154,8 @@ static func _echo(c:Node2D,p:Vector2,z:float,a:float,s:float,fine:bool) -> void:
 		c.draw_line(tail,broken,Color(CREAM,a),10.*k,true)
 	_arc(c,p+Vector2(-126.-47.*sink,-22.),-1.,133.,84.,21.,a*.86,HONEY)
 
-# A single travelling barrel. Five samples across each water section carry
-# the translucent rim, refracted colour, shadow and disappearing underside.
+# Five pigment samples in the body of the wave. Two transparent samples
+# outside them give the crest and underside a single pixel of coverage.
 const DEEP := Color("302954")
 const BASIN := Color("475e9c")
 const JADE := Color("60bcc9")
@@ -195,14 +196,15 @@ static func _breakwater(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float
 	var back := 24 if fine else 15
 	var xy := PackedVector2Array()
 	var col := PackedColorArray()
-	xy.resize((n+1)*5)
-	col.resize((n+1)*5)
+	var pixel := Cloth._pixel(c)
+	xy.resize((n+1)*7)
+	col.resize((n+1)*7)
 	for j in n+1:
 		var pt := curve[j]
 		var t := float(j-back)/(back if j <= back else n-back)
 		var drop := 165.*fall*t*t*t if t>0. else 0.
 		var ripple := sin(t*15.-u*14.)+.5*sin(t*36.+u*23.)
-		var v := o+Vector2(pt.x,pt.y+drop+13.*ripple)*k
+		var v := o+Vector2(pt.x,pt.y+drop+10.*ripple*smoothstep(-1.,-.60,t))*k
 		var w := o+Vector2(pt.z,pt.w+drop)*k
 		# Leave space only where the crest passes an intent. Keep the
 		# higher spray and the low returning wash visible at normal zoom.
@@ -213,27 +215,36 @@ static func _breakwater(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float
 				if p.is_finite() and p.x != 0.:
 					gap = minf(gap,absf(v.x-p.x))
 			mask -= .82*(1.-smoothstep(40.,184.,gap))*smoothstep(302.,495.,-v.y)*(1.-smoothstep(706.,865.,-v.y))
-		var light := .53+.26*ripple
-		var body := BASIN.lerp(JADE,.52+.29*sin(4.8*t+u*8.))
+		var light := .48+.19*ripple
+		var body := BASIN.lerp(JADE,.51+.23*sin(4.8*t+u*8.))
 		var ink := a*(1.-smoothstep(.68,1.,t))*smoothstep(-1.,-.56,t)
-		var i := j*5
-		xy[i] = v
-		xy[i+1] = v.lerp(w,.12+.038*ripple)
-		xy[i+2] = v.lerp(w,.39+.068*ripple)
-		xy[i+3] = v.lerp(w,.73+.035*ripple)
-		xy[i+4] = w
-		col[i] = Color(GLASS,.02*ink)
-		col[i+1] = Color(GLASS.lerp(SPUME,light),.98*ink*mask)
-		col[i+2] = Color(body,.85*ink*lerpf(mask,1.,.20))
-		col[i+3] = Color(DEEP.lerp(DUSK,.48+.21*ripple),.80*ink*lerpf(mask,1.,.43))
-		col[i+4] = Color(DEEP,0.)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Brush.rails(n),xy,col)
+		var i := j*7
+		var section := w-v
+		var aa := section*minf(.074,pixel*.5/maxf(.001,section.length()))
+		var crest := GLASS.lerp(SPUME,light)
+		var hollow := DEEP.lerp(DUSK,.37+.14*ripple)
+		xy[i] = v-aa
+		xy[i+1] = v+aa
+		xy[i+2] = v.lerp(w,.19+.031*ripple)
+		xy[i+3] = v.lerp(w,.43+.048*ripple)
+		xy[i+4] = v.lerp(w,.75+.028*ripple)
+		xy[i+5] = w-aa
+		xy[i+6] = w+aa
+		col[i] = Color(crest,0.)
+		col[i+1] = Color(crest,ink*mask)
+		col[i+2] = Color(GLASS.lerp(body,.43),ink*.98*mask)
+		col[i+3] = Color(body,ink*.95*lerpf(mask,1.,.20))
+		col[i+4] = Color(body.lerp(hollow,.64),ink*.94*lerpf(mask,1.,.43))
+		col[i+5] = Color(hollow,ink*.93*lerpf(mask,1.,.62))
+		col[i+6] = Color(hollow,0.)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Cloth._strip(n),xy,col)
 
 # Wind rolls the spray off the crest in loose groups. The two ends of
 # every tuft are transparent, so their connecting triangles add no ink.
 static func _spray(c:Node2D,u:float,a:float,fine:bool) -> void:
 	if a < .04: return
 	var n := 12 if fine else 6
+	var pixel := Cloth._pixel(c)
 	var xy := PackedVector2Array()
 	var col := PackedColorArray()
 	xy.resize(n*20)
@@ -254,16 +265,17 @@ static func _spray(c:Node2D,u:float,a:float,fine:bool) -> void:
 			if inner: center.y -= size*.38
 			var r := width*(.54 if row==2 else 1.) if inner else Vector2.ZERO
 			var fade := ink*(1. if row==1 else .66) if inner else 0.
-			xy[i] = center-r
-			xy[i+1] = center-r*.32
+			var aa := r*minf(.39,pixel*.5/maxf(.001,r.length()))
+			xy[i] = center-r*.76-aa
+			xy[i+1] = center-r*.76+aa
 			xy[i+2] = center
-			xy[i+3] = center+r*.28
-			xy[i+4] = center+r
-			col[i] = Color(JADE,0.)
-			col[i+1] = Color(GLASS,.6*fade)
+			xy[i+3] = center+r*.76-aa
+			xy[i+4] = center+r*.76+aa
+			col[i] = Color(GLASS,0.)
+			col[i+1] = Color(GLASS,.92*fade)
 			col[i+2] = Color(SPUME,fade)
-			col[i+3] = Color(GLASS,.74*fade)
-			col[i+4] = Color(JADE,0.)
+			col[i+3] = Color(GLASS,.94*fade)
+			col[i+4] = Color(GLASS,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),Brush.rails(n*4-1),xy,col)
 
 static func _roller(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float,a:float,fine:bool) -> void:
@@ -278,14 +290,14 @@ static func _roller(c:Node2D,o:Vector2,k:Vector2,foes:Array[Vector2],u:float,a:f
 	c.draw_set_transform(o,0.,k)
 	# The broad blue flank and a warmer reflected fold separate the
 	# rolling hollow from the waterline even when the wave is small.
-	Brush._silk(c,Vector2(-1600.,-14.),Vector2(-980.,-232.),Vector2(-351.,191.),Vector2(-113.,-323.),151.,a*.78,DEEP,DUSK,1.,14)
-	Brush._silk(c,Vector2(-1368.,-16.),Vector2(-601.,-12.),Vector2(-590.,-411.),Vector2(-148.,-530.),128.,a*.88,BASIN,GLASS,1.,14)
-	Brush._silk(c,Vector2(-732.,-124.),Vector2(-175.,-186.),Vector2(-82.,-604.),Vector2(154.,-454.),80.,a*.74,DUSK,SHELL,1.,12)
+	Cloth._band(c,Vector2(-1600.,-14.),Vector2(-980.,-232.),Vector2(-351.,191.),Vector2(-113.,-323.),77.,DEEP,DUSK,a*.53,14)
+	Cloth._band(c,Vector2(-1368.,-16.),Vector2(-601.,-12.),Vector2(-590.,-411.),Vector2(-148.,-530.),54.,BASIN,GLASS,a*.29,14)
+	Cloth._band(c,Vector2(-732.,-124.),Vector2(-175.,-186.),Vector2(-82.,-604.),Vector2(154.,-454.),39.,DUSK,SHELL,a*.33,12)
 	var end := Vector2(198.-97.*fall,-338.+173.*fall)
-	Brush._silk(c,Vector2(-567.,-426.),Vector2(-135.,-752.),Vector2(126.,-805.),Vector2(292.,-508.),84.,a*.94,JADE,SPUME,1.,14)
-	Brush._silk(c,Vector2(-128.,-675.),Vector2(210.,-799.),Vector2(437.,-498.),end,113.,foam,GLASS,SPUME,1.,14)
-	Brush._silk(c,Vector2(201.,-628.),Vector2(398.,-430.),end+Vector2(-71.,132.),end-Vector2(92.,48.),85.,foam*.94,JADE,GLASS,1.,12)
-	Brush._silk(c,Vector2(-630.,-27.),Vector2(-309.,-97.),Vector2(15.,-36.),Vector2(359.,-145.),94.,a*.78,DUSK,GLASS,1.,12)
+	Cloth._band(c,Vector2(-567.,-426.),Vector2(-135.,-752.),Vector2(126.,-805.),Vector2(292.,-508.),39.,JADE,SPUME,a*.64,14)
+	Cloth._band(c,Vector2(-128.,-675.),Vector2(210.,-799.),Vector2(437.,-498.),end,58.,GLASS,SPUME,foam*.85,14)
+	Cloth._band(c,Vector2(201.,-628.),Vector2(398.,-430.),end+Vector2(-71.,132.),end-Vector2(92.,48.),44.,JADE,GLASS,foam*.79,12)
+	Cloth._band(c,Vector2(-630.,-27.),Vector2(-309.,-97.),Vector2(15.,-36.),Vector2(359.,-145.),48.,DUSK,GLASS,a*.47,12)
 	_spray(c,u,a,fine)
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -305,18 +317,18 @@ static func _relics(c:Node2D,p:Vector2,t:float,a:float,s:float,fine:bool) -> voi
 		var ink := a*r
 		var palette := PackedColorArray([Color(CLARET,0.),Color(CLARET,.74*ink),Color(SHELL,.95*ink),Color(PETAL,.86*ink),Color(DUSK,.48*ink),Color(CLARET,.28*ink)])
 		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_sail,v,palette)
-		Brush._silk(c,b,left,split,tip,65.*s*r,ink*.96,CLARET,PETAL,1.,8)
-		Brush._silk(c,b.lerp(wing,.53),split,wing,tip+Vector2(62.,68.)*s*r,53.*s*r,ink,PETAL,SHELL,1.,8)
+		Cloth._band(c,b,left,split,tip,47.*s*r,CLARET,PETAL,ink*.94,8)
+		Cloth._band(c,b.lerp(wing,.53),split,wing,tip+Vector2(62.,68.)*s*r,36.*s*r,PETAL,SHELL,ink,8)
 	if blue > .025:
 		var m := p+Vector2(-8.,-36.-137.*t)*s
 		var d := s*blue
 		var high := m+Vector2(-162.+57.*phase,-373.+49.*phase)*d
 		var bend := m+Vector2(-348.,-169.)*d
-		Brush._silk(c,high,bend,m+Vector2(-122.,57.)*d,m+Vector2(86.,-65.)*d,118.*d,a*blue,BASIN,GLASS,1.,14)
-		Brush._silk(c,high,bend+Vector2(0.,77.)*d,m-Vector2(125.,-6.)*d,m,62.*d,a*blue,JADE,ICE,1.,12)
+		Cloth._band(c,high,bend,m+Vector2(-122.,57.)*d,m+Vector2(86.,-65.)*d,84.*d,BASIN,GLASS,a*blue,14)
+		Cloth._band(c,high,bend+Vector2(0.,77.)*d,m-Vector2(125.,-6.)*d,m,43.*d,JADE,ICE,a*blue,12)
 		for j in (3 if fine else 1):
 			var barb := m+Vector2(-309.+13.*j,-292.+69.*j)*d
-			Brush._silk(c,barb,barb+Vector2(53.,122.)*d,m-Vector2(131.,55.)*d,m,38.*d,a*blue*.88,BASIN,GLASS,1.,6)
+			Cloth._band(c,barb,barb+Vector2(53.,122.)*d,m-Vector2(131.,55.)*d,m,26.*d,BASIN,GLASS,a*blue*.88,6)
 
 static var _sail := PackedInt32Array([0,1,2,1,3,2,2,3,4,0,2,5,5,2,4])
 
@@ -345,7 +357,7 @@ static func _storm(c:Node2D,foes:Array[Vector2],u:float,a:float,strength:float,f
 	if reach > begin:
 		var origin := Vector2(begin,base_y)
 		var end := Vector2(reach,base_y-24.)
-		Brush._silk(c,origin,origin.lerp(end,.28)-Vector2(0.,41.),origin.lerp(end,.69)+Vector2(0.,28.),end,92.*grow,a*.89,CLARET,PETAL,1.,14)
+		Cloth._band(c,origin,origin.lerp(end,.28)-Vector2(0.,41.),origin.lerp(end,.69)+Vector2(0.,28.),end,51.*grow,CLARET,PETAL,a*.77,14)
 	_roller(c,Vector2(x,base_y),Vector2(sx,height),foes,u,a*grow,fine)
 	for p in foes:
 		if not p.is_finite() or p.x*side <= 0.: continue

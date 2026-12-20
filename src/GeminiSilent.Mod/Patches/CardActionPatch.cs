@@ -14,6 +14,7 @@ using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
@@ -65,6 +66,11 @@ public static class CardActionPatch
         public CardPlay? ContactPlay;
         public long ContactSerial;
         public int LastContact;
+        public string? SkyKey;
+        public long SkySerial;
+        public Dictionary<Creature, int>? Contacts;
+        public HashSet<DamageResult>? SeenDamage;
+        public HashSet<CardModel>? Generated;
     }
 
     private static readonly ConditionalWeakTable<CardPlay, AttackCue> AttackCues = new();
@@ -84,7 +90,8 @@ public static class CardActionPatch
                 || !AttackCues.TryGetValue(play, out var cue)
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
-                || (cue.ThrowKey != "ricochet" && !ReferenceEquals(__instance.SingleTarget, play.Target))) return;
+                || (cue.SkyKey is not ("dagger_spray" or "flick_flack" or "echoing_slash")
+                    && cue.ThrowKey != "ricochet" && !ReferenceEquals(__instance.SingleTarget, play.Target))) return;
             Swing.Value = cue;
         }
         catch (Exception ex)
@@ -306,6 +313,15 @@ public static class CardActionPatch
                 return;
             }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
+            if (cardKey is "dagger_spray" or "flick_flack" or "leading_strike" or "echoing_slash" or "finisher"
+                && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("sky_serial"))
+            {
+                var serial = director.Call("sky_serial", cardKey).AsInt64();
+                if (serial > 0)
+                    AttackCues.AddOrUpdate(cardPlay, new AttackCue(CombatManager.Instance.CurrentCombatId,
+                        director, targetPositions, allEnemyPositions) { SkyKey = cardKey, SkySerial = serial });
+                return;
+            }
             if (cardKey is "flechettes" or "ricochet" && director.HasMethod("repeat_throw"))
             {
                 var cue = new AttackCue(CombatManager.Instance.CurrentCombatId,
@@ -421,6 +437,71 @@ public static class CardActionPatch
 
     // Resolve only a confirmed hit in this exact local AttackCommand scope.
     // Skip previews, nested damage, redirection, old plays and detached views.
+    // Neither the second pass of Echoing Slash nor a Shiv entering the hand
+    // is a native Attack animation. Observe just the originating OnPlay task.
+    private static readonly AsyncLocal<CardPlay?> SkySource = new();
+
+    [HarmonyPrefix, HarmonyPatch(typeof(EchoingSlash), "OnPlay")]
+    private static void BeginEcho(CardPlay cardPlay, out CardPlay? __state)
+    {
+        __state = SkySource.Value;
+        SkySource.Value = cardPlay;
+    }
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(EchoingSlash), "OnPlay")]
+    private static void EndEcho(CardPlay? __state) => SkySource.Value = __state;
+
+    [HarmonyPrefix, HarmonyPatch(typeof(LeadingStrike), "OnPlay")]
+    private static void BeginLead(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(LeadingStrike), "OnPlay")]
+    private static void EndLead(CardPlay? __state) => SkySource.Value = __state;
+
+    private static AttackCue? LiveSky(CardPlay play, string key, ICombatState state)
+    {
+        if (!AttackCues.TryGetValue(play, out var cue) || cue.SkyKey != key ||
+            !ReferenceEquals(play.Player.Creature.CombatState, state) ||
+            !CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ||
+            !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
+            !CreatureVisualsPatch.IsEligibleLocalSilent(play.Player.Creature) || !GodotObject.IsInstanceValid(cue.Director) ||
+            !cue.Director.IsInsideTree() ||
+            !ReferenceEquals(cue.Director, CreatureVisualsPatch.TryFindLocalSilentDirector(play.Player.Creature))) return null;
+        return cue;
+    }
+
+    [HarmonyPrefix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardGeneratedForCombat))]
+    private static void SkyShiv(ICombatState combatState, CardModel? card, Player? creator)
+    {
+        try
+        {
+            if (card is not Shiv || SkySource.Value is not { } play || creator == null ||
+                !ReferenceEquals(play.Player, creator) || !ReferenceEquals(creator, card.Owner) ||
+                card.Pile?.Type != PileType.Hand || LiveSky(play, "leading_strike", combatState) is not { } cue ||
+                !(cue.Generated ??= new(ReferenceEqualityComparer.Instance)).Add(card)) return;
+            cue.Director.Call("sky_shiv", cue.SkySerial, cue.Generated.Count);
+        }
+        catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Shiv cue skipped: {ex.Message}"); }
+    }
+
+    private static void EchoContact(CardPlay play, ICombatState state, Creature? target, DamageResult? result)
+    {
+        if (target?.IsEnemy != true || result == null || !ReferenceEquals(target, result.Receiver) ||
+            !ReferenceEquals(target, result.OriginalTarget) || !ReferenceEquals(target.CombatState, state) ||
+            LiveSky(play, "echoing_slash", state) is not { } cue) return;
+        if (!(cue.SeenDamage ??= new(ReferenceEqualityComparer.Instance)).Add(result)) return;
+        var hits = cue.Contacts ??= new(ReferenceEqualityComparer.Instance);
+        hits.TryGetValue(target, out int pass);
+        hits[target] = pass + 1;
+        if (pass <= cue.LastContact || NCombatRoom.Instance is not { } room) return;
+        cue.LastContact = pass;
+        var points = new Godot.Collections.Array();
+        foreach (var foe in state.HittableEnemies)
+            if (foe.IsAlive && TryGetCreatureVfxPosition(room, foe, out var pos)) points.Add(pos);
+        if (!target.IsAlive && TryGetCreatureVfxPosition(room, target, out var last)) points.Add(last);
+        if (points.Count > 0) cue.Director.Call("sky_echo", cue.SkySerial, pass, points);
+    }
+
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterDamageGiven))]
     [HarmonyPrefix]
     private static void ThrowContact(ICombatState combatState, Creature? target, DamageResult? results,
@@ -428,6 +509,9 @@ public static class CardActionPatch
     {
         try
         {
+            if (cardSource is EchoingSlash && SkySource.Value is { } echo &&
+                ReferenceEquals(echo.Card, cardSource) && ReferenceEquals(dealer, echo.Player.Creature))
+                EchoContact(echo, combatState, target, results);
             if (Swing.Value is not { ThrowKey: { } key, ContactPlay: { } play, Beat: > 0 } cue ||
                 cue.Beat <= cue.LastContact || !ReferenceEquals(cardSource, play.Card) ||
                 !ReferenceEquals(dealer, play.Player.Creature) || !ReferenceEquals(dealer?.CombatState, combatState) ||
@@ -577,6 +661,8 @@ public static class CardActionPatch
             {
                 // The opening was cued by the card hook. Each subsequent
                 // native Attack belongs to this exact play, even beyond 300ms.
+                if (swing.SkyKey is { } sky)
+                    return !director.Call("sky_attack", sky, swing.SkySerial, swing.Beat++).AsBool();
                 if (swing.ThrowKey is { } key)
                     return !director.Call("repeat_throw", key, swing.Beat++).AsBool();
                 return !director.Call("trigger_skewer_beat", swing.Beat++, swing.Targets, swing.Enemies).AsBool();
