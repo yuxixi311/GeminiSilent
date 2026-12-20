@@ -56,6 +56,24 @@ func run():
 			stage.clear_active()
 			expect(stage._dose_points.is_empty() and stage._dose_times.is_empty(),key+" cleared")
 			expect(stage._sky_gifts.is_empty() and stage._release_points.is_empty(),key+" no carryover")
+	# Verify the same cast materials and poses with the persistent costume
+	# enabled and disabled. Pixel visibility still needs a rendered frame.
+	director.set_quality_tier(2)
+	var motifs := {"expertise":"card_wear_well_laid_plans", "speedster":"card_footwork",
+		"blur":"card_wear_blur", "nightmare":"card_nightmare"}
+	for dressed in [false, true]:
+		director.set_cinema_options(true, dressed, true)
+		for key in motifs:
+			expect(director.trigger_card_action_ex(key,[],foes),key+" motif selected")
+			expect(director._last_anim_name == motifs[key],key+" pose")
+			expect(stage._active_mode == "skill_scene" and not stage._active_enemy_hit_allowed,key+" local only")
+			expect(stage._paper_mat != null and stage._front_canvas.material == stage._paper_mat,key+" cutout")
+			stage.update_stage_vfx(.2)
+			body.update_skeleton(.2)
+			await process_frame
+			stage.clear_active()
+			expect(stage._front_canvas.material != stage._paper_mat,key+" cutout released")
+	expect(director.POWER_POSES.get("concoct") == "card_brew_accelerant","ally target survives power pose")
 	# Synthetic ally anchors exercise both sides without asserting network delivery.
 	director.set_quality_tier(2)
 	for key in ["concoct","fade","flanking"]:

@@ -62,23 +62,20 @@ static func _turn(c:Node2D,t:float) -> void:
 
 
 # A pale double takes the longer, higher line over the guard and fades.
+# A single defensive echo slips ahead, braces and folds back into guard.
+const ECHO := preload("res://gemini_silent/vfx_hd/hakimi_four_motifs.png")
+const SHELL := Rect2(5,665,623,560)
 static func _skip(c:Node2D,t:float) -> void:
-	var f := clampf(t/.797,0.,1.)
-	var u := 1.-pow(1.-f,1.64)
-	var a := smoothstep(.0,.106,t)*(1.-smoothstep(.411,.769,t))
+	var a := smoothstep(.006,.095,t)*(1.-smoothstep(.508,.794,t))
 	if a<.01:return
-	var pos := Vector2(175.+696.*u-83.*smoothstep(.52,.96,f),-225.-532.*sin(f*PI))
-	var size := 310.+409.*sin(f*PI)
-	var pitch := -.42*cos(PI*f)
-	Paint.image(c,PAGE,WISP,pos,Vector2(size,size*.672),pitch,a)
-	# A single fading echo, shorter and lower than the leading leap.
-	var fade := smoothstep(.128,.219,t)*(1.-smoothstep(.298,.529,t))
-	if fade>.01:
-		Paint.image(c,PAGE,WISP,pos-Vector2(288.,-135.),Vector2(size*.68,size*.454),pitch-.21,fade*.34)
+	var slide := smoothstep(.035,.249,t)
+	var home := smoothstep(.418,.789,t)
+	var u := slide-.87*home
+	var p := Vector2(139.+444.*u,-371.-96.*u+48.*home)
+	var h := 481.+97.*slide-67.*home
+	Paint.image(c,ECHO,SHELL,p,Vector2(1.115*h,h),.15-.184*slide+.07*home,a*.94)
 
 
-# Keep both paws planted while winding up. Dissolve into the floor rather
-# than firing a black animal across the enemy row.
 static func _sink(c:Node2D,t:float) -> void:
 	var arrive := smoothstep(.004,.208,t)
 	var crouch := smoothstep(.211,.376,t)

@@ -43,45 +43,47 @@ static func _glass(c:Node2D,p:Vector2,d:float,a:float,angle:float) -> void:
 	Art.image(c,MOON,BUBBLE,p,Vector2(d,d*1.07),angle,a,Vector2(.5,.5),MINT)
 	B._star(c,p+Vector2(-.21,-.23)*d,.37*d,angle,a,true)
 
-# The potion and the silk can only travel to an explicit cardPlay.Target.
-# Stay below intervening faces and dissolve on the near side of the recipient.
+# Travel low across the party. Keep the bottle beside the recipient's
+# gauntlet and unfurl the veil by their feet, below faces and card previews.
 static func _send(c:Node2D,p:Vector2,targets:Array[Vector2],t:float,veil:bool) -> void:
-	var a := B._gate(t,.018,.108,.60,.86)
-	if a<.01:return
-	var point := p+Vector2(68.,38.)
-	var dest := point
-	var directed := not targets.is_empty() and absf(targets[0].x)>165.
-	if directed:
-		var target := targets[0]
-		var side := signf(target.x)
-		dest = Vector2(target.x-63.*side,clampf(target.y+198.,-275.,-140.))
-		if side<0.:point = Vector2(-124.,-312.)
-	else:
-		dest += Vector2(71.,-46.)
+	var a := B._gate(t,.015,.085,.67,.91)
+	if a<.01 or targets.is_empty():return
+	var target := targets[0]
+	if not target.is_finite() or absf(target.x)<=165.:return
+	var side := signf(target.x)
+	var gap := absf(target.x)
+	var point := Vector2(-135.,-315.) if side<0. else Vector2(minf(p.x,.29*gap),maxf(p.y+42.,-390.))
+	var reach := minf(285.,gap*.32)
+	var dest := Vector2(target.x-side*reach,clampf(target.y-12.,-485.,-358.))
+	if veil:dest = Vector2(target.x-side*minf(98.,.14*gap),clampf(target.y+244.,-222.,-180.))
 	var dist := dest.x-point.x
-	var u := smoothstep(.045,.405,t)
-	var front := Vector2(point.x+.29*dist,-172.)
-	var back := Vector2(point.x+.76*dist,-214.)
+	var u := smoothstep(.026,.36,t)
+	var bloom := smoothstep(.212,.465,t)
+	var lift := smoothstep(.43,.83,t)
+	var front := Vector2(point.x+.27*dist,-165.)
+	var back := Vector2(point.x+.74*dist,-204.)
 	var where := B._bead(point,front,back,dest,u)
-	var pigment := PLUM if veil else TEAL
-	var rim := SKY if veil else MINT
-	if directed:
-		for i in 2:
-			var twist := Vector2(0.,(1.-2.*i)*48.*cos(7.*t))
-			B._silk(c,point,front+twist,back-twist,dest,27.-12.*i,a*(.82-.17*i),pigment,rim,u,14)
+	var trail := a*(1.-smoothstep(.33,.60,t))
+	if trail>.01:
+		B._silk(c,point,front,back,dest,35.,trail*.79,PLUM if veil else TEAL,SKY if veil else MINT,u,16)
 	if veil:
-		var fan := smoothstep(.25,.52,t)
-		Art.image(c,Art.VIOLET,SILK,where,Vector2(223.,187.)*(.85+.45*fan),-.23+.43*u,.82*a)
-		for i in 3:
-			var k := float(i-1)
-			var offset := Vector2(k*74.*fan,-44.-50.*fan+absf(k)*41.)
-			Art.image(c,KEEL,QUILL,where+offset,Vector2(102.,116.)*(.75+.65*fan),-.62+k*.72*fan,a)
+		var hem := where+Vector2(-side*42.*lift,-46.*lift)
+		var spread := .44+.56*bloom
+		Art.image(c,Art.VIOLET,SILK,hem,Vector2(482.,339.)*spread,side*(.35-.49*u),.89*a)
+		for i in 2:
+			var k := float(i)
+			var offset := Vector2(-side*(94.-172.*k),-66.+51.*k-58.*lift)*bloom
+			Art.image(c,KEEL,QUILL,hem+offset,Vector2(188.,183.)*spread,side*(.77-k*1.24)*bloom,a*.91)
 	else:
-		var tilt := -.53+.99*u+.22*sin(12.*t)
-		Art.image(c,FOLIO,VIAL,where,Vector2(218.,214.)*(.86+.15*sin(PI*u)),tilt,a,Vector2(.5,.5),Color("cafce3"))
-		for i in 4:
-			var angle := float(i)*1.57+8.*t
-			_glass(c,where+Vector2.from_angle(angle)*(78.+16.*sin(angle)),28.+i*6.,a*.76,angle)
+		var tilt := side*(.32+.89*bloom+.47*lift)-.42
+		var bottle := where+Vector2(side*43.*lift,-19.*sin(PI*lift))
+		Art.image(c,FOLIO,VIAL,bottle,Vector2(430.,423.)*(.56+.44*bloom),tilt,a,Vector2(.5,.5),Color("dbffea"))
+		for i in 3:
+			var k := float(i)
+			var drift := smoothstep(.31+.054*k,.70+.054*k,t)
+			if drift<=0.:continue
+			var bead := bottle+Vector2(side*(130.+54.*drift-17.*k),-39.+drift*(148.+42.*k))
+			_glass(c,bead,74.-13.*k,a*.94*sin(PI*drift),side*drift)
 
 # A broken golden circlet opens at the flanks. Never draw a damage event.
 static func _flank(c:Node2D,hit:Vector2,t:float) -> void:

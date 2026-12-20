@@ -17,6 +17,10 @@ class CinemaStageCanvas extends Node2D:
 	var owner_vfx: Node = null
 	var layer_id: String = "front"
 
+	func _init() -> void:
+		# Stabilize fine brushwork when the camera scales the art down.
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 	func _draw() -> void:
 		if owner_vfx != null and is_instance_valid(owner_vfx):
 			owner_vfx.call("_draw_stage_canvas", self, layer_id)
@@ -132,6 +136,16 @@ var _shield_visible_ever: bool = false
 var _tex: Dictionary = {}
 var _shd: Dictionary = {}
 var _add_mat: CanvasItemMaterial = null
+var _paper_mat: ShaderMaterial
+# Suppress only the near-transparent underpaint in the atlas, before
+# applying vertex opacity. Leave highlights and animated fades intact.
+const PAPER_INK := """
+shader_type canvas_item;
+void fragment() {
+    float coverage = texture(TEXTURE, UV).a;
+    COLOR.a *= smoothstep(0.075, 0.18, coverage);
+}
+"""
 
 var _back_canvas: CinemaStageCanvas = null
 var _zone_b_canvas: CinemaStageCanvas = null
@@ -235,6 +249,10 @@ func setup_stage_vfx(back_layer: Node2D, zone_b_layer: Node2D, front_layer: Node
 	_quality_tier = clampi(quality_tier, 0, 2)
 	_load_assets()
 
+	var cutout := Shader.new()
+	cutout.code = PAPER_INK
+	_paper_mat = ShaderMaterial.new()
+	_paper_mat.shader = cutout
 	_add_mat = CanvasItemMaterial.new()
 	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
@@ -822,7 +840,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 			scenery.reserve_cast_space(.63 if _active_card_key in ["nightmare","mirage","shadowmeld"] else .42)
 	# Keep refracted shadows on bright backgrounds, isolated to this cast.
 	if (_active_anim == "card_brew_snakebite" or _active_mode == "skill_scene") and is_instance_valid(_front_canvas):
-		_front_canvas.material = null
+		_front_canvas.material = _paper_mat if _active_card_key in ["expertise", "speedster", "blur", "nightmare"] else null
 		# Wide casts share the combatants' drawing plane. Let the game's
 		# numbers, health bars and icons paint above them. Keep real hit
 		# callbacks and the actor's own effects on their original layers.
@@ -1699,13 +1717,14 @@ func _draw_local_power(c: CinemaStageCanvas, t: float) -> void:
 			_fleck(c, 2, glass, Vector2(196., 199.) * z, -.14, .95 * a)
 			_fleck(c, 7, lip, Vector2.ONE * (38. + 43. * lift) * z, t, .83 * a)
 		"speedster":
+			DEAL.flight(c,t,z,a)
 			# Three low foot wakes shorten on the rebound. No shield or enemy stroke.
 			for i in 3:
 				var f := smoothstep(.041 * i, .52 + .041 * i, t)
 				var toe := Vector2(169. + f * (446. - 55. * i), -77. - 37. * i) * z
 				var heel := Vector2(57. + 302. * u * u, -94. - 15. * i) * z
 				var arc := heel.lerp(toe, .56) + Vector2(0., 52. - 44. * i) * z
-				_wash(c, heel, arc, toe, (31. - 5. * i) * z, a, Color("9885ec"), pale)
+				_wash(c, heel, arc, toe, (21. - 4. * i) * z, a*.64, Color("46999e"), pale)
 				_fleck(c, 7, toe, Vector2(97., 55.) * z, -.13 * i, a)
 
 func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
@@ -1727,8 +1746,8 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
 			if _active_card_key in LOCAL_POWER_KEYS:
-				# The normal opening is owned by PowerOpeningPatch and the costume.
-				if not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):
+				# The swallow marks the cast. The outfit owns the lasting speed buff.
+				if _active_card_key == "speedster" or not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):
 					_draw_local_power(c, t)
 			elif _active_card_key in DEAL_KEYS:
 				DEAL.paint(c, _active_card_key, t, _quality_tier, _blade_wrist())

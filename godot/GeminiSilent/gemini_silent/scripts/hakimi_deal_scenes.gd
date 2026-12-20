@@ -97,28 +97,45 @@ static func _wager(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
 
 
 # The brush crosses the open folio. The last star follows the page ribbon.
+# The open ledger and the page returning under its clasp mean drawing
+# and keeping the hand. It never predicts the size of that hand.
+const MOTIF := preload("res://gemini_silent/vfx_hd/hakimi_four_motifs.png")
+const LEDGER := Rect2(10,38,615,564)
+const DREAM := Rect2(630,658,615,579)
+const SWIFT := Rect2(607,53,642,468)
+
 static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(0.,.079,t)*(1.-smoothstep(.594,.887,t))
-	if a<.008:return
-	var open := smoothstep(.0,.18,t)
-	var tuck := smoothstep(.469,.783,t)
-	var cross := smoothstep(.117,.452,t)
-	var p := palm.lerp(Vector2(617.,-626.),open)
-	p=p.lerp(palm+Vector2(113.,-39.),tuck)
-	var width := 388.+342.*open-277.*tuck
-	var angle := -.39+.415*open+.208*tuck
-	Art.image(c,FOLIO,BOOK,p,Vector2(1.,.924)*width,angle,a)
-	var tip := p+Vector2(-.244+.486*cross,-.024-.115*cross-.064*sin(PI*cross)).rotated(angle)*width
-	var stamp := tip.lerp(p+Vector2(.315,.336).rotated(angle)*width,tuck)
+	var a := smoothstep(0.,.08,t)*(1.-smoothstep(.59,.85,t))
+	if a<.01:return
+	var open := smoothstep(.018,.212,t)
+	var close := smoothstep(.547,.817,t)
+	var p := palm.lerp(Vector2(581.,-501.),open-.83*close)
+	var leaf := smoothstep(.148,.578,t)
+	var lift := sin(PI*leaf)
+	var size := (303.+248.*open)*(1.-.51*close)
+	var q := Vector2(size*(.32+.68*open-.32*close),size*.93)
 	if tier>1:
-		_star(c,tip+Vector2(-104.,-11.),102.,-.45,a*sin(PI*cross)*.83,true)
-	_star(c,stamp,141.+58.*tuck,angle+.32*cross,a*smoothstep(.07,.213,t))
-	Art.image(c,Art.PAPER,Art.PEN,tip,Vector2(494.,106.),2.08+.41*cross-.26*tuck,
-			a*(1.-smoothstep(.403,.605,t)),Vector2(.973,.56))
+		_star(c,p+Vector2(-.37*size,-.18*size),95.+43.*lift,.34*leaf,a*lift,true)
+	Art.image(c,MOTIF,LEDGER,p,q,-.31+.235*open+.13*leaf,a)
+	var tip := p+Vector2(lerpf(-120.,124.,leaf),25.+30.*sin(leaf*TAU))
+	_star(c,tip,80.+60.*lift,leaf*PI,a*lift)
+	if tier>1 and lift>.02:
+		var slip := p+Vector2(141.-236.*leaf,35.-336.*lift)
+		_packet(c,slip,150.,.36-.62*leaf,lift*a,leaf*PI)
+
+# The swallow clears the feet before its tail rises into the draw lane.
+static func flight(c:Node2D,t:float,z:float,a:float) -> void:
+	var f := smoothstep(.012,.66,t)
+	var wing := sin(PI*f)
+	var tip := Vector2(64.+736.*f,-105.-91.*wing-325.*f*f)*z
+	var span := (360.+288.*wing)*z
+	Art.image(c,MOTIF,SWIFT,tip,Vector2(span,span*(.5+.20*absf(cos(13.*t)))),.07-.36*f,a)
+	for i in 2:
+		var k := float(i)
+		var fleck := tip+Vector2(-.37*span-109.*k,22.+k*43.+56.*f)
+		_star(c,fleck,64.+22.*wing,f*3.1+k,a*wing,i==0)
 
 
-# Pocket sleight: lift one corner from behind the lid and stop it at the
-# thumb. The raised packet never exits toward a pile or a hand slot.
 static func _pocket(c:Node2D,t:float,palm:Vector2) -> void:
 	var a := smoothstep(.0,.059,t)*(1.-smoothstep(.411,.648,t))
 	if a<.008:return
@@ -156,20 +173,19 @@ static func _fold(c:Node2D,t:float,palm:Vector2) -> void:
 
 # The selected memory rests inside the fold. No extra dealt cards.
 # Keep the cradle low, beneath the game's own reaching claws.
+# The wings close over one selected card. The three echoes are a
+# future promise, never real hand slots, and stay below the native claws.
 static func _lull(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(.0,.114,t)*(1.-smoothstep(.677,1.015,t))
-	if a<.008:return
-	var rise := smoothstep(.018,.302,t)
-	var sleep := smoothstep(.243,.592,t)
-	var sink := smoothstep(.648,.995,t)
-	var p := palm.lerp(Vector2(596.,-417.),rise)+Vector2(-41.*sink,40.*sleep+120.*sink)
-	var handoff := smoothstep(.097,.246,t)
-	var h := 386.+228.*rise-167.*sink
-	_packet(c,p,372.,-.5+.38*rise,a*(1.-handoff),.62*rise)
-	Art.image(c,WAKE,HILLS,p+Vector2(-31.,.269*h),Vector2(666.,226.)*(.69+.31*rise),.083-.18*sleep,a*.87)
-	var cat := p+Vector2(-22.,-.113*h)
-	Art.image(c,WAKE,DREAMER,cat,Vector2(h*.838,h),.24-.29*sleep,a*handoff)
-	if tier>1:
-		var moth := cat+Vector2(193.+65.*sleep,-205.-46.*sin(PI*rise)+71.*sleep)
-		var wing := .54+.46*absf(cos(14.*t))
-		Art.image(c,WAKE,MOTH,moth,Vector2(146.*wing,137.),.34-.77*sleep,a*handoff)
+	var a := smoothstep(.02,.11,t)*(1.-smoothstep(.714,.98,t))
+	if a<.01:return
+	var rise := smoothstep(.043,.25,t)
+	var close := smoothstep(.49,.74,t)
+	var p := palm.lerp(Vector2(565.,-368.),rise)+Vector2(28.*close,69.*close)
+	var wing := .29+.71*rise-.68*close+.045*sin(25.*t)
+	Art.image(c,MOTIF,DREAM,p,Vector2(679.*wing,512.-109.*close),-.115+.135*rise,a)
+	var fan := smoothstep(.208,.44,t)-smoothstep(.524,.693,t)
+	if tier>1 and fan>.01:
+		for side in [-1.,1.]:
+			_packet(c,p+Vector2(side*137.*fan,121.-39.*fan),182.,side*.46*fan,fan*a*.94)
+	_packet(c,p+Vector2(0.,121.-52.*close),183.+37.*close,-.19+.23*rise,a)
+	_star(c,p+Vector2(0.,57.),94.+62.*close,close*PI,a*rise)

@@ -170,7 +170,7 @@
       "target_mode": "none"
     },
     "concoct": {
-      "anim": "cast",
+      "anim": "card_brew_accelerant",
       "rim": "emerald",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_power_buff",
@@ -266,7 +266,7 @@
       "target_mode": "none"
     },
     "expertise": {
-      "anim": "card_backflip",
+      "anim": "card_wear_well_laid_plans",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_draw_cycle",
@@ -282,7 +282,7 @@
       "target_mode": "single_enemy"
     },
     "fade": {
-      "anim": "card_after_image",
+      "anim": "card_wear_tracking",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_defense_cloak",
@@ -626,7 +626,7 @@
       "target_mode": "none"
     },
     "speedster": {
-      "anim": "card_backflip",
+      "anim": "card_footwork",
       "rim": "cyan",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_power_buff",
