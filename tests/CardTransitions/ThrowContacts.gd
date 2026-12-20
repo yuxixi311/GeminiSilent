@@ -26,7 +26,7 @@ func run():
 	var stage=director._stage_vfx
 	var enemies=[Vector2(695,430),Vector2(810,340),Vector2(984,353)]
 	# Force the previous real projectile flag to remain set. Do not arm
-	# damage contacts yet, so these casts use the generic presentation.
+	# damage contacts yet. Pinpoint now owns its sight instead of a generic flash.
 	for successor in ["dagger_throw","pinpoint","flechettes","ricochet"]:
 		body.set_meta("hakimi_shiv_flight",false)
 		expect(director.trigger_card_action_ex("shiv",[enemies[1]],enemies),"start shiv")
@@ -35,7 +35,13 @@ func run():
 		expect(stage._shiv_flight_active() and not stage._burst_pool[0].visible and stage._effect_enemy_hit_count==1,"native flight")
 		expect(director.trigger_card_action_ex(successor,[enemies[1]],enemies),successor+" after shiv")
 		stage.update_stage_vfx(.46)
-		expect(not stage._shiv_flight_active() and stage._burst_pool[0].visible and stage._effect_enemy_hit_count==1,successor+" restored")
+		expect(not stage._shiv_flight_active(),successor+" releases the prior flight")
+		if successor=="pinpoint":
+			expect(stage.has_target_arc(successor) and stage._cast_points.size()==1,"pinpoint owns one sight")
+			expect(stage._cast_points[0].is_equal_approx(stage._front_root.to_local(enemies[1])),"sight follows the chosen enemy")
+			expect(not stage._burst_pool[0].visible and stage._effect_enemy_hit_count==0,"pinpoint suppresses generic hit")
+		else:
+			expect(stage._burst_pool[0].visible and stage._effect_enemy_hit_count==1,successor+" restored")
 	# The following calls model the observed damage results only. They
 	# exercise the renderer and do not execute the native damage hook.
 	for tier in [2,1]:
@@ -81,7 +87,10 @@ func run():
 		expect(director.trigger_card_action_ex(key,[enemies[1]],enemies),key+" start")
 		expect(director.throw_contact(key,0,0,Vector2.ZERO)==0,key+" no new path")
 		stage.update_stage_vfx(.46)
-		expect(stage._effect_enemy_hit_count==1 and stage._burst_pool[0].visible==(key!="shiv"),key+" untouched")
+		if key=="pinpoint":
+			expect(stage.has_target_arc(key) and not stage._burst_pool[0].visible and stage._effect_enemy_hit_count==0,"sight survives unrelated throw contact")
+		else:
+			expect(stage._effect_enemy_hit_count==1 and stage._burst_pool[0].visible==(key!="shiv"),key+" untouched")
 	director.set_quality_tier(0)
 	director.trigger_card_action_ex("flechettes",[enemies[1]],enemies)
 	expect(director.throw_contact("flechettes",0,0,Vector2.ZERO)==0,"low")

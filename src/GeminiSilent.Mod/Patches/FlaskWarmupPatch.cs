@@ -139,6 +139,46 @@ internal static class FlaskWarmupPatch
         }
         // Only during the existing load. A dummy canvas uses
         // the cached material, never the card, its SubViewport or its script.
+        // Death dissolves can begin seconds after the killing strike. Sample
+        // resident materials in the existing load viewport, never the dying
+        // creature or its viewport texture. Do not extend the loading task.
+        private bool deathSampled;
+        private void PrimeDissolve()
+        {
+            const string path = "res://scenes/vfx/vfx_monster_death.tscn";
+            if (view == null || !GodotObject.IsInstanceValid(view) || !view.IsInsideTree() ||
+                !ResourceLoader.HasCached(path) || ResourceLoader.GetCachedRef(path) is not PackedScene packed)
+                return;
+            deathSampled = true;
+            var state = packed.GetState();
+            int count = 0;
+            for (int n = 0; n < state.GetNodeCount(); n++)
+            {
+                if (Read(state, n, "material") is not Material paint) continue;
+                string kind = state.GetNodeType(n).ToString();
+                if (kind == "Sprite2D" && paint is ShaderMaterial)
+                {
+                    var sample = new Node2D { Material = paint };
+                    sample.Draw += () => {
+                        if (GodotObject.IsInstanceValid(sample)) sample.DrawRect(new Rect2(8, 8, 16, 16), Colors.White);
+                    };
+                    view.AddChild(sample);
+                    count++;
+                }
+                else if (kind == "CPUParticles2D" && Read(state, n, "texture") is Texture2D texture)
+                {
+                    var fleck = new CpuParticles2D { Material = paint, Texture = texture,
+                        Position = new Vector2(32, 32), Amount = 2, Lifetime = .12,
+                        Gravity = Vector2.Zero, Emitting = false, OneShot = true,
+                        UseFixedSeed = true, Seed = 32, Explosiveness = 1 };
+                    view.AddChild(fleck);
+                    fleck.Emitting = true;
+                    count++;
+                }
+            }
+            if (Trace) GD.Print($"[GeminiSilent] Resident dissolve samples={count} tick={ticks}.");
+        }
+
         private void PrimeStackFlash()
         {
             const string path = "res://scenes/combat/power.tscn";
@@ -295,6 +335,54 @@ internal static class FlaskWarmupPatch
             target.AddChild(foil);
             if (Trace) GD.Print("[GeminiSilent] Backflip foil prepared.");
         }
+        // Prepare only code, one named method on a spare solo loading tick.
+        // No invocation, patch installation, card construction or extra wait.
+        private static readonly (Type type, string name)[] FirstPlay = [
+            (typeof(MegaCrit.Sts2.Core.Models.CardModel), "OnPlayWrapper"),
+            (typeof(MegaCrit.Sts2.Core.Commands.Builders.AttackCommand), "ExecuteInternal"),
+            (typeof(CardActionPatch), "BeforeCardPlayedPostfix"),
+            (typeof(MegaCrit.Sts2.Core.GameActions.PlayCardAction), "ExecuteAction"),
+            (typeof(MegaCrit.Sts2.Core.Nodes.Combat.NCardPlayQueue), "TweenAllToQueuePosition"),
+            (typeof(MegaCrit.Sts2.Core.Nodes.Cards.NCard), "SetPreviewTarget"),
+            (typeof(MegaCrit.Sts2.Core.Commands.Builders.AttackCommand), "Execute"),
+            (typeof(MegaCrit.Sts2.Core.Commands.CardPileCmd), "AddDuringManualCardPlay"),
+            (typeof(CardActionPatch), "PlayAction"),
+            (typeof(CardActionPatch), "SetAnimationTriggerPrefix"),
+            (typeof(MegaCrit.Sts2.Core.GameActions.GameAction), "Execute"),
+            (typeof(MegaCrit.Sts2.Core.Combat.CombatState), "GetCreatureAsync"),
+            (typeof(MegaCrit.Sts2.Core.Hooks.Hook), "BeforeCardPlayed"),
+            (typeof(MegaCrit.Sts2.Core.Hooks.Hook), "AfterModifyingCardPlayCount"),
+            (typeof(MegaCrit.Sts2.Core.Hooks.Hook), "BeforeAttack"),
+            (typeof(MegaCrit.Sts2.Core.Hooks.Hook), "AfterEnergySpent"),
+            (typeof(MegaCrit.Sts2.Core.Commands.CreatureCmd), "TriggerAnim"),
+            (typeof(CardActionPatch), "EnterAttack"),
+            (typeof(DaggerFlurryPatch), "Begin"),
+            (typeof(DaggerFlurryPatch), "Capture"),
+            (typeof(DaggerFlurryPatch), "ReadBeat"),
+            (typeof(DaggerFlurryPatch), "Confirm")
+        ];
+        private static int nextMethod;
+        private static void PrepareNext()
+        {
+            var (type, name) = FirstPlay[nextMethod++];
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly |
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+                var method = type.GetMethod(name, flags);
+                if (method == null || method.ContainsGenericParameters || method.IsAbstract) return;
+                var state = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Runtime.CompilerServices.AsyncStateMachineAttribute>(method)?.StateMachineType;
+                if (state != null) method = state.GetMethod("MoveNext", flags);
+                if (method == null || method.ContainsGenericParameters || method.IsAbstract) return;
+                System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                if (Trace) GD.Print($"[GeminiSilent] First play prepared {type.Name}.{name} us={System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMicroseconds:F0}");
+            }
+            catch (Exception) { /* Missing or ambiguous methods stay on the usual JIT path. */ }
+        }
+
+
         private void Step()
         {
             try
@@ -406,6 +494,23 @@ internal static class FlaskWarmupPatch
                         }
                         return;
                     }
+                    // Only use an idle render slot during solo character loading.
+                    if (iconPass >= 2 && !deathSampled && !multiplayer && scope == Scope.Stage &&
+                        view != null && NCombatRoom.Instance == null &&
+                        RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer)
+                    {
+                        try { PrimeDissolve(); }
+                        catch (Exception ex)
+                        {
+                            deathSampled = true;
+                            if (Trace) GD.Print($"[GeminiSilent] Dissolve preparation skipped: {ex.GetType().Name}");
+                        }
+                    }
+                    else if (iconPass >= 7 && !multiplayer && scope == Scope.Stage && view != null &&
+                        nextMethod < FirstPlay.Length && NCombatRoom.Instance == null &&
+                        RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer &&
+                        System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled)
+                        PrepareNext();
                     if (iconPass < 2 && view != null)
                     {
                         try { PowerIconWarmup.TryDraw(view, ++iconPass, Covered(game)); }

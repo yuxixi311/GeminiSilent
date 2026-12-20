@@ -88,7 +88,7 @@ public static class CardActionPatch
             if (__state != null) Swing.Value = null;
             if (__instance.CardPlay is not { } play
                 || !AttackCues.TryGetValue(play, out var cue)
-                || cue.SkyKey is "blade_of_ink" or "fan_of_knives" or "memento_mori"
+                || cue.SkyKey is "blade_of_ink" or "fan_of_knives" or "memento_mori" or "cloak_and_dagger" or "up_my_sleeve"
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
                 || (cue.SkyKey is not ("dagger_spray" or "flick_flack" or "echoing_slash")
@@ -314,7 +314,7 @@ public static class CardActionPatch
                 return;
             }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
-            if (cardKey is "blade_of_ink" or "fan_of_knives" or "memento_mori"
+            if (cardKey is "blade_of_ink" or "fan_of_knives" or "memento_mori" or "cloak_and_dagger" or "up_my_sleeve"
                 && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("ink_serial"))
             {
                 var serial = director.Call("ink_serial", cardKey).AsInt64();
@@ -473,6 +473,18 @@ public static class CardActionPatch
     [HarmonyFinalizer, HarmonyPatch(typeof(MementoMori), "OnPlay")]
     private static void EndMementoMori(CardPlay? __state) => EndEcho(__state);
 
+    [HarmonyPrefix, HarmonyPatch(typeof(CloakAndDagger), "OnPlay")]
+    private static void BeginCloak(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(CloakAndDagger), "OnPlay")]
+    private static void EndCloak(CardPlay? __state) => EndEcho(__state);
+
+    [HarmonyPrefix, HarmonyPatch(typeof(UpMySleeve), "OnPlay")]
+    private static void BeginSleeve(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
+
+    [HarmonyFinalizer, HarmonyPatch(typeof(UpMySleeve), "OnPlay")]
+    private static void EndSleeve(CardPlay? __state) => EndEcho(__state);
+
     [HarmonyPrefix, HarmonyPatch(typeof(BladeOfInk), "OnPlay")]
     private static void BeginBladeOfInk(CardPlay cardPlay, out CardPlay? __state) => BeginEcho(cardPlay, out __state);
 
@@ -509,6 +521,8 @@ public static class CardActionPatch
             var key = play.Card switch
             {
                 LeadingStrike => "leading_strike",
+                CloakAndDagger => "cloak_and_dagger",
+                UpMySleeve => "up_my_sleeve",
                 BladeOfInk => "blade_of_ink",
                 FanOfKnives => "fan_of_knives",
                 _ => null

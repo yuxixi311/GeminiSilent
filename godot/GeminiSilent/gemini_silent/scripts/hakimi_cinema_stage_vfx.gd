@@ -526,6 +526,8 @@ const WAVES := preload("res://gemini_silent/scripts/hakimi_wave_scenes.gd")
 const EDGES := preload("res://gemini_silent/scripts/hakimi_edge_scenes.gd")
 const HUNT := preload("res://gemini_silent/scripts/hakimi_hunt_scenes.gd")
 const INK_CAST := preload("res://gemini_silent/scripts/hakimi_ink_scenes.gd")
+const VIOLET := preload("res://gemini_silent/scripts/hakimi_violet_scenes.gd")
+const VIOLET_KEYS := ["cloak_and_dagger", "up_my_sleeve", "pinpoint", "adrenaline", "bullet_time"]
 const INK_KEYS := ["memento_mori", "murder", "the_hunt", "blade_of_ink", "fan_of_knives"]
 const SKY := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
 const STORM := preload("res://gemini_silent/scripts/hakimi_storm_scenes.gd")
@@ -576,13 +578,13 @@ func _measure_scene(positions: Array) -> void:
 # These arcs carry the hand or foot through the whole gesture. Keep
 # the legacy Spine echo for any route without its own active arc.
 func owns_motion_arc(key: String) -> bool:
-	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS)
+	return ((key in ["blade_dance", "blade_symphony", "leg_sweep"] or key in EDGE_KEYS or key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS or key in VIOLET_KEYS)
 			and _active_mode == "skill_scene" and key == _active_card_key
 			and _extended_vfx_enabled and _quality_tier > 0 and is_instance_valid(_front_canvas))
 
 
 func has_target_arc(key: String) -> bool:
-	return (key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS) and not _cast_points.is_empty() and owns_motion_arc(key)
+	return (key in HUNT_KEYS or key in SKY_KEYS or key in INK_KEYS or key in VIOLET_KEYS) and not _cast_points.is_empty() and owns_motion_arc(key)
 
 
 func has_ward(key: String) -> bool:
@@ -592,7 +594,7 @@ func has_ward(key: String) -> bool:
 # Ink attacks share the per-cast generation. An automatic target is
 # supplied only by a real damage callback, not a screen position guess.
 func ink_serial(key: String) -> int:
-	return _sky_serial if key in INK_KEYS and owns_motion_arc(key) else 0
+	return _sky_serial if (key in INK_KEYS or key in VIOLET_KEYS) and owns_motion_arc(key) else 0
 
 
 func ink_mark(serial: int, at: Vector2) -> void:
@@ -607,7 +609,7 @@ func ink_mark(serial: int, at: Vector2) -> void:
 
 
 func ink_gift(key: String, serial: int, count: int) -> void:
-	if key not in ["blade_of_ink", "fan_of_knives"] or serial <= 0 or serial != ink_serial(key):
+	if key not in ["blade_of_ink", "fan_of_knives", "up_my_sleeve", "cloak_and_dagger"] or serial <= 0 or serial != ink_serial(key):
 		return
 	if count <= _sky_count or _sky_gifts.size() >= 10:
 		return
@@ -682,8 +684,14 @@ func clear_active() -> void:
 			cv.queue_redraw()
 
 
+# These cues own their target list, which can deliberately remain empty.
+func _uses_cast_points() -> bool:
+	return (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS
+			or _active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS)
+
+
 func _select_visual_mode() -> String:
-	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS or _active_card_key in INK_KEYS):
+	if _uses_cast_points():
 		return "skill_scene"
 	if _active_card_key in BIND_KEYS or _active_card_key in WAVE_KEYS:
 		return "skill_scene"
@@ -758,15 +766,15 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		# Wide casts share the combatants' drawing plane. Let the game's
 		# numbers, health bars and icons paint above them. Keep real hit
 		# callbacks and the actor's own effects on their original layers.
-		if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS or _active_card_key in INK_KEYS) or _active_card_key in ["malaise","shockwave"]:
+		if _uses_cast_points() or _active_card_key in ["malaise","shockwave"]:
 			_front_canvas.z_index = -_front_root.z_index
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
-		if _active_card_key in INK_KEYS:
+		if (_active_card_key in INK_KEYS or _active_card_key in VIOLET_KEYS):
 			_active_enemy_hit_allowed = false
 			_duration_sec = 1.85
-			if _active_card_key in ["murder","the_hunt"]:
+			if _active_card_key in ["murder","the_hunt","pinpoint"]:
 				_cast_points = _sky_points(target_world_positions)
 		elif _active_card_key in SKY_KEYS:
 			_active_enemy_hit_allowed = false
@@ -797,7 +805,7 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
 	# A missing single target must never pick a different enemy or the fallback slot.
-	if (_active_card_key in EDGE_KEYS or _active_card_key in HUNT_KEYS or _active_card_key in SKY_KEYS or _active_card_key in INK_KEYS):
+	if _uses_cast_points():
 		_targets_local.assign(_cast_points)
 	else:
 		_resolve_enemy_targets(target_world_positions, all_enemy_world_positions)
@@ -1603,7 +1611,9 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
 		elif layer_id == "front":
-			if _active_card_key in INK_KEYS:
+			if _active_card_key in VIOLET_KEYS:
+				VIOLET.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
+			elif _active_card_key in INK_KEYS:
 				INK_CAST.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
 			elif _active_card_key in ["dagger_spray", "flick_flack"]:
 				SKY.paint(c, _active_card_key, t, dur, _quality_tier, _cast_points, _sky_beat)

@@ -2,6 +2,7 @@
 extends RefCounted
 ## The silhouettes, grain and highlights come from the painted sheets.
 ## Rectangles are padded regions in the original transparent atlas.
+const VIOLET := preload("res://gemini_silent/vfx_hd/hakimi_violet_atlas.png")
 const FORGE := preload("res://gemini_silent/vfx_hd/hakimi_ink_relic.png")
 const PAPER := preload("res://gemini_silent/vfx_hd/hakimi_ink_atlas.png")
 const BRUSH := preload("res://gemini_silent/vfx_hd/hakimi_ink_stroke.png")
@@ -26,7 +27,7 @@ static func image(c:Node2D, texture:Texture2D, rect:Rect2, p:Vector2, size:Vecto
 
 static func seal(c:Node2D,p:Vector2,width:float,angle:float,alpha:float) -> void:
 	# The stone's lower plane is the pivot, not the end of the tassel.
-	image(c,FORGE,Rect2(0,9,773,948),p,Vector2(width,width*1.18),angle,alpha,Vector2(.56,.971))
+	image(c,VIOLET,Rect2(1,1,505,494),p,Vector2(width,width*.978),angle,alpha,Vector2(.55,.958))
 
 
 static func blade(c:Node2D,center:Vector2,angle:float,length:float,roll:float,flash:float,alpha:float,cold:bool) -> void:

@@ -3,52 +3,6 @@ extends RefCounted
 ## The marks are visual only. Damage, block and status displays stay native.
 const Relics := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const Metal := preload("res://gemini_silent/scripts/hakimi_blade_scenes.gd")
-# Each profile is opaque up to the last screen pixel. Keep the reflected
-# light inside the silhouette, where it describes the turning surface.
-static var _large := Metal._grid(18,7)
-static var _small := Metal._grid(10,7)
-
-static func _pixel(c:Node2D) -> float:
-	return clampf(1./maxf(.001,c.get_screen_transform().x.length()),.35,12.)
-
-static func _brush(c:Node2D, p:Vector2, q:Vector2, r:Vector2, s:Vector2, width:float, dark:Color, dye:Color, light:Color, a:float, n:int, bias:float=0.) -> void:
-	if a < .008: return
-	var xy := PackedVector2Array()
-	var colors := PackedColorArray()
-	xy.resize(7*(n+1))
-	colors.resize(7*(n+1))
-	var d1 := q-p
-	var d2 := r-q
-	var d3 := s-r
-	var aa := _pixel(c)*.5
-	var shade := dark.lerp(dye,.51)
-	var reflected := dye.lerp(light,.19)
-	for i in n+1:
-		var t := float(i)/n
-		var v := maxf(0.,sin(PI*t))
-		var mid := p.bezier_interpolate(q,r,s,t)
-		var axis := d1.lerp(d2,t).lerp(d2.lerp(d3,t),t).normalized().orthogonal()
-		var radius := width*sqrt(v)*(1.+bias*(t*2.-1.))
-		var lip := minf(aa,radius*.32)
-		var span := axis*radius
-		var w := a*minf(1.,radius/maxf(aa,.01))
-		var j := i*7
-		xy[j]=mid-axis*(radius+lip)
-		xy[j+1]=mid-axis*(radius-lip)
-		xy[j+2]=mid-span*.32
-		xy[j+3]=mid+span*.19
-		xy[j+4]=mid+span*(.46+.14*v)
-		xy[j+5]=mid+axis*(radius-lip)
-		xy[j+6]=mid+axis*(radius+lip)
-		colors[j]=Color(dark,0.)
-		colors[j+1]=Color(dark,w)
-		colors[j+2]=Color(shade.lerp(dye,.49*v),w)
-		colors[j+3]=Color(reflected,w)
-		colors[j+4]=Color(dye.lerp(light,.31+.58*v),w)
-		colors[j+5]=Color(shade,w)
-		colors[j+6]=Color(shade,0.)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_large if n==18 else _small,xy,colors)
-
 static func _flare(c:Node2D,p:Vector2,size:float,alpha:float,cold:bool=true) -> void:
 	if alpha > .01:
 		var span := Vector2.ONE*size*.63
@@ -65,12 +19,11 @@ static func paint(c:Node2D,key:String,t:float,dur:float,tier:int,targets:Array[V
 	var side := -1. if at.x < 0. else 1.
 	c.draw_set_transform(at,0.,Vector2(side*scale,scale))
 	var lead := (hand-Vector2(absf(at.x),at.y))/scale
-	var n := 18 if tier >= 2 else 10
 	match key:
 		"slice": _slice(c,t,at,side,scale)
 		"dash": _dash(c,t,lead,at,side,scale)
 		"pounce": _pounce(c,t,at,side,scale)
-		"suppress": _press(c,t,n,at,side,scale)
+		"suppress": _press(c,t,tier,at,side,scale)
 		"assassinate": _eclipse(c,t,at,side,scale)
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -81,12 +34,12 @@ static func _slice(c:Node2D,t:float,at:Vector2,side:float,scale:float) -> void:
 	var drift := smoothstep(.236,.56,t)
 	var fade := smoothstep(.008,.095,t)*(1.-smoothstep(.304,.552,t))
 	if fade <= .004: return
-	var tip := Vector2((-569.+854.*u)*side,-41.-547.*u-214.*drift)
-	var heel := Vector2((-1082.+693.*drift)*side,-83.-136.*drift)
+	var tip := Vector2((-406.+822.*u)*side,-37.-433.*u-145.*drift)
+	var heel := Vector2((-673.+405.*drift)*side,-30.-90.*drift)
 	var edge := tip-heel
 	var center := at+scale*(tip+heel)*.5
 	c.draw_set_transform(Vector2.ZERO)
-	Relics.streak(c,center,edge.length()*scale,(314.-128.*drift)*scale,edge.angle(),fade)
+	Relics.streak(c,center,edge.length()*scale,(232.-83.*drift)*scale,edge.angle(),fade)
 	_flare(c,center+edge*scale*.287+Vector2(0.,83.*scale),173.*scale,fade*.75)
 
 # One long fletching streams from a curved, moving edge. The gold quill
@@ -96,76 +49,107 @@ static func _dash(c:Node2D,t:float,lead:Vector2,at:Vector2,side:float,scale:floa
 	var rebound := smoothstep(.332,.64,t)
 	var a := smoothstep(.006,.079,t)*(1.-smoothstep(.37,.66,t))
 	if a < .01:return
-	var center := lead.lerp(Vector2(-166.,-127.),drive)+Vector2(-60.*rebound,-163.*sin(PI*drive))
-	var span := .69+.54*drive-.15*rebound
-	var trail := clampf(center.x-lead.x+109.,81.,1280.)
+	var center := lead.lerp(Vector2(-116.,-196.),drive)+Vector2(-60.*rebound,-122.*sin(PI*drive))
+	var span := .68+.38*drive-.15*rebound
+	var trail := clampf(center.x-lead.x+109.,81.,1080.)
 	var edge := at+(center*Vector2(side,1.))*scale
-	var angle := (-.25+.38*drive-.28*rebound)*side
+	var angle := (-.22+.123*drive-.13*rebound)*side
 	c.draw_set_transform(Vector2.ZERO)
-	Relics.image(c,Relics.BRUSH,Rect2(2,38,409,191),edge,Vector2(trail,518.*span)*scale,
-			angle+(PI if side<0. else 0.),a*drive,Vector2(.98,.5),Color(1.51,1.38,1.23))
-	Relics.streak(c,edge,914.*span*scale,285.*span*scale,angle-PI*.5*side,a,1)
+	Relics.image(c,Relics.BRUSH,Rect2(2,38,409,191),edge+Vector2(0.,87.*scale),Vector2(trail,409.*span)*scale,
+			angle+(PI if side<0. else 0.),a*drive,Vector2(.98,.5),Color(1.23,1.18,1.14))
+	Relics.streak(c,edge,743.*span*scale,221.*span*scale,angle-PI*.5*side,a,1)
 	_flare(c,edge+Vector2(side*106.,-62.)*scale,194.*scale,a*drive,false)
 
-# Each dry-brush cut is drawn once. Stagger the tips within one rake.
-# The streak art bends away from the chord, so shift its bounding-box
-# centre by half the arc depth to keep the pointed end on the creature.
+# The canvas transform includes the stage camera, but not draw_set_transform.
+# Reserve the HUD strip before choosing a lift or a rake direction.
+static func _clearance(c:Node2D,at:Vector2,side:float,scale:float) -> Vector3:
+	var xf := c.get_global_transform_with_canvas()
+	var box := c.get_viewport_rect()
+	var pivot := xf*at
+	var dx := maxf(.001,xf.x.length()*scale)
+	var dy := maxf(.001,xf.y.length()*scale)
+	var right := (box.end.x-pivot.x-box.size.x*.018)/dx
+	var left := (pivot.x-box.position.x-box.size.x*.018)/dx
+	var up := (pivot.y-box.position.y-box.size.y*.104)/dy
+	if side*xf.x.x<0.: return Vector3(left,right,maxf(0.,up))
+	return Vector3(right,left,maxf(0.,up))
+
+# Three strokes open as one silhouette above the previous damage number.
+# Only the second movement descends to the real target, at ~188 ms.
 static func _pounce(c:Node2D,t:float,at:Vector2,side:float,scale:float) -> void:
-	if t>=.63: return
+	if t>=.58: return
+	var room := _clearance(c,at,side,scale)
+	var inward := room.x<790. and room.y>room.x
+	var direction := -side if inward else side
+	var reach := clampf((room.y if inward else room.x)/1690.,0.,1.)
+	var rise := minf(1.,room.z/1800.)
+	var reflect := Vector2(direction*reach,rise)
+	var fold := smoothstep(.163,.287,t)
 	c.draw_set_transform(Vector2.ZERO)
 	for i:int in 3:
-		var delay := .016 if i==0 else (.006 if i==1 else .027)
-		var front := smoothstep(delay,delay+.151,t)
-		var back := smoothstep(.315+.014*i,.573+.018*i,t)
-		var a := smoothstep(delay,delay+.053,t)*(1.-smoothstep(.367+.01*i,.585+.02*i,t))
-		if a<.008 or front-back<.055: continue
-		var start := Vector2(314.,-1072.) if i==0 else (Vector2(643.,-1142.) if i==1 else Vector2(821.,-877.))
-		var end := Vector2(-415.,-142.) if i==0 else (Vector2(-218.,9.) if i==1 else Vector2(54.,63.))
-		var axis := (end-start)*Vector2(side,1.)
-		var chord := axis.length()*scale*(front-back)
-		var height := chord*(.145 if i==0 else (.16 if i==1 else .139))
-		var mid := start*Vector2(side,1.)+axis*((front+back)*.5)
-		var center := at+mid*scale+axis.orthogonal().normalized()*(side*.43*height)
-		Relics.streak(c,center,chord,height,axis.angle(),a*(1. if i==1 else .91),0 if i==1 else 1,false)
+		var delay := .006 if i==0 else (.0 if i==1 else .012)
+		var open := smoothstep(.076+delay,.122+delay,t)
+		var dive := smoothstep(.122+delay,.188+delay,t)
+		var back := smoothstep(.304+.01*i,.545+.014*i,t)
+		var a := smoothstep(.076+delay,.114+delay,t)*(1.-smoothstep(.348+.01*i,.55+.014*i,t))
+		if a<.008 or open-back<.055: continue
+		var root := Vector2(761.,-1552.) if i==0 else (Vector2(1033.,-1567.) if i==1 else Vector2(1245.,-1324.))
+		var poised := Vector2(388.,-1006.) if i==0 else (Vector2(594.,-876.) if i==1 else Vector2(791.,-746.))
+		var hit := Vector2(186.,-187.) if i==0 else (Vector2(277.,-85.) if i==1 else Vector2(357.,-27.))
+		# Open beyond the returning card, then rake the outer shoulder.
+		# Leave the middle clear for native damage and the prior block count.
+		var pull := Vector2(25.,338.)*(1.-dive)+Vector2(-48.,235.)*dive+Vector2(-29.,119.)*fold
+		var start := (root+pull+Vector2(-35.,25.)*open)*reflect
+		var end := ((poised+Vector2(44.,181.))*reflect).lerp(hit*reflect,dive)
+		var axis := end-start
+		var chord := axis.length()*scale*(open-back)
+		var height := chord*(.142 if i==0 else (.158 if i==1 else .133))
+		var mid := start+axis*((open+back)*.5)
+		# Keep the long edge aligned to the chord. A negative Y scale
+		# reflects the rotation too and can send the tips to the next foe.
+		var center := at+mid*scale-axis.orthogonal().normalized()*(.34*height)
+		Relics.streak(c,center,chord,height,axis.angle(),a*(1. if i==1 else .94),0 if i==1 else 1)
 
-# A few flecks escape at the foot of the stamp. Airborne grains get one
-# ballistic arc each, without a separate flash or a circular shockwave.
-static func _grit(c:Node2D,t:float,n:int) -> void:
-	if t<=.35 or t>=.638: return
-	for i:int in (9 if n==18 else 5):
-		var age := t-.35-.006*(i%4)
-		var f := clampf(age/(.165+.025*(i%5)),0.,1.)
-		var a := smoothstep(.0,.09,f)*(1.-smoothstep(.42,1.,f))
+# Lift just two dry edges off the foot of the seal at contact. Reuse the
+# painted sheet for the chips instead of building a mesh for each grain.
+static func _grit(c:Node2D,t:float,tier:int,p:Vector2,width:float) -> void:
+	if t<.35 or t>=.61: return
+	var kick := clampf((t-.35)/.128,0.,1.)
+	if kick<1.:
+		for side:float in [-1.,1.]:
+			var lip := p+Vector2(side*(.32+.143*kick),-.01-.036*kick)*width
+			Relics.streak(c,lip,width*(.36-.183*kick),width*.047,-side*.13,.91*(1.-kick*kick))
+	for i:int in (5 if tier>=2 else 3):
+		var f := clampf((t-.35-.006*(i%3))/(.166+.019*i),0.,1.)
+		var a := smoothstep(0.,.09,f)*(1.-smoothstep(.42,1.,f))
 		if a<.01: continue
-		var sign_x := -1. if i%2==0 else 1.
-		var travel := 102.+57.*sin(i*4.1)
-		var lift := 118.+67.*cos(i*3.7)
-		var p := Vector2(sign_x*(334.+26.*(i%3)+travel*f),-91.-4.*lift*f*(1.-f)+53.*f)
-		var tangent := Vector2(sign_x*travel,4.*lift*(2.*f-1.)+53.).normalized()
-		var d := tangent*(22.+9.*sin(i*1.9))
-		var gold := i%3!=0
-		_brush(c,p-d,p-d*.3,p+d*.55,p+d,8.+4.*(i%2),Color("63474a"),
-				Color("dfac68") if gold else Color("a795ad"),Color("ffe1a3") if gold else Color("ded4c9"),a*(.89 if gold else .52),10,-.26)
+		var side := -1. if i%2==0 else 1.
+		var travel := .105+.032*(i%3)
+		var lift := .103+.062*cos(i*3.7)
+		var offset := Vector2(side*(.325+.026*(i%3)+travel*f),-4.*lift*f*(1.-f)+.044*f)
+		var angle := atan2(4.*lift*(2.*f-1.)+.044,side*travel)
+		Relics.streak(c,p+offset*width,width*(.073-.032*f),width*.022,angle,a*.86,i%2)
 
-static func _press(c:Node2D,t:float,n:int,at:Vector2,side:float,scale:float) -> void:
+static func _press(c:Node2D,t:float,tier:int,at:Vector2,side:float,scale:float) -> void:
 	if t>=.683: return
 	var a := smoothstep(.0,.076,t)*(1.-smoothstep(.447,.683,t))
 	if a<.006: return
-	# Brief suspension, accelerating descent, then a short, damped recoil.
-	# The pivot is the bottom centre of the print. It stays on the target.
+	# Allow for the tall crest, the tilted top corner and the final recoil.
+	var room := _clearance(c,at,side,scale)
+	var width := minf(860.,maxf(0.,room.z-153.)/1.26)
+	if width<1.: return
+	var loft := minf(776.,room.z-width*1.26)
 	var fall := clampf((t-.064)/.286,0.,1.)
-	var travel := fall*fall*(.77+.23*fall)
+	var travel := fall*fall*(.69+.31*fall)
 	var lift := smoothstep(.0,.064,t)
 	var bounce := sin(PI*clampf((t-.367)/.071,0.,1.))
 	var release := smoothstep(.477,.683,t)
-	var y := lerpf(-716.-49.*lift,-82.,travel)-29.*bounce-134.*release
-	var angle := -.104*(1.-travel)+.013*bounce+.032*release
-	var p := at+Vector2(0.,y*scale)
-	_grit(c,t,n)
-	# Supply stage coordinates to the texture helper. Its local transform
-	# must not replace the caller's translation with the world origin.
+	var y := lerpf(-loft+43.*(1.-lift),-82.,travel)-31.*bounce-minf(119.,loft-82.)*release
+	var angle := -.077*(1.-travel)+.013*bounce+.027*release
+	var p := at+Vector2(side*width*.054*(1.-travel),y)*scale
 	c.draw_set_transform(Vector2.ZERO)
-	Relics.seal(c,p,860.*scale,angle*side,a)
+	Relics.seal(c,p,width*scale,angle*side,a)
+	_grit(c,t,tier,at+Vector2(0.,-82.*scale),width*scale)
 
 # A rose stiletto parts the dark arc. The upper and lower edges peel
 # away from the same point, leaving clear space around the blade.

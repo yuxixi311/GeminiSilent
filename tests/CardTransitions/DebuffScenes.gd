@@ -48,7 +48,9 @@ func run():
 		expect(not stage.owns_motion_arc(key),key+" releases motion")
 	var edge_poses = {}
 	var edge_keys = ["neutralize","sucker_punch","backstab","precise_cut","strangle"]
-	var ink_keys = ["memento_mori","murder","the_hunt","blade_of_ink","fan_of_knives"]
+	var ink_keys = ["memento_mori","murder","the_hunt","blade_of_ink","fan_of_knives",
+		"cloak_and_dagger","up_my_sleeve","pinpoint","adrenaline","bullet_time"]
+	var grants = {"blade_of_ink":2,"fan_of_knives":4,"cloak_and_dagger":1,"up_my_sleeve":3}
 	var sky_keys = ["dagger_spray","flick_flack","leading_strike","echoing_slash","finisher"]
 	var hunt_keys = ["slice","dash","pounce","suppress","assassinate"]
 	for tier in [1,2]:
@@ -59,7 +61,7 @@ func run():
 		expect(state.get_current(0).get_animation().get_name()==resting.get_animation().get_name(),"no invented thrust")
 		stage.clear_active()
 		for key in ink_keys:
-			var aimed = key in ["murder","the_hunt"]
+			var aimed = key in ["murder","the_hunt","pinpoint"]
 			expect(director.trigger_card_action_ex(key,focus,foes),key+" ready")
 			var serial = director.ink_serial(key)
 			expect(serial>0 and not stage._active_enemy_hit_allowed,key+" visual only")
@@ -76,14 +78,18 @@ func run():
 				director.ink_mark(serial,foes[1])
 				expect(stage._sky_beat==0 and stage._cast_points.size()==1 and stage._elapsed_sec>0,"single clock")
 				expect(stage._cast_points[0].is_equal_approx(stage._front_root.to_local(foes[3])),"actual victim")
-			elif not aimed:
-				var count = 2 if key=="blade_of_ink" else 4
+			elif key in grants:
+				expect(stage._sky_gifts.is_empty(),key+" waits for real generation")
+				var count = grants[key]
 				for n in range(1,count+1):
 					director.ink_gift(key,serial,n)
 					director.ink_gift(key,serial,n)
 					stage.update_stage_vfx(.04)
 					await process_frame
 				expect(stage._sky_gifts.size()==count and stage._sky_count==count,key+" count accepted gifts once")
+			else:
+				director.ink_gift(key,serial,1)
+				expect(stage._sky_gifts.is_empty(),key+" no unrelated blades")
 			for dt in [.07,.108,.134,.19,.22]:
 				stage.update_stage_vfx(dt)
 				body.update_skeleton(dt)
