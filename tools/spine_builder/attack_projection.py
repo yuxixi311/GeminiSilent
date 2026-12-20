@@ -636,6 +636,7 @@ def animate(rig, channel, signal):
     from attack_plant import plant
     from attack_rise import rise
     from attack_sock import sock
+    from attack_spring import spring
     from attack_stream import stream
     from attack_stride import stride
     from attack_wake import wake
@@ -647,3 +648,4 @@ def animate(rig, channel, signal):
     rise(rig, channel)
     sock(rig)
     stream(rig)
+    spring(rig, channel, signal)

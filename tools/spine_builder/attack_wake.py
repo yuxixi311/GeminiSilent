@@ -11,8 +11,8 @@ def bell(rig):
     vertices = []
     for u, v in uv:
         # Local tangent of the braced forearm and transverse pleat.
-        along = -24 + 70 * u - 6 * u * (1 - u)
-        side = (v - 0.50) * (94 + 27 * u) - 10 * (1 - u) ** 2 - u
+        along = -24 + 72 * u - 19 * u * (1 - u)
+        side = (v - 0.516) * (102 + 20 * u) - 10 * (1 - u) ** 2 - u
         x = 0.60 * along - 0.80 * side
         y = -0.80 * along - 0.60 * side
         t = min(1, u / 0.94)
@@ -28,18 +28,19 @@ def bell(rig):
     slot = "arm_r_forearm_sleeve"
     skin = rig["skins"][0]["attachments"][slot]
     skin.pop("turn13_bell", None)
-    skin["turn14_silk"] = {
+    skin.pop("turn14_silk", None)
+    skin["turn15_cuff"] = {
         "type": "mesh",
-        "path": "turn14_silk",
-        "width": 113,
-        "height": 96,
+        "path": "turn15_cuff",
+        "width": 1774,
+        "height": 887,
         "uvs": [n for pair in uv for n in pair],
         "vertices": vertices,
         "triangles": tri,
         "hull": hull,
     }
     keys = rig["animations"]["card_heavy_predator"]["slots"][slot]["attachment"]
-    keys[1]["name"] = "turn14_silk"
+    keys[1]["name"] = "turn15_cuff"
 
 
 def wake(rig, channel, signal):

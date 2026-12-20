@@ -82,9 +82,47 @@ def bind(ids, x, y, rising):
     return result
 
 
+def bridge(ids, x, y, second):
+    # Register both new drawings on the armband, breastbone and belt
+    # of the neighbouring plates. The ribs lead, the sash rolls later.
+    tip = ease((410 - x) / 245)
+    arm = tip * ease((645 - y) / 166)
+    torso = ease((x - 274) / 251) * ease((724 - y) / 222)
+    if second:
+        x0, y0 = (
+            x + 98 * torso - 24 * arm,
+            y + 72 * torso - 189 * arm + 11 * ease((391 - y) / 175),
+        )
+        x1, y1 = x + 9 * torso, y - 13 * torso + 13 * ease((396 - y) / 220)
+        amount = 0.70
+    else:
+        x0, y0 = x - 6 * torso - 11 * arm, y - 6 * torso - 87 * arm
+        x1, y1 = x - 101 * torso + 14 * arm, y - 94 * torso + 100 * arm
+        amount = 0.33
+    values = {}
+    for index, (u, v, ratio) in enumerate(((x0, y0, 1 - amount), (x1, y1, amount))):
+        data = iter(bind(ids, u, v, index))
+        for _ in range(next(data)):
+            bn, dx, dy, w = (next(data) for _ in range(4))
+            point = values.setdefault(bn, [0.0, 0.0, 0.0])
+            point[0] += dx * w * ratio
+            point[1] += dy * w * ratio
+            point[2] += w * ratio
+    result = [0]
+    for bn, (a, b, w) in values.items():
+        if w < 1e-6:
+            continue
+        result[0] += 1
+        result.extend((bn, round(a / w, 5), round(b / w, 5), round(w, 6)))
+    return result
+
+
 def rise(rig, channel):
     if not any(b["name"] == "turn14_sash" for b in rig["bones"]):
         rig["bones"].append({"name": "turn14_sash", "parent": "hip"})
+    for key, parent in (("turn15_scapula", "arm_r_upper"), ("turn15_sternum", "chest")):
+        if not any(b["name"] == key for b in rig["bones"]):
+            rig["bones"].append({"name": key, "parent": parent})
     ids = {b["name"]: i for i, b in enumerate(rig["bones"])}
     skin = rig["skins"][0]["attachments"]
     clip = rig["animations"]["card_heavy_predator"]
@@ -99,10 +137,37 @@ def rise(rig, channel):
                 (-8, 4),
                 (-14, 6),
                 (-20, 10),
-                (-24, 12),
+                (-24, 7),
                 (0, 0),
                 (0, 0),
             ],
+            "translate",
+        )
+    }
+    # In the first part of the recovery the armband leads the deltoid.
+    # At the end it settles onto the resting arm before the weight shifts.
+    clip["bones"]["turn15_scapula"] = {
+        "translate": channel(
+            [0, 0.290, 0.308, 0.32, 0.337, 0.35, 0.384, 0.396, 0.418, 0.96],
+            [
+                (0, 0),
+                (0, 0),
+                (-4, -8),
+                (-3, -5),
+                (0, 0),
+                (0, 0),
+                (11, -10),
+                (13, -13),
+                (0, 0),
+                (0, 0),
+            ],
+            "translate",
+        )
+    }
+    clip["bones"]["turn15_sternum"] = {
+        "translate": channel(
+            [0, 0.337, 0.354, 0.383, 0.396, 0.418, 0.96],
+            [(0, 0), (0, 0), (1, -1), (3, -5), (5, -6), (0, 0), (0, 0)],
             "translate",
         )
     }
@@ -112,13 +177,25 @@ def rise(rig, channel):
         ("torso_waist_belt", "_belt", 0, 24, 20, 32),
     ]:
         hull, tri, uv = grid(x1 - x0, y1 - y0)
-        for rising, name in enumerate(("turn14_roll", "turn14_rise")):
+        for rising, name, project_vertex in (
+            (0, "turn14_roll", bind),
+            (1, "turn14_rise", bind),
+            (0, "turn15_press", bridge),
+            (1, "turn15_open", bridge),
+        ):
             vertices = []
             tex = []
             for u, v in uv:
                 x = x0 + round(u * (x1 - x0))
                 y = y0 + round(v * (y1 - y0))
-                vertices.extend(bind(ids, x * 32, y * 32, rising))
+                point = project_vertex(ids, x * 32, y * 32, rising)
+                if rising:
+                    for i in range(1, len(point), 4):
+                        if point[i] == ids["arm_r_upper"]:
+                            point[i] = ids["turn15_scapula"]
+                        elif point[i] == ids["chest"]:
+                            point[i] = ids["turn15_sternum"]
+                vertices.extend(point)
                 tex.extend((round(x / 24, 7), round(y / 32, 7)))
             skin[slot][name + suffix] = {
                 "type": "mesh",
@@ -132,12 +209,14 @@ def rise(rig, channel):
             }
         keys = clip["slots"][slot]["attachment"]
         assert keys[2]["name"] == "turn12_dive" + suffix
-        keys[3:4] = [
+        keys[3:5] = [
             {"time": time, "name": key + suffix}
             for time, key in (
                 (0.257, "turn14_roll"),
-                (0.309, "turn14_rise"),
-                (0.384, "turn11_coil"),
+                (0.29, "turn15_press"),
+                (0.308, "turn15_open"),
+                (0.337, "turn14_rise"),
+                (0.396, "turn11_guard"),
             )
         ]
 
