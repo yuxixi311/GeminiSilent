@@ -105,6 +105,36 @@ public static class CardTrailPatch
 
     private static Shader? _trailShader;
 
+    private static ShaderMaterial NewMask()
+    {
+        if (_trailShader == null || !GodotObject.IsInstanceValid(_trailShader))
+            _trailShader = new Shader { Code = TrailMask };
+        return new ShaderMaterial { Shader = _trailShader };
+    }
+
+    // The first local discard needs three Canvas primitive types. Draw only
+    // small synthetic shapes in the isolated preload viewport.
+    internal static void PrepareMask(SubViewport view, int pass)
+    {
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
+        var mask = NewMask();
+        if (pass == 0)
+            view.AddChild(new Line2D {
+                Points = new Vector2[] { new(4, 4), new(20, 20) }, Width = 3, Material = mask
+            });
+        else if (pass == 1)
+            view.AddChild(new Sprite2D {
+                Texture = new GradientTexture2D { Width = 8, Height = 8 },
+                Position = new Vector2(24, 24), Material = mask
+            });
+        else
+            view.AddChild(new CpuParticles2D {
+                Amount = 2, Lifetime = .15, UseFixedSeed = true, Seed = 17, OneShot = true,
+                Explosiveness = 1, Position = new Vector2(24, 24), Gravity = Vector2.Zero,
+                Texture = new GradientTexture2D { Width = 8, Height = 8 }, Material = mask, Emitting = true
+            });
+    }
+
     private static void ProtectReadout(Node root, params CanvasItem[] items)
     {
         var room = NCombatRoom.Instance;
@@ -146,9 +176,7 @@ public static class CardTrailPatch
             regions[used++] = new Vector4(min.X, min.Y, max.X, max.Y);
         }
         if (used == 0) return;
-        if (_trailShader == null || !GodotObject.IsInstanceValid(_trailShader))
-            _trailShader = new Shader { Code = TrailMask };
-        var veil = new ShaderMaterial { Shader = _trailShader };
+        var veil = NewMask();
         veil.SetShaderParameter("regions", regions);
         veil.SetShaderParameter("region_count", used);
         int masked = 0;

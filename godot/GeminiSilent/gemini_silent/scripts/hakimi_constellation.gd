@@ -1919,18 +1919,7 @@ func set_party_layout(rear:float,front:float) -> void:
 		return
 	if not is_instance_valid(_edge_mat):
 		_edge_mat=ShaderMaterial.new()
-		var shader:=Shader.new()
-		shader.code="""shader_type canvas_item;
-		uniform vec2 bounds;
-		uniform vec2 center;
-		varying float offset;
-		void vertex(){
-			offset=((MODEL_MATRIX * vec4(VERTEX,0.,1.)).x-center.x)*center.y;
-		}
-		void fragment(){
-			COLOR.a*=smoothstep(bounds.x,bounds.x+42.,offset)*(1.-smoothstep(bounds.y-42.,bounds.y,offset));
-		}"""
-		_edge_mat.shader=shader
+		_edge_mat.shader=preload("res://gemini_silent/shaders/hakimi_party_edge.gdshader")
 	material=_edge_mat
 	_edge_mat.set_shader_parameter("bounds",Vector2(-maxf(95.,rear-91.) if rear>0. else -2000.,maxf(95.,front-91.) if front>0. else 2000.))
 	_edge_center()
@@ -2565,13 +2554,13 @@ func _pour(t:float, lip:Vector2) -> void:
 	if wet>.003:
 		_glow(lip,24.,mint,wet*.74)
 		draw_circle(lip,4.5,Color(pearl,.83*wet),true,-1.,true)
-	var u:=(t-.239)/.327
+	var u:=(t-.248)/.355
 	if u<=0. or u>=1.:return
 	var envelope:=smoothstep(0.,.21,u)*(1.-smoothstep(.60,.989,u))
 	var reach:=.65 if _packed_party() else 1.
-	var origin:=lip.lerp(Vector2(121,-188),smoothstep(.267,.326,t))
-	var head:=origin+Vector2((19.+113.*u)*reach,-24.-100.*u+177.*u*u)
-	var tail:=lip.lerp(head-Vector2(33.*reach,57.*u-27.),smoothstep(.298,.409,t))
+	var origin:=lip.lerp(Vector2(128,-208),smoothstep(.281,.352,t))
+	var head:=origin+Vector2((10.+127.*u)*reach,-13.-117.*u+196.*u*u)
+	var tail:=lip.lerp(head-Vector2(33.*reach,57.*u-27.),smoothstep(.317,.383,t))
 	var bend:=tail.lerp(head,.56)+Vector2(0,-15.-5.*sin(PI*u))
 	_stroke(tail,bend+Vector2(0,4),head,15.1,glass,Color("3c7c9f"),envelope*.91)
 	_stroke(tail,bend,head,10.7,Color("c8c4ff"),mint,envelope)
@@ -2634,100 +2623,150 @@ func _decant() -> void:
 
 # Stage units are rig units / 3. The sweep stays on the ground, away from
 # the target layer. It is a pose cue and cannot report or resolve a hit.
-# R21: the backflip borrows the night landscape, never the status timer.
-# The source image includes a tower, the Milky Way, a valley and a gold hem.
-# Bend its horizon as a single sheet. UVs and the index grid survive each draw.
-var _sky_uv:=PackedVector2Array()
-var _sky_vertices:=PackedVector2Array()
-var _sky_tints:=PackedColorArray()
+# R22 sky. All shapes and vertex colours below are computed at script load.
+# Two independent depths share neither texture, silhouette nor animation clock.
+static func _sky_cloud(near:bool) -> ArrayMesh:
+	var nx:=76 if near else 62
+	var ny:=17 if near else 20
+	var ink:=FastNoiseLite.new()
+	ink.seed=1239 if near else 4093
+	ink.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	ink.frequency=.026 if near else .019
+	ink.fractal_octaves=3
+	ink.fractal_gain=.48
+	var verts:=PackedVector2Array()
+	var rgba:=PackedColorArray()
+	var ids:=PackedInt32Array()
+	var deep:=Color("433986")
+	var violet:=Color("856ac7")
+	var haze:=Color("b494ed")
+	var ice:=Color("b3c9ff")
+	var lilac:=Color("f4c9ff")
+	for i in nx+1:
+		var u:=2.*float(i)/nx-1.
+		var x:=u*255.
+		var crest:=80.*u*u+6.*sin(u*7.3)+7.*sin(2.6+u*12.)
+		var ridge:=crest-12.+sin(u*5.5+1.)*17. if near else crest
+		var span:=(45.+13.*sin(9.*u)) if near else 85.+17.*cos(10.*u-.5)
+		var edge:=1.-smoothstep(.68,1.,absf(u))
+		var tide:=ink.get_noise_2d(x*1.2,0.)
+		# Let light break through in several valleys rather than painting
+		# an uninterrupted arc. Stagger the breaks between the two depths.
+		var gap:=smoothstep(.024,.19,absf(u-(.12 if near else -.12)))
+		var fissure:=smoothstep(.028,.205,absf(u+(.62 if near else -.54)))
+		var window:=(.14+.86*gap)*(.32+.68*fissure)
+		for j in ny+1:
+			var v:=2.*float(j)/ny-1.
+			var y:=ridge+v*span
+			var fog:=ink.get_noise_2d(x,y*1.4)
+			var lane:=v+.48*tide+.29*fog
+			var veil:=edge*(1.-smoothstep(.48,1.,absf(v)))
+			var hue:Color
+			var a:float
+			if near:
+				var core:=1.-smoothstep(.03,.6,absf(lane))
+				var silk:=smoothstep(-.35,.36,fog)
+				hue=haze.lerp(ice,.5+.5*sin(7.*u+fog)).lerp(lilac,core*silk*.83)
+				a=veil*window*(.10+.64*core)*(.22+.78*silk)
+			else:
+				var body:=1.-smoothstep(.16,1.,absf(lane))
+				var dust:=smoothstep(-.37,.37,fog)
+				hue=deep.lerp(violet,dust*.87).lerp(haze,.25*body)
+				a=veil*window*(.09+.60*body)*(.51+.49*dust)
+			verts.append(Vector2(x,y))
+			rgba.append(Color(hue,a))
+			if i>0 and j>0:
+				var n:=i*(ny+1)+j
+				var k:=n-ny-1
+				ids.append(k-1)
+				ids.append(k)
+				ids.append(n)
+				ids.append(k-1)
+				ids.append(n)
+				ids.append(n-1)
+	return _sky_mesh(verts,rgba,ids)
 
-func _sky_valley(t:float,opening:float,fold:float,alpha:float) -> void:
-	var count:=19 if _high else 13
-	var rows:=6 if _high else 5
-	var size:=(count+1)*(rows+1)
-	if _sky_uv.size()!=size:
-		_sky_uv.resize(size)
-		_sky_vertices.resize(size)
-		_sky_tints.resize(size)
-		for i in count+1:
-			for j in rows+1:
-				_sky_uv[i*(rows+1)+j]=Vector2(float(i)/count,float(j)/rows)
-	var left:=minf(235.,_rear*.58) if _rear>0. else 235.
-	var right:=minf(245.,_ahead*.58) if _ahead>0. else 245.
-	var sail:=clampf((left+right)/464.,.54,1.)
-	var wide:=(.58+.42*opening)*(1.-.45*fold)
-	var lift:=.46+.54*opening-.35*fold
-	var clear:=smoothstep(.407,.524,t)
-	var cursor:=0
-	for i in count+1:
-		var u:=float(i)/count
-		var x:=lerpf(-left,right,u)*wide
-		var crown:=sin(PI*u)
-		var height:=(175.+49.*crown)*lift
-		var y:=-240.-opening*(40.+105.*crown)+62.*fold
-		y+=sin(6.8*u-6.2*t)*8.+sin(14.*u+6.*t)*3.
-		var op:=alpha*(.72+.28*crown)
-		var band:=1.-.09*sin(9.*u+5.*t)
-		var hem:=clear*(1.-smoothstep(.35,.68,u))
-		for j in rows+1:
-			var v:=float(j)/rows
-			var curl:=sin(6.*u-7.*t+v*2.)*5.
-			_sky_vertices[cursor]=Vector2(x,y+height*(v-.53)+curl)
-			var lit:=band*(.93+v*.18)
-			var fringe:=1.-hem*.72*smoothstep(.61,.91,v)
-			_sky_tints[cursor]=Color(lit,lit*.99,lit*1.04,op*fringe)
-			cursor+=1
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_grid_index(count,rows),_sky_vertices,_sky_tints,_sky_uv,PackedInt32Array(),PackedFloat32Array(),NIGHT.get_rid())
-	if _cue_only:return
-	# Small moon over the ruined tower. No second moon beside an active one.
-	var moon:=_sky_vertices[(count/4)*(rows+1)+2]+Vector2(0,3)
-	if _chart<.1 or _lit(TRACK)<.03:
-		var pale:=alpha*smoothstep(.17,.82,opening)*smoothstep(49.,85.,moon.distance_to(_eyes))
-		if pale>.01:
-			if _moon_points.is_empty():_cut_moon()
-			var radius:=(9.+3.*opening)*sail
-			_glow(moon,radius*3.,GOLD,pale*.44)
-			var disk:=Transform2D(-.21,Vector2.ONE*radius,0.,moon)*_moon_points
-			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),_moon_faces,disk,PackedColorArray([Color(PEARL,pale)]))
-	# A few flecks in the Milky Way. Leave dark sky around the two live stars.
-	for k in (10 if _high else 5):
-		var u:=.145+.56*fposmod(float(k)*.618+.11,1.)
-		var p:=Vector2(lerpf(-left,right,u)*wide,-231.-opening*(78.+101.*sin(PI*u))+56.*fold)
-		p.y+=(u-.38)*109.+sin(k*13.17+t*5.)*10.
-		var flicker:=.55+.38*sin(t*16.+k*7.1)
-		var value:=alpha*flicker*smoothstep(45.,82.,p.distance_to(_eyes))
-		if value>.01:
-			draw_circle(p,1.+.75*flicker,Color(PEARL,value),true,-1.,true)
+static func _sky_mesh(points:PackedVector2Array,inks:PackedColorArray,indices:PackedInt32Array) -> ArrayMesh:
+	var channels:=[]
+	channels.resize(Mesh.ARRAY_MAX)
+	channels[Mesh.ARRAY_VERTEX]=points
+	channels[Mesh.ARRAY_COLOR]=inks
+	channels[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,channels)
+	return mesh
 
-# Short grains flake away from the falling partner. No string to the horizon.
+# A quiet field of tiny violet and blue-white stars, from a local fixed seed.
+# Centre plus eight faded tips gives each point a soft falloff without an image.
+static func _sky_grains() -> ArrayMesh:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=90276
+	var verts:=PackedVector2Array()
+	var rgba:=PackedColorArray()
+	var ids:=PackedInt32Array()
+	for i in 148:
+		var u:=rng.randf_range(-.952,.952)
+		var spread:=(rng.randf()+rng.randf()+rng.randf()-1.5)
+		var mid:=Vector2(255.*u,80.*u*u+10.*sin(u*7.3)-6.+spread*49.)
+		var size:=rng.randf_range(.88,2.4)
+		var gleam:=1. if i%14 else 2.7
+		var hue:=Color("afcfff").lerp(Color("ffddf8"),rng.randf())
+		var brightness:=rng.randf_range(.54,.98)*(1.-smoothstep(.68,.98,absf(u)))
+		var first:=verts.size()
+		verts.append(mid)
+		rgba.append(Color(hue,brightness))
+		for j in 8:
+			var offset:=Vector2.from_angle(j*PI*.25)*size
+			if j%2==0:offset*=gleam
+			verts.append(mid+offset)
+			rgba.append(Color(hue,0.))
+			ids.append(first)
+			ids.append(first+1+j)
+			ids.append(first+1+((j+1)%8))
+	return _sky_mesh(verts,rgba,ids)
+
+static var _sky_depth:=_sky_cloud(false)
+static var _sky_vapour:=_sky_cloud(true)
+static var _sky_dust:=_sky_grains()
+
 func _sky_peel(j:int,t:float) -> void:
 	var beat:=.386 if j==0 else .497
-	var landing:=smoothstep(beat-.214,beat-.104,t)*(1.-smoothstep(beat-.023,beat+.008,t))
-	if landing<.005:return
+	var weight:=smoothstep(beat-.225,beat-.112,t)*(1.-smoothstep(beat-.019,beat+.016,t))
+	if weight<.004:return
 	var pos:=_near if j==0 else _far
-	var hue:=Color("ffd090") if j==0 else Color("a1eeff")
-	landing*=smoothstep(51.,74.,pos.distance_to(_eyes))
-	var slope:=smoothstep(beat-.122,beat-.019,t)
-	var tilt:=lerpf(-.58 if j==0 else -.16,1.41,slope)
-	_glow(pos,42.,hue,.27*landing)
-	for k in (6 if _high else 3):
-		var u:=fposmod((t-beat)*4.77+.618*k,1.)
-		var p:=pos+Vector2(sin(16.*k+8.*t)*u*12.,-16.-u*50.).rotated(tilt-.41*u)
-		var w:=landing*(1.-u)*smoothstep(39.,66.,p.distance_to(_eyes))
-		if w>.01:draw_circle(p,1.1+1.3*w,Color(hue,w),true,-1.,true)
+	var hue:=Color("ffdda3") if j==0 else Color("b9ecff")
+	var tilt:=lerpf(-.68 if j==0 else -.31,1.49,smoothstep(beat-.136,beat-.012,t))
+	var count:=9 if _high else 5
+	for k in count:
+		var u:=fposmod((t-beat)*4.86+.618*k,1.)
+		var p:=pos+Vector2(sin(18.1*k+7.*t)*u*17.,-13.-u*52.).rotated(tilt-.42*u)
+		var a:=weight*(1.-u)*smoothstep(43.,75.,p.distance_to(_eyes))
+		if a>.01:
+			draw_circle(p,.88+1.48*a,Color(hue,a),true,-1.,true)
 
 func _sky_reach() -> void:
 	var t:=_time
-	var reveal:=smoothstep(.018,.179,t)
-	var fold:=smoothstep(.477,.774,t)
-	var alpha:=reveal*(1.-fold)
+	var lift:=smoothstep(.018,.177,t)
+	var fold:=smoothstep(.471,.779,t)
+	var alpha:=lift*(1.-fold)
 	if alpha<.003:return
-	var value:=.75 if _cue_only else .97
-	_sky_valley(t,reveal,fold,alpha*value)
+	var left:=minf(255.,_rear*.58) if _rear>0. else 255.
+	var right:=minf(255.,_ahead*.58) if _ahead>0. else 255.
+	var sx:=(left+right)/510.*(.68+.32*lift-.12*fold)
+	var sy:=.68+.32*lift-.25*fold
+	var drift:=smoothstep(.08,.72,t)
+	var origin:=Vector2(.5*(right-left),-302.-58.*lift+54.*fold)
+	var haze:=alpha*(.69 if _cue_only else 1.)
+	var back:=Transform2D(0.,Vector2(sx,sy),0.,origin)
+	var near:=Transform2D(.044-.073*drift,Vector2(sx*.95,sy),0.,origin+Vector2((-17.+35.*drift)*sx,8.*sin(8.*t)))
+	var dust:=Transform2D(0.,Vector2(sx,sy),0.,origin+Vector2((11.-17.*drift)*sx,-7.*drift))
+	draw_mesh(_sky_depth,null,back,Color(Color.WHITE,haze))
+	draw_mesh(_sky_vapour,null,near,Color(Color.WHITE,haze*(.74+.23*sin(6.3*t))))
+	draw_mesh(_sky_dust,null,dust,Color(Color.WHITE,alpha*(.67 if _cue_only else 1.)))
 	if _posed:
 		for j in _star_capacity:
 			_sky_peel(j,t)
-# End R21 sky.
+# End R22 sky.
 
 func _passage() -> void:
 	_sky_reach()

@@ -8,14 +8,14 @@ from itertools import pairwise
 from pathlib import Path
 
 import attack_expression
+import attack_family
+import attack_fit
 import attack_flip
 import attack_motion
 import attack_sky
 import attack_throw
 import attack_venom
 import attack_views
-
-import attack_family
 
 source = Path(sys.argv[1])
 rig = json.loads(source.read_text("utf-8-sig"))
@@ -495,6 +495,7 @@ attack_flip.flip(rig, channel, signal)
 attack_sky.sky(rig, channel, signal)
 attack_venom.apply(rig, channel, signal)
 attack_family.apply(rig, channel, signal)
+attack_fit.fit(rig, channel, signal)
 
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:

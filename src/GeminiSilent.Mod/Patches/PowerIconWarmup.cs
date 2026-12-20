@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
@@ -10,14 +11,15 @@ namespace GeminiSilent.Patches;
 // texture is instantiated from disk and the cached materials are read-only.
 internal static class PowerIconWarmup
 {
-    internal static void TryDraw(SubViewport view, int pass)
+    internal static void TryDraw(SubViewport view, int pass, bool covered = false)
     {
         var manager = RunManager.Instance;
         var net = manager?.NetService;
         var state = manager?.DebugOnlyGetState();
-        if (net == null || net.Type != NetGameType.Singleplayer || state == null ||
-            state.Players.Count != 1 || state.Players[0].NetId != net.NetId ||
-            state.Players[0].Character is not Silent) return;
+        if (net == null || state == null ||
+            !(net.Type == NetGameType.Singleplayer && state.Players.Count == 1 ||
+              covered && net.Type is NetGameType.Host or NetGameType.Client) ||
+            !state.Players.Any(p => p.NetId == net.NetId && p.Character is Silent)) return;
         var (path, name) = pass == 1
             ? ("res://scenes/combat/power.tscn", "Icon")
             : ("res://scenes/vfx/power_applied_vfx.tscn", "IconEcho");

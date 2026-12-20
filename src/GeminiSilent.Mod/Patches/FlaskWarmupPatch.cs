@@ -6,6 +6,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -30,12 +31,14 @@ internal static class FlaskWarmupPatch
     // usual stage pass already covers their expensive first render on Vulkan.
     private static readonly string[] NativeBuff = { Buff, HitSpark };
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_POISON_TRACE") == "1";
-    private enum Scope { Pair, Native, Stage }
-    private static Scope Requested => GeminiSilentConfig.EffectQuality == QualityPreset.Low ? Scope.Pair
-        : GeminiSilentConfig.EnableExtendedCombatVfx ? Scope.Stage : Scope.Native;
+    // Low quality skips stage drawing, but still needs the game's poison,
+    // debuff icon and Shiv exhaust pipelines. Use the resident native pass.
+    private enum Scope { Native, Stage }
+    private static Scope Requested => GeminiSilentConfig.EffectQuality != QualityPreset.Low
+        && GeminiSilentConfig.EnableExtendedCombatVfx ? Scope.Stage : Scope.Native;
     private static bool busy;
-    private static Scope? prepared;
-    private static bool Prepared => prepared >= Requested;
+    private static Scope? prepared, peerPrepared;
+    private static bool Prepared => prepared == Requested;
     private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
         && GeminiSilentConfig.EnableCardDirector;
     private static bool Covered(NGame game) => GodotObject.IsInstanceValid(game) && game.IsInsideTree()
@@ -48,7 +51,7 @@ internal static class FlaskWarmupPatch
     {
         try
         {
-            if (busy || Prepared || !Enabled || Requested == Scope.Pair || player?.Character is not Silent ||
+            if (busy || Prepared || !Enabled || player?.Character is not Silent ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
                 __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
@@ -64,7 +67,7 @@ internal static class FlaskWarmupPatch
     // Only use the existing character load window. Never extend it or attach to combat.
     internal static void DuringCharacterLoad(Task load)
     {
-        if (Prepared || busy || !Enabled || load == null || load.IsCompleted) return;
+        if (busy || !Enabled || load == null || load.IsCompleted) return;
         var game = NGame.Instance;
         // The runtime sets LocalContext.NetId only on Launch, after this load.
         // Inspect the existing service; never assign or override a network ID.
@@ -79,20 +82,21 @@ internal static class FlaskWarmupPatch
             return;
         }
         var scope = Requested;
-        if (scope != Scope.Stage && state.Players.Count != 1) return;
-        // Low quality never starts a separate load or falls back to combat.
-        if (scope == Scope.Pair && (!ResourceLoader.HasCached(HitSpark) || !ResourceLoader.HasCached(Buff))) return;
-        new Session(game.GetTree(), game, load, scope, false).Start();
+        bool peers = manager?.NetService?.Type is NetGameType.Host or NetGameType.Client;
+        if (peers ? peerPrepared == scope : Prepared) return;
+        new Session(game.GetTree(), game, load, scope, false, peers).Start();
     }
 
-    private sealed class Session(SceneTree tree, NGame game, Task run, Scope scope, bool coveredOnly = true)
+    private sealed class Session(SceneTree tree, NGame game, Task run, Scope scope, bool coveredOnly = true, bool multiplayer = false)
     {
         private readonly HashSet<string> remaining = new(scope == Scope.Stage ? Scenes : NativeBuff);
         private readonly HashSet<(ulong,ulong,ulong)> seen = new();
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
-        private int ticks, submitted, iconPass;
-        private bool stackPending;
+        private int ticks, submitted, iconPass, trailPass, edgePass;
+        private bool stackPending, sawCover, collectedPoison, collectedExhaust;
+        private const string PoisonImpact = "res://scenes/vfx/vfx_poison_impact.tscn";
+        private const string Exhaust = "res://scenes/vfx/ui/card/vfx_card_exhaust.tscn";
         public void Start()
         {
             tree.ProcessFrame += Step;
@@ -125,16 +129,15 @@ internal static class FlaskWarmupPatch
                 // Measured separately. The other sparks and slash scene do not
                 // remove the first-hit stall. Skip unknown scene revisions.
                 if (path == HitSpark && state.GetNodeName(n) != "vfx_common_outward_streaks") continue;
-                if (scope == Scope.Pair && path == Buff && state.GetNodeName(n) != "panning_noise") continue;
                 if (Read(state, n, "process_material") is not Material kernel) continue;
                 var paint = Read(state, n, "material") as Material;
                 var texture = Read(state, n, "texture") as Texture2D;
                 if (!seen.Add((paint?.GetInstanceId() ?? 0, kernel.GetInstanceId(), texture?.GetInstanceId() ?? 0))) continue;
                 todo.Enqueue((paint, texture, kernel));
-                if (path == HitSpark || scope == Scope.Pair) break;
+                if (path == HitSpark) break;
             }
         }
-        // Only during the existing single-player load. A dummy canvas uses
+        // Only during the existing load. A dummy canvas uses
         // the cached material, never the card, its SubViewport or its script.
         private void PrimeStackFlash()
         {
@@ -161,12 +164,29 @@ internal static class FlaskWarmupPatch
         private void CollectCardEffects()
         {
             if (Trace) GD.Print($"[GeminiSilent] Card load scope={scope} covered={Covered(game)} room={NCombatRoom.Instance != null} net={RunManager.Instance?.NetService?.Type}");
-            if (scope == Scope.Pair || NCombatRoom.Instance != null ||
-                RunManager.Instance?.NetService?.Type != MegaCrit.Sts2.Core.Multiplayer.Game.NetGameType.Singleplayer)
-                return;
-            const string exhaust = "res://scenes/vfx/ui/card/vfx_card_exhaust.tscn";
-            const string poison = "res://scenes/vfx/vfx_poison_impact.tscn";
-            if (ResourceLoader.HasCached(exhaust) && ResourceLoader.GetCachedRef(exhaust) is PackedScene packed)
+            if (NCombatRoom.Instance != null) return;
+            var net = RunManager.Instance?.NetService?.Type;
+            // A peer's native impact can appear before the local player's first card.
+            // Only use resident scenes inside the existing opaque local load.
+            bool peers = net is NetGameType.Host or NetGameType.Client;
+            if (net != NetGameType.Singleplayer && !(peers && Covered(game))) return;
+            if (peers != multiplayer) return;
+            CheckResidentEffects();
+            stackPending = true;
+            if (Trace) GD.Print($"[GeminiSilent] Resident card materials queued={todo.Count}");
+        }
+        private void CheckResidentEffects()
+        {
+            // A network load can expose the card assets after the character's
+            // first pass. Poll only until the existing preload session ends.
+            if (!collectedPoison && (scope == Scope.Native || multiplayer) && ResourceLoader.HasCached(PoisonImpact))
+            {
+                collectedPoison = true;
+                int before = todo.Count;
+                Collect(PoisonImpact);
+                if (Trace) GD.Print($"[GeminiSilent] Native poison prepared tick={ticks} queued={todo.Count - before}");
+            }
+            if (!collectedExhaust && ResourceLoader.HasCached(Exhaust) && ResourceLoader.GetCachedRef(Exhaust) is PackedScene packed)
             {
                 var scene = packed.GetState();
                 for (int n = 0; n < scene.GetNodeCount(); n++)
@@ -178,28 +198,63 @@ internal static class FlaskWarmupPatch
                     });
                     break;
                 }
-                Collect(exhaust);
+                collectedExhaust = true;
+                int before = todo.Count;
+                Collect(Exhaust);
+                if (Trace) GD.Print($"[GeminiSilent] Native exhaust prepared tick={ticks} queued={todo.Count - before}");
             }
-            if (scope == Scope.Native && ResourceLoader.HasCached(poison)) Collect(poison);
-            stackPending = true;
-            if (Trace) GD.Print($"[GeminiSilent] Resident card materials queued={todo.Count}");
         }
         // First single-target poison draws the veil (mesh) and the body of
         // the fog (sprite) on the same frame. Prepare one pipeline per empty
-        // pass, inside the existing load window. These two small shaders are
+        // pass, inside the existing load window. The three small shaders are
         // ours. Do not instantiate a combat scene or touch its live nodes.
-        private static readonly Shader?[] Mist = new Shader?[2];
-        private void PrimeMist(int index)
+        private static Shader? edge;
+        private void PrimePartyEdge(int pass)
         {
             if (view == null) return;
-            string path = "res://gemini_silent/shaders/vfx_toxic_" +
+            const string path = "res://gemini_silent/shaders/hakimi_party_edge.gdshader";
+            if (!ResourceLoader.Exists(path)) return;
+            edge ??= ResourceLoader.Load<Shader>(path);
+            if (edge == null) return;
+            // Match the texture, fill and antialiased edge at the first drop.
+            // The live costume owns its bounds and centre for each player.
+            var paint = new ShaderMaterial { Shader = edge };
+            paint.SetShaderParameter("bounds", new Vector2(-96, 96));
+            paint.SetShaderParameter("center", new Vector2(16, 1));
+            var sample = new Node2D { Material = paint };
+            if (pass == 0)
+                sample.Draw += () => sample.DrawRect(new Rect2(6, 6, 8, 8), Colors.White);
+            else
+                sample.Draw += () => sample.DrawCircle(new Vector2(16, 16), 4, Colors.White, true, -1, true);
+            view.AddChild(sample);
+            if (Trace) GD.Print($"[GeminiSilent] Party boundary prepared pass={pass}.");
+        }
+
+        private static GDScript? poisonImpact;
+        private static readonly Shader?[] PaintShaders = new Shader?[3];
+        private void PrimeCanvas(int index)
+        {
+            if (view == null) return;
+            string path = index == 2 ? "res://gemini_silent/shaders/hakimi_sonic_ink.gdshader"
+                : "res://gemini_silent/shaders/vfx_toxic_" +
                 (index == 0 ? "haze_veil" : "fog_bank") + ".gdshader";
             if (!ResourceLoader.Exists(path)) return;
-            var shader = Mist[index] ??= ResourceLoader.Load<Shader>(path);
+            var shader = PaintShaders[index] ??= ResourceLoader.Load<Shader>(path);
             if (shader == null) return;
             var paint = new ShaderMaterial { Shader = shader };
-            paint.SetShaderParameter("u_alpha_scale", 0.1f);
-            if (index == 0)
+            if (index != 2) paint.SetShaderParameter("u_alpha_scale", 0.1f);
+            if (index == 2)
+            {
+                // Spine submits indexed Canvas triangles with vertex colours.
+                // A MeshInstance2D alone leaves the polygon variant cold.
+                var ink = new Node2D { Material = paint };
+                ink.Draw += () => ink.DrawPolygon(
+                    new Vector2[] { new(2,2), new(18,2), new(2,18) },
+                    new Color[] { Colors.White, Colors.White, Colors.White },
+                    new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down });
+                view.AddChild(ink);
+            }
+            else if (index == 0)
             {
                 var data = new Godot.Collections.Array();
                 data.Resize((int)Mesh.ArrayType.Max);
@@ -217,7 +272,8 @@ internal static class FlaskWarmupPatch
                     Texture = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() }
                 });
             }
-            if (Trace) GD.Print($"[GeminiSilent] Mist pipeline prepared pass={index}.");
+            if (Trace) GD.Print(index == 2 ? "[GeminiSilent] Shiv ink prepared."
+                : $"[GeminiSilent] Mist pipeline prepared pass={index}.");
         }
         private void Step()
         {
@@ -226,13 +282,24 @@ internal static class FlaskWarmupPatch
                 // FadeOut can resolve one render tick before the opaque overlay settles.
                 ++ticks;
                 if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;
-                if (ticks > (scope == Scope.Pair ? 6 : 240) || !Enabled || scope != Requested ||
+                if (ticks > 240 || !Enabled || scope != Requested ||
                     run.IsCompleted || !GodotObject.IsInstanceValid(game) ||
                     !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree) ||
                     (coveredOnly ? !Covered(game) : NCombatRoom.Instance != null))
                 {
                     Stop();
                     return;
+                }
+                // In a lobby the first few load ticks can precede the fade.
+                // Wait for the opaque cover, but never await or extend loading.
+                if (multiplayer)
+                {
+                    if (!Covered(game))
+                    {
+                        if (sawCover) Stop();
+                        return;
+                    }
+                    sawCover = true;
                 }
                 if (ticks % 2 != 0)
                 {
@@ -243,25 +310,56 @@ internal static class FlaskWarmupPatch
                         PrimeStackFlash();
                         return;
                     }
-                    if (scope == Scope.Stage && iconPass is 3 or 4 && view != null)
+                    if (iconPass == 3 && view != null)
                     {
-                        try { PrimeMist(iconPass++ - 3); }
+                        // The first additive wave on a thrown knife uses a
+                        // separate shader, even when the stage is disabled.
+                        iconPass++;
+                        try { PrimeCanvas(2); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Shiv preparation skipped: {ex.Message}"); }
+                        return;
+                    }
+                    if (scope == Scope.Stage && iconPass is 4 or 5 && view != null)
+                    {
+                        try { PrimeCanvas(iconPass++ - 4); }
                         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Mist preparation skipped: {ex.Message}"); }
                         return;
                     }
-                    if (scope != Scope.Pair && iconPass == 2 && view != null)
+                    if (iconPass == 2 && view != null)
                     {
                         iconPass++;
                         CollectCardEffects();
                         return;
                     }
-                    if (scope != Scope.Pair && iconPass < 2 && view != null)
+                    if (scope == Scope.Stage && iconPass == 6 && view != null)
                     {
-                        try { PowerIconWarmup.TryDraw(view, ++iconPass); }
+                        // Keep the script resident. Setup and hit creation still run only on impact.
+                        iconPass++;
+                        const string path = "res://gemini_silent/scripts/hakimi_poison_impact.gd";
+                        if (ResourceLoader.Exists(path))
+                            poisonImpact ??= ResourceLoader.Load<GDScript>(path);
+                        return;
+                    }
+                    if (iconPass >= 4 && view != null && multiplayer && edgePass < 2)
+                    {
+                        try { PrimePartyEdge(edgePass++); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Party boundary skipped: {ex.Message}"); }
+                        return;
+                    }
+                    if (iconPass >= 4 && view != null && trailPass < 3)
+                    {
+                        try { CardTrailPatch.PrepareMask(view, trailPass++); }
+                        catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Trail preparation skipped: {ex.Message}"); }
+                        return;
+                    }
+                    if (iconPass < 2 && view != null)
+                    {
+                        try { PowerIconWarmup.TryDraw(view, ++iconPass, Covered(game)); }
                         catch (Exception ex) { GD.PushWarning($"[GeminiSilent] Power icon preparation skipped: {ex.Message}"); }
                     }
                     return;
                 }
+                if (multiplayer && (!collectedPoison || !collectedExhaust)) CheckResidentEffects();
                 foreach (var path in scope == Scope.Stage ? Scenes : NativeBuff)
                 {
                     if (!remaining.Contains(path) || !ResourceLoader.HasCached(path)) continue;
@@ -272,7 +370,14 @@ internal static class FlaskWarmupPatch
                 {
                     if (remaining.Count == 0)
                     {
-                        if (submitted > 0) prepared = scope;
+                        if (submitted > 0)
+                        {
+                            if (multiplayer)
+                            {
+                                if (collectedPoison && collectedExhaust) peerPrepared = scope;
+                            }
+                            else prepared = scope;
+                        }
                         Stop();
                     }
                     return;
