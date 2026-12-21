@@ -337,6 +337,9 @@ func is_active() -> bool:
 
 
 func _stop_media() -> void:
+	# The fallback still belongs to the last show, including on replacement.
+	if is_instance_valid(_hero_tex_rect):
+		_hero_tex_rect.texture = null
 	if is_instance_valid(_video_player):
 		_video_player.stop()
 		_video_player.stream = null

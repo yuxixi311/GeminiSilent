@@ -1498,6 +1498,10 @@ func _draw_throw_contact(c: CinemaStageCanvas, t: float) -> void:
 		if t<.24 and not _cast_points.is_empty():
 			_prime41(c,t,_cast_points[0])
 	elif _throw_beat>0 and t<.296 and not _targets_local.is_empty():
+		# Only the first confirmed beat finishes the brush drag. A
+		# repeated beat must not launch another shaft from the hand.
+		if _throw_beat==1 and t<.089 and not _cast_points.is_empty():
+			_dart_wake42(c,_cast_points[0],INF,smoothstep(.0,.089,t),1.)
 		_land41(c,t,_targets_local[0],_throw_beat)
 
 
@@ -1536,9 +1540,38 @@ func _prime41(c:CinemaStageCanvas,t:float,aim:Vector2) -> void:
 	var axis:=Vector2(side*cos(turn),sin(turn))
 	var held:=origin+axis*(span*.84)
 	var tip:=held.lerp(origin.lerp(aim,.82),cast)+Vector2(0.,103.*sin(PI*cast))
+	# Keep the old opening and endpoint. Lower the middle of the arc
+	# towards the foot plane as the native card rises out of the lane.
+	if cast>.014:
+		var room:=smoothstep(1220.,2120.,d)
+		var dip:=room*smoothstep(.014,.285,cast)*(1.-smoothstep(.661,.992,cast))
+		tip.y=lerpf(tip.y,-24.,dip)
+		var bank:=turn-.34*dip-.17*room*sin(PI*smoothstep(.50,1.,cast))
+		axis=Vector2(side*cos(bank),sin(bank))
+		_dart_wake42(c,aim,absf(tip.x)-span*.18,0.,alpha*smoothstep(.078,.49,cast))
 	if _front_seat>0. and side>0.:
 		alpha*=smoothstep(165.,425.,absf(tip.x-span*.5-_front_seat))
 	_dart41(c,tip,axis.angle(),span,splay,1.-1.64*open,alpha)
+
+
+# One low, painted crescent. The light edge bows down in the atlas.
+# Mirror X only, clip short lanes and keep both ends off the HUD.
+func _dart_wake42(c:CinemaStageCanvas,aim:Vector2,front:float,close:float,a:float) -> void:
+	if a<.006 or not aim.is_finite():return
+	var side:=signf(aim.x)
+	var d:=absf(aim.x)
+	var seat:=_front_seat if side>0. else _rear_seat
+	var start:=maxf(602.,seat+354. if seat>0. else 0.)
+	var end:=minf(front,minf(2540.,d*.658))
+	var path:=end-start
+	if path<154.:return
+	var opacity:=a*(1.-close)*smoothstep(154.,567.,path)
+	var length:=path*(1.-.63*close)
+	var width:=minf(143.,length*.133)*(1.-.45*close)
+	var center:=Vector2(side*(end-length*.5),-68.-width*.09)
+	var dims:=Vector2(side*length,width)
+	DartArt41.image(c,DartArt41.BRUSH,DartArt41.DARK,center,dims*Vector2(1.,1.36),0.,opacity*.78)
+	DartArt41.image(c,DartArt41.BRUSH,DartArt41.SILVER,center,dims,0.,opacity*.89,Vector2(.5,.5),Color("d4e1fa"))
 
 
 # This function begins on AfterDamageGiven, including fully blocked hits.

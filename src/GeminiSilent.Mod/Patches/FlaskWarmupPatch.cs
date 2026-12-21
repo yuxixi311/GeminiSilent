@@ -287,7 +287,7 @@ internal static class FlaskWarmupPatch
         }
 
         private static GDScript? poisonImpact;
-        private static readonly Shader?[] PaintShaders = new Shader?[7];
+        private static readonly Shader?[] PaintShaders = new Shader?[8];
         private void PrimeCanvas(int index)
         {
             if (view == null) return;
@@ -373,6 +373,24 @@ internal static class FlaskWarmupPatch
             target.AddChild(new ColorRect {
                 Size = new Vector2(8, 8), Material = paint, MouseFilter = Control.MouseFilterEnum.Ignore
             });
+        }
+
+        // The first Defend shows a textured Sprite2D using prism shine at
+        // 14% of card_defend. Match only its canvas variant, after liquid.
+        private bool wardTried;
+        private static void PrimeWard(SubViewport target)
+        {
+            const string path = "res://gemini_silent/shaders/vfx_prism_shine.gdshader";
+            if (!ResourceLoader.Exists(path)) return;
+            var shader = PaintShaders[7] ??= ResourceLoader.Load<Shader>(path);
+            if (shader == null) return;
+            var paint = new ShaderMaterial { Shader = shader };
+            paint.SetShaderParameter("u_alpha_scale", 0.1f);
+            target.AddChild(new Sprite2D {
+                Position = new Vector2(16, 16), Material = paint,
+                Texture = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() }
+            });
+            if (Trace) GD.Print("[GeminiSilent] Defend prism sprite queued.");
         }
 
         // Bouncing Flask changes the enemy's normal Spine material one frame
@@ -602,6 +620,17 @@ internal static class FlaskWarmupPatch
                         catch (Exception ex)
                         {
                             if (Trace) GD.Print($"[GeminiSilent] Liquid preparation skipped: {ex.GetType().Name}");
+                        }
+                    }
+                    else if (liquidTried && !wardTried && !multiplayer && scope == Scope.Stage &&
+                        view != null && NCombatRoom.Instance == null &&
+                        RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer)
+                    {
+                        wardTried = true;
+                        try { PrimeWard(view); }
+                        catch (Exception ex)
+                        {
+                            if (Trace) GD.Print($"[GeminiSilent] Defend prism skipped: {ex.GetType().Name}");
                         }
                     }
                     if (iconPass < 2 && view != null)

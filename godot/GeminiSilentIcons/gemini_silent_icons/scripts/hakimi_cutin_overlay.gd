@@ -194,6 +194,9 @@ func dismiss_cutin() -> void:
 	_active = false
 	_active_prio = 0
 	visible = false
+	# The window survives combat. Drop only the hidden portrait binding.
+	if is_instance_valid(_portrait_rect):
+		_portrait_rect.texture = null
 
 
 func _process(delta: float) -> void:

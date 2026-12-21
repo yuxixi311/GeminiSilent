@@ -43,6 +43,9 @@ internal static class PooledCardVisualPatch
                 portrait.Texture is { } art && GodotObject.IsInstanceValid(art) &&
                 CardPortraitPatch.OwnsPortrait(art))
                 portrait.Texture = null;
+
+            // Only drop our association. The tween belongs to the game.
+            CardTrailPatch.ForgetPooledDraw(__instance);
         }
         catch (Exception ex)
         {

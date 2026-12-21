@@ -140,6 +140,30 @@ public partial class Probe : Node
         Config.EnableExtendedCombatVfx=true;
         Expect(false,"effect switched off during deal");
         delayed.Kill();
+        // A draw interrupted before Add can hand its node straight back to
+        // the pool. Exercise the actual postfix with the game's tween alive.
+        var pool = typeof(CardTrailPatch).Assembly.GetType("GeminiSilent.Patches.PooledCardVisualPatch", true)!;
+        var returned = AccessTools.Method(pool, "Postfix");
+        var pendingDraws = (ConditionalWeakTable<NCard, Tween>)AccessTools.Field(typeof(CardTrailPatch), "Drawing").GetValue(null)!;
+        var abandoned = container.CreateTween();
+        abandoned.TweenInterval(1.0);
+        append.Invoke(null, new object[]{abandoned,card,PileType.Hand,PileType.Draw});
+        Check(pendingDraws.TryGetValue(card, out var stored) && stored == abandoned, "draw recorded before return");
+        returned.Invoke(null, new object[]{card,false});
+        Check(pendingDraws.TryGetValue(card, out _), "skipped return keeps live draw");
+        var parent = new Control();
+        parent.AddChild(card);
+        returned.Invoke(null, new object[]{card,true});
+        Check(pendingDraws.TryGetValue(card, out _), "attached card keeps live draw");
+        parent.RemoveChild(card);
+        parent.Free();
+        returned.Invoke(null, new object[]{card,true});
+        returned.Invoke(null, new object[]{card,true});
+        Check(!pendingDraws.TryGetValue(card, out _) && abandoned.IsRunning(), "pool drops binding without killing tween");
+        hand.Add(card,-1);
+        Expect(false,"reused card has no stale draw");
+        abandoned.Kill();
+
         var gameTween = container.CreateTween();
         gameTween.TweenInterval(0.1);
         append.Invoke(null,new object[]{gameTween,card,PileType.Hand,PileType.Draw});

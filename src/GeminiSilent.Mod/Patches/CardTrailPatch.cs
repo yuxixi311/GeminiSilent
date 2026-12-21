@@ -230,6 +230,9 @@ public static class CardTrailPatch
     // A cancelled tween cannot keep the card alive or dispatch another trail.
     private static readonly ConditionalWeakTable<NCard, Tween> Drawing = new();
 
+    // A cancelled draw may skip NPlayerHand.Add. The pool keeps the key alive.
+    internal static void ForgetPooledDraw(NCard card) => Drawing.Remove(card);
+
     private static bool DrawEnabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardFrame &&
         GeminiSilentConfig.EnableExtendedCombatVfx && GeminiSilentConfig.EffectQuality != QualityPreset.Low;
 

@@ -14,8 +14,18 @@ func on_event(_sprite, _state, entry, event):
 const PAIRS = [
 	["STRIKE_SILENT", "PREDATOR"], ["SLICE", "DAGGER_SPRAY"],
 	["SHIV", "SHIV"], ["SHIV", "FINISHER"],
-	["BACKFLIP", "POISONED_STAB"], ["BACKFLIP", "DEADLY_POISON"]
+	["BACKFLIP", "POISONED_STAB"], ["BACKFLIP", "DEADLY_POISON"],
+	["SNAKEBITE", "PHANTOM_BLADES"], ["FLECHETTES", "DEFEND_SILENT"]
 ]
+# This probe runs with stage effects off. The live skeleton selects field
+# poses for these routes. Pin independent expectations so a fallback to the
+# catalogue poses, or a missed restart on the same clip, still fails.
+const EXPECTED_POSES := {
+	"SLICE": "card_light_strike", "DAGGER_SPRAY": "card_combo_drive",
+	"FINISHER": "card_combo_skewer", "FLECHETTES": "card_flechettes",
+	"SNAKEBITE": "card_brew_snakebite", "PHANTOM_BLADES": "card_wear_phantom_blades",
+	"DEFEND_SILENT": "card_defend"
+}
 const JOINTS = ["head", "hip", "hand_l", "hand_r"]
 var failures := 0
 
@@ -53,6 +63,8 @@ func run_pair(pair, gap, out, control = false):
 		failures += 1
 		return
 	body.update_skeleton(0.0)
+	if pair[0] in EXPECTED_POSES and state.get_current(0).get_animation().get_name() != EXPECTED_POSES[pair[0]]:
+		failures += 1
 	for frame in gap:
 		body.update_skeleton(step)
 		director._process(step)
@@ -71,7 +83,8 @@ func run_pair(pair, gap, out, control = false):
 	var name = second.get_animation().get_name()
 	var mix = second.get_mix_duration()
 	var after = sample(body)
-	var switched = name == director.resolve_card_animation(pair[1]) and second.get_track_time() < 0.001
+	var expected = EXPECTED_POSES.get(pair[1], director.resolve_card_animation(pair[1]))
+	var switched = name == expected and second.get_track_time() < 0.001
 	if not switched and not control:
 		failures += 1
 	var row = ["hold" if control else "chain", pair[0], pair[1], gap, first, t, lock, name, mix, switched]
@@ -115,7 +128,7 @@ func run():
 		if args[1] not in ["wide60", "wide30"]:
 			quit(2)
 			return
-		pairs = PAIRS.slice(4)
+		pairs = PAIRS.slice(4, 6)
 		gaps = [10, 11, 15, 19, 20, 21, 24, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42]
 		window = 12
 		if args[1] == "wide30":
