@@ -716,7 +716,7 @@ def support(b, length, channel, signal):
             cosine = (distance**2 - upper**2 - shin**2) / (2 * upper * shin)
             angle = math.degrees(math.acos(max(-1, min(1, cosine))))
             bend = min(1, max(0, (angle - 16) / 60))
-            curves["quad_" + side].append((-3 * bend, 10 * bend))
+            curves["quad_" + side].append((-0.75 * bend, 2.5 * bend))
             if side == "l":
                 curves["pleat"].append((9 * bend, 22 * bend))
         curves["waist"].append((-0.68 * pitch, -0.21 * abs(pitch)))

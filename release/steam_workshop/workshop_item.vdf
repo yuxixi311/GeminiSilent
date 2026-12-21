@@ -13,13 +13,13 @@
 这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。你来选择下一张牌，她用动作回应你。星空披风、纸舟、刀匣和药瓶共同承载 63 种状态提示。原有卡牌费用、伤害、抽牌与联机规则保持不变。
 [i]English below  ·  Full Silent skin  ·  Requires BaseLib[/i]
 
-[h2]v1.0.7 · 刀尖落下，双星接拍[/h2]
+[h2]v1.0.8 · 热修复：挥刀光效、全局腿型与灵动待机表情[/h2]
 [list]
-[*][b]一眨眼的三镖。[/b]看第一枚飞镖从卡面下方穿过去。下一张打蛇咬，视线跟到敌人脚下。
-[*][b]星夜还在，手里已换了招。[/b]幻影之刃从水面上方展开，接一张防御，盾光就在手边亮起。她肩后的书和披风上的星空还在。
-[*][b]给队友的一小瓶星光。[/b]调制的药瓶会飞到队友身边。再试试刀刃交响曲，两颗星各领一个声部，两个人都能收到小刀。
+[*][b]补齐近身挥刀光效。[/b]为《打击》《串刺》及连击补回五层近身斩击光效，并与专属演出自动错开避免重复。
+[*][b]全 21 套动作腿部与膝盖顺滑衔接。[/b]从共享网格根治待机、挥刀、格挡、飞刀、毒系与后空翻中的大腿增粗与膝盖偏折。
+[*][b]脸型净修与灵动待机表情回归。[/b]清除脸侧划痕杂点与发梢断层，恢复原版粉金异色竖瞳、招牌小虎牙微笑与局内实时光标眼动追踪。
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7]看四段实机动图与高清短片[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8]查看 v1.0.8 完整更新记录与校验值[/url]
 
 [h2]从手牌到营火[/h2]
 92 张卡图，连一闪而过的小刀也有自己的画。她在战斗中有 14 种表情，完美格挡时会笑着弹起耳朵。再去看看商店、地图、星辉能量球和 10 枚重绘的遗物图标。到了营火边，她会随机换上两种睡姿中的一种。
@@ -39,7 +39,7 @@ yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅
 [url=https://github.com/yuxixi311/GeminiSilent]项目源码[/url]
 
 [b]下一版预告与反馈[/b]
-下一版，陪你从战场走到营火。我们会先打磨地图上的猫猫角标和休息时的动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
+下一版，继续陪你从战场走到营火。我们会重点打磨地图上的猫猫角标与休息营火的互动动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam 创意工坊评论区[/url]　[url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
 
 [hr][/hr]
@@ -50,16 +50,16 @@ A sweep skims the ground. Hakimi springs over it, reaches into a pocket of night
 
 A [b]full skin for the Silent in Slay the Spire 2[/b]. Watch for 63 status cues across her cloak, paper boat, scabbard and flask. Card costs, damage, draws and co-op rules stay the same.
 
-[h2]v1.0.7 · A duet for two Shivs[/h2]
+[h2]v1.0.8 · Hotfix: Close-cut VFX, smooth knees and live idle face[/h2]
 [list]
-[*][b]Three darts in a blink.[/b] Watch the first dart slip beneath the card. Play Snakebite next and follow the fangs to your target.
-[*][b]Keep the sky in view.[/b] Phantom Blades fans out above the water, leaving room for the shield when you play Defend.
-[*][b]A little starlight for a friend.[/b] Follow the flask to see who gets Concoct. Try Blade Symphony together. Two stars share the melody, and both players receive Shivs.
+[*][b]Close-cut slash VFX restored.[/b] Brought back the five-layer slash cues on Strike, Skewer and combo hits, stepping aside cleanly when dedicated card scenes run.
+[*][b]Smooth thigh-to-knee lines across all 21 poses.[/b] Rebuilt the shared continuous leg mesh to remove thigh swelling and knee kinks across idle, strikes, guards, shivs, poison casts and Backflip.
+[*][b]Clean cheek contour and live idle expression.[/b] Removed the base cheek scratch and hairline gap, restoring Hakimi's heterochromia cat-slit eyes, playful fang smirk and live cursor eye tracking.
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7]Watch four short gameplay clips[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8]View v1.0.8 release notes and checksums[/url]
 
 [h2]From your opening hand to the campfire[/h2]
-Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There’s new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
+Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There's new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
 
 [h2]Getting started[/h2]
 Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. If you installed a copy by hand, move it out of your mods folder first. In BaseLib settings you can toggle card art, frames and auras separately, or set the cut-in chance to 0% for a quieter game. Low quality retains some original effects.
@@ -76,49 +76,45 @@ Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
 [url=https://github.com/yuxixi311/GeminiSilent]Source code[/url]
 
 [b]Up next and feedback[/b]
-Next, we’re taking Hakimi to the map and the campfire. We’ll work on spotting her marker at a glance and giving her more to do at rest sites. Thanks for subscribing! Share a bug or a little moment you’d love to see in the Steam Workshop comments or on GitHub Issues.
+Next, we're taking Hakimi to the map and the campfire, refining her map marker and adding lively rest-site moments. Thanks for subscribing! Share a bug or a little moment you'd love to see in the Steam Workshop comments or on GitHub Issues.
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam Workshop comments[/url] · [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]"
-	"changenote"		"GeminiSilent v1.0.7  |  刀尖落下，双星接拍
+	"changenote"		"GeminiSilent v1.0.8  |  热修复：挥刀光效、全局腿型与灵动待机表情
 
-打出《刀刃交响曲》，看看哈基米头顶。两颗星各领一个声部，等旋律落下来，你和队友手里都多了两张小刀。
+这是一次集中体验热修复，补齐近身斩击光效，并彻底修好了全动作腿部膝盖衔接、脸颊杂痕与待机神态。
 
-这次我们把静默猎手的本职牌和小刀一张张打了两遍，高低画质各 92 张。改了几个只有一眨眼的小地方。
+· 补齐近身挥刀光效：为《打击》《串刺》及连击动作补回刀刃拖影、新月主斩、速度线、冲击环与星芒五层斩击特效，同时在专属演出接手时避开重复挥砍。
+· 全局修复 21 套动作腿部与膝盖：重构连续腿部网格并校准袜口与弯膝形变，消除待机、打击、串刺、防御、偏折、飞刀、毒系与后空翻等全部动作里的大腿异常增粗与膝盖衔接偏折。
+· 脸型净修与发梢封口：像素级清理底层脸部图集右下脸颊的深色划痕杂点与前刘海抠图碎边，复归星形发卡对齐，消除右上发际断层。
+· 回归灵动待机表情与眼动追踪：待机恢复原版分层微骨骼面部（粉金竖瞳异色猫眼、招牌小虎牙微扬、三段式自然眨眼），重新启用局内实时光标眼动追踪，并逐帧校验待机与战斗切换零重影。
 
-· 飞镖从出牌的卡面下穿过。紧接着打蛇咬，留意敌人脚边合拢的蛇牙。
-· 幻影之刃从水面上方展开。后空翻避过脚下的来袭，再从星空摘下两张牌。
-· 双人对局里，调制的药瓶飞到受益者身边。消影也能看出给了谁。
-· 减轻蛇咬起手和首次防御的停顿，清理中途取消抽牌时留下的拖尾记录，及时释放演出插图的引用。
-
-四段实机短片
-https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7
+完整发布包与校验值
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8
 
 只改外观与演出，卡牌规则保持原样。低画质会简化部分演出。需启用 BaseLib。手装与订阅请只保留一种。
 角色原案 ZipZipPipe（胖次狐）。免费非商业同人作品，非 Google 或 Mega Crit 官方。
 
 下一版预告与反馈
-下一版，陪你从战场走到营火。我们会先打磨地图上的猫猫角标和休息时的动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
+下一版，继续陪你从战场走到营火。我们会重点打磨地图上的猫猫角标与休息营火的互动动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
 https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
 https://github.com/yuxixi311/GeminiSilent/issues
 
-GeminiSilent v1.0.7  |  A duet for two Shivs
+GeminiSilent v1.0.8  |  Hotfix: Close-cut VFX, smooth knees and live idle face
 
-Play Blade Symphony and look above Hakimi. Two stars take a part each. When the music settles, you and your teammate each have two new Shivs.
+A focused polish hotfix restoring close-cut slash layers, smoothing leg silhouettes across all combat poses, cleaning face seams and bringing back Hakimi's expressive idle rig.
 
-We tested all 92 Silent cards including Shiv on both High and Low. Here are a few details worth catching.
+· Restored close-cut attack VFX: brought back the five-layer slash cues (blade smear, crescent slash, speedlines, impact ring and star burst) on Strike, Skewer and combo hits, while avoiding overlap when dedicated card scenes take over.
+· Global thigh & knee fix across 21 animations: rebuilt the shared continuous leg mesh and sock fit to eliminate upper-thigh swelling and knee-to-shin kinks across idle, strikes, guards, shivs, poison casts and Backflip.
+· Face seam & hairline cleanup: removed a stray cheek scratch and stray bangs crop fragments from the base atlas and reseated the star hairpin cleanly with zero top-right hair gap.
+· Restored live micro-rig idle expression & eye tracking: brought back Hakimi's layered heterochromia cat-slit eyes, playful fang smirk, three-stage blink and real-time cursor eye tracking, verified glitch-free across idle-to-combat transitions.
 
-· Flechettes slips beneath the card. Follow it with Snakebite and watch the fangs close around the target.
-· Phantom Blades opens above the water. Backflip clears an incoming sweep and plucks two cards from the stars.
-· In co-op, follow the flask to see who receives Concoct. Fade marks its recipient too.
-· Smoother starts for Snakebite and the first Defend. Cancelled draws drop their trail bindings and hidden overlays let go of their artwork.
-
-Four gameplay clips
-https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7
+Release archive & checksums
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8
 
 Cosmetic only. Low quality simplifies some effects. Requires BaseLib. Use either the Workshop copy or a manual install.
 Original character design by ZipZipPipe (胖次狐). Free, non-commercial fan work, unaffiliated with Google or Mega Crit.
 
 Up next and feedback
-Next, we’re taking Hakimi to the map and the campfire. We’ll work on spotting her marker at a glance and giving her more to do at rest sites. Thanks for subscribing! Share a bug or a little moment you’d love to see in the Steam Workshop comments or on GitHub Issues.
+Next, we're taking Hakimi to the map and the campfire, refining her map marker and adding lively rest-site moments. Thanks for subscribing! Share a bug or a little moment you'd love to see in the Steam Workshop comments or on GitHub Issues.
 https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
 https://github.com/yuxixi311/GeminiSilent/issues"
 }

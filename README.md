@@ -2,9 +2,15 @@
 
 《杀戮尖塔 2》静默猎手全套外观 · A full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
 
-**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/GeminiSilent-v1.0.7.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7)
+**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.8/GeminiSilent-v1.0.8.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.8/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8)
 
-## v1.0.7 · 刀尖落下，双星接拍 | A duet for two Shivs
+## v1.0.8 · 挥刀光效、全局腿型与灵动待机表情热修复 | Close-cut VFX, smooth knees & live idle face
+
+补齐《打击》《串刺》五层近身斩击光效，重构全 21 套战斗与待机动作的大腿/膝盖连续网格，像素级清理右脸颊划痕与发际断层，并回归原版粉金异色竖瞳分层微骨骼待机表情与实时光标眼动追踪。
+
+Restores five-layer close-cut slash VFX on Strike and Skewer, rebuilds the shared continuous leg mesh across all 21 combat/idle poses to eliminate thigh swelling and knee kinks, cleans a base cheek scratch and hairline gap, and restores Hakimi's live micro-rig idle expression with real-time cursor eye tracking.
+
+### v1.0.7 · 刀尖落下，双星接拍 | A duet for two Shivs
 
 打出《刀刃交响曲》，抬头看一眼。两颗星各领一个声部，旋律落下来时，你和队友手里都多了两张小刀。
 
@@ -26,7 +32,7 @@ Click a GIF for the MP4. Cropped gameplay on High. Blade Symphony plays at two-t
 - 订阅并启用 BaseLib 与 GeminiSilent，重启游戏，选择静默猎手。手装请解压本版 ZIP 到游戏的 `mods` 文件夹，保留四个子目录。手装和工坊只保留一种，换来源时先移出旧副本。
 - Enable BaseLib and subscribe on Steam, or extract the release ZIP into the game’s `mods` folder with all four subfolders intact. Keep one installation. Restart the game and choose the Silent.
 - 92 张卡图，本职与小刀覆盖 92 张，实测使用 66 段主动作。相近牌义共用部分动作。63 种常驻提示与即时演出配合。低画质会简化演出。支持简体中文和英文。
-- [实测范围与排查](docs/maintenance-1.0.7.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
+- [实测范围与排查](docs/maintenance-1.0.8.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
 
 ## 仓库核心文档
 - [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)

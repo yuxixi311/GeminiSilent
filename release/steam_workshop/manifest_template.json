@@ -3,7 +3,7 @@
   "name": "哈基米 / Gemini猫娘（静默猎手全替换皮肤）",
   "author": "yuxixi311; Gemini (Antigravity) 协作制作; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "把静默猎手换成星夜猫娘哈基米。92 张卡面、会随能力变化的星空披风、刀匣与炼金瓶。看她翻身取牌、为刀刃淬毒，和你一起迎击、招架。仅改变外观与演出，支持中英文。角色原案致敬 ZipZipPipe（胖次狐）《大AI和小AI们》。免费非商业同人作品，非 Google 或 Mega Crit 官方。",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "has_pck": true,
   "has_dll": true,
   "extra_pcks": [

@@ -503,15 +503,96 @@ curves = json.loads(Path(__file__).with_name("reviewed_pose_curves.json").read_t
 for name, bones_by_name in curves.items():
     rig["animations"][name]["bones"].update(bones_by_name)
 
-# Apply last so actions derived from these poses do not inherit the slash.
+# Apply last so actions derived from these poses do not inherit the slash
+# or idle's live System 1 micro-rig face over their painted action cheeks.
 tracks = json.loads(Path(__file__).with_name("idle_and_cut_tracks.json").read_text("utf-8"))
 for name, layer in tracks.items():
     clip = rig["animations"][name]
     if name == "idle_loop":
         clip["bones"]["head"]["rotate"] = layer["head"]
-        deform = clip.setdefault("attachments", {}).setdefault("default", {})
-        for slot, shapes in layer["attachments"]["default"].items():
-            deform.setdefault(slot, {}).update(shapes)
+        clip.pop("attachments", None)
+        slots = clip["slots"]
+        bones = clip["bones"]
+        # Restore original System 1 micro-rig face on idle_loop (re-enabling live
+        # eye-tracking in hakimi_director.gd) with refined playful-confident poise.
+        # Keep face_micro_base non-null at alpha=0 so eye-tracking stays active while
+        # clean head_face_base porcelain cheek skin renders without edge speckles;
+        # seat native hairpin_star_l cleanly over the top-right bangs cutout.
+        slots["head_face_base"] = {"attachment": [{"time": 0, "name": "head_face_base"}]}
+        slots["face_micro_base"] = {
+            "attachment": [{"time": 0, "name": "face_micro_base"}],
+            "rgba": [{"time": 0, "color": "ffffff00"}],
+        }
+        slots["face_native_expr"] = {"attachment": [{"time": 0, "name": None}]}
+        slots["hair_bangs_front"] = {"attachment": [{"time": 0, "name": "hair_bangs_front"}]}
+        slots["hairpin_star_l"] = {"attachment": [{"time": 0, "name": "hairpin_star_l"}]}
+        bones["hairpin_star_l"]["translate"] = channel([0, 2.8], [(-1, -1), (-1, -1)], "translate")
+        slots["mouth_rig"] = {"attachment": [{"time": 0, "name": "mouth_01_smirk_fang"}]}
+        slots["brow_r"] = {"attachment": [{"time": 0, "name": "brow_r"}]}
+        slots["brow_l"] = {"attachment": [{"time": 0, "name": "brow_l"}]}
+        slots["neck"] = {"attachment": [{"time": 0, "name": None}]}
+        t_close, t_open = 1.97, 2.055
+        for side in ("r", "l"):
+            for part in ("white", "clip", "iris", "lash_open"):
+                slot = f"eye_{side}_{part}"
+                slots[slot] = {
+                    "attachment": [
+                        {"time": 0, "name": slot},
+                        {"time": t_close, "name": None},
+                        {"time": t_open, "name": slot},
+                    ]
+                }
+            closed = f"eye_{side}_lid_closed"
+            slots[closed] = {
+                "attachment": [
+                    {"time": 0, "name": None},
+                    {"time": t_close, "name": closed},
+                    {"time": t_open, "name": None},
+                ]
+            }
+        bones["eye_r_iris"] = {
+            "translate": channel(
+                [0, 0.9, 1.4, 2.2, 2.8],
+                [(1.55, 0.2), (1.95, 0.35), (1.55, 0.2), (1.75, 0.35), (1.55, 0.2)],
+                "translate",
+            )
+        }
+        bones["eye_l_iris"] = {
+            "translate": channel(
+                [0, 0.9, 1.4, 2.2, 2.8],
+                [(0.75, 0.2), (1.05, 0.32), (0.75, 0.2), (0.9, 0.32), (0.75, 0.2)],
+                "translate",
+            )
+        }
+        for side in ("r", "l"):
+            bones[f"eye_{side}_lid"] = {
+                "scale": channel(
+                    [0, 1.4, 1.91, 1.965, 1.97, 2.055, 2.13, 2.8],
+                    [(1, 0.94), (1, 0.96), (1, 0.94), (1, 0.35), (1, 1.0), (1, 0.42), (1, 0.94), (1, 0.94)],
+                    "scale",
+                )
+            }
+        bones["brow_r"] = {
+            "translate": channel(
+                [0, 1.4, 1.97, 2.15, 2.8],
+                [(-0.2, 1.0), (-0.4, 1.7), (-0.15, 0.3), (-0.2, 1.1), (-0.2, 1.0)],
+                "translate",
+            ),
+            "rotate": channel([0, 1.4, 1.97, 2.15, 2.8], [3.5, 4.8, 2.7, 3.5, 3.5], "rotate"),
+        }
+        bones["brow_l"] = {
+            "translate": channel(
+                [0, 1.4, 1.97, 2.15, 2.8],
+                [(0.2, 0.85), (0.4, 1.45), (0.15, 0.25), (0.2, 0.95), (0.2, 0.85)],
+                "translate",
+            ),
+            "rotate": channel([0, 1.4, 1.97, 2.15, 2.8], [-3.0, -4.2, -2.2, -3.0, -3.0], "rotate"),
+        }
+        bones["mouth_rig"] = {
+            "translate": channel([0, 1.4, 2.8], [(0.0, 0.45), (0.2, 0.85), (0.0, 0.45)], "translate"),
+            "rotate": channel([0, 1.4, 2.8], [2.4, 3.2, 2.4], "rotate"),
+            "scale": channel([0, 1.4, 2.8], [(0.96, 0.95), (0.99, 0.98), (0.96, 0.95)], "scale"),
+        }
         continue
     for section in ("bones", "slots"):
         clip[section].update(layer[section])

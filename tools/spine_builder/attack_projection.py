@@ -338,7 +338,9 @@ REST = {
 def leg(rig, side):
     """Continuous weighted knee. The two bone offsets form the tangents
     of a quadratic curve, with the knee joint as their shared control point.
-    Restrict the inside UV rail to keep it clear at a full lunge.
+    Uniform longitudinal pacing, smooth anatomical taper and centerline
+    alignment prevent upper-thigh swelling and knee-to-shin kinks across
+    all twenty-one poses using these legs.
     """
     import math
 
@@ -351,53 +353,93 @@ def leg(rig, side):
     length = rig["bones"][ids[slot]]["length"]
     calf = rig["bones"][ids[shin]]["length"]
     quad = rig["bones"][ids["turn4_quad_" + side]]
-    # Normalized V, longitudinal offset relative to the knee, half strip
-    # (including the alpha edge), UV centre and radius.
-    D = 51 if front else 42
-    rows = [
-        (0, -length - 32, 57, 0.50, 0.50),
-        (0.112, -length + 64, 59, 0.50, 0.50),
-        (0.145, -length + 81, 59, 0.50, 0.49),
-        (0.175, -length + 100, 57, 0.50, 0.47),
-        (0.213, -length + 108, 55, 0.50, 0.41),
-        (0.28, -D, 51, 0.50, 0.35),
-    ]
-    for q in range(1, 8):
-        t = q / 8
-        rows.append(
-            (
-                0.28 + 0.19 * t,
-                D * (2 * t - 1),
-                51 + (15 if front else 8) * math.sin(math.pi * t),
-                (0.51, 0.51, 0.51, 0.51, 0.51, 0.50, 0.488)[q - 1] if front else 0.51,
-                0.245,
+    # Normalized V, longitudinal offset relative to the knee, half strip,
+    # UV centre, UV radius, painted centerline axis_u and transverse bias.
+    if front:
+        D = 47.0
+        rows = [
+            (0, -length - 32.0, 48.0, 0.50, 0.50, 0.495, 0.0),
+            (0.112, -length + 34.0, 47.5, 0.50, 0.50, 0.495, 0.0),
+            (0.145, -length + 51.0, 46.8, 0.50, 0.49, 0.495, 0.0),
+            (0.175, -length + 68.0, 46.8, 0.50, 0.47, 0.495, 0.0),
+            (0.213, -length + 88.5, 47.2, 0.50, 0.41, 0.496, 0.0),
+            (0.28, -D, 48.4, 0.50, 0.35, 0.498, -0.4),
+        ]
+        centres = (0.51, 0.51, 0.51, 0.51, 0.51, 0.50, 0.488)
+        axes = (0.500, 0.503, 0.506, 0.507, 0.498, 0.482, 0.466)
+        shifts = (-0.6, -0.9, -1.1, -1.3, -1.7, -2.3, -2.9)
+        for q in range(1, 8):
+            t = q / 8
+            rows.append(
+                (
+                    0.28 + 0.19 * t,
+                    D * (2 * t - 1),
+                    48.4 + 4.8 * math.sin(math.pi * t),
+                    centres[q - 1],
+                    0.255,
+                    axes[q - 1],
+                    shifts[q - 1],
+                )
             )
-        )
-    rows += [
-        (0.47, D, 51, 0.46, 0.34),
-        (0.54, calf * 0.42, 46, 0.44, 0.36),
-        (0.60, calf * 0.51, 46, 0.45, 0.38),
-        (0.65, calf * 0.59, 48, 0.45, 0.4),
-    ]
+        rows += [
+            (0.47, D, 48.2, 0.46, 0.34, 0.452, -3.4),
+            (0.54, calf * 0.42, 45.5, 0.44, 0.36, 0.438, -3.8),
+            (0.60, calf * 0.51, 46.0, 0.45, 0.38, 0.438, -3.8),
+            (0.65, calf * 0.59, 48.0, 0.45, 0.40, 0.438, -3.8),
+        ]
+        outside = (0, 1.6, 4.4, 7.2, 9.2, 8.2, 5.6, 2.8, 0)
+        inside = (0, -0.25, -0.4, -0.15, 0.45, 0.0, -0.5, -0.4, 0)
+        breadth = (1.0, 0.985, 0.965, 0.95, 0.94, 0.945, 0.965, 0.985, 1.0)
+    else:
+        D = 40.0
+        rows = [
+            (0, -length - 32.0, 48.0, 0.50, 0.50, 0.500, 0.0),
+            (0.112, -length + 72.0, 47.2, 0.50, 0.50, 0.500, 0.0),
+            (0.145, -length + 87.0, 46.5, 0.50, 0.49, 0.501, 0.0),
+            (0.175, -length + 98.5, 46.6, 0.50, 0.47, 0.502, 0.0),
+            (0.213, -length + 109.0, 47.0, 0.50, 0.41, 0.502, 0.0),
+            (0.28, -D, 48.2, 0.50, 0.35, 0.504, -0.4),
+        ]
+        axes = (0.506, 0.509, 0.515, 0.517, 0.506, 0.488, 0.470)
+        shifts = (-0.5, -0.7, -0.9, -1.1, -1.5, -2.0, -2.6)
+        for q in range(1, 8):
+            t = q / 8
+            rows.append(
+                (
+                    0.28 + 0.19 * t,
+                    D * (2 * t - 1),
+                    48.2 + 4.2 * math.sin(math.pi * t),
+                    0.51,
+                    0.255,
+                    axes[q - 1],
+                    shifts[q - 1],
+                )
+            )
+        rows += [
+            (0.47, D, 48.0, 0.46, 0.34, 0.456, -3.2),
+            (0.54, calf * 0.35, 45.5, 0.44, 0.36, 0.442, -3.8),
+            (0.60, calf * 0.46, 46.0, 0.45, 0.38, 0.442, -3.8),
+            (0.65, calf * 0.56, 48.0, 0.45, 0.40, 0.442, -3.8),
+        ]
+        outside = (0, 0.8, 2.2, 3.6, 4.6, 4.1, 2.8, 1.4, 0)
+        inside = (0, -0.15, -0.25, -0.1, 0.25, 0.0, -0.3, -0.25, 0)
+        breadth = (1.0, 0.99, 0.975, 0.96, 0.955, 0.96, 0.975, 0.99, 1.0)
     # Opposite offsets of the two joint-local pivots cancel in extension.
     # During flexion the divergence of the bone axes supports the patella
-    # and separates the front ridge from the inner fold.
-    outside = (0, 2.5, 6.7, 10.95, 13.5, 12.15, 8.5, 4.3, 0)
-    inside = (0, -0.45, -0.7, -0.25, 0.75, 0, -0.95, -0.75, 0)
-    breadth = (1, 0.96, 0.90, 0.855, 0.82, 0.83, 0.90, 0.96, 1)
+    # and separates the front ridge from the inner fold on both legs.
     hull, tri, grid_uv = grid(8, len(rows) - 1)
     uv = []
     verts = []
     for a, b in grid_uv:
-        v, x, r, centre, radius = rows[round(b * (len(rows) - 1))]
+        v, x, r, centre, radius, axis_u, y_shift = rows[round(b * (len(rows) - 1))]
         u = centre + (2 * a - 1) * radius
         uv.extend((round(u, 6), round(v, 6)))
-        y = (u - (0.48 if front else 0.49)) * 2 * r
+        y = (u - axis_u) * 2 * r + y_shift
         t = max(0, min(1, (x + D) / (2 * D)))
         # Both local vectors live along the axis of their respective bone.
         up = length + (x if x < -D else -D * (1 - t))
         down = x if x > D else D * t
-        if front and 0 < t < 1:
+        if 0 < t < 1:
             rail = round(t * 8)
             # Shape from the crease toward the patella.
             blend = min(1, max(0, (u - 0.30) / 0.40))
@@ -406,8 +448,8 @@ def leg(rig, side):
             up += ridge / (1 - t)
             down -= ridge / t
         load = (
-            0.54
-            * min(1, max(0, (-x - D) / 36))
+            0.34
+            * min(1, max(0, (-x - D) / 40))
             * math.sin(math.pi * min(v / 0.33, 1)) ** 2
             * u
         )

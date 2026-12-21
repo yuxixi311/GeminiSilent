@@ -73,14 +73,27 @@ class StatusEffects(unittest.TestCase):
 
     def test_idle_contact_mesh(self):
         clip = self.rig["animations"]["idle_loop"]
-        deforms = clip["attachments"]["default"]
-        for key in ("leg_l_thigh", "leg_r_thigh", "head_face_base"):
-            for frame in clip["slots"][key]["attachment"]:
-                name = frame["name"]
-                offsets = deforms[key][name]["deform"][0]["vertices"]
-                mesh = self.rig["skins"][0]["attachments"][key][name]
-                self.assertEqual(len(offsets)*2, len(mesh["vertices"])-len(mesh["uvs"])//2)
-                self.assertTrue(any(offsets))
+        # Global thigh/knee mesh fix replaces idle-only band-aid deforms.
+        self.assertNotIn("attachments", clip)
+        slots = clip["slots"]
+        for slot, expected in (
+            ("head_face_base", "head_face_base"),
+            ("face_micro_base", "face_micro_base"),
+            ("hair_bangs_front", "hair_bangs_front"),
+            ("hairpin_star_l", "hairpin_star_l"),
+            ("mouth_rig", "mouth_01_smirk_fang"),
+            ("brow_r", "brow_r"),
+            ("brow_l", "brow_l"),
+        ):
+            self.assertEqual([f["name"] for f in slots[slot]["attachment"]], [expected])
+        self.assertEqual(slots["face_micro_base"]["rgba"], [{"time": 0, "color": "ffffff00"}])
+        for side in ("r", "l"):
+            self.assertEqual(
+                [f["name"] for f in slots[f"eye_{side}_lid_closed"]["attachment"]],
+                [None, f"eye_{side}_lid_closed", None],
+            )
+            self.assertIn(f"eye_{side}_iris", clip["bones"])
+            self.assertIn(f"eye_{side}_lid", clip["bones"])
         self.assertEqual([r["value"] for r in clip["bones"]["head"]["rotate"]], [1.6, -.4, 1.6])
 
     def test_active_guard_and_release(self):
@@ -98,7 +111,8 @@ class StatusEffects(unittest.TestCase):
             for part in ("torso_chest_bodice", "torso_waist_belt", "arm_r_upper",
                          "arm_l_forearm_sleeve", "head_face_base"):
                 art = [f["name"] for f in slots[part]["attachment"]]
-                self.assertEqual(art[0], idle[part]["attachment"][0]["name"])
+                expected_start = "turn5_focus_a" if part == "head_face_base" else idle[part]["attachment"][0]["name"]
+                self.assertEqual(art[0], expected_start)
                 self.assertEqual(art[-1], art[0])
             self.assertEqual(bones["hand_r"]["translate"], bones["turn4_hem_r"]["translate"])
             if card != "shiv":
@@ -377,7 +391,7 @@ class StatusEffects(unittest.TestCase):
             slots = clip["slots"]
             head = slots["head_face_base"]["attachment"]
             self.assertEqual([f["name"] for f in head],
-                             [("turn6_link_" if c.isupper() else "turn5_focus_") + c.lower() for c in faces[name]] + [setup["head_face_base"]])
+                             [("turn6_link_" if c.isupper() else "turn5_focus_") + c.lower() for c in faces[name]] + ["turn5_focus_a"])
             impact = dict(zip(faces, "cfhgi"))[name]
             for point in (0.133, 0.150, 0.167, 0.183):
                 pose = [f for f in head if f["time"] <= point][-1]
@@ -410,7 +424,7 @@ class StatusEffects(unittest.TestCase):
                     "face_native_expr", "face_micro_base", "mouth_rig", "hair_bangs_front"
                 ):
                     self.assertEqual(slots[slot]["attachment"],
-                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": default}])
+                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": None}])
             for side in "rl":
                 link = clip["bones"]["turn4_socket_" + side]
                 # The guard has its own elbow position. Check the scale at
@@ -455,7 +469,7 @@ class StatusEffects(unittest.TestCase):
             for slot, art in {**shared, "arm_r_upper": "turn11_guard_r", "ear_cat_l": "turn7_far",
                               "ear_cat_r": "turn7_ear", "ahoge": "turn7_curl",
                               "hairpin_star_l": "turn7_pin"}.items():
-                rest = idle[slot]["attachment"][0]["name"] if slot in idle else setup[slot]
+                rest = "turn7_pin" if slot == "hairpin_star_l" else (idle[slot]["attachment"][0]["name"] if slot in idle else setup[slot])
                 keys = slots[slot]["attachment"]
                 if slot == "arm_r_upper":
                     self.assertEqual([(k["time"], k["name"]) for k in keys],
@@ -489,7 +503,11 @@ class StatusEffects(unittest.TestCase):
         rest = clips["idle_loop"]
         self.assertEqual(
             [k["name"] for k in rest["slots"]["head_face_base"]["attachment"]],
-            ["turn5_focus_a", "turn8_half", "turn8_closed", "turn8_half", "turn5_focus_a"],
+            ["head_face_base"],
+        )
+        self.assertEqual(
+            [k["name"] for k in rest["slots"]["face_micro_base"]["attachment"]],
+            ["face_micro_base"],
         )
         poses = {name: track["attachment"][0]["name"] for name, track in rest["slots"].items()}
         for side in "rl":
@@ -501,7 +519,8 @@ class StatusEffects(unittest.TestCase):
             for slot in ("arm_l_upper", "arm_r_upper", "head_face_base", "hairpin_star_l",
                          "hair_side_lock_near", "hair_side_lock_far", "torso_waist_belt",
                          "skirt_front_apron", "leg_l_thigh", "leg_r_thigh"):
-                self.assertEqual(clip["slots"][slot]["attachment"][-1]["name"], poses[slot])
+                expected_end = {"head_face_base": "turn5_focus_a", "hairpin_star_l": "turn7_pin"}.get(slot, poses[slot])
+                self.assertEqual(clip["slots"][slot]["attachment"][-1]["name"], expected_end)
             for part in ("arm_r_upper", "arm_r_forearm", "arm_l_upper", "arm_l_forearm",
                          "hand_r", "dagger_r", "hand_l", "dagger_l", "head",
                          "turn4_hem_r", "turn4_waist", "turn4_pleat"):
