@@ -106,34 +106,108 @@ static func _wager(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float]) ->
 
 
 const MOTIF := preload("res://gemini_silent/vfx_hd/hakimi_four_motifs.png")
-const LEDGER := Rect2(10,38,615,564)
+const WRIST_SILK := preload("res://gemini_silent/vfx_hd/hakimi_viaduct.png")
 const DREAM := Rect2(630,658,615,579)
 const SWIFT := Rect2(607,53,642,468)
 
-# The ledger can open empty. Only the draw callback can fill its pages.
-static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float]) -> void:
-	var last:float=draws[-1] if not draws.is_empty() else .19
-	var close_at:=maxf(.486,last+.29)
-	var fold:=smoothstep(close_at,close_at+.31,t)
-	var open:=smoothstep(.012,.206,t)
-	var a:=smoothstep(.0,.09,t)*(1.-smoothstep(close_at+.155,close_at+.402,t))
+# Match the forearm as it turns. The stage already sent hand_l plus
+# the palm offset; the elbow is optional on standalone preview canvases.
+static func _inscribe_axis(c:Node2D,wrist:Vector2) -> Vector2:
+	var fallback:=Vector2(.88,.475).normalized()
+	var stage:Object=c.get("owner_vfx")
+	if not is_instance_valid(stage):return fallback
+	var sprite:Object=stage.get("_spine_sprite")
+	if not is_instance_valid(sprite) or not sprite.has_method("get_skeleton"):return fallback
+	var rig:Object=sprite.call("get_skeleton")
+	if not is_instance_valid(rig) or not rig.has_method("find_bone"):return fallback
+	var elbow:Object=rig.call("find_bone","arm_l_forearm")
+	if not is_instance_valid(elbow) or not elbow.has_method("local_to_world"):return fallback
+	var at:Vector2=elbow.call("local_to_world",Vector2.ZERO)
+	var span:=wrist-at
+	if not span.is_finite() or span.x<12. or span.length_squared()>249.*249.:return fallback
+	return span.normalized()
+
+
+# Crop the single painted top leaf of PACKET. Its top edge catches first.
+# The free end keeps moving, curls under the wrist and loses its highlight.
+static var _inscribe_indices := PackedInt32Array([0,1,2,2,1,3,2,3,4,4,3,5,4,5,6,6,5,7,6,7,8,8,7,9,
+	8,9,10,10,9,11,10,11,12,12,11,13,12,13,14,14,13,15,14,15,16,16,15,17])
+static func _inscribe_leaf(c:Node2D,pin:Vector2,tilt:float,h:float,curl:float,fold:float,a:float) -> void:
 	if a<.008:return
-	var hinge:=palm.lerp(Vector2(496.,-315.),.72)
-	var hub:=palm.lerp(hinge,open)+Vector2(38.*sin(6.*t),47.*sin(5.*t))
-	hub=hub.lerp(palm+Vector2(-52.,-14.),fold)
-	for i in draws.size():
+	var xy:=PackedVector2Array()
+	var uv:=PackedVector2Array()
+	var dye:=PackedColorArray()
+	xy.resize(18)
+	uv.resize(18)
+	dye.resize(18)
+	var edge:=Vector2.from_angle(tilt)
+	var down:=-edge.orthogonal()
+	var texel:=Vector2.ONE/FOLIO.get_size()
+	for j in 9:
+		var u:=j*.125
+		var wave:=sin(PI*u)
+		var lip:=pin+h*(down*u*(1.-.56*fold)+edge*(wave*curl+.28*u*u*fold))
+		var half:=edge*(h*.332*(1.-.18*curl*wave-.48*fold*u))
+		var z:=j*2
+		xy[z]=lip-half
+		xy[z+1]=lip+half
+		uv[z]=(PACKET.position+Vector2(116.,13.).lerp(Vector2(29.,315.),u))*texel
+		uv[z+1]=(PACKET.position+Vector2(318.,40.).lerp(Vector2(233.,352.),u))*texel
+		var shade:=1.-.27*fold*u+.15*wave*curl
+		dye[z]=Color(shade,shade,1.,a)
+		dye[z+1]=Color(shade,shade,shade,a)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_inscribe_indices,xy,dye,uv,PackedInt32Array(),PackedFloat32Array(),FOLIO.get_rid())
+
+
+# One leaf per confirmed hand entry, on both tiers. No book or predicted
+# draw. The older leaf slips up the arm as the next one reaches the palm.
+static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float]) -> void:
+	if draws.is_empty():return
+	var end:=draws.size()-1
+	while end>=0 and (not is_finite(draws[end]) or draws[end]<0. or draws[end]>t):end-=1
+	if end<0:return
+	var last:=t-draws[end]
+	if last>=.716:return
+	var wrist:=palm-Vector2(86.,-40.)
+	var axis:=_inscribe_axis(c,wrist)
+	var press:=smoothstep(.337,.477,last)
+	var tuck:=smoothstep(.494,.705,last)
+	var fade:=(1.-smoothstep(.55,.716,last))*(1.-smoothstep(1.69,1.85,t))
+	var clasp:=wrist-axis*36.+Vector2(13.,44.)
+	for i in end+1:
 		var dt:=t-draws[i]
-		if dt<0. or dt>.57:continue
-		var fly:=smoothstep(.0,.349,dt)
-		var page:=Vector2(-785.,-115.).lerp(hub+Vector2(0.,-79.),fly)
-		page.y-=sin(PI*fly)*(202.+57.*(i%2))
-		var alpha:=a*smoothstep(.0,.061,dt)*(1.-smoothstep(.327,.531,dt))
-		if tier>1: Art.streak(c,page-Vector2(119.,-46.),402.,62.,-.31,sin(PI*fly)*alpha*.77)
-		_packet(c,page,315.-115.*fly,1.27*(1.-fly),alpha,PI*fly)
-		_star(c,hub+Vector2(26.,-109.),164.,.44,alpha*smoothstep(.217,.357,dt))
-	var size:=Vector2(586.*(.37+.63*open)*(1.-.81*fold),366.*(.67+.33*open)*(1.-.24*fold))
-	Art.image(c,MOTIF,LEDGER,hub,size,-.23+.26*open-.54*fold,a)
-	_star(c,hub,226.,.74*fold,fold*a)
+		if not is_finite(dt) or draws[i]<0. or dt<=0. or dt>1.12:continue
+		var fly:=smoothstep(.0,.231,dt)
+		var settle:=smoothstep(.181,.362,dt)
+		var catch_up:=sin(PI*smoothstep(.126,.359,dt))
+		# Each later catch pushes the stack once. A third callback must
+		# not reset the first card back to the fingertip.
+		var behind:=0.
+		if i<end:
+			if draws[i+1]-draws[i]>.52:continue
+			behind=smoothstep(.078,.242,t-draws[i+1])
+			if i+1<end:behind+=.42*smoothstep(.078,.242,t-draws[i+2])
+		var grip:=wrist+Vector2(14.,23.)-axis*(14.*settle+89.*behind)
+		grip=grip.lerp(clasp,press*.33+.67*tuck)
+		var start:=Vector2(-600.,-209.-48.*(i%2))
+		var pin:=start.bezier_interpolate(Vector2(-238.,-174.),grip+Vector2(161.,199.),grip,fly)
+		var turn:=1.41*(1.-fly)-.54*fly+axis.angle()*.51*settle+.38*behind-.25*catch_up
+		var curl:=.19*sin(PI*fly)-.225*catch_up+.12*press
+		var span:=(269.-58.*settle-35.*press)*(1.-.69*tuck)
+		var alpha:=fade*smoothstep(.002,.06,dt)*(1.-smoothstep(.954,1.12,dt))
+		if tier>1 and fly<1.:
+			Art.streak(c,pin+Vector2(-201.,39.),384.,49.,-.04-.59*fly,sin(PI*fly)*alpha*.81)
+		_inscribe_leaf(c,pin,turn,span,curl,tuck,alpha)
+	# Two short ends of the same silk draw tight across the stack.
+	var bind:=smoothstep(.246,.454,last)
+	if bind<=.002:return
+	var lock:=sin(PI*smoothstep(.344,.603,last))
+	var width:=(91.+115.*bind)*(1.-.54*tuck)
+	for side:float in [-1.,1.]:
+		var knot:=clasp+axis*side*width+Vector2(0.,25.*(1.-bind))
+		var angle:=axis.angle()*.63+side*.42*(1.-bind)
+		Art.image(c,WRIST_SILK,Rect2(3,726,1530,264),knot,Vector2(-side*width*1.27,132.-70.*tuck),angle,bind*fade,Vector2(.02,.5))
+	_star(c,clasp,(91.+92.*lock)*(1.-.42*tuck),-.41+.54*bind,bind*fade)
 
 
 # The swallow clears the feet before its tail rises into the draw lane.

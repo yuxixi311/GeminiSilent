@@ -2079,42 +2079,108 @@ func _intro38(layer:Node2D) -> void:
 	var tip:Vector2 = _steel[1]
 	var axis := tip-hilt
 	var length_px := axis.length()
-	if not axis.is_finite() or length_px<5. or length_px>119.:return
-	if Geometry2D.get_closest_point_to_segment(_eyes,hilt,tip).distance_to(_eyes)<29.:return
-	var normal := axis.orthogonal().normalized()
+	if not hilt.is_finite() or not axis.is_finite() or length_px<5. or length_px>119.:return
+	if Geometry2D.get_closest_point_to_segment(_eyes,hilt,tip).distance_to(_eyes)<39.:return
+	var space := size*(.66+.34*right_room)
 	if _cast=="accuracy":
-		# Hone both bevels into the actual point. No reticle over a target.
-		var run := smoothstep(.145,.707,t)
-		var p := hilt.lerp(tip,run)
-		var r := (11.-8.*run)*minf(1.,length_px/36.)
-		# Two short glints close onto the actual point, clear of the face.
-		for side in [-1.,1.]:
-			var offset := normal*float(side)*(1.-run)*29.
-			var tail := hilt.lerp(tip,maxf(0.,run-.74))+offset
-			if Geometry2D.get_closest_point_to_segment(_eyes,tail,p).distance_to(_eyes)<31.:continue
-			_g24_flow(layer,tail,tail.lerp(p,.32)+offset*.48,p-axis*.12,p,r,Color("8476bb"),Color("c1faff"),a,run)
-		FirstSteel38.streak(layer,p-axis*.083,21.+30.*sin(PI*run),7.,axis.angle(),a,0)
-		_ink(layer,6,p,21.+27.*run,.25+axis.angle(),a*run,Color("ddfcff"))
-		return
-	# Fan below the held blade before folding back into the sleeve.
-	var cuff := _hand.lerp(_elbow,.44)
-	var down := normal if normal.y>=0. else -normal
-	for i in 2:
-		var phase := t-.103*i
-		var open := smoothstep(.048,.33,phase)
-		var tuck := smoothstep(.417,.77,phase)
-		var spread := open*(1.-tuck)
-		var base := hilt.lerp(cuff,tuck)
-		var edge := tip.lerp(cuff,tuck)+spread*(down*(30.+41.*i)+axis.normalized()*(40.-18.*i)*right_room)*size
-		edge.y = minf(edge.y,-28.)
-		if Geometry2D.get_closest_point_to_segment(_eyes,base,edge).distance_to(_eyes)<27.:continue
-		var reach := edge-base
-		if reach.length_squared()<20.:continue
-		var opacity := a*open*(1.-tuck)*(.91-.17*i)
-		FirstSteel38.blade(layer,base+reach*.419,reach.angle(),reach.length()*1.16,.26,open,opacity,true)
-		_ink(layer,7,edge,18.+9.*spread,.12,opacity*.84)
-	var close := smoothstep(.49,.84,t)
-	_ink(layer,7,tip.lerp(cuff,close),34.-13.*close,-.16,a*close,Color("b5d9f5"))
+		_focus39(layer,hilt,tip,t,a,space)
+	elif _cast=="phantom_blades":
+		# Stagger both the peel and its reversal. No separate handles,
+		# projectiles or hit marks: the steel never leaves the hand.
+		_peel39(layer,hilt,tip,t,a,space,1)
+		_peel39(layer,hilt,tip,t,a,space,0)
+
+
+# Two painted bevels bend inward as the wrist levels, then a single
+# warm glint travels along the physical blade and holds at the point.
+func _focus39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float) -> void:
+	var axis := tip-hilt
+	var along := axis.normalized()
+	var normal := along.orthogonal()
+	var gather := smoothstep(.062,.495,t)
+	var track := smoothstep(.21,.648,t)
+	var flare := smoothstep(.47,.65,t)*(1.-smoothstep(.755,.932,t))
+	var settle := smoothstep(.72,.976,t)
+	var p := hilt.lerp(tip,track)
+	var origin := hilt.lerp(tip,.16+.65*settle)
+	var width := (1.-gather)*space
+	if gather<.998:
+		for j in 2:
+			var sign_side := 1. if j==0 else -1.
+			var tail := hilt+along*(42.-13.*j)*width+normal*(52.+11.*j)*width*sign_side
+			if Geometry2D.get_closest_point_to_segment(_eyes,tail,p).distance_to(_eyes)<42.:continue
+			var path := p-tail
+			var reach := path.length()
+			if reach<4.:continue
+			FirstSteel38.streak(layer,(tail+p)*.5,reach*1.14,17.*space+4.,path.angle(),a*(1.-gather*gather),1-j,j==1)
+	# A narrow plum underpaint separates the real bevel from the purple cast light.
+	var stroke := origin.lerp(tip,.5)
+	var span := origin.distance_to(tip)
+	FirstSteel38.streak(layer,stroke,span+16.,16.,axis.angle(),a*.83,2)
+	FirstSteel38.streak(layer,stroke,span+8.,8.+7.*track,axis.angle(),a,1)
+	var diameter := (34.+16.*track+43.*flare-21.*settle)*space
+	var gleam := p+along*(3.*flare)
+	_ink(layer,6,gleam,diameter,.14+axis.angle()-.33*track,a,Color(1.19,1.08,.9))
+	if flare>.005:
+		# Use the painted silver edge as a brief transverse reflection.
+		var sweep := normal.rotated(.27)
+		FirstSteel38.streak(layer,tip,diameter*1.11,8.5,sweep.angle(),flare*a*.94,0)
+
+
+# The two reflections are strips of the existing engraved blade. The
+# tip pulls away first, the middle bows and the heel follows. On return
+# the exposed surface closes from the heel, travelling up the engraving.
+func _peel39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float,j:int) -> void:
+	var phase := t-.139*j
+	if phase<=.043 or phase>=.849:return
+	var release := smoothstep(.052,.323,phase)
+	var follow := smoothstep(.143,.424,phase)
+	var retract := smoothstep(.503,.84,phase)
+	var spread := release*(1.-retract)
+	var weight := a*smoothstep(.048,.185,phase)*(1.-smoothstep(.632,.84,phase))
+	if weight<.009:return
+	var heel := hilt+Vector2(22.-13.*j,22.+23.*j)*space*follow*(1.-retract)
+	var peak := tip+Vector2(88.-39.*j,37.+58.*j)*space*spread
+	peak.y = minf(-31.,peak.y)
+	var edge := peak-heel
+	var span := edge.length()
+	if span<8. or Geometry2D.get_closest_point_to_segment(_eyes,heel,peak).distance_to(_eyes)<43.:return
+	var side := edge.orthogonal()/span
+	var bow := (release-follow-1.12*retract*(1.-retract))*space*(18.+4.*j)
+	var breadth := (9.+12.*spread)*space
+	var cut := .83*retract*retract
+	var n := 9 if _high else 6
+	var verts := PackedVector2Array()
+	var ink := PackedColorArray()
+	var uv := PackedVector2Array()
+	var sheet := FirstSteel38.FORGE.get_size()
+	var tint := Color(.73,1.25,1.42) if j==0 else Color(1.12,.87,1.42)
+	var shade := Color(.34,.32,.71) if j==0 else Color(.45,.26,.63)
+	var glint := smoothstep(.192,.55,phase)
+	verts.resize(3*(n+1))
+	ink.resize(verts.size())
+	uv.resize(verts.size())
+	for i in n+1:
+		var u := lerpf(cut,1.,float(i)/n)
+		var center := heel+edge*u+side*(bow*4.*u*(1.-u))
+		var z := clampf(1.-absf(glint-u)*3.7,0.,1.)
+		var wash := weight*(.44+.56*smoothstep(cut,cut+.24,u))
+		var ridge := tint.lerp(Color(1.55,1.52,1.4),z*z)
+		var k := i*3
+		verts[k] = center-side*breadth
+		verts[k+1] = center
+		verts[k+2] = center+side*breadth
+		ink[k] = Color(shade,wash*.63)
+		ink[k+1] = Color(ridge,wash)
+		ink[k+2] = Color(tint,wash*.78)
+		var v := lerpf(408.,1009.,u)
+		uv[k] = Vector2(877.,v)/sheet
+		uv[k+1] = Vector2(979.,v)/sheet
+		uv[k+2] = Vector2(1081.,v)/sheet
+	RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(),_grid_index(n,2),verts,ink,uv,PackedInt32Array(),PackedFloat32Array(),FirstSteel38.FORGE.get_rid())
+	if spread>.17:
+		var mark := heel+edge*glint+side*(bow*4.*glint*(1.-glint))
+		_ink(layer,7,mark,(17.+14.*spread)*space,edge.angle(),weight*spread*.89)
 
 
 func _opening() -> void:

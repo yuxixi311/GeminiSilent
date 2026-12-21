@@ -8,6 +8,9 @@ const KEEL := preload("res://gemini_silent/vfx_hd/hakimi_keel_atlas.png")
 const FOLIO := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
 const VIAL := Rect2(869,38,362,356)
 const BUBBLE := Rect2(646,535,435,477)
+# Full painted edge plus four transparent pixels. The looser legacy tile
+# leaves the other bottle and flower cues at their original pivot.
+const PEARL := Rect2(628,521,367,430)
 const QUILL := Rect2(539,530,501,474)
 const SILK := Rect2(517,1,528,489)
 const MINT := Color("8bf8bd")
@@ -29,15 +32,19 @@ static func paint(c:Node2D,key:String,t:float,hand:Vector2,targets:Array[Vector2
 			if not targets.is_empty(): _flank(c,targets[0],t,ally_side)
 		"corrosive_wave":
 			_well(c,palm,t,tier)
-		"bubble_bubble","outbreak":
-			var reaction := key=="outbreak"
-			if reaction:_seed(c,palm,t)
-			else:_foam(c,palm,t)
+		"bubble_bubble":
+			_foam(c,palm,t)
+			# No cast target or elapsed-time fallback. Only an actual dose
+			# supplies both a position and a new clock for the rising foam.
+			for j in mini(drops.size(),start.size()):
+				var age := t-start[j]
+				if age>0. and age<.85:_cluster(c,drops[j],age,tier)
+		"outbreak":
+			_seed(c,palm,t)
 			for j in mini(drops.size(),start.size()):
 				var u := (t-start[j])/.53
 				if u<=0. or u>=1.:continue
-				if reaction:_flower(c,drops[j],u,tier)
-				else:_cluster(c,drops[j],u)
+				_flower(c,drops[j],u,tier)
 
 static func _glass(c:Node2D,p:Vector2,d:float,a:float,angle:float) -> void:
 	Art.image(c,MOON,BUBBLE,p,Vector2(d,d*1.07),angle,a,Vector2(.5,.5),MINT)
@@ -135,35 +142,71 @@ static func _well(c:Node2D,hand:Vector2,t:float,tier:int) -> void:
 		var p := wrist.bezier_interpolate(wrist+Vector2(81.,56.),toe+Vector2(91.,-126.),toe,pour)
 		Art.image(c,Art.ALCHEMY,Art.VENOM,p,Vector2(103.,151.),-.13,a*(1.-smoothstep(.18,.28,t)),Vector2(.5,.5),Color("abd3ee"))
 
-# A dry snap at the fingers is common to both outcomes. The enemy
-# response below requires a real increase, delivered via apothecary_dose.
+# The neutral film rises at the fingers and folds back into two silver
+# wisps. It never travels towards an enemy, even on an unsuccessful cast.
 static func _foam(c:Node2D,p:Vector2,t:float) -> void:
-	var a := B._gate(t,.006,.062,.137,.231)
-	if a<.01:return
-	var swell := smoothstep(.015,.136,t)
-	var pop := smoothstep(.126,.218,t)
-	var at := p+Vector2(49.+21.*swell,-8.-36.*swell)
-	Art.image(c,MOON,BUBBLE,at,Vector2(59.+46.*swell,63.+45.*swell-76.*pop),-.22,a*(1.-pop),Vector2(.5,.5),Color("d2cde0"))
-	for i:int in 3:
-		var axis := Vector2.from_angle(-2.08+1.38*i)
-		Art.streak(c,at+axis*(37.+57.*pop),42.-28.*pop,11.,axis.angle(),a*pop)
+	if t>=.53:return
+	var swell := smoothstep(.014,.166,t)
+	var snap := smoothstep(.169,.287,t)
+	var at := p+Vector2(51.+31.*swell,-11.-48.*swell)
+	var d := 54.+61.*swell
+	var span := Vector2(d*(1.+.17*snap),d*(.62+.45*swell-.86*snap))
+	Art.image(c,MOON,PEARL,at,span,-.18+.25*swell,swell*(1.-snap),Vector2(.5,.5),Color("dfdafa"))
+	if snap<=0.:return
+	for i in 2:
+		var side := -1. if i==0 else 1.
+		var v := clampf((t-.176-.039*i)/.315,0.,1.)
+		var pos := at+Vector2(side*(33.+36.*sin(PI*v)),-39.*sin(PI*v)+68.*v*v)
+		Art.streak(c,pos,92.-68.*v,16.-9.*v,side*(.43+1.42*v),snap*(1.-smoothstep(.31,1.,v)))
 
-static func _cluster(c:Node2D,hit:Vector2,u:float) -> void:
-	if not hit.is_finite():return
-	var pool := hit+Vector2(0.,98.)
-	var gate := B._gate(u,0.,.095,.53,.97)
-	Art.image(c,Art.BRUSH,Art.SILVER,pool,Vector2(404.,89.)*(.72+.28*gate),-.07,.89*gate,Vector2(.5,.5),Color("80ce98"))
-	for j:int in 3:
-		var v := clampf((u-.092*j)/.79,0.,1.)
-		var lift := smoothstep(.05,.96,v)
-		var pop := smoothstep(.64,.95,v)
-		var side := -1. if j==1 else 1.
-		var d := (254.-34.*j)*smoothstep(0.,.36,v)
-		var pos := pool+Vector2(side*(204.+51.*j+60.*lift),-(254.-24.*j)*lift-.31*d)
-		Art.image(c,MOON,BUBBLE,pos,Vector2(d,d*(.40+.73*lift))*(1.-.44*pop),side*.18,gate*(1.-pop),Vector2(.5,.5),MINT)
-		if pop>.001:
-			var spray := pos+Vector2(59.*side,-74.)*pop
-			Art.image(c,Art.ALCHEMY,Art.VENOM,spray,Vector2(48.,66.),.48*side,gate*sin(PI*pop))
+# The native poison skull occupies the centre and the intent is above it.
+# Bound the entire pair to one narrow target lane even on a zoomed camera.
+static func _cluster(c:Node2D,hit:Vector2,age:float,tier:int) -> void:
+	if not hit.is_finite() or hit.is_zero_approx():return
+	var zoom := c.get_global_transform_with_canvas().x.length()
+	var view := c.get_viewport_rect().size
+	if not is_finite(zoom) or zoom<.001 or not view.is_finite():return
+	var room := minf(397.,minf(view.x*.052,view.y*.093)/zoom)
+	if room<1.:return
+	for i in 2:
+		var side := -1. if i==0 else 1.
+		var t := age-.109*i
+		if t<=0.:continue
+		# Open from the soles before the film lifts off. No full ring.
+		var foot := hit+Vector2(side*.28,.215)*room
+		var wake := B._gate(t,.0,.046,.14,.298)
+		if wake>.005:
+			var rim := hit+Vector2(side*.836,.054)*room
+			B._silk(c,foot,foot+Vector2(side*.31,.08)*room,rim+Vector2(-side*.06,.184)*room,rim,.068*room,wake,TEAL,MINT,smoothstep(.0,.13,t),10)
+		_pearl(c,hit,side,room,t/(.608-.029*i),false)
+		if tier>1:_pearl(c,hit,side,room,(t-.206-.019*i)/.51,true)
+
+# A low blister bulges into a round bubble, peels off the footprint,
+# then breaks into a falling drop. Smaller followers crest independently.
+static func _pearl(c:Node2D,hit:Vector2,side:float,room:float,v:float,small:bool) -> void:
+	if v<=0. or v>=1.:return
+	var lift := minf(v,.766)
+	var rise := .31*lift+.69*smoothstep(.065,.91,lift)
+	var swell := smoothstep(.0,.226,v)
+	var split := smoothstep(.68,.81,v)
+	var release := smoothstep(.694,1.,v)
+	var radius := (.121 if small else .211)*swell
+	var drift := smoothstep(.0,.188,v)
+	var reach := lerpf(.48,.848 if small else .754,drift)
+	var x := reach-(.033 if small else .101)*smoothstep(.51,.87,v)
+	var height := (.96 if small else (1.52 if side<0. else 1.37))
+	var y := .23-height*rise-radius*(.61+.35*swell)
+	var at := hit+Vector2(side*x,y)*room
+	var film := Vector2(side*(1.+.076*split),.43+.64*swell-.86*split)
+	var tilt := side*(.115-.186*rise)
+	var tint := Color(.91,1.37,1.26) if small else Color(.98,1.51,1.16)
+	Art.image(c,MOON,PEARL,at,film*(2.*radius*room),tilt,swell*(1.-split),Vector2(.5,.5),tint)
+	if split<=0.:return
+	var r := radius*room
+	var crest := at+Vector2(side*.18,-.58-.54*split)*r
+	Art.streak(c,crest,r*(2.-split),.32*r,side*.28,4.*split*(1.-split))
+	var fall := at+Vector2(-side*.51*release,-.41*split+2.26*release*release)*r
+	Art.image(c,Art.ALCHEMY,Art.VENOM,fall,Vector2(.69,.94)*r,side*(.29-.55*release),split*(1.-smoothstep(.32,1.,release)))
 
 static func _seed(c:Node2D,p:Vector2,t:float) -> void:
 	var a := B._gate(t,.01,.084,.264,.61)

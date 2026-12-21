@@ -152,43 +152,61 @@ static func _sight(c:Node2D,t:float,at:Vector2) -> void:
 
 
 static func _pulse(c:Node2D,t:float,hand:Vector2) -> void:
-	# Contract at the ribs. Unfurl along both arms. The strong beat goes
-	# through the supporting foot, the echo feeds a pair of turning backs.
-	var a:=smoothstep(0.,.066,t)*(1.-smoothstep(.58,.86,t))
+	# One push through the legs, two different destinations. Sample just
+	# this frame's bones: a follow-up card can replace the track at any time.
+	var a:=smoothstep(.012,.094,t)*(1.-smoothstep(.659,.892,t))
 	if a<.008:return
-	var release:=smoothstep(.121,.332,t)
-	var body:=Vector2(10.,-514.)
-	var right:=Vector2(300.,-445.) if hand.is_zero_approx() else hand
-	right.x=clampf(right.x,176.,375.)
-	right.y=clampf(right.y,-558.,-322.)
-	var beat:=sin(PI*release)
-	# A pair of tight pressure waves travel along the braced arms. They
-	# begin at the belt instead of materialising in empty space.
+	var front:=hand if hand.is_finite() and not hand.is_zero_approx() else Vector2(192.,-496.)
+	var back:=Vector2(-103.,-461.)
+	var hip:=Vector2(10.,-391.)
+	var heel:=Vector2(-117.,-49.)
+	var host:Object=c.get("owner_vfx")
+	if is_instance_valid(host) and host.has_method("_tap_point28") and is_instance_valid(host.get("_spine_sprite")):
+		var r:Vector2=host.call("_tap_point28","hand_r",Vector2.ZERO)
+		var b:Vector2=host.call("_tap_point28","hip",Vector2.ZERO)
+		var h:Vector2=host.call("_tap_point28","leg_r_foot",Vector2(14.,6.))
+		if r.is_finite():back=r
+		if b.is_finite():hip=b
+		if h.is_finite():heel=h
+	front.y=maxf(front.y,hip.y-234.)
+	# Stars converge below the ribs on the crouch, then part on the push.
+	var wind:=smoothstep(0.,.166,t)
 	for d:float in [-1.,1.]:
-		var origin:=body+Vector2(29.*d,136.)
-		var shoulder:=body+Vector2(139.*d,-25.)
-		var elbow:=right if d>0. else body+Vector2(-276.,59.)
-		var far:=elbow+Vector2(389.*d,-168.)
-		var phase:=smoothstep(.075,.366,t)
-		var tip:=origin.bezier_interpolate(shoulder,elbow,far,phase)
-		var root:=origin.lerp(elbow,smoothstep(.26,.465,t))
-		var v:=tip-root
-		var flare:=smoothstep(.01,.18,t)*(1.-smoothstep(.242,.498,t))
-		Art.streak(c,root.lerp(tip,.5),d*v.length()*1.36,169.+141.*beat,atan2(d*v.y,d*v.x),a*flare,1,true)
-		Deal._star(c,tip,135.+144.*beat,d*release,flare*a)
-	Deal.current(c,Vector2(-85.,-65.),t-.09,a,true)
+		var lead:=.018 if d>0. else 0.
+		var launch:=smoothstep(.17+lead,.453+lead,t)
+		var arm:=front if d>0. else back
+		var seat:=hip+Vector2(d*33.,-34.)
+		var start:=hip+Vector2(d*326.,109.)
+		var aim:=arm+Vector2(268.*d,-23.)
+		var close:=start.lerp(seat,wind)+Vector2(0.,-80.*sin(PI*wind))
+		var head:=close.bezier_interpolate(hip+Vector2(162.*d,-61.),arm,aim,launch)
+		var sweep:=smoothstep(.241,.527,t)
+		var tail:=start.lerp(seat,smoothstep(.036,.205,t)).lerp(aim,sweep)
+		var path:=head-tail
+		var flash:=a*(1.-smoothstep(.358,.554,t))
+		if path.length_squared()>80.:
+			Art.streak(c,tail.lerp(head,.5),path.length()*1.18,72.+117.*sin(PI*launch),atan2(d*path.y,d*path.x),flash*.91,1,true)
+		Deal._star(c,head,127.+128.*sin(PI*launch),d*(launch-.47),flash)
+	# A single contact at the supporting heel, followed by the energy arc.
+	var kick:=smoothstep(.139,.422,t)
+	var sole:=heel+Vector2(28.,29.)
+	if kick>0. and kick<1.:
+		Art.streak(c,sole+Vector2(-119.*kick,0.),275.+614.*kick,102.-52.*kick,-.054,sin(PI*kick)*a,1)
+	Deal.current(c,sole,t-.163,a,true)
+	# Stagger the two backs so that neither covers the face at extension.
 	for i in 2:
-		var at:=t-.125-.068*i
-		var push:=smoothstep(0.,.437,at)
+		var at:=t-.247-.088*i
+		if at<=0. or at>.533:continue
+		var push:=smoothstep(.0,.462,at)
 		var fly:=sin(PI*push)
-		var stream:=right.lerp(Vector2(709.+218.*i,201.),push)
-		stream+=Vector2((27.+164.*i)*fly,-(349.-109.*i)*fly)
-		var ink:=a*smoothstep(.0,.071,at)*(1.-smoothstep(.302,.505,at))
-		Art.streak(c,stream+Vector2(-121.,0.),388.,77.,-.64+1.48*push,ink*fly,1)
-		Deal._packet(c,stream,181.+189.*fly,-.28+1.12*push+.48*i,ink,PI*.44*(1.-push))
+		var stream:=front.lerp(Vector2(507.+333.*i,178.),push)
+		stream+=Vector2((22.+242.*i)*fly,-(355.-235.*i)*fly)
+		stream.y=maxf(stream.y,-613.)
+		var ink:=a*smoothstep(.0,.06,at)*(1.-smoothstep(.311,.505,at))
+		Art.streak(c,stream+Vector2(-89.,0.),327.,61.,-.64+1.48*push,ink*fly,1)
+		Deal._packet(c,stream,192.+192.*fly,-.39+1.12*push+.71*i,ink,PI*.44*(1.-push))
 
-# Arrest the escaping cards as a group. The watch is the small pivot at
-# the caster's wrist. Stop motion lasts longer than its anticipation.
+
 static func _brake(c:Node2D,t:float,tier:int) -> void:
 	var a:=smoothstep(.0,.069,t)*(1.-smoothstep(.711,.986,t))
 	if a<.008:return

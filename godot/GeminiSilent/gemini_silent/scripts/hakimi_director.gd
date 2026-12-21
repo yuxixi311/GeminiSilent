@@ -1748,6 +1748,11 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 				return
 			spawn_ghost_snapshot(payload if payload != "" else "cyan|0.78|0.52")
 		"vfx_particle_burst", "vfx_gpu_burst":
+			# The new braced pose brings her face through the old chest burst.
+			# Keep that fallback only when the hand and heel arcs are absent.
+			if (_cue_card_key == "adrenaline" and payload.begins_with("burst_card_stardust|")
+					and is_instance_valid(_stage_vfx) and _stage_vfx.owns_motion_arc(_cue_card_key)):
+				return
 			if payload.begins_with("burst_shield_sparks|") and _using_ward_scene():
 				return
 			if payload != "":
