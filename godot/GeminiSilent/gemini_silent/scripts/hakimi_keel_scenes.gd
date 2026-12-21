@@ -30,9 +30,7 @@ static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],gr
 			_forge(c,key,t,u,a,grants)
 		"knife_trap":
 			if targets.is_empty() or not targets[0].is_finite():return
-			var p := targets[0]+Vector2(0.,65.-62.*sin(PI*u))
-			var width := 420.+203.*smoothstep(.02,.22,t)-68.*smoothstep(.22,.32,t)
-			Art.image(c,SHEET,TRAP,p,Vector2(width,width*.84),-.23+.30*u,a)
+			_spring(c,targets[0],t)
 		"shadow_step":
 			# The trailing cloth tears away from the toe, folds back under
 			# the heel and stays loaded there. No discard or damage claim.
@@ -45,6 +43,9 @@ static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],gr
 			var fall := sin(PI*retreat)
 			var sweep := Vector2(576.+404.*fall-176.*coil,197.+289.*fall+96.*coil)
 			var angle := -.38+.74*retreat-.29*coil
+			var cinch := sin(PI*coil)
+			if cinch>.01:
+				Art.streak(c,heel+Vector2(90.,-40.*cinch),370.+265.*cinch,49.,-.16-.08*coil,ink*cinch,0)
 			Art.image(c,Art.PAPER,Art.INK,heel,sweep,angle,ink,Vector2(.47,.81))
 			var width := 528.+345.*retreat-158.*coil
 			var height := 148.+227.*retreat+138.*coil-121.*settle
@@ -90,7 +91,7 @@ static func _pocket38(c:Node2D,t:float,grants:Array[float]) -> void:
 		if now.is_finite():palm = now
 	var slit := hip+Vector2(38.,62.)
 	var fold := smoothstep(.0,.183,t)
-	var weight := smoothstep(.0,.07,t)*(1.-smoothstep(.255,.458,t))
+	var weight := smoothstep(.0,.07,t)*(1.-smoothstep(.33,.54,t))
 	if weight>.01:
 		var crease := slit+Vector2(282.*(1.-fold),164.*(1.-fold))
 		Art.streak(c,crease,282.-113.*fold,36.,.59-1.21*fold,weight*.86,1)
@@ -100,13 +101,18 @@ static func _pocket38(c:Node2D,t:float,grants:Array[float]) -> void:
 		var draw := smoothstep(.0,.24,age)
 		var return_hand := smoothstep(.209,.603,age)
 		var k := float(i%3)
-		var hilt := slit.lerp(palm+Vector2(71.,67.*k+9.),draw)
+		# The grip comes out first. Tip clears the hem before it turns.
+		var hilt := slit.bezier_interpolate(slit+Vector2(162.,-12.),palm+Vector2(114.,109.+44.*k),palm+Vector2(78.,64.*k+17.),draw)
 		var bottom := Vector2(291.+128.*k,18.)
 		hilt = hilt.bezier_interpolate(hilt+Vector2(193.,39.),bottom+Vector2(68.,-201.),bottom,return_hand)
-		var angle := 2.58-.44*draw-.84*return_hand-.24*k
-		var len_px := (112.+293.*draw)*(1.-.59*return_hand)
+		var clear := smoothstep(.08,.26,age)
+		var angle := 2.94-.87*clear-.84*return_hand-.24*k
+		var len_px := (91.+372.*clear)*(1.-.59*return_hand)
 		var opacity := smoothstep(.0,.07,age)*(1.-smoothstep(.399,.625,age))
-		Art.blade(c,hilt+Vector2.from_angle(angle)*.27*len_px,angle,len_px,.8-1.56*draw,draw,opacity,i%2==0)
+		var glint := sin(PI*clear)
+		if glint>.015:
+			Art.streak(c,slit+Vector2(98.,14.),266.*glint,43.,-.17,glint*.85)
+		Art.blade(c,hilt+Vector2.from_angle(angle)*.32*len_px,angle,len_px,.8-1.56*draw,draw,opacity,i%2==0)
 
 
 static func _forge(c:Node2D,key:String,t:float,u:float,a:float,grants:Array[float]) -> void:
@@ -126,3 +132,40 @@ static func _forge(c:Node2D,key:String,t:float,u:float,a:float,grants:Array[floa
 		var theta := -.88+.31*i if vault else -2.3+TAU*i/float(maxi(3,grants.size()))+fly*1.92
 		var p := center+Vector2(cos(theta),.80*sin(theta))*(75.+267.*fly)
 		Art.blade(c,p,theta,270.+84.*sin(PI*fly),cos(fly*TAU),fly,clip,(i%2)==0)
+
+# The two rows of teeth fold towards a fixed axle. The gold clasp
+# stays on the lower jaw. Contact is a visual accent at the target.
+static func _spring(c:Node2D,hit:Vector2,t:float) -> void:
+	var a := smoothstep(.008,.094,t)*(1.-smoothstep(.46,.79,t))
+	if a<.01:return
+	var set_down := smoothstep(.015,.212,t)
+	var snap := smoothstep(.278,.361,t)
+	var tension := snap-.26*smoothstep(.366,.459,t)+.11*smoothstep(.466,.536,t)
+	var axis := hit+Vector2(0.,56.-47.*set_down+32.*snap)
+	var scale_xy := Vector2(1.54,1.40)*(.84+.16*set_down)
+	var turn := -.22+.18*set_down
+	var at := Vector2(775.,265.)
+	var glint := sin(PI*smoothstep(.311,.487,t))
+	# Split through the gap. The teeth are rigid, the outside corners
+	# retreat with depth as each jaw rolls forward.
+	for row in 2:
+		var upper := row==0
+		var edge := 73. if upper else 265.
+		var end := 265. if upper else 444.
+		var depth := 1.-.32*tension if upper else 1.-.17*tension
+		var stroke := (48. if upper else -32.)*tension
+		for i in 12:
+			var pts := PackedVector2Array()
+			var uv := PackedVector2Array()
+			for corner in 4:
+				var f := (i+int(corner==1 or corner==2))/12.
+				var pixel := Vector2(TRAP.position.x+f*TRAP.size.x,edge if corner<2 else end)
+				var q := pixel-at
+				if upper:
+					q.x*=1.+.09*(1.-tension)
+					q.y-=21.*(1.-tension)
+				q.y=q.y*depth+stroke*sin(PI*f)
+				pts.append(axis+(q*scale_xy).rotated(turn))
+				uv.append(pixel/SHEET.get_size())
+			c.draw_polygon(pts,PackedColorArray([Color(1.,1.,1.,a)]),uv,SHEET)
+	if glint>.01:Art.streak(c,axis,613.*glint,49.,turn,a*glint,0)

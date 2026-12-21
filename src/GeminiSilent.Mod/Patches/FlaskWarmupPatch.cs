@@ -287,7 +287,7 @@ internal static class FlaskWarmupPatch
         }
 
         private static GDScript? poisonImpact;
-        private static readonly Shader?[] PaintShaders = new Shader?[4];
+        private static readonly Shader?[] PaintShaders = new Shader?[7];
         private void PrimeCanvas(int index)
         {
             if (view == null) return;
@@ -312,16 +312,7 @@ internal static class FlaskWarmupPatch
                 view.AddChild(ink);
             }
             else if (index == 0)
-            {
-                using var data = new Godot.Collections.Array();
-                data.Resize((int)Mesh.ArrayType.Max);
-                data[(int)Mesh.ArrayType.Vertex] = new Vector2[] { new(2,2), new(18,2), new(2,18) };
-                data[(int)Mesh.ArrayType.TexUV] = new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down };
-                data[(int)Mesh.ArrayType.Index] = new int[] { 0, 1, 2 };
-                var mesh = new ArrayMesh();
-                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
-                view.AddChild(new MeshInstance2D { Mesh = mesh, Material = paint });
-            }
+                PrimeVeilMesh(view, paint);
             else
             {
                 view.AddChild(new Sprite2D {
@@ -332,6 +323,56 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print(index == 3 ? "[GeminiSilent] Ghost canvas prepared."
                 : index == 2 ? "[GeminiSilent] Shiv ink prepared."
                 : $"[GeminiSilent] Mist pipeline prepared pass={index}.");
+        }
+
+        // Match the indexed 2D vertex/UV format of both stage veils.
+        private static void PrimeVeilMesh(SubViewport target, ShaderMaterial paint)
+        {
+            using var data = new Godot.Collections.Array();
+            data.Resize((int)Mesh.ArrayType.Max);
+            data[(int)Mesh.ArrayType.Vertex] = new Vector2[] { new(2,2), new(18,2), new(2,18) };
+            data[(int)Mesh.ArrayType.TexUV] = new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down };
+            data[(int)Mesh.ArrayType.Index] = new int[] { 0, 1, 2 };
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
+            target.AddChild(new MeshInstance2D { Mesh = mesh, Material = paint });
+        }
+
+        // One primitive per idle solo loading tick. Only the existing offscreen
+        // viewport owns these samples; Stop releases them with the other passes.
+        private int openingPass;
+        private static void PrimeStageOpening(SubViewport target, int pass)
+        {
+            bool finale = pass == 1;
+            if (finale && !GeminiSilentConfig.EnableFullScreenFinisherEffects) return;
+            string path = pass switch {
+                0 => "res://gemini_silent/shaders/vfx_wraith_atmosphere.gdshader",
+                1 => "res://gemini_silent/shaders/vfx_grand_finale_moonlight_aurora.gdshader",
+                _ => "res://gemini_silent/shaders/vfx_polar_aurora_ring.gdshader"
+            };
+            if (!ResourceLoader.Exists(path)) return;
+            // Keep the compiled shaders with the other canvas passes so
+            // releasing the sample viewport cannot evict them before combat.
+            var shader = PaintShaders[4 + pass] ??= ResourceLoader.Load<Shader>(path);
+            if (shader == null) return;
+            var paint = new ShaderMaterial { Shader = shader };
+            paint.SetShaderParameter("u_quality_tier", (int)GeminiSilentConfig.EffectQuality);
+            if (pass == 2)
+            {
+                var tex = new GradientTexture2D { Width = 8, Height = 8, Gradient = new Gradient() };
+                target.AddChild(new Sprite2D { Position = new Vector2(8, 8), Texture = tex, Material = paint });
+                return;
+            }
+            if (!finale)
+            {
+                paint.SetShaderParameter("u_alpha_scale", 0.1f);
+                PrimeVeilMesh(target, paint);
+                return;
+            }
+            paint.SetShaderParameter("u_immersion", 0.1f);
+            target.AddChild(new ColorRect {
+                Size = new Vector2(8, 8), Material = paint, MouseFilter = Control.MouseFilterEnum.Ignore
+            });
         }
 
         private bool foilTried, ghostTried;
@@ -528,6 +569,10 @@ internal static class FlaskWarmupPatch
                         RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer &&
                         System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled)
                         PrepareNext();
+                    else if (openingPass < 3 && iconPass >= 7 && !multiplayer && scope == Scope.Stage &&
+                        view != null && NCombatRoom.Instance == null &&
+                        RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer)
+                        PrimeStageOpening(view, openingPass++);
                     if (iconPass < 2 && view != null)
                     {
                         try { PowerIconWarmup.TryDraw(view, ++iconPass, Covered(game)); }

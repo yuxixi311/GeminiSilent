@@ -45,25 +45,22 @@ static func _star(c:Node2D,p:Vector2,h:float,angle:float,a:float,cold:bool=false
 	Art.image(c,FOLIO,FROST if cold else HONEY,p,Vector2.ONE*h,angle,a)
 
 
-# The stars trade heights. Only the one prop ever comes back to the wrist.
+# Turn the same page over its leading corner before it drops beneath the wrist.
 static func _toss(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(0.,.065,t)*(1.-smoothstep(.507,.714,t))
+	var a:=smoothstep(.0,.063,t)*(1.-smoothstep(.682,.883,t))
 	if a<.008:return
-	var u := clampf((t-.018)/.539,0.,1.)
-	var arc := 4.*u*(1.-u)
-	var rest := smoothstep(.545,.705,t)
-	var p := palm.lerp(Vector2(789.,-408.),u)
-	p+=Vector2(95.*sin(u*PI),-658.*arc)
-	p=p.lerp(palm+Vector2(92.,-35.),rest)
-	var roll := smoothstep(.035,.51,t)
-	var size := 321.+196.*arc-127.*rest
+	var vault:=smoothstep(.037,.725,t)
+	var twist:=smoothstep(.18,.609,t)
+	var roll:=smoothstep(.282,.524,t)
+	var pivot:=palm+Vector2(77.+281.*sin(PI*vault)+66.*vault,-236.*sin(PI*vault)+203.*vault*vault)
+	var angle:=-.52+TAU*twist+.82*vault
+	var h:=254.+62.*sin(PI*vault)
+	var hinge:=1.-absf(2.*roll-1.)
+	peel(c,FOLIO if roll<.5 else LEAF,pivot,h,angle,hinge,.16*sin(TAU*twist),a,PACKET if roll<.5 else Rect2())
+	var arc:=pivot+Vector2(0.,-.48*h).rotated(angle)
+	_star(c,arc,92.+33.*sin(PI*vault),-angle*.57,a)
 	if tier>1:
-		var swing := sin(PI*u)
-		Art.streak(c,p+Vector2(-61.,175.)*swing,456.*swing,69.*swing,(u-.5)*2.42,a*.7*swing)
-	var orbit := Vector2.from_angle(-1.37+u*TAU)*(.48*size)
-	_star(c,p-orbit,143.+55.*arc,-u*2.7,a*.92,true)
-	_packet(c,p,size,-.61+roll*TAU-.52*rest,a,PI*roll)
-	_star(c,p+orbit,189.+39.*arc,u*2.31,a)
+		_star(c,pivot*2.-arc,81.,angle,a*sin(PI*vault),true)
 
 
 # A painted back, never a prediction of the front or the number of draws.
@@ -212,35 +209,30 @@ static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float])
 
 # The swallow clears the feet before its tail rises into the draw lane.
 static func flight(c:Node2D,t:float,z:float,a:float) -> void:
-	# The next card can take the foreground after only 260 ms. Read
-	# the wings early, skim forward below the card, then climb.
-	var spread := smoothstep(.0,.087,t)
-	var lift := smoothstep(.245,.667,t)
-	var f := .43*smoothstep(-.037,.214,t)+.57*lift
-	var wing := .5+.5*cos(18.*(t-.125))
-	var tip := Vector2(157.+632.*f,-172.-124.*spread+67.*sin(PI*lift)-279.*lift*lift)*z
-	var span := (390.+234.*spread+51.*wing-99.*lift)*z
-	var opacity := smoothstep(.002,.063,t)*(1.-smoothstep(.49,.717,t))
-	Art.image(c,MOTIF,SWIFT,tip,Vector2(span,span*(.38+.35*wing)),.09-.09*spread-.29*lift,opacity)
-	for i in 2:
-		var k := float(i)
-		var fleck := tip+Vector2(-.37*span-109.*k,22.+k*43.+56.*f)
-		_star(c,fleck,64.+22.*wing,f*3.1+k,a*wing,i==0)
+	var spread:=smoothstep(.0,.107,t)
+	var dip:=smoothstep(.091,.302,t)
+	var lift:=smoothstep(.268,.675,t)
+	var f:=.43*smoothstep(-.037,.263,t)+.57*lift
+	var tip:=Vector2(136.+629.*f,-176.-155.*spread+99.*dip-346.*lift)*z
+	var span:=(397.+201.*spread-76.*lift)*z
+	var ink:=smoothstep(.002,.06,t)*(1.-smoothstep(.49,.717,t))
+	wings(c,MOTIF,SWIFT,tip,Vector2(span,span*.728),-.19+.37*dip-.68*lift,ink,t,true,1.)
+	var skid:=smoothstep(.134,.261,t)*(1.-smoothstep(.32,.526,t))
+	_star(c,Vector2(308.+116.*f,-124.)*z,116.*z,f*3.,skid*a,true)
 
 
 static func _pocket(c:Node2D,t:float,palm:Vector2) -> void:
-	# A catch and a separate flick under the open arm.
-	var pull:=smoothstep(0.,.223,t)
-	var shed:=smoothstep(.258,.696,t)
-	var a:=smoothstep(.0,.063,t)*(1.-smoothstep(.508,.766,t))
-	var pivot:=palm+Vector2(51.,77.)
-	var turn:=Vector2(-726.,-98.).lerp(pivot,pull)+Vector2(0.,-129.*sin(PI*pull))
-	turn=turn.lerp(Vector2(-132.,-342.),smoothstep(.256,.636,t))
-	_packet(c,turn,258.+82.*pull,-.89+pull,a*(1.-smoothstep(.39,.71,t)),PI*pull)
-	var leave:=pivot+Vector2(729.*shed,277.*shed-174.*sin(PI*shed))
-	Art.streak(c,leave-Vector2(194.,0.),517.,89.,-.24+1.1*shed,sin(PI*shed)*a,1)
-	leaf(c,leave,301.-134.*shed,.15+2.21*shed,PI*shed,a*smoothstep(.179,.279,t))
-	_star(c,pivot,171.,pull,a*sin(PI*smoothstep(.131,.34,t)))
+	var a:=smoothstep(.0,.061,t)*(1.-smoothstep(.65,.856,t))
+	if a<.008:return
+	var tuck:=smoothstep(.02,.374,t)
+	var flick:=smoothstep(.31,.739,t)
+	var grip:=palm+Vector2(114.,-29.)
+	var corner:=grip+Vector2(-479.*(1.-tuck),182.*(1.-tuck)-94.*sin(PI*tuck))
+	_inscribe_leaf(c,corner,.39-.92*tuck,246.-96.*tuck,.18*sin(tuck*PI),tuck*tuck,a*(1.-smoothstep(.286,.426,t)))
+	var p:=grip+Vector2(318.*flick,112.+123.*flick-129.*sin(PI*flick))
+	peel(c,LEAF,p,266.,-.42+1.81*flick,1.-sin(PI*flick),.19*cos(PI*flick),a*smoothstep(.28,.396,t))
+	_star(c,grip,116.,tuck,sin(PI*smoothstep(.194,.532,t))*a)
+
 
 # A banked spark travels with the planted heel; the ribbon never draws over
 # the health bar or changes a counter. The crest returns toward the energy side.
@@ -267,37 +259,145 @@ static func current(c:Node2D,heel:Vector2,t:float,a:float,hot:bool) -> void:
 
 
 
-# One card folds flat against the guard, leaving a gold glint on the seam.
-# A fan would read as Fan of Knives. No invented shield or discard count.
+# Brace at the forearm, then peel the back off beneath the native guard.
 static func _fold(c:Node2D,t:float,palm:Vector2) -> void:
-	var a := smoothstep(.0,.076,t)*(1.-smoothstep(.417,.705,t))
+	var a:=smoothstep(.0,.059,t)*(1.-smoothstep(.665,.903,t))
 	if a<.008:return
-	var lift := smoothstep(.0,.19,t)
-	var brace := smoothstep(.194,.55,t)
-	var edge := palm.lerp(Vector2(638.,-391.),lift)
-	edge=edge.lerp(Vector2(294.,-265.),brace)
-	_packet(c,edge,414.+106.*lift-206.*brace,.49-.74*lift-.58*brace,a,.31+1.18*brace)
-	var shield := sin(PI*smoothstep(.13,.59,t))
-	var glint := edge+Vector2(-95.+192.*brace,141.-47.*brace)
-	Art.streak(c,glint,326.*shield,69.,-.52,a*shield)
-	_star(c,glint,145.*shield,.29+brace,a*shield)
+	var set_in:=smoothstep(.0,.193,t)
+	var release:=smoothstep(.378,.82,t)
+	var bend:=smoothstep(.085,.238,t)-smoothstep(.401,.68,t)
+	var p:=palm+Vector2(62.+104.*set_in+194.*release,161.-184.*set_in+246.*release)
+	var tilt:=.74-.96*set_in+1.32*release
+	peel(c,LEAF,p,334.-52.*release,tilt,.59*(1.-set_in)+.91*release,-.22*bend+.11*release,a)
+	_star(c,p+Vector2(-89.,-116.+238.*smoothstep(.124,.413,t)).rotated(tilt),120.,bend,a*bend,true)
 
 
-# The selected memory rests inside the fold. No extra dealt cards.
-# Keep the cradle low, beneath the game's own reaching claws.
-# The wings close over one selected card. The three echoes are a
-# future promise, never real hand slots, and stay below the native claws.
+# One sleeping memory. The three glints gather inside the folded wings.
 static func _lull(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(.02,.11,t)*(1.-smoothstep(.714,.98,t))
-	if a<.01:return
-	var rise := smoothstep(.043,.25,t)
-	var close := smoothstep(.49,.74,t)
-	var p := palm.lerp(Vector2(565.,-368.),rise)+Vector2(28.*close,69.*close)
-	var wing := .29+.71*rise-.68*close+.045*sin(25.*t)
-	Art.image(c,MOTIF,DREAM,p,Vector2(679.*wing,512.-109.*close),-.115+.135*rise,a)
-	var fan := smoothstep(.208,.44,t)-smoothstep(.524,.693,t)
-	if tier>1 and fan>.01:
-		for side in [-1.,1.]:
-			_packet(c,p+Vector2(side*137.*fan,121.-39.*fan),182.,side*.46*fan,fan*a*.94)
-	_packet(c,p+Vector2(0.,121.-52.*close),183.+37.*close,-.19+.23*rise,a)
-	_star(c,p+Vector2(0.,57.),94.+62.*close,close*PI,a*rise)
+	var a:=smoothstep(.012,.094,t)*(1.-smoothstep(.763,.982,t))
+	if a<.008:return
+	var rise:=smoothstep(.026,.234,t)
+	var close:=smoothstep(.503,.788,t)
+	var p:=palm.lerp(Vector2(565.,-374.),rise)+Vector2(-136.,86.)*close
+	wings(c,MOTIF,DREAM,p,Vector2(689.,520.),-.14+.17*rise-.19*close,a,t,false,.14+.86*rise-.95*close)
+	peel(c,LEAF,p+Vector2(0.,121.-75.*close),226.,-.15+.22*rise,.92*close,.15*close,a)
+	for i in 3:
+		var k:=float(i)-1.
+		var glow:=smoothstep(.144+.045*i,.311+.045*i,t)
+		var ray:=Vector2(180.*k,61.*absf(k)-72.)
+		_star(c,p+ray*(1.-close)+Vector2(0.,46.*close),91.+28.*close,.52*k+close,a*glow*(1.-absf(k)*close),i!=1 and tier>1)
+
+
+const X := 14
+const Y := 12
+static var _wing_index := PackedInt32Array()
+
+
+# A moth closes around the crease between the two wings, with the lower
+# lobes lagging. A swallow hinges above its breast and trails two ribbons.
+static func wings(c:Node2D,tex:Texture2D,src:Rect2,p:Vector2,size:Vector2,angle:float,a:float,t:float,swallow:bool,open:float) -> void:
+	if a<.008:return
+	if _wing_index.is_empty():
+		_wing_index.resize(X*Y*6)
+		for j in Y:
+			for i in X:
+				var row:=j*(X+1)+i
+				var n:=(j*X+i)*6
+				_wing_index[n]=row
+				_wing_index[n+1]=row+1
+				_wing_index[n+2]=row+X+1
+				_wing_index[n+3]=row+X+1
+				_wing_index[n+4]=row+1
+				_wing_index[n+5]=row+X+2
+	var xy:=PackedVector2Array()
+	var uv:=PackedVector2Array()
+	var dye:=PackedColorArray()
+	xy.resize((X+1)*(Y+1))
+	uv.resize(xy.size())
+	dye.resize(xy.size())
+	var origin:=src.position/tex.get_size()
+	var extent:=src.size/tex.get_size()
+	var phase:=t*23.7
+	for j in Y+1:
+		var v:=float(j)/Y
+		var lobe:=smoothstep(.33,.87,v)
+		var tail_a:=sin(phase-4.7*v)
+		var beat:=sin(phase-1.72*lobe)
+		for i in X+1:
+			var u:=float(i)/X
+			var f:=Vector2(u,v)
+			var q:=f-Vector2(.5,.5)
+			var shade:=1.
+			if swallow:
+				# The nose and star stay rigid. The trailing wing has a
+				# later downstroke; only the streaming tips oscillate below.
+				var lift:=1.-smoothstep(.12,.625,v)
+				var lag:=sin(phase-2.2*(1.-u))
+				var force:=lift*(.48+.49*lag)
+				var tail:=(1.-smoothstep(.0,.54,u))*smoothstep(.27,.58,v)
+				q.y+=force*.276+tail*.077*tail_a
+				q.x+=lift*.106*lag-.046*tail*cos(phase+v*2.)
+				shade=1.-.19*force
+			else:
+				var side:=u*2.-1.
+				var bend:=.5+.5*(beat if side<0. else sin(phase-.39-1.72*lobe))
+				var tip:=absf(side)
+				q.x*=.155+open*(.83-.31*bend*tip)
+				q.y+=tip*(.143*(1.-open)+.108*bend-.067*open)
+				q.x+=.074*tail_a*lobe*tip
+				shade=1.-tip*(.28*(1.-open)+.145*bend)
+			var k:=j*(X+1)+i
+			xy[k]=p+(q*size).rotated(angle)
+			uv[k]=origin+f*extent
+			dye[k]=Color(shade,shade,lerpf(shade,1.,.53),a)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_wing_index,xy,dye,uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+
+
+# Fold a dark back away from its held corner. The far edge carries the
+# rotation through the release rather than shrinking a complete icon.
+static func peel(c:Node2D,tex:Texture2D,p:Vector2,h:float,angle:float,fold:float,bend:float,a:float,face:=Rect2()) -> void:
+	if a<.008:return
+	var xy:=PackedVector2Array()
+	var uv:=PackedVector2Array()
+	var dye:=PackedColorArray()
+	var edge:=Vector2.from_angle(angle)
+	var down:=-edge.orthogonal()
+	for i in 9:
+		var v:=float(i)*.125
+		var center:=p+h*(down*(v-.5)+edge*(sin(PI*v)*bend+.13*fold*v*v))
+		var half:=edge*(.342*h*(1.-.89*fold*(.74+.26*v)))
+		var shade:=1.-.38*fold*v
+		xy.append(center-half)
+		xy.append(center+half)
+		if face.size.x>0.:
+			uv.append((face.position+Vector2(116.,13.).lerp(Vector2(29.,315.),v))/tex.get_size())
+			uv.append((face.position+Vector2(318.,40.).lerp(Vector2(233.,352.),v))/tex.get_size())
+		else:
+			uv.append(Vector2(0.,v))
+			uv.append(Vector2(1.,v))
+		dye.append(Color(shade,shade,1.,a))
+		dye.append(Color(shade,shade,shade,a))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),_paper_index,xy,dye,uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
+
+
+static var _paper_index:=PackedInt32Array([0,1,2,2,1,3,2,3,4,4,3,5,4,5,6,6,5,7,6,7,8,8,7,9,
+	8,9,10,10,9,11,10,11,12,12,11,13,12,13,14,14,13,15,14,15,16,16,15,17])
+
+
+# Spin the painted enamel face inside its own rigid ring. Rotate the
+# hands together, return to the atlas orientation before fading away.
+static func watch(c:Node2D,rect:Rect2,p:Vector2,width:float,angle:float,spin:float,a:float) -> void:
+	if a<.008:return
+	var pivot:=Vector2(.507,.569)
+	var scale:=width/rect.size.x
+	Art.image(c,Art.VIOLET,rect,p,rect.size*scale,angle,a,pivot)
+	if a<.76 or absf(spin)<.001:return
+	var center:=rect.position+rect.size*pivot
+	var xy:=PackedVector2Array()
+	var uv:=PackedVector2Array()
+	var texel:=Vector2.ONE/Art.VIOLET.get_size()
+	for i in 36:
+		var ray:=Vector2.from_angle(TAU*i/36.)*123.
+		xy.append(p+ray.rotated(angle+spin)*scale)
+		uv.append((center+ray)*texel)
+	c.draw_polygon(xy,PackedColorArray([Color.WHITE]),uv,Art.VIOLET)

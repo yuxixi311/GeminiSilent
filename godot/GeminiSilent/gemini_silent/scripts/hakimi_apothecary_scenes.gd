@@ -75,22 +75,30 @@ static func _send(c:Node2D,p:Vector2,targets:Array[Vector2],t:float,veil:bool) -
 		B._silk(c,point,front,back,dest,35.,trail*.79,PLUM if veil else TEAL,SKY if veil else MINT,u,16)
 	if veil:
 		var hem := where+Vector2(-side*42.*lift,-46.*lift)
-		var spread := .44+.56*bloom
+		var spread := .37+.72*bloom
+		var wrap := sin(PI*smoothstep(.26,.84,t))
+		if wrap>.02:
+			Art.streak(c,hem+Vector2(0.,63.),(286.+244.*lift)*wrap,64.,.13*side,a*wrap*.86,1)
 		Art.image(c,Art.VIOLET,SILK,hem,Vector2(482.,339.)*spread,side*(.35-.49*u),.89*a)
 		for i in 2:
 			var k := float(i)
 			var offset := Vector2(-side*(94.-172.*k),-66.+51.*k-58.*lift)*bloom
 			Art.image(c,KEEL,QUILL,hem+offset,Vector2(188.,183.)*spread,side*(.77-k*1.24)*bloom,a*.91)
 	else:
-		var tilt := side*(.32+.89*bloom+.47*lift)-.42
-		var bottle := where+Vector2(side*43.*lift,-19.*sin(PI*lift))
+		# The vial stays upright in transit. Tilt only at the recipient,
+		# let the three droplets separate and then cork it again.
+		var tip := smoothstep(.328,.523,t)
+		var right := smoothstep(.591,.849,t)
+		var tilt := side*(.12+.16*sin(PI*u)+1.79*(tip-right))
+		var bottle := where+Vector2(side*63.*lift,-65.*sin(PI*lift))
 		Art.image(c,FOLIO,VIAL,bottle,Vector2(430.,423.)*(.56+.44*bloom),tilt,a,Vector2(.5,.5),Color("dbffea"))
 		for i in 3:
 			var k := float(i)
-			var drift := smoothstep(.31+.054*k,.70+.054*k,t)
+			var drift := smoothstep(.43+.053*k,.742+.053*k,t)
 			if drift<=0.:continue
-			var bead := bottle+Vector2(side*(130.+54.*drift-17.*k),-39.+drift*(148.+42.*k))
-			_glass(c,bead,74.-13.*k,a*.94*sin(PI*drift),side*drift)
+			var mouth := bottle+Vector2(0.,-148.).rotated(tilt)
+			var bead := mouth.lerp(dest+Vector2(side*(205.+51.*k),216.+19.*k),drift)+Vector2(side*67.,-52.)*sin(PI*drift)
+			_glass(c,bead,98.-11.*k,a*.94*sin(PI*drift),side*drift)
 
 # Mark the exposed side, keeping a broad entrance for the ally.
 # No crossed blades or impact here. Only a later ally hit can close it.

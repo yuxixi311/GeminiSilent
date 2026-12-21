@@ -21,6 +21,39 @@ public static class CardPortraitPatch
 
     private static readonly Dictionary<string, Texture2D?> TextureCache = new(StringComparer.OrdinalIgnoreCase);
 
+    internal static bool OwnsPortrait(Texture2D texture)
+    {
+        var path = texture.ResourcePath;
+        return (path.StartsWith(AtlasRoot, StringComparison.Ordinal) ||
+                path.StartsWith(HdRoot, StringComparison.Ordinal)) &&
+               TextureCache.TryGetValue(path, out var cached) &&
+               cached != null && GodotObject.IsInstanceValid(cached) &&
+               cached.GetInstanceId() == texture.GetInstanceId();
+    }
+
+    // One connection for the game window, even when changing runs.
+    // Texture instances may still be held by the native card previews.
+    private static ulong cacheRoot;
+    private static void BindCacheLifetime()
+    {
+        if (cacheRoot != 0 || Engine.GetMainLoop() is not SceneTree tree || tree.Root is not { } root) return;
+        root.TreeExiting += ReleasePortraits;
+        cacheRoot = root.GetInstanceId();
+    }
+
+    private static void ReleasePortraits()
+    {
+        if (GodotObject.InstanceFromId(cacheRoot) is Window root)
+            root.TreeExiting -= ReleasePortraits;
+        cacheRoot = 0;
+        // At tree shutdown only, release wrappers whose sole remaining
+        // native reference belongs to this cache. Shared art stays alive.
+        foreach (var texture in TextureCache.Values)
+            if (texture != null && GodotObject.IsInstanceValid(texture) && texture.GetReferenceCount() == 1)
+                texture.Dispose();
+        TextureCache.Clear();
+    }
+
     private static bool TryGetCandidateKeys(CardModel card, out string primaryKey, out string? fallbackKey)
     {
         primaryKey = string.Empty;
@@ -78,6 +111,7 @@ public static class CardPortraitPatch
             GD.PushWarning($"[{ModEntry.ModId}] Failed loading custom portrait {fullPath}: {ex.Message}");
         }
 
+        BindCacheLifetime();
         TextureCache[fullPath] = loaded;
         return loaded;
     }

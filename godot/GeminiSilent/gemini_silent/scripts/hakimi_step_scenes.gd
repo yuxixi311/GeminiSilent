@@ -115,113 +115,94 @@ static func _paw(c:Node2D,p:Vector2,z:float,tilt:float,a:float,wet:float) -> voi
 		c.draw_circle(toe-Vector2(3.,3.),6.,Color(MILK,a),true,-1.,true)
 	c.draw_set_transform(Vector2.ZERO)
 
-static func _side(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
-	var n:=18 if tier>1 else 11
-	var floor_y:=-112.*z
-	# The instep leaves a pool of reflected light, then the gold lifts away.
-	var tide:=_gate(u,.002,.15,.55,.80)
-	var source:=Vector2(.26*w,-86.*z)
-	var edge:=Vector2(.905*w,-129.*z)
-	_silk(c,source,Vector2(.47*w,-256.*z),Vector2(.62*w,-5.*z),edge,81.*z,.65*tide,INK,BLUE,smoothstep(.01,.254,u),n)
-	var far:=Vector2(.844*w,floor_y-46.*z)
-	var step:=Vector2(.33*w,floor_y-9.*z)
-	var q:=Vector2(.657*w,42.*z)
-	var r:=Vector2(.465*w,-238.*z)
-	# Read from the outermost print back to the instep, not towards an enemy.
-	var sweep:=smoothstep(.04,.54,u)
-	_silk(c,far,q,r,step,46.*z,_gate(u,.045,.19,.52,.80)*.71,LILAC,HONEY,sweep,n)
-	for i in 3:
-		var f:=.075+.433*i
-		var p:=_bead(far,q,r,step,f)+Vector2(0.,z*(24. if i==1 else -23.))
-		var age:=u-.061-.136*i
-		var appear:=_gate(age,.0,.093,.24,.50)
-		if appear<.005:continue
-		var ripple:=smoothstep(.0,.38,age)
-		var radius:=(86.+128.*ripple)*z
-		var bounce:=sin(PI*ripple)
-		var lift:=Vector2(0.,-16.*bounce*z)
-		_silk(c,p+Vector2(-radius,0.),p+Vector2(-radius,-radius*.43),p+Vector2(radius,-radius*.47),p+Vector2(radius,-2.),12.*z,appear*.81,BLUE,MILK,1.,n)
-		_silk(c,p+Vector2(-radius,0.),p+Vector2(-radius,radius*.46),p+Vector2(radius,radius*.43),p+Vector2(radius,0.),17.*z,appear*.85,LILAC,HONEY,1.,n)
-		# The heel and toes break the surface at separate times.
-		for j in (4 if tier>1 else 2):
-			var side:=1. if j%2 else -1.
-			var h:=clampf((age-.017*j)*3.62,0.,1.)
-			var splash:=sin(h*PI)
-			var foot:= p+Vector2(side*46.,-1.)*z
-			var drop:=foot+Vector2(side*(71.+17.*j)*h,-splash*(89.+j*19.))*z
-			var tail:=foot.lerp(drop,.70)
-			_silk(c,foot,tail+Vector2(-side*26.,16.)*z,tail,drop,10.*z,splash*appear*.85,BLUE,MILK,1.,6)
-			_star(c,drop,(48.+20.*splash)*z,splash,appear*splash,j%2==1)
-		_paw(c,p+lift,z*(1.04+.34*bounce),.36 if i==1 else -.39,appear,1.-ripple)
-		if tier>1:
-			_star(c,p+Vector2(-radius*.65,-radius*.26),45.*z+bounce*25.,age*2.,appear*.85)
-	# Gather the light into a single gold star, then cradle it with two crescents.
-	var a:=_gate(u,.225,.42,.846,.996)
-	if a<.005:return
-	var rise:=smoothstep(.251,.698,u)
-	var center:=_bead(Vector2(.678*w,-108.*z),Vector2(.61*w,-423.*z),Vector2(.51*w,-528.*z),Vector2(.42*w,-398.*z),rise)
-	center.y-=sin(PI*rise)*54.*z
-	var size:=z*(136.+105.*rise+44.*sin(PI*rise))
-	var curl:=smoothstep(.451,.779,u)
-	_silk(c,Vector2(.83*w,-135.*z),Vector2(.76*w,-400.*z),Vector2(.55*w,-577.*z),center,43.*z,a*(1.-curl)*.73,HONEY,MILK,1.,n)
-	for j in 2:
-		var axis:=Vector2.RIGHT.rotated(.46+PI*j-.92*curl+.11*sin(9.*u))*size*.65
-		var arch:=axis.orthogonal()*(.52+.83*curl)
-		_silk(c,center-axis,center-axis+arch,center+axis+arch,center+axis,19.*z,curl*a,BLUE,HONEY,1.,n)
-		_star(c,center+axis,52.*z,.35*u,curl*a,true)
-	_star(c,center,size*(1.-curl*.46),-.55+1.03*rise,a*(1.-.6*curl))
-	_paw(c,center,z*(.6+.72*curl),.99+.54*curl,a*curl,1.-curl)
+# Use the shoe, not a fraction of the distance to a monster. Project the
+# contact onto the floor so a raised knee never lifts a footprint with it.
+static func shoe40(c:Node2D) -> Vector2:
+	var stage := c.get("owner_vfx") as Node
+	var boot := Vector2(107.,-86.)
+	if is_instance_valid(stage):
+		var sprite := stage.get("_spine_sprite") as Node
+		if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
+			var rig:Object = sprite.call("get_skeleton")
+			if is_instance_valid(rig) and rig.has_method("find_bone"):
+				var joint:Object = rig.call("find_bone","leg_l_foot")
+				if is_instance_valid(joint) and joint.has_method("local_to_world"):
+					var pos:Vector2 = joint.call("local_to_world",Vector2.ZERO)
+					if pos.is_finite() and absf(pos.x)<420.:boot=pos
+	return Vector2(boot.x+41.,clampf(boot.y+49.,-56.,-16.))
 
-# Two possible evasions appear together. The near path loses its compass
-# points first. The high path curls back on itself, with no impact or projectile.
-static func _fork(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
-	var n:=20 if tier>1 else 12
-	var root:=Vector2(.225*w,-110.*z)
-	var split:=Vector2(.394*w,-197.*z)
-	var lead:=smoothstep(.014,.247,u)
-	_silk(c,root,Vector2(.266*w,-180.*z),Vector2(.33*w,-84.*z),split,60.*z,_gate(u,.018,.124,.73,.971),LILAC,SNOW,lead,n)
-	var choose:=smoothstep(.484,.701,u)
-	for i in 2:
-		var high:=i==1
-		var a:=_gate(u,.089,.237,.794,.991) if high else _gate(u,.07,.209,.462,.703)
+
+static func _side(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
+	var heel := shoe40(c)
+	var run := clampf((w-heel.x)*.53,242.,613.)
+	var n := 14 if tier>1 else 9
+	var far := heel+Vector2(run,-74.*z)
+	var near := heel+Vector2(59.*z,-2.)
+	var q := far+Vector2(-.32*run,85.*z)
+	var r := near+Vector2(.45*run,-105.*z)
+	var path := smoothstep(.018,.54,u)
+	_silk(c,far,q,r,near,36.*z,_gate(u,.018,.155,.52,.71)*.86,BLUE,MILK,path,n)
+	for i in 3:
+		var age := u-.032-.142*i
+		var a := _gate(age,.0,.092,.214,.412)
 		if a<.006:continue
-		var way:=smoothstep(.086,.467,u)
-		if not high:way*=1.-.69*choose
-		var q:=Vector2(.44*w,-639.*z) if high else Vector2(.55*w,-68.*z)
-		var r:=Vector2(.642*w,-709.*z) if high else Vector2(.71*w,-128.*z)
-		var end:=Vector2(.802*w,-535.*z) if high else Vector2(.812*w,-207.*z)
-		var light:=SNOW.lerp(MILK,choose) if high else Color("ffdbef")
-		var shade:=POOL if high else LILAC
-		var wing:=Vector2(0.,(-53. if high else 48.)*z)
-		_silk(c,split,q,r,end,z*(60.+18.*choose),a,shade,light,way,n)
-		_silk(c,split,q+wing,r+wing*1.64,end,19.*z,a*.74,shade,light,way,n)
-		var count:=6 if tier>1 else 4
-		for j in count:
-			var f:=(j+.66)/float(count)
-			var visible:=smoothstep(f-.12,f+.025,way)*a
-			if visible<.006:continue
-			var seed:=_bead(split,q,r,end,f)
-			var drift:=_bead(split,q+wing,r+wing*1.64,end,f)
-			var dot:=seed.lerp(drift,.27+.33*sin(8.*f+9.*u))
-			var flash:=exp(-42.*(f-1.+choose)*(f-1.+choose)) if high else .0
-			_star(c,dot,(46.+41.*flash)*z,.41-f*.69,visible,high and flash<.35)
-		# Rolled crescents held at the two possible landing points.
-		var d:=_bead(split,q,r,end,way)
-		var open:=smoothstep(.18,.54,way)
-		var axis:=Vector2(74.,0.).rotated((-.27 if high else .29)+.45*choose)*z*open
-		var normal:=axis.orthogonal()*(1.08+.33*choose)
-		_silk(c,d-normal,d-normal+1.68*axis,d+normal+1.47*axis,d+normal,z*32.,a,shade,light,1.,n)
-		_star(c,d,(158.+21.*choose)*z*open,.84*way-.44,a,high)
-		# A cat-shaped constellation takes the high escape. Its reflection
-		# takes the other path, fading first as the motion resolves.
-		var shown:=smoothstep(.13,.39,u)*a
-		if shown>.02:
-			var place:=d+Vector2(-68.,-132. if high else 30.)*z
-			_cat_map(c,place,z*(.67+.28*open),shown,high,u,n)
-	# Selection travels home along the curve, settling at the fork.
-	var tip:=_bead(split,Vector2(.44*w,-639.*z),Vector2(.642*w,-709.*z),Vector2(.802*w,-535.*z),1.-smoothstep(.46,.776,u))
-	_star(c,tip,133.*z,u*.58,_gate(u,.46,.56,.758,.917))
-	_star(c,split,(100.+48.*choose)*z,-.25,_gate(u,.112,.23,.824,.987),true)
+		var p := _bead(far,q,r,near,.05+.475*i)
+		var press := smoothstep(.0,.12,age)
+		var rise := smoothstep(.12,.399,age)
+		var span := (144.+176.*press+80.*rise)*z
+		Stroke.streak(c,p+Vector2(0.,10.),span,46.*z,-.042,a*.87,2)
+		Stroke.streak(c,p+Vector2(6.,17.),span*.91,28.*z,-.042,a*.93,0)
+		_paw(c,p,z*(.93+.17*i+.2*press),-.32 if i!=1 else .13,a,1.-rise)
+		if tier>1:
+			var lift := sin(PI*rise)
+			_star(c,p+Vector2(-62.*rise,-92.*lift)*z,62.*z,.6*rise,a*lift,true)
+	# Leave one warm spark poised over the planted foot. The energy
+	# remains for the next turn; no trail runs into the energy counter.
+	var hold := _gate(u,.35,.535,.79,.973)
+	if hold<.006:return
+	var curl := smoothstep(.37,.703,u)
+	var land := smoothstep(.674,.885,u)
+	var seat := heel+Vector2(112.,-116.)*z
+	var p := _bead(near,near+Vector2(-84.,-94.)*z,seat+Vector2(95.,-167.)*z,seat,curl)
+	Stroke.streak(c,seat+Vector2(9.,42.)*z,(80.+170.*curl)*z,47.*z,-.09,hold,1)
+	_star(c,p,(95.+67.*curl+19.*sin(PI*land))*z,.64*curl,hold)
+
+
+# Both paths grow out of one gesture. The lower possibility recedes
+# first; the upper glint runs home and wraps the live wrist.
+static func _fork(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
+	var hand := palm(c)
+	var hinge := Vector2(clampf(hand.x+73.*z,159.,w*.5),maxf(-455.,hand.y+66.*z))
+	var span := maxf(184.,minf(687.,w-hinge.x-94.*z))
+	var n := 17 if tier>1 else 11
+	var close := smoothstep(.54,.862,u)
+	for i in 2:
+		var high := i==0
+		var a := _gate(u,.038,.154,.735,.91) if high else _gate(u,.081,.206,.493,.733)
+		if a<.006:continue
+		var unfold := smoothstep(.026+.053*i,.401+.053*i,u)
+		var return_f := close if high else smoothstep(.456,.733,u)
+		var extent := unfold*(1.-return_f)
+		var rise := (-258. if high else 229.)*z
+		var q := hinge+Vector2(.26*span,rise*1.26)
+		var r := hinge+Vector2(.78*span,rise*1.09)
+		var end := hinge+Vector2(span*(1.-.12*i),rise*.48)
+		var dest := _bead(hinge,q,r,end,extent)
+		_silk(c,hinge,q,r,end,44.*z,a,POOL if high else LILAC,MILK,extent,n)
+		var mid := _bead(hinge,q,r,end,extent*.58)
+		var dir := (dest-hinge).angle()
+		var depth := (35.+26.*unfold)*z
+		Stroke.streak(c,mid,dest.distance_to(hinge)*.94,depth,dir,a*.87,0 if high else 1,high)
+		_star(c,dest,(76.+68.*unfold)*z,.58*extent,a,high)
+		if u>.403 and extent>.28:
+			var lag := _bead(hinge,q,r,end,extent*.79)
+			_star(c,lag,61.*z,-dir,a*.75,not high)
+	var pinch := _gate(u,.51,.709,.822,.995)
+	if pinch<.005:return
+	var knot := hinge.lerp(hand+Vector2(31.,34.)*z,close)
+	Stroke.streak(c,knot+Vector2(22.,12.)*z,(324.-163.*close)*z,72.*z,-.42+.92*close,pinch,0)
+	_star(c,knot,(69.+71.*close)*z,.85*close,pinch)
+
 
 # CinemaStageCanvas owns the live wrist. Keep drawing independent of a
 # particular rig in a preview canvas or when the joint has gone away.
@@ -233,61 +214,38 @@ static func palm(c:Node2D) -> Vector2:
 			return joint
 	return Vector2(202.,-474.)
 
-# Draw from the deck side, down past the hem and up into the palm.
-# Always let the native hand receive the card. A miss leaves no ward.
+# One card skims the toe and folds into the palm. Only the real block
+# callback can unfold the reverse into a guard.
 static func _escape(c:Node2D,u:float,tier:int,w:float,z:float,guard_time:float) -> void:
-	var arrive := smoothstep(.008,.33,u)
-	var catch_at := palm(c)+Vector2(57.,51.)*z
-	var a := _gate(u,.008,.093,.294,.48)
+	var catch_at := palm(c)+Vector2(42.,58.)*z
+	var a := _gate(u,.006,.079,.336,.548)
 	if a>.005:
-		var p := Vector2(-.48*w,-86.*z)
-		var q := Vector2(-.16*w,16.)
-		var r := Vector2(catch_at.x+214.*z,-87.)
-		var tip := _bead(p,q,r,catch_at,arrive)
-		var tail := _bead(p,q,r,catch_at,smoothstep(.106,.434,u))
-		var size := 1.-.82*smoothstep(.23,.425,u)
-		var tilt := (tip-tail).angle()
-		Stroke.streak(c,(tip+tail)*.5,tip.distance_to(tail),115.*z*size,tilt,.82*a,0)
-		var yaw := -.93+1.13*arrive-.19*sin(TAU*arrive)
-		_stamp(c,PAGE,tip,Vector2(188.*(.28+.72*absf(cos(PI*arrive))),253.)*z*size,yaw,a)
-		if tier>1: _star(c,catch_at,143.*z,-.32,a*smoothstep(.19,.315,u))
+		var heel := shoe40(c)
+		var arrive := smoothstep(.009,.389,u)
+		var start := Vector2(-minf(.32*w,324.),-79.*z)
+		var q := heel+Vector2(-103.,12.)*z
+		var r := Vector2(catch_at.x+172.*z,-123.)
+		var tip := _bead(start,q,r,catch_at,arrive)
+		var tail := _bead(start,q,r,catch_at,smoothstep(.105,.478,u))
+		var fold := smoothstep(.338,.536,u)
+		var swing := cos(PI*arrive)
+		var size := z*(1.-.67*fold)
+		Stroke.streak(c,(tip+tail)*.5,tip.distance_to(tail),78.*size,(tip-tail).angle(),.91*a,0)
+		_stamp(c,PAGE,tip,Vector2(201.*(.17+.83*absf(swing)),245.)*size,-.76+1.04*arrive,a)
+		if tier>1:_star(c,tip+Vector2(52.*swing,-28.)*size,87.*size,.48,a*sin(PI*arrive))
 	if guard_time<0. or u<guard_time:return
-	# Compress late cues into the remaining cast, never persist to the next.
-	var start := maxf(.288,guard_time)
-	var dt := (u-start)/maxf(.01,1.-start)
-	var open := smoothstep(.0,.217,dt)
-	var tuck := smoothstep(.48,.91,dt)
-	var hold := _gate(dt,.0,.175,.49,.95)
+	var ready := maxf(.333,guard_time)
+	var dt := (u-ready)/maxf(.001,1.-ready)
+	var hold := _gate(dt,.0,.146,.54,.964)
 	if hold<.006:return
-	var hinge := catch_at+Vector2(38.*z,20.)
-	var span := (89.+405.*open-304.*tuck)*z
-	var height := (156.+176.*open-122.*tuck)*z
-	Stroke.image(c,Stroke.PAPER,Stroke.FAN,hinge,Vector2(span,height),.24+1.01*open-.46*tuck,hold,Vector2(.51,.93))
-	_star(c,hinge,119.*z,.43*open,hold*(1.-tuck))
-
-# Swept ears and a curved tail join points on the chart. Two stances, one sky.
-static func _cat_map(c:Node2D,p:Vector2,z:float,a:float,high:bool,u:float,n:int) -> void:
-	var tilt:=-.31 if high else .14
-	c.draw_set_transform(p,tilt,Vector2(z,z))
-	var fur:=Color("75deff") if high else Color("f8b96d")
-	var ink:=Color("6561ba") if high else Color("b65997")
-	var lift:=sin(PI*smoothstep(.29,.74,u))
-	var rump:=Vector2(-162.,4.-28.*lift)
-	var fore:=Vector2(-39.,-6.)
-	var ear:=Vector2(6.,-30.)
-	var end:=Vector2(-294.,-38.-67.*lift)
-	_silk(c,rump,Vector2(-227.,37.),Vector2(-248.,-150.),end,21.,a,ink,fur,1.,n)
-	_silk(c,rump,Vector2(-145.,-32.),Vector2(-81.,-42.),fore,39.,a*.92,ink,fur,1.,n)
-	var outline:=PackedVector2Array([rump,Vector2(-115.,-30.-16.*lift),fore,Vector2(-53.,-58.),Vector2(-22.,-39.),ear,Vector2(3.,-2.),Vector2(-25.,17.),fore])
-	for j in 2:
-		var knee:=Vector2(-177.+j*43.,41.+19.*j)
-		var paw:=Vector2(-218.+j*92.,54.+26.*j)
-		var claw:=Vector2(68.-j*38.,17.+39.*j)
-		_silk(c,rump,knee,knee,paw,14.,a,ink,fur,1.,7)
-		_silk(c,fore,Vector2(-19.,32.),claw+Vector2(-30.,9.),claw,12.,a,ink,fur,1.,7)
-		c.draw_circle(claw,8.,Color(MILK,a))
-	c.draw_polyline(outline,Color(fur,a*.83),8.,true)
-	for pt in [rump,fore,ear,end,outline[1],outline[3]]:
-		c.draw_circle(pt,14.,Color(fur,a*.37))
-		c.draw_circle(pt,7.,Color(MILK,a))
-	c.draw_set_transform(Vector2.ZERO)
+	var open := smoothstep(.0,.319,dt)
+	var tuck := smoothstep(.556,.945,dt)
+	var hinge := catch_at+Vector2(14.,42.)*z
+	var fan := open*(1.-tuck)
+	var axis := .51+1.04*open-.57*tuck
+	var span := (77.+395.*fan)*z
+	var height := (147.+201.*fan)*z
+	Stroke.image(c,Stroke.PAPER,Stroke.FAN,hinge,Vector2(span,height),axis,hold,Vector2(.51,.93))
+	var rim := hinge+Vector2.UP.rotated(axis)*height*.80
+	Stroke.streak(c,rim,span*1.02,69.*z,axis,hold*fan,0,true)
+	_star(c,rim.lerp(hinge,tuck),127.*z,axis,hold*fan)

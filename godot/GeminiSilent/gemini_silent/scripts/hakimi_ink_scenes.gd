@@ -2,6 +2,7 @@
 extends RefCounted
 ## Small painted vignettes. The borrowed time, folded silk, ink and feather
 ## are different gestures. Keep only the gesture's own marks on screen.
+const Fold := preload("res://gemini_silent/scripts/hakimi_deal_scenes.gd")
 const Art := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 
 
@@ -27,20 +28,20 @@ static func _glass(c:Node2D,p:Vector2,side:float,t:float) -> void:
 	# The real target has already been selected by AfterDamageGiven.
 	# Tip the glass immediately. The final grain becomes the drawing nib.
 	if t>.413:return
-	var turn := smoothstep(.0,.145,t)
-	var vanish := smoothstep(.089,.225,t)
+	var turn := smoothstep(.0,.192,t)
+	var vanish := smoothstep(.176,.371,t)
 	var a := smoothstep(.0,.025,t)
 	var pos := p+Vector2(-side*(553.-69.*turn),-721.+68.*turn)
-	var angle := side*(-.29-.51*turn)
+	var angle := side*(.26-1.18*turn)
 	var sc := .93-.24*vanish
 	var foot := pos+Vector2.DOWN.rotated(angle)*346.*sc
 	var contact := p+Vector2(-148.*side,45.)
-	var f := smoothstep(.023,.201,t)
+	var f := smoothstep(.079,.237,t)
 	var bead := foot.lerp(contact,f)+Vector2(-41.*side,28.)*sin(PI*f)
 	Art.image(c,Art.ALCHEMY,Art.GLASS,pos,Vector2(398.,773.)*sc,angle,a*(1.-vanish))
-	Art.image(c,Art.ALCHEMY,Art.VENOM,bead,Vector2(54.,82.),angle,a*(1.-smoothstep(.17,.214,t)),Vector2(.5,.5),Color(1.26,.81,.56))
-	var sweep := smoothstep(.176,.264,t)
-	var erase := smoothstep(.248,.411,t)
+	Art.image(c,Art.ALCHEMY,Art.VENOM,bead,Vector2(54.,82.),angle,a*(1.-smoothstep(.222,.282,t)),Vector2(.5,.5),Color(1.26,.81,.56))
+	var sweep := smoothstep(.209,.31,t)
+	var erase := smoothstep(.303,.413,t)
 	var dir := Vector2(419.*side,-234.)
 	var trail := dir*(sweep-erase)
 	if trail.length_squared()>4.:
@@ -65,7 +66,17 @@ static func _raven(c:Node2D,p:Vector2,side:float,t:float) -> void:
 		var tail := start+Vector2(-211.*side,-105.)
 		var delta := pos-tail
 		Art.streak(c,tail.lerp(pos,.53),delta.length()*1.09,179.,delta.angle(),a*.78,2,true)
-	Art.image(c,Art.PAPER,Art.RAVEN,pos,Vector2(length,length*.959*side),angle2,a)
+	# One gathering stroke, then a broad wing beat on the dive.
+	var gather := smoothstep(.0,.12,t)
+	var beat := smoothstep(.119,.264,t)
+	var flare := smoothstep(.275,.49,t)
+	var wing_time := .025-.054*gather+.108*beat-.071*flare
+	Fold.wings(c,Art.PAPER,Art.RAVEN,pos,Vector2(length,length*.959*side),angle2,a,wing_time,true,1.)
+	for i in 2:
+		var age := smoothstep(.19+.053*i,.53+.072*i,t)
+		if age<=0. or age>=1.:continue
+		var loc := pos+Vector2(-side*(231.+390.*age),-68.-245.*age+145.*i)
+		Art.image(c,Art.PAPER,Art.INK,loc,Vector2(318.-106.*age,112.-65.*age),side*(.81-.93*age),a*sin(PI*age))
 	if t>.103 and t<.49:
 		Art.streak(c,p+Vector2(0.,-98.),916.*smoothstep(.103,.191,t),126.,.61*side,a,0,true)
 
@@ -78,7 +89,10 @@ static func _flight(c:Node2D,p:Vector2,side:float,t:float) -> void:
 	var aim := p+Vector2(40.*side,44.)
 	var origin := Vector2(minf(533.,absf(p.x)*.27)*side,-1290.)
 	var dir := (aim-origin).normalized()
-	var point := origin.lerp(aim,f)-dir*(28.*pulled)+dir.orthogonal()*sin((t-.192)*69.)*pulled*(1.-pulled)*16.
+	var point := origin.lerp(aim,f)-dir*(28.*pulled)+dir.orthogonal()*sin((t-.192)*24.)*pulled*(1.-pulled)*10.
+	# The nock bends on the draw and rings once after impact.
+	var recoil := sin(PI*smoothstep(.202,.37,t))
+	dir = dir.rotated(.105*side*recoil)
 	var len := minf(1630.,(aim-origin).length()*.88)
 	var mid := point-dir*(len*.491)
 	if f>.04 and t<.43:

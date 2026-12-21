@@ -120,15 +120,22 @@ static func _sleeve(c:Node2D,t:float,gifts:Array[float],hand:Vector2,releases:Ar
 # Spin them inside the stationary jewels without filling the aperture.
 static func _sight(c:Node2D,t:float,at:Vector2) -> void:
 	if t>=.45:return
-	var aim := smoothstep(.004,.102,t)
-	var peel := smoothstep(.211,.448,t)
+	var aim := smoothstep(.004,.156,t)
+	var peel := smoothstep(.315,.579,t)
 	var a := smoothstep(.0,.046,t)*(1.-peel)
 	if a<.008:return
 	var side := -1. if at.x<0. else 1.
 	var center := at+Vector2(side*209.*(1.-aim),-357.+227.*aim-123.*peel)
 	var radius := 397.-131.*aim+44.*peel
 	var angle := side*(.38*(1.-aim)-.28*peel)
-	Art.image(c,Art.VIOLET,SIGHT,center,Vector2.ONE*radius*2.,angle,a)
+	# Four matching pieces of the rim close independently on the target.
+	for i in 4:
+		var quadrant:=Vector2(i%2,int(i>=2))
+		var axis:=quadrant*2.-Vector2.ONE
+		var crop:=Rect2(SIGHT.position+SIGHT.size*.5*quadrant,SIGHT.size*.5)
+		var gap:=81.*(1.-aim)+63.*peel
+		var offset:=(axis*(radius*.5+gap)).rotated(angle)
+		Art.image(c,Art.VIOLET,crop,center+offset,Vector2.ONE*radius,angle,a)
 	var turn := smoothstep(.014,.193,t)
 	var iris := (.566-.158*turn+.177*peel)*radius/245.
 	var tint := a*(1.-smoothstep(.215,.358,t))
@@ -208,18 +215,17 @@ static func _pulse(c:Node2D,t:float,hand:Vector2) -> void:
 
 
 static func _brake(c:Node2D,t:float,tier:int) -> void:
-	var a:=smoothstep(.0,.069,t)*(1.-smoothstep(.711,.986,t))
+	var a:=smoothstep(.0,.067,t)*(1.-smoothstep(.733,.984,t))
 	if a<.008:return
-	var brake:=1.-pow(1.-clampf(t/.248,0.,1.),3.)
-	var loose:=smoothstep(.635,.975,t)
-	var pivot:=Vector2(255.,-316.)
-	var count:=5 if tier>1 else 3
-	for i in count:
-		var k:=float(i)/float(count-1)
-		var ray:=Vector2.RIGHT.rotated(-1.15+1.64*k)
-		var p:=pivot+ray*(222.+577.*brake)+Vector2(148.*loose,294.*loose)
-		var frost:=smoothstep(.115,.244,t)*(1.-loose)
-		Deal.leaf(c,p,266.-89.*loose,ray.angle()+.52-.39*brake,1.48*(1.-brake),a,Color.WHITE.lerp(Color("b3dfff"),frost))
-		Deal._star(c,p+Vector2(0.,-76.),88.,k*.44,frost*a,true)
-		if tier>1:Art.streak(c,p-ray*198.,365.,55.,ray.angle(),a*(1.-brake))
-	Art.image(c,Art.VIOLET,WATCH,pivot,Vector2(244.,291.),-.71+.87*brake+.59*loose,a)
+	var catch_up:=smoothstep(.0,.259,t)
+	var loose:=smoothstep(.615,.96,t)
+	var lock:=smoothstep(.137,.263,t)*(1.-loose)
+	var pivot:=Vector2(303.+104.*catch_up,-306.-47.*catch_up+134.*loose)
+	var spread:=smoothstep(.025,.256,t)*(1.-loose)
+	var size:=Vector2(598.*spread,412.*sqrt(spread))
+	var tilt:=.11+.72*spread
+	if spread>.009:
+		Art.image(c,Art.PAPER,Art.FAN,pivot+Vector2(69.,-33.),size,tilt,a,Vector2(.5,.91),Color.WHITE.lerp(Color("b3dbff"),lock))
+	var spin:=TAU*(smoothstep(.052,.267,t)+smoothstep(.619,.791,t))
+	Deal.watch(c,WATCH,pivot,297.+81.*catch_up-94.*loose,-.49+.56*catch_up+.34*loose,spin,a)
+	Deal._star(c,pivot+Vector2(0.,-176.),121. if tier>1 else 94.,.38,lock*a,true)

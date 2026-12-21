@@ -30,17 +30,28 @@ static func _parry(c:Node2D,t:float,hand:Vector2) -> void:
 	var release := smoothstep(.254,.572,t)
 	var a := show*(1.-release)
 	if a<=.006:return
-	var touch := hand+Vector2(77.+165.*show,-188.+94.*release)
-	var span := (372.+329.*show-244.*release)
-	var angle := -.54+.24*show+.54*release
-	Paint.image(c,PAGE,GLASS,touch,Vector2(.78,1.)*span,angle,a)
+	# Hold the handle still through contact. The glass catches the
+	# incoming shard edge-on, tips back and sends it above the caster.
+	var strike := smoothstep(.17,.24,t)
+	var spring := smoothstep(.245,.437,t)
+	var kick := strike-spring
+	var hilt := hand+Vector2(28.+54.*show-37.*kick,-19.+31.*kick)
+	var span := 341.+282.*show-154.*release
+	var angle := .04+.35*show-.28*kick+.49*spring
+	var reach := Vector2(0.,-.51*span).rotated(angle)
+	var touch := hilt+reach
+	var wrist := Vector2(.5,.888)
+	var width := (.37+.43*show-.21*kick)*span
+	Paint.image(c,PAGE,GLASS,hilt,Vector2(width,span),angle,a,wrist)
 	var inbound := clampf(t/.207,0.,1.)
-	var outbound := clampf((t-.207)/.309,0.,1.)
-	var at := touch+Vector2(925.,123.)*(1.-inbound)+Vector2(515.,-696.)*outbound
-	var point := -1.46+smoothstep(.172,.251,t)*2.22
-	Paint.image(c,PAGE,CHIP,at,Vector2(98.,291.),point,a)
-	var flash := sin(PI*smoothstep(.159,.32,t))
-	if flash>.001: Paint.streak(c,touch,373.*flash,42.*flash,-.84,a*flash)
+	var outbound := clampf((t-.207)/.319,0.,1.)
+	var at := touch+Vector2(990.,105.)*(1.-inbound)+Vector2(672.,-660.)*outbound
+	var point := -1.46+smoothstep(.182,.244,t)*2.22
+	Paint.image(c,PAGE,CHIP,at,Vector2(130.,354.),point,a)
+	var flash := sin(PI*smoothstep(.154,.347,t))
+	if flash>.001:
+		Paint.streak(c,touch,485.*flash,57.*flash,-.80,a*flash)
+		Paint.streak(c,touch.lerp(at,.5),touch.distance_to(at),39.,(at-touch).angle(),flash*.86,1)
 
 
 const ECHO := preload("res://gemini_silent/vfx_hd/hakimi_four_motifs.png")
@@ -139,6 +150,9 @@ static func _sink(c:Node2D,t:float) -> void:
 	var depth := 261.+154.*fan-329.*sink
 	_bend(c,PAGE,SHADE,root,Vector2(width,depth),-249.*fan*(1.-sink),-108.*fan*(1.-draw),.15-.22*sink,.92*a,Color("d2c2f7"))
 	var edge := smoothstep(.106,.403,t)
+	var ripple := sin(PI*smoothstep(.27,.835,t))
+	if ripple>.02:
+		Paint.streak(c,root+Vector2(-73.,-27.),width*ripple,61.,-.025,a*ripple*.87)
 	for side in [-1.,1.]:
 		var at := root+Vector2(side*(94.+152.*edge-132.*draw),-28.-25.*side)
 		var size := Vector2(side*(323.+298.*edge-164.*draw),138.+92.*fan-97.*sink)

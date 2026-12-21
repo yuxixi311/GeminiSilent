@@ -2017,7 +2017,53 @@ func _draw_silver_cast(which:String, origin:Vector2, zoom:float, weight:float) -
 const FirstSteel38 := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 
 func _on_hand38() -> bool:
-	return _cast=="infinite_blades" or _cast=="accuracy" or _cast=="phantom_blades" or _cast=="tools_of_the_trade"
+	return _cast=="master_planner" or _cast=="infinite_blades" or _cast=="accuracy" or _cast=="phantom_blades" or _cast=="tools_of_the_trade"
+
+
+# A paper pattern hinged over the palm. Only the upper corner turns over;
+# the reverse is a crop of the illuminated leaf, not another card grant.
+func _fold_plan40(layer:Node2D,t:float,a:float,size:float,room:float) -> void:
+	var open:=smoothstep(.02,.29,t)
+	var crease:=smoothstep(.235,.56,t)
+	var release:=smoothstep(.69,.991,t)
+	var spread:=open*(1.-release)
+	var z:=size*(.76+.24*room)
+	var wrist:=Vector2(clampf(_hand.x,18.,107.*room),clampf(_hand.y,-164.,-90.))
+	var pin:=wrist+Vector2(12.+32.*room*spread,12.+14.*release)
+	var center:=pin+Vector2(22.,-6.)*z
+	center.y=maxf(center.y,_eyes.y+115.*z)
+	var angle:=-.50+.71*open-.73*release
+	var wide:=42.*z*(.18+.82*spread)
+	var tall:=60.*z
+	var fold:=38.*z
+	var tip:=Vector2(wide,-tall)
+	var top:=tip-Vector2(fold,0.)
+	var right:=tip+Vector2(0.,fold)
+	var shade:=Color(.90,.93,1.,a)
+	var cut:=clampf(fold/(wide*2.),.0,.97)
+	top.x=wide*(1.-2.*cut)
+	var outline:=PackedVector2Array([Vector2(-wide,-tall),top,right,Vector2(wide,tall),Vector2(-wide,tall)])
+	var tex:=PackedVector2Array([Vector2.ZERO,Vector2(1.-cut,0.),Vector2(1.,fold/(2.*tall)),Vector2.ONE,Vector2.DOWN])
+	layer.draw_set_transform(center,angle)
+	layer.draw_polygon(outline,PackedColorArray([shade]),tex,LEAF)
+	var corner:=tip.lerp(Vector2(top.x,right.y),crease)
+	if absf((right-top).cross(corner-top))>2.:
+		var flap:=PackedVector2Array([top,corner,right])
+		if crease<.5:
+			layer.draw_polygon(flap,PackedColorArray([shade]),PackedVector2Array([tex[1],Vector2.RIGHT,tex[2]]),LEAF)
+		else:
+			var uv:=PackedVector2Array()
+			for point:Vector2 in [Vector2(988.,865.),Vector2(951.,1002.),Vector2(1133.,903.)]:
+				uv.append(point/FOLIO.get_size())
+			layer.draw_polygon(flap,PackedColorArray([Color(1.,.96,.91,a)]),uv,FOLIO)
+	layer.draw_set_transform(Vector2.ZERO)
+	var along:=smoothstep(.376,.69,t)
+	var press:=center+top.lerp(right,along).rotated(angle)
+	var mark:=a*smoothstep(.23,.44,t)*(1.-release)
+	_ink(layer,6,press,36.*z,angle+.41*along,mark)
+	if along>.025:
+		var line:=(right-top).rotated(angle)*along
+		FirstSteel38.streak(layer,press-line*.5,line.length(),6.*z,line.angle(),mark*.87,1)
 
 
 func _intro38(layer:Node2D) -> void:
@@ -2030,6 +2076,9 @@ func _intro38(layer:Node2D) -> void:
 	var left_room := 1. if _rear<=0. else clampf((_rear-95.)/185.,.36,1.)
 	var right_room := 1. if _ahead<=0. else clampf((_ahead-95.)/185.,.36,1.)
 	var size := .76 if _packed_party() else 1.
+	if _cast=="master_planner":
+		_fold_plan40(layer,t,a,size,right_room)
+		return
 	if _cast=="tools_of_the_trade":
 		# A single card turns at the hands. Separate the dark intake from
 		# the light reverse without showing an immediate draw or discard.
@@ -2052,27 +2101,38 @@ func _intro38(layer:Node2D) -> void:
 		_ink(layer,6,here,22.+27.*(1.-width),lean,a*.86)
 		return
 	if _cast=="infinite_blades":
-		# Keep the two hilts apart until after the power flash. The blade
-		# tips arrive first; hide their length inside the belt as they seat.
-		var lock := _hip_socket()
+		# A paired engraving winds out from one scabbard, rolls past the
+		# far turn and feeds back in. Keep the mouth below the rig beam.
+		var socket:=_hip_socket()+Vector2(0.,9.)
+		var wake:=smoothstep(.01,.246,t)*(1.-smoothstep(.63,.95,t))
 		for i in 2:
-			var side := -1. if i==0 else 1.
-			var room := left_room if i==0 else right_room
-			var phase := t-.067*i
-			var open := smoothstep(.0,.32,phase)
-			var close := smoothstep(.41,.826,phase)
-			var grip := lock+Vector2(side*(94.+52.*open)*room,-39.-35.*open)*size
-			grip.y = maxf(grip.y,_eyes.y+62.)
-			grip = grip.lerp(lock+Vector2(13.*side,-18.),close)
-			var point := lock+Vector2(-side*24.*open,-2.)*size
-			var axis_in := point-grip
-			var span := minf(214.*size,axis_in.length()/.86)
-			var crop := 1.-.75*close
-			var rect := Rect2(809. if i==0 else 1180.,1.,341.,1019.*crop)
-			FirstSteel38.image(layer,FirstSteel38.FORGE,rect,grip,Vector2(58.*size,span),axis_in.angle()-PI*.5,a*(1.-smoothstep(.72,.88,phase)),Vector2(.5,.14))
-		var clasp := smoothstep(.55,.8,t)
-		FirstSteel38.streak(layer,lock,73.-28.*clasp,13.,-.38,a*clasp,1)
-		_ink(layer,6,lock,15.+33.*sin(PI*clasp),.22,a*clasp)
+			var side:=-1. if i==0 else 1.
+			var room:=left_room if i==0 else right_room
+			var phase:=t-.062*i
+			var draw_out:=smoothstep(.0,.364,phase)
+			var seat:=smoothstep(.461,.869,phase)
+			var bloom:=draw_out*(1.-seat)
+			var sweep:=smoothstep(.076,.799,phase)
+			var grip:=socket+Vector2(side*(16.+150.*bloom)*room,(-19.+90.*sweep)*bloom)*size
+			grip.y=clampf(grip.y,_eyes.y+75.,-42.)
+			var mouth:=socket+Vector2(side*8.,-4.)*size
+			var root:=grip.lerp(mouth,.05)
+			var metal:=mouth-root
+			var ink:=a*smoothstep(.012,.173,phase)*(1.-smoothstep(.664,.878,phase))
+			if metal.length()<7. or ink<.005:continue
+			var ripple:=sin(PI*sweep)
+			var return_at:=mouth+Vector2(side*97.*room,-79.+32.*sweep)*size
+			return_at.y=maxf(return_at.y,_eyes.y+57.)
+			_g24_flow(layer,mouth,return_at,grip+Vector2(0.,-45.*size),grip,5.6*size,IRIS,ICE if i==0 else GOLD,ink*.77,sweep)
+			var blade_len:=metal.length()/.86
+			var breadth:=(29.+37.*bloom)*(1.-.36*ripple)*size
+			var rect:=Rect2(809. if i==0 else 1180.,1.,341.,1019.*(.24+.76*bloom))
+			FirstSteel38.image(layer,FirstSteel38.FORGE,rect,root,Vector2(breadth,blade_len),metal.angle()-PI*.5,ink,Vector2(.5,.14))
+			var point:=root.lerp(mouth,smoothstep(.31,.75,phase))
+			_ink(layer,7-i,point,(28.+14.*ripple)*size,.13+side*sweep,ink*.93)
+		var close:=smoothstep(.59,.878,t)
+		FirstSteel38.streak(layer,socket,83.-41.*close,12.,-.23,a*close,1)
+		_ink(layer,6,socket,22.+22.*close,.3,a*(1.-.63*wake))
 		return
 	if not _holds_edge[0]:return
 	var hilt:Vector2 = _steel[0]
@@ -2268,19 +2328,6 @@ func _opening() -> void:
 				_stamp(self,LEAF,tip,Vector2(54.,83.)*z,k*.55*open-.12,a,quiet if i==0 else PEARL)
 				_stroke(tip+Vector2(k*9.,20.),tip+Vector2(-k*5.,44.),shelf+Vector2(k*13.,55.-8.*open),4.,ROSE,GOLD,a)
 			_star(shelf+Vector2(0.,27.),12.,GOLD,a*fall,.76)
-		"master_planner":
-			# A moving seam embosses a corner on every passing skill.
-			var hub:=Vector2(0.,-67.)
-			for i in 3:
-				var k:=float(i)-1.
-				var pen:=smoothstep(.07+i*.133,.38+i*.133,t)
-				var angle:=k*.46
-				var leaf:=hub+Vector2(k*71.*z,absf(k)*16.-25.*pen)
-				leaf=leaf.lerp(_hand+Vector2(18.,23.),1.-smoothstep(.01,.22,t))
-				_stamp(self,LEAF,leaf,Vector2(55.,77.)*z,angle,a,quiet)
-				var stamp:=leaf+Vector2(17.,-23.).rotated(angle)*z
-				_stroke(leaf,leaf+Vector2(0.,-21.*pen),stamp,5.,ROSE,GOLD,a*pen)
-				_star(stamp,z*(11.+14.*sin(PI*pen)),GOLD,a*pen,angle)
 		"abrasive":
 			_stamp(self,BRIAR,water-Vector2(0.,19.*arc),Vector2(119.,44.)*z,-.21*arc,a,quiet)
 			for i in 3:
@@ -2324,23 +2371,39 @@ func _opening() -> void:
 			if not _packed_party():
 				# The palm carries the glass. Keep the wider spinning silhouette outside the face.
 				var palm:=_hand+Vector2(23.+16.*arc,-29.-21.*arc)
-				palm.x=maxf(palm.x,_eyes.x+83.)
-				core=palm.lerp(spot,smoothstep(.62,.98,t))
+				palm.x=maxf(palm.x,_eyes.x+98.)
+				var dock:=smoothstep(.664,.986,t)
+				var low:=maxf(_eyes.y+105.,palm.y+22.)
+				core=palm.bezier_interpolate(Vector2(palm.x,low),Vector2(spot.x,low),spot,dock)
 			var tilt:=PI*flip-.17*(1.-flip)+.13*sin(TAU*flip)
 			var lip:=core+Vector2(0.,31.)*z
 			var fork:=core+Vector2(0.,-14.)*z
 			var rise:=smoothstep(.024,.327,t)
-			var split:=smoothstep(.281,.593,t)
-			var back:=smoothstep(.571,.88,t)
+			# Wind one bead round each side of the same hourglass and
+			# catch both in the lower bowl. Reflux belongs to on_benefit.
 			_g32_glass(self,core,Vector2(112.,123.)*z,tilt,a,0.)
 			var bead:=lip.lerp(fork,rise)
 			_stamp(self,DROPLET,bead,Vector2(47.,53.)*z,PI,a*(1.-smoothstep(.27,.361,t)),Color("ffd494"))
 			for sign_x:float in [-1.,1.]:
-				var tip:=fork+Vector2(sign_x*(59.-46.*back)*split,split*(-52.+87.*back-12.*sign_x))*z
-				var bright:=a*smoothstep(.269,.366,t)*(1.-back)
-				if bright>.003:
-					_g24_flow(self,fork,fork-Vector2(0.,24.*z),tip+Vector2(0.,17.*z),tip,4.1*z,Color("94698b"),Color("e9b771"),bright*.86,t)
-					_stamp(self,DROPLET,tip,Vector2(42.,48.)*z,PI+sign_x*.43,bright,Color("ffca86"))
+				var delay:=.046 if sign_x>0. else .0
+				var run:=smoothstep(.233,.789,t-delay)
+				var wave:=sin(PI*run)
+				var bright:=a*smoothstep(.205,.36,t-delay)*(1.-smoothstep(.65,.818,t-delay))
+				if bright<.003:continue
+				var neck:=fork+Vector2(sign_x*36.,-106.)*z
+				var edge:=core+Vector2(sign_x*116.,15.)*z
+				var end:=core+Vector2(0.,31.)*z
+				if not _packed_party():
+					neck.x=maxf(neck.x,_eyes.x+47.)
+					edge.x=maxf(edge.x,_eyes.x+45.)
+				var tip:=fork.bezier_interpolate(neck,edge,end,run)
+				var tail:=maxf(.0,run-.34)
+				var at:=fork.bezier_interpolate(neck,edge,end,tail)
+				var c1:=fork.bezier_interpolate(neck,edge,end,lerpf(tail,run,.32))
+				var c2:=fork.bezier_interpolate(neck,edge,end,lerpf(tail,run,.69))
+				_g24_flow(self,at,c1,c2,tip,5.8*z,Color("896798"),Color("ecc07d"),bright*.85,run)
+				var turn:=(tip-c2).angle()-PI*.5
+				_stamp(self,DROPLET,tip,Vector2(45.+12.*wave,57.+13.*wave)*z,turn,bright,Color("ffda99"))
 		"noxious_fumes":
 			var neck:=_opening_anchor(p,z)+Vector2(0.,35.*z)
 			for i in 3:

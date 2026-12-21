@@ -6,13 +6,14 @@ using MegaCrit.Sts2.Core.Nodes.Cards;
 
 namespace GeminiSilent.Patches;
 
-// Returned cards can outlive a run. Drop only our two bindings after the
+// Returned cards can outlive a run. Drop only our bindings after the
 // native pool owns the detached card. Never free or edit a shared resource.
 [HarmonyPatch(typeof(NCard), nameof(NCard.OnFreedToPool))]
 internal static class PooledCardVisualPatch
 {
     private static readonly FieldInfo? Frame = AccessTools.Field(typeof(NCard), "_frame");
     private static readonly FieldInfo? Energy = AccessTools.Field(typeof(NCard), "_energyIcon");
+    private static readonly FieldInfo? AncientPortrait = AccessTools.Field(typeof(NCard), "_ancientPortrait");
 
     [HarmonyPostfix]
     private static void Postfix(NCard __instance, bool __runOriginal)
@@ -34,6 +35,14 @@ internal static class PooledCardVisualPatch
                 icon.Texture is { } texture && GodotObject.IsInstanceValid(texture) &&
                 texture.ResourcePath == EnergyOrbPatch.CardEnergyIconPath)
                 icon.Texture = null;
+
+            // Native OnFreedToPool clears %Portrait only. Ancient cards use a separate slot.
+            if (AncientPortrait?.GetValue(__instance) is TextureRect portrait &&
+                GodotObject.IsInstanceValid(portrait) && !portrait.IsInsideTree() &&
+                !portrait.IsQueuedForDeletion() && __instance.IsAncestorOf(portrait) &&
+                portrait.Texture is { } art && GodotObject.IsInstanceValid(art) &&
+                CardPortraitPatch.OwnsPortrait(art))
+                portrait.Texture = null;
         }
         catch (Exception ex)
         {

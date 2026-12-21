@@ -17,3 +17,20 @@ godot --headless --path <isolated-project> --script <absolute-path-to-PoolCovera
 ```
 
 Require a zero exit code, the final check count with an empty failure list, and no engine script errors. The test calls the director directly at all three quality settings. It exercises nominal and missing anchors, aliases, deduplication and cleanup. Native card selection, real poison attribution, network ownership and visual acceptance require separate client runs.
+
+## Repeated gesture regression
+
+Use the same isolated Godot host, Spine extension and candidate core pack as for
+the arm probe. Record the process exit code and the final status line.
+
+```text
+godot --headless --path <isolated-project> --script <absolute-path-to-GestureCadence.gd> --quit-after 350
+```
+
+Require exit code zero, two clip reports and `CADENCE failures=0`. The probe
+samples a single cast of Bubble Bubble and Ricochet at roughly 60 Hz. It measures
+total vertical hip travel, total variation of the torso and head rotation sum,
+and the path of the left hand relative to the hip. Thresholds are local to the
+current rig. A deliberate change of scale calls for a new visual review.
+Confirm two casts of Bubble Bubble and four hits of Ricochet in the client.
+Camera motion, hit timing and interruptions need those separate recordings.
