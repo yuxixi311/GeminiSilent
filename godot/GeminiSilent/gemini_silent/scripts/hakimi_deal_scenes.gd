@@ -4,23 +4,19 @@ extends RefCounted
 ## draw/discard piles, block, or future copies are inferred from a pose.
 const Art := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const FOLIO := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
-const DUSK := preload("res://gemini_silent/vfx_hd/hakimi_equinox.png")
 const WAKE := preload("res://gemini_silent/vfx_hd/hakimi_dreamwake_atlas.png")
 
-# UVs only. The dealing prop is a single painted packet throughout.
+# Painted atlas regions shared by the page turns and wrist flashes.
 const PACKET := Rect2(865,831,348,370)
-const BOOK := Rect2(8,24,411,380)
-const CASE := Rect2(8,451,399,319)
 const HONEY := Rect2(26,833,387,387)
 const FROST := Rect2(444,833,367,387)
-const CHIP := Rect2(112,468,378,369)
 const DREAMER := Rect2(713,22,493,589)
 const HILLS := Rect2(1,783,627,293)
 const MOTH := Rect2(641,633,598,611)
 
 
-static func paint(c:Node2D,key:String,t:float,tier:int,hand:Vector2) -> void:
-	if tier<1 or t<=0. or t>=1.04 or not is_finite(t) or not is_instance_valid(c):return
+static func paint(c:Node2D,key:String,t:float,tier:int,hand:Vector2,draws:Array[float]=[]) -> void:
+	if tier<1 or t<=0. or t>=(1.85 if key in ["calculated_gamble","expertise"] else 1.04) or not is_finite(t) or not is_instance_valid(c):return
 	# The hand_l bone can cross the face or the back of the body in a flip.
 	# Ease out of the wrist into the space below the floating card's left edge.
 	var wrist := Vector2(202.,-474.)
@@ -29,8 +25,8 @@ static func paint(c:Node2D,key:String,t:float,tier:int,hand:Vector2) -> void:
 	var palm := wrist+Vector2(86.,-40.)
 	match key:
 		"acrobatics": _toss(c,t,palm,tier)
-		"calculated_gamble": _wager(c,t,palm,tier)
-		"expertise": _inscribe(c,t,palm,tier)
+		"calculated_gamble": _wager(c,t,palm,tier,draws)
+		"expertise": _inscribe(c,t,palm,tier,draws)
 		"prepared": _pocket(c,t,palm)
 		"survivor": _fold(c,t,palm)
 		"nightmare": _lull(c,t,palm,tier)
@@ -70,58 +66,75 @@ static func _toss(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
 	_star(c,p+orbit,189.+39.*arc,u*2.31,a)
 
 
-# Pinch the entire packet edge-on, spin a crescent counter through its
-# crease, then show the same back at the opposite inclination.
-static func _wager(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(.0,.072,t)*(1.-smoothstep(.586,.808,t))
+# A painted back, never a prediction of the front or the number of draws.
+const LEAF := preload("res://gemini_silent/vfx_hd/vfx2_star_card_blue_gold.png")
+static func leaf(c:Node2D,p:Vector2,h:float,angle:float,turn:float,a:float,dye:=Color.WHITE) -> void:
 	if a<.008:return
-	var gather := smoothstep(.0,.202,t)
-	var return_turn := smoothstep(.431,.658,t)
-	var toss := clampf((t-.084)/.49,0.,1.)
-	var lift := 4.*toss*(1.-toss)
-	var center := palm.lerp(Vector2(639.,-493.),smoothstep(.0,.17,t))
-	center=center.lerp(palm+Vector2(92.,-25.),smoothstep(.609,.803,t))
-	var knot := gather-return_turn
-	_packet(c,center+Vector2(0.,79.*lift),501.-164.*knot,-.85+1.32*gather+.35*return_turn,
-			a*(1.-knot),(gather+return_turn)*PI*.5)
-	var show := smoothstep(.069,.151,t)*(1.-smoothstep(.512,.617,t))
-	if show<.008:return
-	var spin := smoothstep(.074,.602,t)
-	var width := .105+.895*absf(cos(TAU*spin))
-	var counter := center+Vector2(62.*sin(TAU*toss),-351.*lift)
-	var size := 311.+239.*lift
-	if tier>1:
-		Art.image(c,Art.PAPER,Art.INK,counter+Vector2(-22.,121.),Vector2(695.,267.),
-				-.73+1.18*spin,show*.73)
-	Art.image(c,DUSK,CHIP,counter,Vector2(width,.98)*size,-.36+spin*3.5,show)
+	var wide:=.065+.935*absf(cos(turn))
+	var rim:=.69+.31*wide
+	Art.image(c,LEAF,Rect2(Vector2.ZERO,LEAF.get_size()),p,Vector2(.682*wide,1.)*h,angle,a,
+		Vector2(.5,.5),Color(dye.r*rim,dye.g*rim,dye.b*(.8+.2*rim)))
+
+# An uncounted dark sweep is the discard gesture. Each real draw
+# turns one bright leaf inwards from the deck side, back to the hand.
+static func _wager(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float]) -> void:
+	var snap:=smoothstep(.0,.307,t)
+	var grip:=palm.lerp(Vector2(335.,-311.),.54)
+	var sweep:=sin(PI*snap)
+	var tail:=grip+Vector2(-925.*snap,165.*snap)
+	# Sweep a single closed stack away. Only returned cards fan open.
+	_packet(c,tail,329.-74.*snap,.21-1.47*snap,sweep,.43+1.2*snap)
+	Art.streak(c,tail+Vector2(102.,-29.),521.,76.,-.21,.87*sweep,0)
+	Art.image(c,Art.PAPER,Art.INK,tail,Vector2(836.,298.)*sweep,-.27-.49*snap,sweep)
+	var count:=draws.size()
+	if count==0:return
+	var earliest:=maxf(.16,draws[0])
+	var settle:=maxf(earliest+.39,draws[count-1]+.22)
+	for i in count:
+		var phase:=t-maxf(earliest+.026*i,draws[i])
+		if phase<=0.:continue
+		var unfold:=smoothstep(.0,.253,phase)
+		var tuck:=smoothstep(settle,settle+.304,t)
+		var k:=2.*i/maxf(1.,float(count-1))-1. if count>1 else 0.
+		var splay:=k*minf(1.09,.34*float(count-1))
+		var shift:=Vector2(200.*unfold,49.*unfold)
+		var tip:=grip+shift+Vector2(0.,-326.).rotated(splay)*unfold
+		tip=tip.lerp(Vector2(741.+95.*k,291.),tuck)
+		var a:=smoothstep(0.,.068,phase)*(1.-tuck)
+		if tier>1: Art.streak(c,tip+Vector2(-26.,42.),240.,39.,splay-.71,sin(PI*unfold)*a)
+		_packet(c,tip,(202.+132.*unfold)*(1.-.49*tuck),splay*unfold-.13+tuck*.35,a,1.53*(1.-unfold))
 
 
-# The brush crosses the open folio. The last star follows the page ribbon.
-# The open ledger and the page returning under its clasp mean drawing
-# and keeping the hand. It never predicts the size of that hand.
 const MOTIF := preload("res://gemini_silent/vfx_hd/hakimi_four_motifs.png")
 const LEDGER := Rect2(10,38,615,564)
 const DREAM := Rect2(630,658,615,579)
 const SWIFT := Rect2(607,53,642,468)
 
-static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int) -> void:
-	var a := smoothstep(0.,.08,t)*(1.-smoothstep(.59,.85,t))
-	if a<.01:return
-	var open := smoothstep(.018,.212,t)
-	var close := smoothstep(.547,.817,t)
-	var p := palm.lerp(Vector2(581.,-501.),open-.83*close)
-	var leaf := smoothstep(.148,.578,t)
-	var lift := sin(PI*leaf)
-	var size := (303.+248.*open)*(1.-.51*close)
-	var q := Vector2(size*(.32+.68*open-.32*close),size*.93)
-	if tier>1:
-		_star(c,p+Vector2(-.37*size,-.18*size),95.+43.*lift,.34*leaf,a*lift,true)
-	Art.image(c,MOTIF,LEDGER,p,q,-.31+.235*open+.13*leaf,a)
-	var tip := p+Vector2(lerpf(-120.,124.,leaf),25.+30.*sin(leaf*TAU))
-	_star(c,tip,80.+60.*lift,leaf*PI,a*lift)
-	if tier>1 and lift>.02:
-		var slip := p+Vector2(141.-236.*leaf,35.-336.*lift)
-		_packet(c,slip,150.,.36-.62*leaf,lift*a,leaf*PI)
+# The ledger can open empty. Only the draw callback can fill its pages.
+static func _inscribe(c:Node2D,t:float,palm:Vector2,tier:int,draws:Array[float]) -> void:
+	var last:float=draws[-1] if not draws.is_empty() else .19
+	var close_at:=maxf(.486,last+.29)
+	var fold:=smoothstep(close_at,close_at+.31,t)
+	var open:=smoothstep(.012,.206,t)
+	var a:=smoothstep(.0,.09,t)*(1.-smoothstep(close_at+.155,close_at+.402,t))
+	if a<.008:return
+	var hinge:=palm.lerp(Vector2(496.,-315.),.72)
+	var hub:=palm.lerp(hinge,open)+Vector2(38.*sin(6.*t),47.*sin(5.*t))
+	hub=hub.lerp(palm+Vector2(-52.,-14.),fold)
+	for i in draws.size():
+		var dt:=t-draws[i]
+		if dt<0. or dt>.57:continue
+		var fly:=smoothstep(.0,.349,dt)
+		var page:=Vector2(-785.,-115.).lerp(hub+Vector2(0.,-79.),fly)
+		page.y-=sin(PI*fly)*(202.+57.*(i%2))
+		var alpha:=a*smoothstep(.0,.061,dt)*(1.-smoothstep(.327,.531,dt))
+		if tier>1: Art.streak(c,page-Vector2(119.,-46.),402.,62.,-.31,sin(PI*fly)*alpha*.77)
+		_packet(c,page,315.-115.*fly,1.27*(1.-fly),alpha,PI*fly)
+		_star(c,hub+Vector2(26.,-109.),164.,.44,alpha*smoothstep(.217,.357,dt))
+	var size:=Vector2(586.*(.37+.63*open)*(1.-.81*fold),366.*(.67+.33*open)*(1.-.24*fold))
+	Art.image(c,MOTIF,LEDGER,hub,size,-.23+.26*open-.54*fold,a)
+	_star(c,hub,226.,.74*fold,fold*a)
+
 
 # The swallow clears the feet before its tail rises into the draw lane.
 static func flight(c:Node2D,t:float,z:float,a:float) -> void:
@@ -142,22 +155,42 @@ static func flight(c:Node2D,t:float,z:float,a:float) -> void:
 
 
 static func _pocket(c:Node2D,t:float,palm:Vector2) -> void:
-	var a := smoothstep(.0,.059,t)*(1.-smoothstep(.411,.648,t))
+	# A catch and a separate flick under the open arm.
+	var pull:=smoothstep(0.,.223,t)
+	var shed:=smoothstep(.258,.696,t)
+	var a:=smoothstep(.0,.063,t)*(1.-smoothstep(.508,.766,t))
+	var pivot:=palm+Vector2(51.,77.)
+	var turn:=Vector2(-726.,-98.).lerp(pivot,pull)+Vector2(0.,-129.*sin(PI*pull))
+	turn=turn.lerp(Vector2(-132.,-342.),smoothstep(.256,.636,t))
+	_packet(c,turn,258.+82.*pull,-.89+pull,a*(1.-smoothstep(.39,.71,t)),PI*pull)
+	var leave:=pivot+Vector2(729.*shed,277.*shed-174.*sin(PI*shed))
+	Art.streak(c,leave-Vector2(194.,0.),517.,89.,-.24+1.1*shed,sin(PI*shed)*a,1)
+	leaf(c,leave,301.-134.*shed,.15+2.21*shed,PI*shed,a*smoothstep(.179,.279,t))
+	_star(c,pivot,171.,pull,a*sin(PI*smoothstep(.131,.34,t)))
+
+# A banked spark travels with the planted heel; the ribbon never draws over
+# the health bar or changes a counter. The crest returns toward the energy side.
+static func current(c:Node2D,heel:Vector2,t:float,a:float,hot:bool) -> void:
+	var origin:=heel+Vector2(-21.,-35.)
+	var bolt:=smoothstep(.066,.48,t)
+	var flare:=sin(PI*smoothstep(.0,.251,t))
 	if a<.008:return
-	var slide := smoothstep(.0,.142,t)
-	var show := smoothstep(.073,.263,t)
-	var snap := smoothstep(.232,.338,t)
-	var close := smoothstep(.374,.597,t)
-	var base := palm.lerp(Vector2(547.,-311.),slide)+Vector2(-105.,54.)*close
-	var flick := show-close
-	var lift := sin(PI*show)
-	var page := base+Vector2(103.*flick+56.*lift,-79.-224.*flick-36.*lift)
-	_packet(c,page,410.-68.*close,.6-1.24*show+.36*snap+.48*close,
-			a*smoothstep(.038,.135,t)*(1.-close),.93*(1.-show)+.59*close)
-	var lean := .18-.245*slide+.116*close
-	Art.image(c,FOLIO,CASE,base,Vector2(577.,461.),lean,a)
-	var clasp := base+Vector2(64.,60.).rotated(lean)
-	_star(c,clasp,137.,lean+.37*snap,a*sin(PI*snap))
+	# End on the near rim of the energy well in the standard solo framing.
+	var river:=Vector2(-1049.,467.)
+	var bend:=Vector2(-1052.,-136.)
+	for i in 5:
+		var v:=clampf(bolt-.073*i,0.,1.)
+		var co:=origin.lerp(bend,v).lerp(bend.lerp(river,v),v)
+		var slope:=(bend-origin).lerp(river-bend,v)
+		var opacity:=a*(1.-.139*i)*smoothstep(.0,.125,v)*(1.-smoothstep(.428,.548,t))
+		Art.streak(c,co,501.-35.*i,148.-13.*i,slope.angle(),.95*opacity,1 if hot or i<3 else 0)
+		if i==0:
+			_star(c,co,173.+105.*sin(PI*v),v*2.16,opacity)
+	var ring:=sin(PI*smoothstep(.346,.548,t))
+	if ring>.005:_star(c,river,190.+147.*ring,.49,a*ring)
+	Art.streak(c,origin,681.,136.,-.09,a*flare,1)
+	_star(c,origin,170.+165.*flare,-.41,a*flare)
+
 
 
 # One card folds flat against the guard, leaving a gold glint on the seam.

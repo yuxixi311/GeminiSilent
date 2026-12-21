@@ -1725,6 +1725,11 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 		return
 	if _cue_card_key == "shockwave" and ename in ["vfx_ghost_snapshot", "vfx_particle_burst"]:
 		return
+	if is_instance_valid(_stage_vfx):
+		if ((_cue_card_key=="dagger_throw" and _stage_vfx.has_target_arc("dagger_throw")) or _stage_vfx.rebound_live()) and ename in ["vfx_particle_burst","vfx_gpu_burst","vfx_ghost_snapshot"]:
+			return
+		if _last_anim_name=="card_grand_finale" and _extended_combat_vfx_enabled and _quality_tier>0 and ename in ["rim_impact_flash","vfx_particle_burst","vfx_gpu_burst","vfx_ghost_snapshot"]:
+			return
 	var has_rim_latch := (_active_card_rim_override != "" and _last_anim_name == _active_card_rim_anim)
 	match ename:
 		"rim_cyan_slash", "rim_emerald_cast", "rim_gold_ward", "rim_gold_guard", "rim_prismatic_overdrive", "rim_prismatic_burst":
@@ -1765,6 +1770,15 @@ func apothecary_dose(key:String, world:Vector2) -> void:
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	# The single dagger and confirmed bounces own their image. The
+	# underlying clips retain their hand pose and fallback slots.
+	if is_instance_valid(_stage_vfx) and ((_cue_card_key=="dagger_throw" and _stage_vfx.has_target_arc("dagger_throw")) or _stage_vfx.rebound_live()):
+		var throw_rig=_spine_sprite.call("get_skeleton")
+		if is_instance_valid(throw_rig):
+			for tag in ["vfx_blade_01","vfx_impact_ring","vfx_slash_cross","vfx_slash_hero"]:
+				var mark=throw_rig.call("find_slot",tag)
+				if is_instance_valid(mark) and mark.call("get_attachment")!=null:
+					mark.call("set_color",Color(1.,1.,1.,0.))
 	# Fade shares After Image but grants dexterity to an ally, not block.
 	if _cue_card_key=="fade" and _last_anim_name=="card_after_image" and is_instance_valid(_stage_vfx) and _stage_vfx.is_apothecary("fade"):
 		var fade_rig = _spine_sprite.call("get_skeleton")
@@ -1807,6 +1821,13 @@ func _on_before_world_transforms_change(_sprite) -> void:
 				var piece=rig.call("find_slot",slot_name)
 				if is_instance_valid(piece) and piece.has_method("set_color"):
 					piece.call("set_color",Color(1,1,1,0))
+			# Both use this rig, but the turn now belongs to the two live
+			# blades or to the cuff. Keep the keyed fallback on low/off.
+			if _cue_card_key in ["blade_dance","up_my_sleeve"]:
+				for arc_name in ["vfx_back_vortex_a","vfx_back_vortex_b"]:
+					var arc_slot = rig.call("find_slot",arc_name)
+					if is_instance_valid(arc_slot) and arc_slot.has_method("set_color"):
+						arc_slot.call("set_color",Color(1.,1.,1.,0.))
 	# Pupil aim is keyed in these three clips. Resume cursor offsets with idle.
 	if _last_anim_name.begins_with("card_brew_") or _last_anim_name in ["card_wear_accuracy","card_wear_phantom_blades","card_wear_serpent_form"]:
 		return
@@ -2110,7 +2131,10 @@ func _exit_tree() -> void:
 
 func notify_power_cast(card_id:String) -> void:
 	if _persistent_auras_enabled and _quality_tier>0 and is_instance_valid(_persistent_auras):
-		_persistent_auras.call("notify_power_cast",card_id)
+		# Keep the status clock. Only suppress the duplicate rear fan
+		# if this play already owns the foreground and ground print.
+		var ink_fan:bool = card_id.strip_edges().to_lower()=="fan_of_knives" and is_instance_valid(_stage_vfx) and _stage_vfx.owns_motion_arc("fan_of_knives")
+		_persistent_auras.call("notify_power_cast",card_id,ink_fan)
 
 func set_party_layout(rear_gap:float,front_gap:float) -> void:
 	if is_instance_valid(_stage_vfx):

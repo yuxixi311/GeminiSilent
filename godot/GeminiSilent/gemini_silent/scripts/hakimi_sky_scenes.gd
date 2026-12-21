@@ -214,3 +214,32 @@ static func _vault(c:Node2D,side:float,lo:float,hi:float,base:float,t:float,a:fl
 	var turn := side*(.37+.44*lead-.79*follow)
 	Metal._light(c,heel,(208.+151.*width)*(.92+.08*sin(t*18.)),turn-.48,a,true)
 	Metal._light(c,toe,283.+124.*width,-turn+.54,a,false)
+
+
+# Coordinates here are viewport pixels, not local character units.
+# One fan traverses the actual enemy bank at the native 160 ms beat.
+static func curtain(c:Node2D,targets:Array[Vector2],t:float,z:float) -> void:
+	if targets.is_empty() or t<.012 or t>.398:return
+	var first := targets[0]
+	var last := first
+	for at in targets:
+		if at.x<first.x:first=at
+		if at.x>last.x:last=at
+	var u := smoothstep(.022,.169,t)
+	var fade := smoothstep(.164,.398,t)
+	var a := smoothstep(.012,.08,t)*(1.-fade)
+	var lo := first+Vector2(-135.,-17.)*z
+	var hi := last+Vector2(90.,-38.)*z
+	var left := lo.lerp(hi,.87*fade)
+	var right := lo.lerp(hi,u)
+	var size := left.distance_to(right)
+	if size<4.:return
+	var ang := (hi-lo).angle()
+	var edge := (left+right)*.5
+	Relics.streak(c,edge,size,(97.-38.*fade)*z,ang,a*.79,1)
+	Relics.streak(c,edge+Vector2(0.,7.*z),size*.96,51.*z,ang-.02,a*.70,0)
+	for at in targets:
+		var open := smoothstep(.073,.16,t)
+		var tip := at+Vector2(-12.,17.)*z
+		var arc := Vector2(56.,-126.)*z*open
+		Relics.streak(c,tip+arc*.5,arc.length(),32.*z,arc.angle(),a*.68,0)

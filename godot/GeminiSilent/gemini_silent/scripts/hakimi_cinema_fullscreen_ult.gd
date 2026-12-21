@@ -1,20 +1,7 @@
 extends Node
-## HakimiCinemaFullscreenUlt (Module B-3 Hakimi Cinema Pilot v2.1 · D-021 — Space 3 CanvasLayer 60)
-## 「月下星幕·极光谢幕终章」 v2.1 — 100% HAND/ARM-DRIVEN ANIME FINISHER ATTACK (ZERO TORSO-ATTACHED RIBBONS!)
-##   - Act 1  (0.00-0.52s): Deep-space aurora cosmos + zenith Silver-Violet Moonlight Beam + rotating zenith `vfx_hd_06`
-##       astrolabe + bright cyan-gold blade-tip charge glints tracked live onto Hakimi's raised hands/daggers!
-##   - Act 2A (0.52-0.98s):
-##       * Strike 1 (0.54s): Crisp short local right-hand blade-smear (<=110px) -> 2 detached enemy-zone Judgment-Cut rifts (`↘`)!
-##       * Strike 2 (0.72s): Crisp short local left-hand cross-slash flash (<=110px) -> 2 opposite Judgment-Cut rifts (`↗`) forming X-lattice!
-##       * Strike 3 (0.84s): Both arms sweep wide commanding zenith sky -> 12 sleek motion-stretched `vfx_hd_12` Star-Crystal Shivs
-##                           streak diagonally down-right (~52 deg) with crisp thin meteor streaks directly into ALL 3 enemies!
-##   - Act 2B (0.98-1.14s): 0.16s Dramatic High-Contrast Anime Impact Frame + blazing 4-point fingertip "Snap!" star glint
-##       right off Hakimi's raised LEFT hand while all 4 Judgment-Cut rifts & 12 daggers burn incandescent white-gold!
-##   - Act 2C (1.14-1.72s): Full-Screen Prismatic 4-Point Star Supernova (`✦`) + Dual Rainbow-Aurora Shockwave Rings
-##       + 6 blazing `vfx_hd_08a` enemy cross-slashes + 70 bursting `vfx_hd_08c` prism shards & `vfx_hd_08b` rose petals
-##       + reversible damped micro-shake (0 Viewport.canvas_transform writes)!
-##   - Act 3  (1.62-2.35s): Falling starlight snow dissolve around Hakimi's graceful Curtain Call curtsy & dagger flourish!
-##   - cancel_immediate(): Single-frame instant reset on `hurt` / `die` / `_exit_tree`!
+## R38: one opening cut, followed by an uninterrupted curtain call.
+## The ordinary kill-show route starts this clock when numbers are released.
+const StageLight := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
 
 class UltAddCanvas extends Node2D:
 	var owner_ult: Node = null
@@ -289,12 +276,6 @@ func _refresh_screen_coords() -> Vector2:
 	for wp in _targets_world:
 		if wp is Vector2:
 			_targets_screen.append(xform * (wp as Vector2))
-	if _targets_screen.is_empty():
-		_targets_screen = [
-			Vector2(vp_size.x * 0.59, vp_size.y * 0.81),
-			Vector2(vp_size.x * 0.73, vp_size.y * 0.81),
-			Vector2(vp_size.x * 0.85, vp_size.y * 0.81),
-		]
 	return vp_size
 
 
@@ -356,31 +337,6 @@ func _env_alpha(t: float, t0: float, t_in: float, t_hold_end: float, t1: float) 
 	return 1.0
 
 
-func _volley_schedule(si: int, vp_size: Vector2) -> Dictionary:
-	var vp_sc := clampf(vp_size.x / 1280.0, 0.45, 1.5)
-	var n_t := maxi(1, _targets_screen.size())
-	var tgt_idx := si % n_t
-	var tgt: Vector2 = _targets_screen[tgt_idx]
-	# Heroic ~59-deg diagonal meteor blade plunge strictly from the zenith moonlight astrolabe into Enemy #1/#2/#3 (never near Hakimi!)
-	var plunge_ang := deg_to_rad(59.0 + float((si % 3) - 1) * 3.5)
-	var dir := Vector2(cos(plunge_ang), sin(plunge_ang))
-	var spread_x := (sin(float(si) * 2.41) * 58.0) * vp_sc
-	var land := Vector2(clampf(tgt.x + spread_x, vp_size.x * 0.54, vp_size.x - 36.0 * vp_sc), tgt.y - (34.0 + float(si % 4) * 36.0) * vp_sc)
-	var raw_start := land - dir * (vp_size.y * 0.90)
-	var start_p := Vector2(maxf(raw_start.x, vp_size.x * 0.43), minf(raw_start.y, -20.0 * vp_sc))
-	var exact_dir := (land - start_p).normalized()
-	var exact_ang := exact_dir.angle()
-	var t_launch := 0.80 + float((si * 5) % VOLLEY_SHIV_COUNT) * 0.013
-	var t_flight := 0.165
-	var t_impact := t_launch + t_flight
-	var t_end := 1.24  # Converged daggers hold gleaming through 0.16s Snap Impact Frame then detonate into Supernova!
-	return {
-		"tgt_idx": tgt_idx, "dir": exact_dir, "ang": exact_ang,
-		"start": start_p, "land": land,
-		"t_launch": t_launch, "t_flight": t_flight, "t_impact": t_impact, "t_end": t_end,
-	}
-
-
 func update_ultimate(dt: float) -> Vector2:
 	if not _active:
 		return Vector2.ZERO
@@ -396,11 +352,9 @@ func _update_visuals(vp_size: Vector2) -> Vector2:
 	var t := _t
 	var vp_sc := clampf(vp_size.x / 1280.0, 0.45, 1.5)
 
-	# --- ACT 1-3: COSMOS IMMERSION + MOONLIGHT BEAM + 0.16s SNAP IMPACT FRAME (0.98-1.14s) ---
-	_immersion = _env_alpha(t, 0.00, 0.30, 1.66, 2.28)
-	_beam_alpha = _env_alpha(t, 0.06, 0.28, 1.58, 2.18)
-	_impact_contrast = _env_alpha(t, 0.97, 1.00, 1.13, 1.18)
-
+	_immersion = .74*_env_alpha(t,0.,.098,.48,1.92)
+	_beam_alpha = .87*_env_alpha(t,0.,.065,.31,1.48)
+	_impact_contrast = .21*_env_alpha(t,.005,.089,.158,.224)
 	var hak_uv := Vector2(clampf(_hakimi_screen.x / maxf(1.0, vp_size.x), 0.10, 0.45),
 	                      clampf(_hakimi_screen.y / maxf(1.0, vp_size.y), 0.28, 0.72))
 	if is_instance_valid(_aurora_rect) and is_instance_valid(_aurora_mat):
@@ -411,291 +365,55 @@ func _update_visuals(vp_size: Vector2) -> Vector2:
 		_aurora_mat.set_shader_parameter("u_impact_contrast", _impact_contrast)
 		_aurora_mat.set_shader_parameter("u_hakimi_uv", hak_uv)
 
-	# Zenith Celestial Astrolabe Dome (`vfx_hd_06`) in moonlight sky!
-	var dome_a := _env_alpha(t, 0.14, 0.40, 1.58, 2.12)
-	if is_instance_valid(_sky_dome) and is_instance_valid(_sky_dome_mat):
-		_sky_dome.visible = (dome_a > 0.004)
-		if _sky_dome.visible:
-			var dome_x := lerpf(_hakimi_screen.x + 25.0 * vp_sc, vp_size.x * 0.56, smoothstep(0.55, 0.86, t))
-			_sky_dome.position = Vector2(dome_x, vp_size.y * 0.14)
-			var sc := lerpf(0.28, 0.68, clampf((t - 0.14) / 0.42, 0.0, 1.0)) * vp_sc
-			_sky_dome.scale = Vector2(sc, sc * 0.34)
-			_sky_dome.rotation = t * 0.42
-			_sky_dome_mat.set_shader_parameter("u_time", t)
-			_sky_dome_mat.set_shader_parameter("u_alpha_scale", dome_a * 0.68)
-
-	# --- ACT 2A-2B (0.54-1.26s): 4 DETACHED ENEMY-ZONE JUDGMENT-CUT SLASH-RIFTS (ZERO TORSO RIBBONS!) ---
-	_rifts_alpha = _env_alpha(t, 0.53, 0.57, 1.15, 1.28)
-	if is_instance_valid(_rifts_rect) and is_instance_valid(_rifts_mat):
-		_rifts_rect.visible = (_rifts_alpha > 0.003)
-		if _rifts_rect.visible:
-			_rifts_mat.set_shader_parameter("u_time", t)
-			_rifts_mat.set_shader_parameter("u_rift1", 1.0 - pow(1.0 - clampf((t - 0.54) / 0.12, 0.0, 1.0), 2.5))
-			_rifts_mat.set_shader_parameter("u_rift2", 1.0 - pow(1.0 - clampf((t - 0.59) / 0.12, 0.0, 1.0), 2.5))
-			_rifts_mat.set_shader_parameter("u_rift3", 1.0 - pow(1.0 - clampf((t - 0.72) / 0.12, 0.0, 1.0), 2.5))
-			_rifts_mat.set_shader_parameter("u_rift4", 1.0 - pow(1.0 - clampf((t - 0.77) / 0.12, 0.0, 1.0), 2.5))
-			_rifts_mat.set_shader_parameter("u_alpha_scale", _rifts_alpha)
-			_rifts_mat.set_shader_parameter("u_impact_freeze", _impact_contrast)
-
-	# --- ACT 2A STRIKE 3 (0.83-1.24s): 12 DIAGONAL MOONLIGHT `vfx_hd_12` STAR-CRYSTAL SHIV VOLLEY! ---
-	var cur_volley_vis := 0
-	for si in range(_volley_shivs.size()):
-		var sv := _volley_shivs[si]
-		var sch := _volley_schedule(si, vp_size)
-		var t0: float = float(sch["t_launch"])
-		var tf: float = float(sch["t_flight"])
-		var t_imp: float = float(sch["t_impact"])
-		var t_end: float = float(sch["t_end"])
-		if t < t0 or t > t_end:
-			sv.visible = false
-			continue
-		sv.visible = true
-		cur_volley_vis += 1
-		var ang: float = float(sch["ang"])
-		# vfx_hd_12 points STRAIGHT UP (-PI/2), so adding +PI/2 points tip strictly along plunge_ang (~52 deg down-right)!
-		sv.rotation = ang + PI * 0.5
-		if t < t_imp:
-			var fu := clampf((t - t0) / tf, 0.0, 1.0)
-			sv.position = (sch["start"] as Vector2).lerp(sch["land"] as Vector2, fu * fu)
-			# Sleek motion-stretched crystal shiv while streaking at high velocity!
-			var sc := (0.172 + float(si % 3) * 0.024) * vp_sc
-			sv.scale = Vector2(sc * 0.78, sc * 1.56)
-			sv.modulate = Color(1.0, 1.0, 1.0, clampf(fu * 4.5, 0.0, 1.0))
-		else:
-			sv.position = sch["land"] as Vector2
-			var fade_u := clampf((t - 1.14) / maxf(0.01, t_end - 1.14), 0.0, 1.0)
-			var sc := (0.165 + float(si % 3) * 0.022) * vp_sc
-			sv.scale = Vector2(sc, sc * 1.12)
-			# Flare white-gold during the 0.16s Snap Impact Frame right before Supernova detonation!
-			var c_imp := Color(1.0, 0.96, 0.82).lerp(Color(1.0, 1.0, 1.0), _impact_contrast)
-			sv.modulate = Color(c_imp.r, c_imp.g, c_imp.b, 1.0 - fade_u)
-		if sv.material is ShaderMaterial:
-			(sv.material as ShaderMaterial).set_shader_parameter("u_time", t)
-	_peak_volley_visible = maxi(_peak_volley_visible, cur_volley_vis)
-
-	# --- ACT 2C (1.14-1.78s): COLOSSAL PRISMATIC 4-POINT STAR SUPERNOVA (`✦`) + DUAL SHOCKWAVE RINGS! ---
-	var sup_u := clampf((t - 1.14) / 0.64, 0.0, 1.0)
-	_supernova_alpha = _env_alpha(t, 1.13, 1.17, 1.40, 1.78)
-	var avg_tgt := Vector2(vp_size.x * 0.72, vp_size.y * 0.54)
-	if not _targets_screen.is_empty():
-		var sx := 0.0
-		var sy := 0.0
-		for ts in _targets_screen:
-			sx += ts.x
-			sy += ts.y - 115.0 * vp_sc
-		avg_tgt = Vector2(sx / float(_targets_screen.size()), sy / float(_targets_screen.size()))
-	if is_instance_valid(_supernova_rect) and is_instance_valid(_supernova_mat):
-		_supernova_rect.visible = (_supernova_alpha > 0.003)
-		if _supernova_rect.visible:
-			_supernova_mat.set_shader_parameter("u_time", t)
-			_supernova_mat.set_shader_parameter("u_burst_u", sup_u)
-			_supernova_mat.set_shader_parameter("u_alpha_scale", _supernova_alpha)
-			_supernova_mat.set_shader_parameter("u_center_uv", Vector2(avg_tgt.x / maxf(1.0, vp_size.x), avg_tgt.y / maxf(1.0, vp_size.y)))
-
-	# --- ENEMY HIT CALLBACKS (`enemy_hit_count == 3`) SYNCED TO JUDGMENT RIFTS, SHIV VOLLEY & SUPERNOVA! ---
-	var n_t := _targets_screen.size()
-	for ei in range(n_t):
-		var t_rift := 0.58 + float(ei) * 0.11
-		if t >= t_rift and not _hit_fired.has("gf_rift_%d" % ei):
-			_hit_fired["gf_rift_%d" % ei] = true
-			_ult_enemy_hit_count += 1
-			if _enemy_hit_cb.is_valid():
-				_enemy_hit_cb.call(ei, "cyan" if ei % 2 == 0 else "violet")
-		var t_shiv := 0.96 + float(ei) * 0.02
-		if t >= t_shiv and not _hit_fired.has("gf_shiv_%d" % ei):
-			_hit_fired["gf_shiv_%d" % ei] = true
-			if _enemy_hit_cb.is_valid():
-				_enemy_hit_cb.call(ei, "cyan")
-		var t_nova := 1.15 + float(ei) * 0.025
-		if t >= t_nova and not _hit_fired.has("gf_nova_%d" % ei):
-			_hit_fired["gf_nova_%d" % ei] = true
-			if _enemy_hit_cb.is_valid():
-				_enemy_hit_cb.call(ei, "gold")
-
-	# 6 Pooled Blazing `vfx_hd_08a` Cross-Slashes directly on ALL 3 Enemies (3 on Rifts/Volley + 3 gigantic on Supernova!)
-	for bi in range(_enemy_bursts.size()):
-		var bs := _enemy_bursts[bi]
-		var ei := bi % maxi(1, n_t)
-		var is_nova := (bi >= 3)
-		var t0 := (1.14 + float(ei) * 0.025) if is_nova else (0.58 + float(ei) * 0.10)
-		var dur := 0.56 if is_nova else 0.34
-		var ba := _env_alpha(t, t0, t0 + 0.05, t0 + dur * 0.35, t0 + dur)
-		bs.visible = (ba > 0.005)
-		if bs.visible:
-			var bu := clampf((t - t0) / dur, 0.0, 1.0)
-			var tgt: Vector2 = _targets_screen[ei]
-			bs.position = tgt + Vector2(0.0, -118.0 * vp_sc)
-			var sc := lerpf(0.28, 0.94 if is_nova else 0.56, 1.0 - pow(1.0 - bu, 2.5)) * vp_sc
-			bs.scale = Vector2(sc, sc)
-			bs.rotation = float(bi) * 0.65 + bu * 0.9
-			bs.modulate = Color(1.0, 0.94, 0.68, ba) if is_nova else Color(0.74, 0.97, 1.0, ba)
-
-	# --- 36 SWEEPING LUMINOUS GOLD-RIMMED ROSE PETALS (`vfx_hd_08b`, Act 1-3!) ---
-	var pet_a := _env_alpha(t, 0.14, 0.40, 1.78, 2.32)
-	var pet_lim := PETAL_COUNT if _quality_tier >= 2 else (14 if _quality_tier == 1 else 0)
-	for pi in range(_petals.size()):
-		var pt := _petals[pi]
-		pt.visible = (pet_a > 0.004 and pi < pet_lim)
-		if pt.visible:
-			var u := float(pi) / float(PETAL_COUNT)
-			var drift_spd := 185.0 if t < 1.55 else 92.0
-			var px := fmod(u * (vp_size.x + 120.0) + t * drift_spd * (0.45 if pi % 2 == 0 else -0.25) + 1200.0, vp_size.x + 120.0) - 60.0
-			var py := fmod(t * (135.0 + float(pi % 5) * 34.0) + float(pi) * 68.0, vp_size.y + 80.0) - 40.0
-			pt.position = Vector2(px, py)
-			pt.rotation = t * (3.0 if pi % 2 == 0 else -2.6) + float(pi)
-			var sc := (0.11 + float(pi % 4) * 0.028) * vp_sc
-			pt.scale = Vector2(sc, sc * (0.62 + 0.38 * absf(cos(t * 4.2 + float(pi)))))
-			pt.modulate = Color(1.0, 0.96, 0.94, pet_a * 0.94)
-
-	# --- 34 BURSTING FACETED ICE-CRYSTAL PRISM SHARDS (`vfx_hd_08c`, Supernova Fireworks!) ---
-	var sh_a := _env_alpha(t, 1.13, 1.18, 1.58, 2.02)
-	var sh_lim := SHARD_COUNT if _quality_tier >= 2 else (12 if _quality_tier == 1 else 0)
-	var shard_tints := [Color(0.32, 0.98, 1.0), Color(1.0, 0.52, 0.95), Color(1.0, 0.92, 0.58), Color(0.76, 0.58, 1.0)]
-	for si in range(_shards.size()):
-		var sh := _shards[si]
-		sh.visible = (sh_a > 0.004 and si < sh_lim)
-		if sh.visible:
-			var su := clampf((t - 1.13) / 0.89, 0.0, 1.0)
-			var ang := float(si) * TAU / float(SHARD_COUNT) + sin(float(si)) * 0.14
-			var dist := lerpf(22.0, (295.0 + float(si % 5) * 85.0) * vp_sc, 1.0 - pow(1.0 - su, 2.3))
-			sh.position = avg_tgt + Vector2(cos(ang) * dist * 1.45, sin(ang) * dist * 0.95 + su * su * 135.0 * vp_sc)
-			sh.rotation = ang + t * (6.2 if si % 2 == 0 else -5.6)
-			var sc := (0.12 + float(si % 4) * 0.032) * vp_sc * (1.0 - su * 0.25)
-			sh.scale = Vector2(sc, sc)
-			var tc: Color = shard_tints[si % shard_tints.size()]
-			sh.modulate = Color(tc.r, tc.g, tc.b, sh_a * 0.94)
-
-	# --- WEIGHTY REVERSIBLE DAMPED MICRO-SHAKE (0 Viewport.canvas_transform writes!) ---
-	var shake := Vector2.ZERO
-	if _quality_tier >= 1:
-		if t >= 0.55 and t < 0.72:
-			var st0 := t - 0.55
-			shake = Vector2(sin(46.0 * st0), cos(58.0 * st0)) * (4.5 * exp(-12.0 * st0) * vp_sc)
-		elif t >= 0.73 and t < 0.95:
-			var st1 := t - 0.73
-			shake = Vector2(sin(44.0 * st1), cos(54.0 * st1)) * (5.2 * exp(-11.0 * st1) * vp_sc)
-		elif t >= 1.14 and t <= 1.82:
-			var st2 := t - 1.14
-			shake = Vector2(sin(36.0 * st2 + 0.5), cos(49.0 * st2)) * (13.8 * exp(-6.8 * st2) * vp_sc)
-
-	if is_instance_valid(_overlay_canvas):
-		_overlay_canvas.queue_redraw()
-	return shake
+	# Fold the previous three attack phases into a single cut. A hurt
+	# interrupt still goes through cancel_immediate and clears every pool.
+	if is_instance_valid(_sky_dome):_sky_dome.visible=false
+	if is_instance_valid(_rifts_rect):_rifts_rect.visible=false
+	if is_instance_valid(_supernova_rect):_supernova_rect.visible=false
+	_rifts_alpha=0.
+	_supernova_alpha=0.
+	var a := _env_alpha(t,.013,.101,.158,.293)
+	for i:int in _targets_screen.size():
+		var tag := "gf_draw_%d" % i
+		if t>=.109 and not _hit_fired.has(tag):
+			_hit_fired[tag]=true
+			_ult_enemy_hit_count+=1
+			if _enemy_hit_cb.is_valid():_enemy_hit_cb.call(i,"gold")
+	for i:int in _enemy_bursts.size():
+		var spark := _enemy_bursts[i]
+		spark.visible=i<_targets_screen.size() and a>.01
+		if spark.visible:
+			spark.position=_targets_screen[i]+Vector2(0.,12.*vp_sc)
+			spark.scale=Vector2(.51,.128)*vp_sc
+			spark.rotation=-.21
+			spark.modulate=Color(.95,.82,.71,a*.62)
+	# The petals start in the wings and descend under one continuous
+	# drift, leaving the hero clear for the animated bow.
+	var count := 25 if _quality_tier>=2 else 12
+	for i:int in _petals.size():
+		var petal := _petals[i]
+		var k := float(i)
+		var v := clampf((t-.018*(i%8))/(1.39+.106*(i%9)),0.,1.)
+		var opacity := _env_alpha(v,0.,.087,.66,1.)
+		petal.visible=i<count and opacity>.006
+		if not petal.visible:continue
+		var wind := sin(k*3.1+v*5.32)
+		var x := (.034+.925*fposmod(k*.618034,1.))*vp_size.x
+		var y := (.012+.111*(i%3)+v*(.46+.48*v))*vp_size.y
+		petal.position=Vector2(x+(wind*57.-86.*v)*vp_sc,y)
+		petal.rotation=k+3.15*v+.63*wind
+		var sc := (.105+.035*(i%4))*vp_sc
+		petal.scale=Vector2(sc,sc*(.29+.66*absf(cos(k+v*5.))))
+		var mask := smoothstep(83.*vp_sc,149.*vp_sc,petal.position.distance_to(_hakimi_screen))
+		petal.modulate=Color(.98,.92,.88,opacity*mask*.88)
+	if is_instance_valid(_overlay_canvas):_overlay_canvas.queue_redraw()
+	return Vector2.ZERO
 
 
-func _draw_star4(c: CanvasItem, center: Vector2, r_long: float, r_short: float, col: Color, rot: float = 0.0) -> void:
-	var pts := PackedVector2Array()
-	var base := [
-		Vector2(0.0, -r_long), Vector2(r_short, -r_short),
-		Vector2(r_long, 0.0), Vector2(r_short, r_short),
-		Vector2(0.0, r_long), Vector2(-r_short, r_short),
-		Vector2(-r_long, 0.0), Vector2(-r_short, -r_short),
-	]
-	for p in base:
-		pts.append(center + (p as Vector2).rotated(rot))
-	c.draw_colored_polygon(pts, col)
-
-
-func _draw_local_hand_smear(c: CanvasItem, center: Vector2, radius: float, ang_start: float, ang_end: float, col: Color, alpha: float) -> void:
-	## Crisp short local blade-smear strictly <= 115px around Hakimi's hand/dagger (ZERO long torso ribbons!)
-	if alpha <= 0.005:
-		return
-	var segs := 14
-	var uvs := PackedVector2Array()
-	for i in range(segs):
-		var u0 := float(i) / float(segs)
-		var u1 := float(i + 1) / float(segs)
-		var a0 := lerpf(ang_start, ang_end, u0)
-		var a1 := lerpf(ang_start, ang_end, u1)
-		var w0 := sin(u0 * PI) * radius * 0.28
-		var w1 := sin(u1 * PI) * radius * 0.28
-		var p0_in := center + Vector2(cos(a0), sin(a0)) * (radius - w0)
-		var p0_out := center + Vector2(cos(a0), sin(a0)) * (radius + w0 * 0.35)
-		var p1_in := center + Vector2(cos(a1), sin(a1)) * (radius - w1)
-		var p1_out := center + Vector2(cos(a1), sin(a1)) * (radius + w1 * 0.35)
-		var c0 := Color(col.r, col.g, col.b, alpha * sin(u0 * PI))
-		var c1 := Color(col.r, col.g, col.b, alpha * sin(u1 * PI))
-		var cw0 := Color(1.0, 0.99, 0.94, alpha * sin(u0 * PI) * 1.1)
-		var cw1 := Color(1.0, 0.99, 0.94, alpha * sin(u1 * PI) * 1.1)
-		c.draw_primitive(PackedVector2Array([p0_in, p1_in, p1_out]), PackedColorArray([c0, c1, cw1]), uvs)
-		c.draw_primitive(PackedVector2Array([p0_in, p1_out, p0_out]), PackedColorArray([c0, cw1, cw0]), uvs)
-
-
-func _draw_ult_overlay(c: UltAddCanvas) -> void:
-	if not _active or _quality_tier <= 0:
-		return
-	var t := _t
-	var vp_size := _aurora_rect.size if is_instance_valid(_aurora_rect) else Vector2(1280.0, 720.0)
-	var vp_sc := clampf(vp_size.x / 1280.0, 0.45, 1.5)
-	var uvs := PackedVector2Array()
-
-	# 1) Act 1 (0.20-0.52s): Bright Cyan-Gold Dual-Blade Charge Glints strictly on Hakimi's raised hands!
-	var ch_a := _env_alpha(t, 0.20, 0.32, 0.48, 0.54)
-	if ch_a > 0.005:
-		var pulse := 0.85 + 0.30 * sin(t * 24.0)
-		_draw_star4(c, _hand_l_screen, 36.0 * vp_sc * pulse, 7.5 * vp_sc, Color(0.32, 0.98, 1.0, ch_a * 0.88), t * 2.2)
-		_draw_star4(c, _hand_l_screen, 18.0 * vp_sc * pulse, 4.0 * vp_sc, Color(1.0, 0.99, 0.92, ch_a), t * 2.2)
-		_draw_star4(c, _hand_r_screen, 32.0 * vp_sc * pulse, 6.8 * vp_sc, Color(1.0, 0.90, 0.52, ch_a * 0.88), -t * 2.4)
-		_draw_star4(c, _hand_r_screen, 16.0 * vp_sc * pulse, 3.6 * vp_sc, Color(1.0, 0.99, 0.92, ch_a), -t * 2.4)
-
-	# 2) Act 2A Strike 1 (0.52-0.70s): Crisp Short Local RIGHT-HAND Blade-Smear (radius=104px <= 115px!)
-	var s1_a := _env_alpha(t, 0.52, 0.56, 0.64, 0.70)
-	if s1_a > 0.005:
-		_draw_local_hand_smear(c, _hand_r_screen, 104.0 * vp_sc, -1.30, 0.70, Color(0.24, 0.98, 1.0), s1_a)
-		_draw_star4(c, _hand_r_screen + Vector2(60.0, 14.0) * vp_sc, 40.0 * vp_sc, 7.2 * vp_sc, Color(0.95, 0.99, 1.0, s1_a), 0.35)
-
-	# 3) Act 2A Strike 2 (0.70-0.88s): Crisp Short Local LEFT-HAND Reverse Cross-Slash Flash (radius=108px <= 115px!)
-	var s2_a := _env_alpha(t, 0.70, 0.74, 0.81, 0.88)
-	if s2_a > 0.005:
-		_draw_local_hand_smear(c, _hand_l_screen, 108.0 * vp_sc, 0.90, -1.10, Color(1.0, 0.42, 0.94), s2_a)
-		_draw_star4(c, _hand_l_screen + Vector2(60.0, -24.0) * vp_sc, 44.0 * vp_sc, 7.8 * vp_sc, Color(1.0, 0.95, 0.82, s2_a), -0.45)
-
-	# 4) Act 2A Strike 3 (0.80-1.15s): Vivid Cyan-Lavender-Gold Meteor Motion Streaks behind all 12 Volley Shivs!
-	if t >= 0.80 and t <= 1.15:
-		for si in range(VOLLEY_SHIV_COUNT):
-			var sch := _volley_schedule(si, vp_size)
-			var t0: float = float(sch["t_launch"])
-			var tf: float = float(sch["t_flight"])
-			var t_imp: float = float(sch["t_impact"])
-			if t < t0 or t > t_imp + 0.16:
-				continue
-			var dir: Vector2 = sch["dir"]
-			var perp := Vector2(-dir.y, dir.x)
-			var fu := clampf((t - t0) / tf, 0.0, 1.0)
-			var tip := (sch["start"] as Vector2).lerp(sch["land"] as Vector2, fu * fu)
-			var tail := tip - dir * (260.0 * vp_sc)
-			var sa := 1.0 if t < t_imp else clampf(1.0 - (t - t_imp) / 0.16, 0.0, 1.0)
-			var col := Color(0.24, 0.98, 1.0) if si % 3 == 0 else (Color(0.82, 0.56, 1.0) if si % 3 == 1 else Color(1.0, 0.90, 0.50))
-			var c0 := Color(col.r, col.g, col.b, 0.0)
-			var c1 := Color(1.0, 0.99, 0.94, sa * 0.92)
-			var c_halo := Color(col.r, col.g, col.b, sa * 0.55)
-			c.draw_primitive(PackedVector2Array([tail - perp * 2.0, tail + perp * 2.0, tip + perp * 11.0 * vp_sc]), PackedColorArray([c0, c0, c_halo]), uvs)
-			c.draw_primitive(PackedVector2Array([tail - perp * 2.0, tip + perp * 11.0 * vp_sc, tip - perp * 11.0 * vp_sc]), PackedColorArray([c0, c_halo, c_halo]), uvs)
-			c.draw_primitive(PackedVector2Array([tail - perp * 1.0, tail + perp * 1.0, tip + perp * 4.5 * vp_sc]), PackedColorArray([c0, c0, c1]), uvs)
-			c.draw_primitive(PackedVector2Array([tail - perp * 1.0, tip + perp * 4.5 * vp_sc, tip - perp * 4.5 * vp_sc]), PackedColorArray([c0, c1, c1]), uvs)
-
-	# 5) Act 2B Snap Beat (0.95-1.18s): Iconic Blazing 4-Point Star Glint sparking right off Hakimi's raised LEFT fingertips!
-	var sn_a := _env_alpha(t, 0.95, 0.99, 1.13, 1.19)
-	if sn_a > 0.005:
-		var sn_u := clampf((t - 0.95) / 0.24, 0.0, 1.0)
-		var ring_r := lerpf(10.0, 84.0, 1.0 - pow(1.0 - sn_u, 2.2)) * vp_sc
-		var finger_pos := _hand_l_screen + Vector2(14.0, -18.0) * vp_sc
-		c.draw_arc(finger_pos, ring_r, 0.0, TAU, 32, Color(1.0, 0.93, 0.58, sn_a * (1.0 - sn_u * 0.55) * 0.95), 3.4, true)
-		c.draw_arc(finger_pos, ring_r * 0.62, 0.0, TAU, 24, Color(0.36, 0.98, 1.0, sn_a * (1.0 - sn_u * 0.65) * 0.85), 2.2, true)
-		_draw_star4(c, finger_pos, 82.0 * vp_sc, 11.5 * vp_sc, Color(1.0, 0.90, 0.50, sn_a * 0.95), sn_u * 0.45)
-		_draw_star4(c, finger_pos, 58.0 * vp_sc, 8.2 * vp_sc, Color(0.38, 0.98, 1.0, sn_a * 0.90), sn_u * 0.45 + 0.785)
-		_draw_star4(c, finger_pos, 42.0 * vp_sc, 6.4 * vp_sc, Color(1.0, 1.0, 1.0, sn_a), sn_u * 0.45)
-
-	# 6) Act 2C-3 (1.20-2.32s): Falling Luminous Starlight Snow
-	var snow_a := _env_alpha(t, 1.20, 1.44, 1.88, 2.32)
-	if snow_a > 0.005 and _quality_tier >= 2:
-		for si in range(44):
-			var sx := fmod(float(si) * 173.0 + sin(t * 1.6 + float(si)) * 34.0 + 1280.0, vp_size.x)
-			var sy := fmod((t - 1.20) * (95.0 + float(si % 5) * 28.0) + float(si) * 41.0, vp_size.y)
-			var tw := 0.45 + 0.55 * sin(t * 5.0 + float(si) * 2.1)
-			var sr := (2.2 + float(si % 3) * 1.4) * vp_sc
-			var sc := Color(0.84, 0.96, 1.0) if si % 2 == 0 else Color(1.0, 0.92, 0.68)
-			c.draw_circle(Vector2(sx, sy), sr, Color(sc.r, sc.g, sc.b, snow_a * tw * 0.82))
+func _draw_ult_overlay(c:UltAddCanvas) -> void:
+	if not _active or _quality_tier<=0:return
+	var z := clampf(_aurora_rect.size.x/1280.,.45,1.5) if is_instance_valid(_aurora_rect) else 1.
+	StageLight.curtain(c,_targets_screen,_t,z)
 
 
 func get_debug_state() -> Dictionary:
@@ -710,6 +428,6 @@ func get_debug_state() -> Dictionary:
 		"supernova_alpha": _supernova_alpha,
 		"enemy_hit_count": _ult_enemy_hit_count,
 		"body_attached_ribbons": 0,
-		"judgment_slash_count": JUDGMENT_RIFT_COUNT,
+		"judgment_slash_count": 0,
 		"moonlight_shiv_volley_count": _peak_volley_visible,
 	}

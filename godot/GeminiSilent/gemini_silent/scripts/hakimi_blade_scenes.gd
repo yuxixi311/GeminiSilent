@@ -125,64 +125,8 @@ static func _silk(c:Node2D,line:PackedVector2Array,width:float,pigment:Color,tin
 		cc[k+4] = Color(tint,0.)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),ix,vv,cc)
 
-# Opposite wrists alternate depth at the two ends of the orbit.
-static func _orbit(q:float,w:float,s:float,b:int,compact:bool) -> Vector2:
-	# At each side of the body the edge is tangent to the turn. The high
-	# half goes behind the shoulders, the low half passes in front of the sash.
-	var left := -221. if compact else -298.
-	var right := minf(428. if compact else 968., w - 169. * s)
-	var west := Vector2(left,-349.)
-	var east := Vector2(right,-507.)
-	# Wrist to rim, then rim to wrist. Match the vertical tangent of the
-	# projected circle at both joins. The cold blade returns behind the sleeve.
-	if q < .23:
-		if b == 0:
-			return Vector2(153.,-387.).bezier_interpolate(Vector2(312.,-254.),east+Vector2(0.,88.),east,q/.23)
-		return Vector2(-57.,-528.).bezier_interpolate(Vector2(-184.,-524.),west-Vector2(0.,88.),west,q/.23)
-	if q > .73:
-		var settle := (q-.73)/.27
-		if b == 0:
-			# Arrive at the wrist early and brake without moving the depth cut.
-			settle += settle*settle*(1.-settle)
-			return west.bezier_interpolate(west+Vector2(0.,103.),Vector2(90.,-195.),Vector2(205.,-445.),settle)
-		return east.bezier_interpolate(east-Vector2(0.,103.),Vector2(96.,-607.),Vector2(-57.,-528.),settle)
-	var angle := TAU * (q - .23) + PI * b
-	var side := cos(angle)
-	return Vector2(lerpf(left,right,.5+.5*side),-428.-183.*sin(angle)-79.*side)
-
-static func _dance_depth(u:float,b:int) -> float:
-	return -sin(TAU * (u - .23) + PI * b)
-
-static func _dance_ribbon(c:Node2D,u:float,w:float,s:float,b:int,compact:bool,tier:int,back:bool,a:float) -> void:
-	# Split the *history* at the depth crossings too. A blade changing
-	# planes must not drag its previous half-circle through the face.
-	var span := .174 * (1. - .87 * smoothstep(.69, .99, u))
-	var tail := maxf(.0, u - span)
-	var cold := b == 1
-	for section in 3:
-		var far_arc := (section != 1) if cold else (section == 1)
-		if far_arc != back:
-			continue
-		var lo := maxf(tail, .0 if section == 0 else (.23 if section == 1 else .73))
-		var hi := minf(u, 1. if section == 2 else (.73 if section == 1 else .23))
-		if hi - lo < .003:
-			continue
-		var line := PackedVector2Array()
-		var n := maxi(4, ceili((hi - lo) * (105. if tier >= 2 else 63.)))
-		line.resize(n+1)
-		for j in range(n + 1):
-			line[j] = _orbit(lerpf(lo, hi, float(j) / n), w, s, b, compact)
-		var z := _dance_depth((lo + hi) * .5, b)
-		var k := s * (.78 if compact else 1.) * (.80 + .26 * z)
-		var ink := a * smoothstep(.0, .055, hi - lo) * (.49 if back else .80)
-		_silk(c,line,49. * k, INK if cold else CORAL, OPAL if cold else APRICOT, ink)
-		if tier >= 2:
-			_silk(c,line,8. * k, IRIS if cold else AMBER, PEARL, ink * .81)
-			var t := lerpf(lo,hi,.62)
-			_light(c,_orbit(t,w,s,b,compact),43. * k,u * 4. + b,ink * .73,cold)
-
-# Only sample the slot near the handover. The pose can lag the stage by a
-# render tick, especially after a long frame. Never move or set the attachment.
+# Two complementary throws. Each changing plane lies outside the torso.
+# Sample the actual rig only in the part of the pass that needs a hand.
 static func _hilt_in_hand(c: Node2D) -> bool:
 	var host: Object = c.get("owner_vfx")
 	if not is_instance_valid(host):
@@ -197,34 +141,83 @@ static func _hilt_in_hand(c: Node2D) -> bool:
 	return is_instance_valid(slot) and is_instance_valid(slot.call("get_attachment"))
 
 
+static func _dance_pin(sk:Object,key:String,offset:Vector2,fallback:Vector2) -> Vector2:
+	if is_instance_valid(sk):
+		var bone:Object = sk.call("find_bone",key)
+		if is_instance_valid(bone) and bone.has_method("local_to_world"):
+			var p:Vector2 = bone.call("local_to_world",offset)
+			if p.is_finite() and p.length_squared()>1.:return p
+	return fallback
+
+
 static func _dance(c:Node2D,q:float,w:float,s:float,tier:int,compact:bool,back:bool=false) -> void:
-	if tier <= 0 or q <= .18 or q >= .985:
-		return
+	if tier<1 or q<.19 or q>.971:return
+	var host:Object = c.get("owner_vfx")
+	var sk:Object = null
+	if is_instance_valid(host):
+		var sprite:Object = host.get("_spine_sprite")
+		if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
+			sk = sprite.call("get_skeleton")
+	var pinch := s*(.83 if compact else 1.)
+	var west := Vector2(-291. if compact else -463.,-309.)
+	var east := Vector2(minf(w-136.*pinch,626. if compact else 893.),-419.)
 	for b in 2:
-		var phase := (q - .18 - .026 * b) / .74
-		var u := clampf(phase,.0,1.)
-		# Keep the warm hilt readable until the rig takes over at 0.98 s.
-		if b == 0 and phase >= .95 and _hilt_in_hand(c):
-			continue
-		var fade := smoothstep(.989,1.087,phase) if b == 0 else smoothstep(.83,.998,u)
-		var a := smoothstep(.0,.105,u) * (1. - fade)
-		if a < .005:
-			continue
-		_dance_ribbon(c,u,w,s,b,compact,tier,back,a)
-		var depth := _dance_depth(u,b)
-		if (depth < 0.) != back:
-			continue
-		var center := _orbit(u,w,s,b,compact)
-		# Use the unprojected turn for the blade heading. Differentiating
-		# a flattened ellipse makes a dagger snap at the two edges.
-		var angle := -TAU * (u - .23) - PI * b - PI * .5 + .17 * depth
-		angle -= (.97 if b == 0 else .02) * smoothstep(.76,.98,u)
-		var roll := .93 * cos(TAU * (u - .23) + PI * b)
-		var size_k := s * (.78 if compact else 1.)
-		var fold := 1. - .42 * smoothstep(.749,.96,u)
-		var length_px := (271. + 91. * depth) * size_k * (.55 + .45 * a) * fold
-		var flash := smoothstep(.59,.96,u) if b == 0 else smoothstep(.18,.76,u)
-		_knife(c,center,angle,length_px,roll,flash,a * (.84 + .16 * depth),b == 1)
+		var cool := b==1
+		var u := (q-(.197 if cool else .254))/(.608 if cool else .687)
+		if u<=0. or u>1.026:continue
+		var far_side := u>=.51 if cool else u<.362
+		if far_side!=back:continue
+		var alpha := smoothstep(.0,.099,u)*(1.-smoothstep(.923 if cool else .976,1.026,u))
+		var h := Vector2.ZERO
+		var turn := 0.
+		var flight := sin(PI*clampf(u,.0,1.))
+		var extent := (232.+189.*flight)*pinch
+		if cool:
+			# Draw at the sash, pass low across the knees, lift behind the cape.
+			if u<.51:
+				var belt := _dance_pin(sk,"hip",Vector2(-34.,12.),Vector2(-62.,-408.))
+				var draw := smoothstep(0.,.51,u)
+				h = belt.bezier_interpolate(belt+Vector2(430.,79.)*pinch,west+Vector2(103.,286.),west,draw)
+			else:
+				var off := _dance_pin(sk,"hand_r",Vector2(-6.,0.),Vector2(-126.,-475.))
+				h = west.bezier_interpolate(west-Vector2(83.,351.)*pinch,off+Vector2(-194.,-155.),off,smoothstep(.51,.995,u))
+			turn = .23+4.97*smoothstep(.0,.91,u)
+		else:
+			# A high throw comes from behind the waist. The handle leads
+			# on the inward arc and seats in the keyed near hand.
+			if u<.362:
+				var hip := _dance_pin(sk,"hip",Vector2(-49.,8.),Vector2(-54.,-404.))
+				h = hip.bezier_interpolate(hip+Vector2(-442.,-203.)*pinch,east+Vector2(-81.,-629.)*pinch,east,smoothstep(.0,.362,u))
+			else:
+				var wrist := _dance_pin(sk,"hand_l",Vector2(16.,0.),Vector2(202.,-474.))
+				var catch_up := smoothstep(.362,.906,u)
+				h = east.bezier_interpolate(east+Vector2(38.,302.)*pinch,wrist+Vector2(9.,342.)*pinch,wrist,catch_up)
+				if u>.84:
+					var settle := smoothstep(.84,.958,u)
+					var handle := _dance_pin(sk,"dagger_l",Vector2(27.,20.),wrist)
+					var tip := _dance_pin(sk,"dagger_l",Vector2(146.,110.),handle+Vector2(130.,-89.))
+					h = h.lerp(handle,settle)
+					extent = lerpf(extent,clampf(tip.distance_to(handle)*1.52,149.,270.),settle)
+					if u>.932 and _hilt_in_hand(c):continue
+					turn = lerp_angle(5.92,(tip-handle).angle(),settle)
+			if u<=.84:turn = -.78+6.70*smoothstep(.035,.84,u)
+		var axis := Vector2.from_angle(turn)
+		var span := extent*(.47+.53*smoothstep(0.,.15,u))
+		var center := h+axis*span*.197
+		var flash := smoothstep(.64,.993,u) if not cool else smoothstep(.04,.57,u)
+		_knife(c,center,turn,span,.90*sin(turn-.64),flash,alpha*(.8 if back else 1.),cool)
+		if not cool and u>.862:
+			_light(c,h,(93.+81.*sin(PI*smoothstep(.862,.99,u)))*s,.35,alpha*.94,false)
+		elif tier>1 and flight>.5:
+			# A short dry stroke at the cutting edge leaves the hand readable.
+			var flank := axis.orthogonal()
+			var tip0 := h+axis*span*.63
+			var arc := PackedVector2Array()
+			for k in 8:
+				var f := float(k)/7.
+				arc.append(tip0+span*(flank*(.54*f)-axis*(.24*f*f)))
+			_silk(c,arc,16.*pinch,IRIS if cool else CORAL,OPAL if cool else APRICOT,alpha*.74*flight)
+
 
 static func _bar(x:float,w:float,s:float,_q:float,b:int,rear:float) -> Vector2:
 	# The stave stays put. A moving note cannot be struck at a precise position.

@@ -4,7 +4,7 @@ extends RefCounted
 ## No timers, damage callbacks or power queries. Negative guarded_at means no block.
 
 const FOLIO := preload("res://gemini_silent/vfx_hd/hakimi_star_folio.png")
-const GUARD := preload("res://gemini_silent/vfx_hd/vfx_hd_03_star_prism_shield.png")
+const Stroke := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 const LAMP := Rect2(26,833,387,387)
 const ICE := Rect2(444,833,367,387)
 const PAGE := Rect2(865,831,348,370)
@@ -223,65 +223,47 @@ static func _fork(c:Node2D,u:float,tier:int,w:float,z:float) -> void:
 	_star(c,tip,133.*z,u*.58,_gate(u,.46,.56,.758,.917))
 	_star(c,split,(100.+48.*choose)*z,-.25,_gate(u,.112,.23,.824,.987),true)
 
-# One physical ticket, twisting in a paper wake. It remains a ticket on a miss.
+# CinemaStageCanvas owns the live wrist. Keep drawing independent of a
+# particular rig in a preview canvas or when the joint has gone away.
+static func palm(c:Node2D) -> Vector2:
+	var stage := c.get("owner_vfx") as Node
+	if is_instance_valid(stage) and stage.has_method("_blade_wrist"):
+		var joint:Vector2 = stage.call("_blade_wrist")
+		if joint.is_finite() and joint.distance_squared_to(Vector2(202.,-474.))<420.*420.:
+			return joint
+	return Vector2(202.,-474.)
+
+# Draw from the deck side, down past the hem and up into the palm.
+# Always let the native hand receive the card. A miss leaves no ward.
 static func _escape(c:Node2D,u:float,tier:int,w:float,z:float,guard_time:float) -> void:
-	var n:=18 if tier>1 else 11
-	var a:=_gate(u,.025,.155,.815,.993)
-	if a<.005:return
-	var start:=Vector2(.276*w,-266.*z)
-	var q:=Vector2(.443*w,-697.*z)
-	var r:=Vector2(.875*w,-633.*z)
-	var end:=Vector2(.733*w,-305.*z)
-	var travel:=smoothstep(.028,.292,u)
-	# On a delayed block, fold from the exact paper position at the callback.
-	# Disappearing ink never jumps back to the unturned face of the ticket.
-	var confirmed:=guard_time>=0. and u>=guard_time
-	var seam:=maxf(.277,guard_time)
-	var fold:=smoothstep(.587,.911,minf(u,seam) if confirmed else u)
-	var offset:=Vector2(-.083*w,-102.*z)*fold
-	var center:=_bead(start,q,r,end,travel)+offset
-	var turn:=smoothstep(seam,seam+.092,u) if confirmed else 0.
-	var home:=Vector2(.558*w,-293.*z)
-	var slide:=smoothstep(seam,seam+.153,u) if confirmed else 0.
-	if confirmed and u>seam:
-		var pivot:=_bead(start,q,r,end,smoothstep(.028,.292,seam))+offset
-		center=_bead(pivot,Vector2(.692*w,-222.*z),Vector2(.496*w,-219.*z),home,slide)
-	var span:=_gate(u,.013,.167,.51,.806)
-	var ribbon:=Vector2(0.,-95.*z*(.47+.53*sin(PI*travel)))
-	_silk(c,start,q,r,end,66.*z,.78*span,LILAC,BLUE,travel,n)
-	_silk(c,start,q+ribbon,r-ribbon*.36,end,21.*z,.86*span,LILAC,MILK,travel,n)
-	# Unspooling stitches break away into asymmetric islands of starlight.
-	var count:=10 if tier>1 else 6
-	for i in count:
-		var f:=(i+.32)/count
-		var age:=travel-f
-		if age<0.:continue
-		var tear:=smoothstep(.43,.82,u)
-		var p:=_bead(start,q,r,end,f)
-		p+=Vector2(26.*sin(11.*i+u*3.),-45.*cos(i*3.4)-129.*tear)*z
-		var size:=(47.+32.*sin(34.*f))*z
-		_star(c,p,size,.68*f-u*.57,span*smoothstep(.0,.11,age),i%3==1)
-	var angle:=-.74+1.03*travel+.28*sin(travel*TAU)
-	var ink:=a*(1.-turn)
-	var width:=(.24+.76*absf(cos(PI*travel)))*(1.-.78*turn)
-	width*=1.-.79*fold
-	var paper:=Vector2(213.*width,307.-79.*turn)*z
-	var tail:=Vector2.DOWN.rotated(angle)
-	var across:=tail.orthogonal()
-	for i:float in [-1.,1.]:
-		var lip:=center+(tail*paper.y*.26+across*paper.x*i*.23)
-		var tab:=lip+tail*(127.*z)+across*(i*39.-68.*sin(12.*u))*z
-		_silk(c,lip,lip+tail*71.*z,tab-tail*48.*z,tab,24.*z,ink,LILAC,HONEY,1.,n)
-	_stamp(c,PAGE,center,paper,angle,ink)
-	_star(c,center,(64.+45.*sin(PI*travel))*z,angle,ink*.86)
-	if not confirmed or turn<=0.:return
-	# A real positive block result converts the mark into the native prism seal.
-	_silk(c,end,Vector2(.692*w,-222.*z),Vector2(.496*w,-219.*z),home,39.*z,turn*a,POOL,MILK,slide,n)
-	var dims:=Vector2(433.*turn,359.+56.*turn)*z*(1.+.17*sin(PI*turn))
-	c.draw_set_transform(center,.25*(1.-turn))
-	c.draw_texture_rect(GUARD,Rect2(-dims*.5,dims),false,Color(1.,1.,1.,turn*a))
-	c.draw_set_transform(Vector2.ZERO)
-	_star(c,center,132.*z,-.16,a*sin(PI*turn))
+	var arrive := smoothstep(.008,.33,u)
+	var catch_at := palm(c)+Vector2(57.,51.)*z
+	var a := _gate(u,.008,.093,.294,.48)
+	if a>.005:
+		var p := Vector2(-.48*w,-86.*z)
+		var q := Vector2(-.16*w,16.)
+		var r := Vector2(catch_at.x+214.*z,-87.)
+		var tip := _bead(p,q,r,catch_at,arrive)
+		var tail := _bead(p,q,r,catch_at,smoothstep(.106,.434,u))
+		var size := 1.-.82*smoothstep(.23,.425,u)
+		var tilt := (tip-tail).angle()
+		Stroke.streak(c,(tip+tail)*.5,tip.distance_to(tail),115.*z*size,tilt,.82*a,0)
+		var yaw := -.93+1.13*arrive-.19*sin(TAU*arrive)
+		_stamp(c,PAGE,tip,Vector2(188.*(.28+.72*absf(cos(PI*arrive))),253.)*z*size,yaw,a)
+		if tier>1: _star(c,catch_at,143.*z,-.32,a*smoothstep(.19,.315,u))
+	if guard_time<0. or u<guard_time:return
+	# Compress late cues into the remaining cast, never persist to the next.
+	var start := maxf(.288,guard_time)
+	var dt := (u-start)/maxf(.01,1.-start)
+	var open := smoothstep(.0,.217,dt)
+	var tuck := smoothstep(.48,.91,dt)
+	var hold := _gate(dt,.0,.175,.49,.95)
+	if hold<.006:return
+	var hinge := catch_at+Vector2(38.*z,20.)
+	var span := (89.+405.*open-304.*tuck)*z
+	var height := (156.+176.*open-122.*tuck)*z
+	Stroke.image(c,Stroke.PAPER,Stroke.FAN,hinge,Vector2(span,height),.24+1.01*open-.46*tuck,hold,Vector2(.51,.93))
+	_star(c,hinge,119.*z,.43*open,hold*(1.-tuck))
 
 # Swept ears and a curved tail join points on the chart. Two stances, one sky.
 static func _cat_map(c:Node2D,p:Vector2,z:float,a:float,high:bool,u:float,n:int) -> void:

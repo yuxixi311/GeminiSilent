@@ -170,3 +170,35 @@ static func _end(c:Node2D,p:Vector2,t:float,beat:int,aa:float,fine:bool) -> void
 		c.draw_set_transform(p-axis*24.,hand*.19)
 		c.draw_texture_rect_region(Loom.PAINT,Rect2(-size*.5,-size*.5,size,size),Rect2(16.,470.,500.,500.),Color(ink,spark))
 		c.draw_set_transform(Vector2.ZERO)
+
+
+# Called only after a real ricochet contact. No projectile is launched
+# toward an unconfirmed target. The leading end is already at the hit.
+static func rebound(c:Node2D,at:Vector2,previous:Vector2,beat:int,t:float) -> void:
+	if beat<=0 or not at.is_finite() or t<0. or t>=.293:return
+	var side := 1. if beat%2 else -1.
+	var old := previous if beat>1 and previous.is_finite() else at+Vector2(-262.*signf(at.x),-273.)
+	var close := old.distance_squared_to(at)<216.*216.
+	var start := old+Vector2(0.,24.)
+	var finish := at+Vector2(-34.*side,38.)
+	var dist := start.distance_to(finish)
+	var rise := minf(362.,dist*.31+46.)
+	var q := start.lerp(finish,.27)+Vector2(0.,-rise)
+	var r := start.lerp(finish,.78)+Vector2(0.,-rise*.89)
+	if close:
+		# The same creature was hit twice. Hook around its outside shoulder.
+		q=start+Vector2(412.*side,77.)
+		r=finish+Vector2(316.*side,-403.)
+	var out := smoothstep(.011,.245,t)
+	var a := 1.-smoothstep(.087,.284,t)
+	var aa := clampf(1./maxf(.001,c.get_global_transform_with_canvas().x.length()),1.,12.)
+	var b := q.lerp(r,out)
+	var d := r.lerp(finish,out)
+	var root := start.bezier_interpolate(q,r,finish,out)
+	if out<.94:
+		Loom._fold(c,root,b.lerp(d,out),d,finish,47.-14.*out,INDIGO,HONEY,.96*a,aa,16,.38)
+	var turn := smoothstep(.0,.219,t)
+	var tip := finish+Vector2(-88.*side*turn,-92.*sin(PI*turn))
+	var axis := (finish-r).normalized().rotated(side*1.71*turn)
+	var length := 297.-91.*turn
+	Relics.blade(c,tip-axis*length*.5,axis.angle(),length,turn-.5,.3,a,false)

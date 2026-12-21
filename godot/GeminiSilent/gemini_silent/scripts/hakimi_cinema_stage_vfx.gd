@@ -565,6 +565,16 @@ var _sky_gifts: Array[float] = []
 var _release_points: Array[Vector2] = []
 
 
+func _deal_plant() -> Vector2:
+	if is_instance_valid(_spine_sprite) and _spine_sprite.has_method("get_skeleton"):
+		var sk=_spine_sprite.call("get_skeleton")
+		if is_instance_valid(sk) and sk.has_method("find_bone"):
+			var joint=sk.call("find_bone","leg_l_foot")
+			if is_instance_valid(joint) and joint.has_method("local_to_world"):
+				var pos:Vector2=joint.call("local_to_world",Vector2.ZERO)
+				if pos.is_finite():return pos
+	return Vector2(134.,-42.)
+
 func _blade_wrist() -> Vector2:
 	if is_instance_valid(_spine_sprite) and _spine_sprite.has_method("get_skeleton"):
 		var sk = _spine_sprite.call("get_skeleton")
@@ -671,7 +681,7 @@ func ink_mark(serial: int, at: Vector2) -> void:
 
 
 func ink_gift(key: String, serial: int, count: int) -> void:
-	if key not in ["blade_of_ink", "fan_of_knives", "up_my_sleeve", "cloak_and_dagger", "hidden_daggers", "storm_of_steel"] or serial <= 0 or serial != ink_serial(key):
+	if key not in ["calculated_gamble", "expertise", "blade_of_ink", "fan_of_knives", "up_my_sleeve", "cloak_and_dagger", "hidden_daggers", "storm_of_steel"] or serial <= 0 or serial != ink_serial(key):
 		return
 	if count <= _sky_count or _sky_gifts.size() >= 10:
 		return
@@ -721,6 +731,11 @@ func sky_shiv(serial: int, count: int) -> void:
 
 
 func clear_active() -> void:
+	_flank_age=1.
+	_last_bounce=Vector2.INF
+	if _active_card_key=="ricochet" and is_instance_valid(_front_canvas):
+		_front_canvas.material=_add_mat
+		_front_canvas.z_index=0
 	_dose_points.clear()
 	_dose_times.clear()
 	_sky_serial += 1
@@ -910,6 +925,9 @@ func trigger_for_animation(anim_name: String, target_world_positions: Array = []
 
 
 func update_stage_vfx(dt: float) -> void:
+	if _flank_age<.32:
+		_flank_age+=dt
+		if is_instance_valid(_front_canvas):_front_canvas.queue_redraw()
 	if _active_mode == "":
 		return
 	_elapsed_sec += dt
@@ -1407,6 +1425,22 @@ func _shiv_flight_active() -> bool:
 # come exclusively from that play's resolved damage, including a block.
 var _throw_serial := 0
 var _throw_beat := -1
+var _last_bounce := Vector2.INF
+var _flank_age := 1.
+var _flank_at := Vector2.ZERO
+var _flank_entry := -1.
+
+func rebound_live() -> bool:
+	return _throw_beat>=0 and _active_card_key=="ricochet" and _active_mode=="attack_enemies" and _quality_tier>0 and _extended_vfx_enabled and is_instance_valid(_front_canvas)
+
+func flank_closed(at:Vector2,source:Vector2) -> void:
+	if not _extended_vfx_enabled or _quality_tier<=0 or not is_instance_valid(_front_root) or not is_instance_valid(_front_canvas):return
+	if not at.is_finite() or not source.is_finite() or at.is_zero_approx():return
+	_flank_at=_front_root.to_local(at)
+	_flank_entry=signf(_front_root.to_local(source).x-_flank_at.x)
+	_flank_age=0.
+	_front_canvas.queue_redraw()
+
 
 func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
 	if key != _active_card_key or key not in ["flechettes", "ricochet"] or _active_mode != "attack_enemies":
@@ -1417,12 +1451,17 @@ func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
 		_targets_local.clear()
 		_throw_serial += 1
 		_throw_beat = 0
+		_last_bounce=Vector2.INF
+		if key=="ricochet" and is_instance_valid(_front_canvas):
+			_front_canvas.material=null
+			_front_canvas.z_index=-_front_root.z_index
 		return _throw_serial
 	if _throw_beat < 0 or serial != _throw_serial or beat <= _throw_beat or not world.is_finite():
 		return 0
 	var point := _front_root.to_local(world)
 	if not point.is_finite():
 		return 0
+	_last_bounce=_targets_local[0] if key=="ricochet" and _throw_beat>0 and not _targets_local.is_empty() else Vector2.INF
 	_targets_local.clear()
 	_targets_local.append(point)
 	_throw_beat = beat
@@ -1433,6 +1472,9 @@ func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
 
 
 func _draw_throw_contact(c: CinemaStageCanvas, t: float) -> void:
+	if _active_card_key=="ricochet" and _throw_beat>0 and not _targets_local.is_empty():
+		STORM.rebound(c,_targets_local[0],_last_bounce,_throw_beat,t)
+		return
 	if _throw_beat <= 0 or _targets_local.is_empty() or t >= .225:
 		return
 	var center := _targets_local[0]
@@ -1446,15 +1488,6 @@ func _draw_throw_contact(c: CinemaStageCanvas, t: float) -> void:
 		_wash(c,center-dir*span,center,center+dir*(.55+.33*u),15.,fade,ink,Color("f1fcff"))
 		_wash(c,center-dir*.74+Vector2(0,22),center+Vector2(0,13),center+dir*.51,8.,fade*.76,ink,Color("b5efff"))
 		_fleck(c,6,center,Vector2(69.,85.)*span,-.31,fade*.78)
-	else:
-		# A short amber glancing edge, reversing direction each time.
-		# No connecting line predicts the next randomly selected enemy.
-		var side := 1.0 if _throw_beat % 2 else -1.0
-		var pearl := Color("ffeaca")
-		var tip := center+Vector2(64.,-52.*side)*(1.+.22*u)
-		_wash(c,center+Vector2(-84.,-31.*side)*span,center+Vector2(-28.,-5.*side),center+Vector2(11.,0),16.,fade,Color("dd88c4"),pearl)
-		_wash(c,center-Vector2(13.,0),center+Vector2(26.,-6.*side),tip,13.,fade,Color("ffb26a"),pearl)
-		_fleck(c,7,center,Vector2(84.,74.)*span,.33*side,fade*.83,pearl)
 
 
 func _update_attack_enemies(t: float) -> void:
@@ -1568,29 +1601,18 @@ func _update_attack_enemies(t: float) -> void:
 # --- GRAND FINALE LOCAL FALLBACK (when EnableFullScreenFinisherEffects == false) ---
 func _update_grand_finale_local_fallback(t: float) -> void:
 	var n_t := _targets_local.size()
-	var a := _env_alpha(t, 0.60, 0.85, 1.65, 2.20)
-	if is_instance_valid(_back_circle_a):
-		_back_circle_a.visible = (a > 0.005)
-		if _back_circle_a.visible:
-			_back_circle_a.position = Vector2(120.0, -560.0)
-			_back_circle_a.scale = Vector2(0.75, 0.75)
-			_back_circle_a.rotation = t * 0.75
-			_back_circle_mat_a.set_shader_parameter("u_time", t)
-			_back_circle_mat_a.set_shader_parameter("u_tint_color", Color(0.95, 0.88, 1.0, 0.90))
-			_back_circle_mat_a.set_shader_parameter("u_alpha_scale", a * 0.82)
-	if t >= 0.98:
-		for ei in range(n_t):
-			_fire_hit_once("gf_loc_%d" % ei, ei, "gold")
-	var b_a := _env_alpha(t, 0.96, 1.08, 1.38, 1.72)
-	for ei in range(mini(n_t, _burst_pool.size())):
-		var bs := _burst_pool[ei]
-		bs.visible = (b_a > 0.005)
-		if bs.visible:
-			bs.position = _targets_local[ei] + Vector2(0.0, -280.0)
-			var sc := lerpf(0.42, 1.28, clampf((t - 0.96) / 0.45, 0.0, 1.0))
-			bs.scale = Vector2(sc, sc)
-			bs.rotation = t * 1.4 + float(ei)
-			bs.modulate = Color(1.0, 0.92, 0.62, b_a)
+	var a := _env_alpha(t,.01,.128,.66,1.68)
+	for ei in range(n_t):
+		if t>=.085:_fire_hit_once("gf_loc_%d" % ei,ei,"gold")
+	var shine := _env_alpha(t,.008,.076,.168,.36)
+	for ei in range(mini(n_t,_burst_pool.size())):
+		var burst := _burst_pool[ei]
+		burst.visible=shine>.005
+		if burst.visible:
+			burst.position=_targets_local[ei]+Vector2(0.,-27.)
+			burst.rotation=-.48+.08*ei
+			burst.scale=Vector2(.74,.19)*(.75+.25*shine)
+			burst.modulate=Color(.93,.86,.78,shine*.68)
 	for pi in range(_petal_pool.size()):
 		var pt := _petal_pool[pi]
 		pt.visible = (a > 0.005)
@@ -1728,6 +1750,8 @@ func _draw_local_power(c: CinemaStageCanvas, t: float) -> void:
 				_fleck(c, 7, toe, Vector2(97., 55.) * z, -.13 * i, a)
 
 func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
+	if layer_id=="front" and _flank_age<.32 and _quality_tier>0 and _extended_vfx_enabled:
+		EDGES.close_flank(c,_flank_at,_flank_age,_flank_entry)
 	if _active_mode == "" or _quality_tier <= 0 or not _extended_vfx_enabled:
 		return
 	var t := _elapsed_sec
@@ -1740,7 +1764,7 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 				var palm := _blade_wrist()
 				if _active_card_key=="bubble_bubble" and is_instance_valid(_spine_sprite):
 					palm = _tap_point28("potion_flask_hand",Vector2(0.,25.))
-				APOTHECARY.paint(c,_active_card_key,t,palm,_cast_points,_dose_points,_dose_times,_quality_tier)
+				APOTHECARY.paint(c,_active_card_key,t,palm,_cast_points,_dose_points,_dose_times,_quality_tier,-_rear_seat if _rear_seat>0. else _front_seat)
 			return
 		if _active_card_key == "blade_dance" and layer_id in ["front", "back"]:
 			BLADES.paint(c, _active_card_key, t, dur, _quality_tier, _scene_reach, _rear_seat, layer_id == "back")
@@ -1750,14 +1774,15 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 				if _active_card_key == "speedster" or not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):
 					_draw_local_power(c, t)
 			elif _active_card_key in DEAL_KEYS:
-				DEAL.paint(c, _active_card_key, t, _quality_tier, _blade_wrist())
+				DEAL.paint(c, _active_card_key, t, _quality_tier, _blade_wrist(), _sky_gifts)
 			elif _active_card_key in KEEL_KEYS:
-				KEEL.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
+				var grip:=_deal_plant() if _active_card_key=="tactician" else (_blade_wrist() if _active_card_key=="reflex" else Vector2.ZERO)
+				KEEL.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts, grip)
 			elif _active_card_key in MOON_KEYS:
 				var wrist := _blade_wrist() if _active_card_key=="deflect" else Vector2.ZERO
 				MOON.paint(c,_active_card_key,t,wrist,_mirror_earned)
 			elif _active_card_key in VIOLET_KEYS:
-				var hand := _blade_wrist() if _active_card_key in ["up_my_sleeve","cloak_and_dagger"] else Vector2.ZERO
+				var hand := _blade_wrist() if _active_card_key in ["up_my_sleeve","cloak_and_dagger","adrenaline"] else Vector2.ZERO
 				VIOLET.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts, hand, _release_points)
 			elif _active_card_key in INK_KEYS:
 				INK_CAST.paint(c, _active_card_key, t, _quality_tier, _cast_points, _sky_gifts)
@@ -1798,6 +1823,9 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		_brew28(c,t)
 		return
 	if layer_id=="back" and _active_mode=="self_draw_cycle":
+		# The worn layer already owns this opening while enabled.
+		if _active_card_key=="tools_of_the_trade" and is_instance_valid(_auras_ctrl) and _auras_ctrl.get("_auras_enabled"):
+			return
 		_page_turn(c,t,dur)
 	elif layer_id=="back" and _active_mode=="self_power_buff":
 		if _active_card_key in ["bullet_time","concoct"] or not is_instance_valid(_auras_ctrl) or not _auras_ctrl.get("_auras_enabled"):

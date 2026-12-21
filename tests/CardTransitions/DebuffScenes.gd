@@ -53,7 +53,7 @@ func run():
 		"deflect","dodge_and_roll","blur","shadowmeld","mirage",
 		"acrobatics", "expertise", "prepared", "survivor", "nightmare", "calculated_gamble",
 		"hidden_daggers", "storm_of_steel", "shadow_step", "knife_trap", "reflex", "tactician", "neutral_voyage"]
-	var grants = {"blade_of_ink":2,"fan_of_knives":4,"cloak_and_dagger":1,"up_my_sleeve":3,"hidden_daggers":2,"storm_of_steel":5}
+	var grants = {"calculated_gamble":3,"expertise":2,"blade_of_ink":2,"fan_of_knives":4,"cloak_and_dagger":1,"up_my_sleeve":3,"hidden_daggers":2,"storm_of_steel":5}
 	var sky_keys = ["dagger_spray","flick_flack","leading_strike","echoing_slash","finisher"]
 	var hunt_keys = ["slice","dash","pounce","suppress","assassinate","dagger_throw","predator"]
 	for tier in [1,2]:
@@ -92,12 +92,19 @@ func run():
 				expect(earned_at>=0. and earned_at==stage._mirror_earned,"first valid mirror stays timed")
 			elif key in grants:
 				expect(stage._sky_gifts.is_empty(),key+" waits for real generation")
+				if key in ["calculated_gamble","expertise"]:
+					director.ink_gift(key,serial-1,1)
+					director.ink_gift("expertise" if key=="calculated_gamble" else "calculated_gamble",serial,1)
+					director.ink_gift(key,serial,0)
+					expect(stage._sky_gifts.is_empty(),key+" reject stale, unrelated or empty draws")
 				var count = grants[key]
 				for n in range(1,count+1):
 					director.ink_gift(key,serial,n)
 					director.ink_gift(key,serial,n)
 					stage.update_stage_vfx(.04)
 					await process_frame
+				if key in ["calculated_gamble","expertise"]:
+					expect(stage._release_points.is_empty(),key+" draw does not launch knives")
 				if key in ["cloak_and_dagger","up_my_sleeve"]:
 					expect(stage._release_points.size()==count,key+" each blade has one launch position")
 				expect(stage._sky_gifts.size()==count and stage._sky_count==count,key+" count accepted gifts once")

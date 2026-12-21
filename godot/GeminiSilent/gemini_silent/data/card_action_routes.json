@@ -154,7 +154,7 @@
       "target_mode": "none"
     },
     "calculated_gamble": {
-      "anim": "card_acrobatics",
+      "anim": "card_prepared",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_draw_cycle",
@@ -682,7 +682,7 @@
       "target_mode": "none"
     },
     "tactician": {
-      "anim": "card_acrobatics",
+      "anim": "card_footwork",
       "rim": "gold",
       "luxury_tier": "tier_b",
       "mechanic_boundary_class": "skill_draw_cycle",

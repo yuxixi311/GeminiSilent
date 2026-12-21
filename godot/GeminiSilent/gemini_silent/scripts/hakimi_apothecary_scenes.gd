@@ -18,7 +18,7 @@ const TEAL := Color("149393")
 const FLAME := Color("f36c83")
 const SKY := Color("68cded")
 
-static func paint(c:Node2D,key:String,t:float,hand:Vector2,targets:Array[Vector2],drops:Array[Vector2],start:Array[float],tier:int) -> void:
+static func paint(c:Node2D,key:String,t:float,hand:Vector2,targets:Array[Vector2],drops:Array[Vector2],start:Array[float],tier:int,ally_side:float=0.) -> void:
 	if tier<=0 or t<=0. or not is_finite(t):return
 	var palm := hand if hand.is_finite() else Vector2(200.,-455.)
 	palm = Vector2(clampf(palm.x,185.,417.),clampf(palm.y,-540.,-311.))
@@ -26,7 +26,7 @@ static func paint(c:Node2D,key:String,t:float,hand:Vector2,targets:Array[Vector2
 		"concoct","fade":
 			_send(c,palm,targets,t,key=="fade")
 		"flanking":
-			if not targets.is_empty(): _flank(c,targets[0],t)
+			if not targets.is_empty(): _flank(c,targets[0],t,ally_side)
 		"corrosive_wave":
 			_well(c,palm,t,tier)
 		"bubble_bubble","outbreak":
@@ -85,60 +85,85 @@ static func _send(c:Node2D,p:Vector2,targets:Array[Vector2],t:float,veil:bool) -
 			var bead := bottle+Vector2(side*(130.+54.*drift-17.*k),-39.+drift*(148.+42.*k))
 			_glass(c,bead,74.-13.*k,a*.94*sin(PI*drift),side*drift)
 
-# A broken golden circlet opens at the flanks. Never draw a damage event.
-static func _flank(c:Node2D,hit:Vector2,t:float) -> void:
-	var a := B._gate(t,.054,.19,.55,.96)
-	if a<.01:return
-	var pinch := smoothstep(.056,.295,t)
-	var place := hit+Vector2(0.,127.)
-	var radius := 384.-142.*pinch+21.*sin(8.*t)
-	for k in [-1.,1.]:
-		var side := float(k)
-		var p := place+Vector2(side*radius,0.)
-		var bend := Vector2(side*57.,0.)
-		var height := Vector2(0.,93.)
-		B._silk(c,p-height,p-height*.67+bend,p+height*.67+bend,p+height,23.,a,Color("bd6339"),HONEY,1.,12)
-		for j in 2:
-			var dy := -1.+2.*j
-			var tip := p+Vector2(-side*31.,0.)
-			var tail := p+Vector2(side*73.,dy*56.)
-			Art.streak(c,(tip+tail)*.5,139.,35.,(tip-tail).angle(),a*.96,0,j==1)
-		B._star(c,p+Vector2(side*42.,0.),72.,side*.32,a)
-		Art.image(c,KEEL,QUILL,p+Vector2(side*83.,-35.),Vector2(65.,95.),side*1.24-.78,a*.86,Vector2(.5,.5),HONEY)
+# Mark the exposed side, keeping a broad entrance for the ally.
+# No crossed blades or impact here. Only a later ally hit can close it.
+static func _flank(c:Node2D,hit:Vector2,t:float,ally_side:float) -> void:
+	var a := B._gate(t,.006,.114,.56,.94)
+	if a<.01 or not hit.is_finite() or hit.is_zero_approx():return
+	var near := -signf(hit.x)
+	if absf(ally_side)>.1:near=signf(ally_side-hit.x)
+	if near==0.:near=-1.
+	for i:int in 2:
+		var side := near if i==1 else -near
+		var f := smoothstep(.06*i,.255+.105*i,t)
+		var bank := hit+Vector2(side*(155.+(82. if i==1 else 29.)*f),67.+42.*(1.-f))
+		var end := bank+Vector2(-side*(63.+39.*f),-116.*f)
+		var foot := bank+Vector2(-side*(113.+75.*f),51.)
+		var bend := bank+Vector2(side*31.,-7.)
+		var light := a*f
+		var ink := Color("7ab7d1") if i==1 else Color("ca7856")
+		var rim := Color("c7f3ff") if i==1 else Color("ffd29a")
+		B._silk(c,foot,foot+Vector2(side*109.,4.),bend,bank,21.,light,ink,rim,1.,11)
+		B._silk(c,bank,bend,bank.lerp(end,.54),end,33.,light,ink,rim,1.,11)
+		Art.image(c,KEEL,QUILL,end,Vector2(side*123.,161.)*(.54+.46*f),side*(.64-.37*f),light,Vector2(.5,.52),rim)
+		if i==1:
+			var reach := smoothstep(.09,.37,t)
+			var source := foot+Vector2(side*(252.-182.*reach),16.)
+			Art.streak(c,source,188.,38.,-.11*side,light*(1.-smoothstep(.39,.64,t)))
 
-# Store a suspended tide at the caster. Its real draw-triggered wave is separate.
+const WAKE := preload("res://gemini_silent/vfx_hd/hakimi_dreamwake_atlas.png")
+const CURL := Rect2(3,146,638,375)
+
+# Dry cast. The first ripple comes from the draw pile side and gathers
+# beneath the feet. TideImpact owns all later contacts with enemies.
 static func _well(c:Node2D,hand:Vector2,t:float,tier:int) -> void:
-	var a := B._gate(t,.016,.11,.56,.94)
+	var a := B._gate(t,.008,.118,.59,.975)
 	if a<.01:return
-	var wind := smoothstep(.04,.48,t)
-	var p := hand+Vector2(130.,19.-36.*wind)
-	var r := 196.-86.*wind
-	for j in 3:
-		var k := 1.-2.*float(j%2)
-		var h := Vector2(0.,(j-1.)*46.)
-		var span := Vector2(r*k,15.*sin(t*7.+float(j)))
-		var swell := Vector2(0.,106.*k-33.*wind)
-		B._silk(c,p-span+h,p-span*.8+swell+h,p+span*.8+swell+h,p+span+h,32.-j*5.,a,TEAL,MINT,1.,12)
-	Art.image(c,FOLIO,Rect2(8,24,411,380),p,Vector2(191.,169.),-.29+.22*wind,a,Vector2(.5,.5),Color("9dfbe0"))
-	for i in (6 if tier>1 else 3):
-		var th:=9.*t+2.4*i
-		_glass(c,p+Vector2(cos(th)*r,sin(th)*73.),29.+i*4.,a*.85,th)
+	var pour := smoothstep(.026,.26,t)
+	var swell := smoothstep(.18,.496,t)
+	var tuck := smoothstep(.48,.92,t)
+	var heel := Vector2(-117.,-45.)
+	var toe := Vector2(186.,-63.)
+	var lead := Vector2(-531.,-29.).lerp(heel,pour)
+	var end := heel.lerp(toe,swell)
+	var width := 491.+365.*swell-208.*tuck
+	Art.image(c,Art.BRUSH,Art.SILVER,lead.lerp(end,.5),Vector2(width,79.+64.*swell),-.031,a*.83,Vector2(.5,.5),Color("91d2ce"))
+	var lip := end+Vector2(36.-133.*tuck,-92.*swell*(1.-tuck))
+	Art.image(c,WAKE,CURL,lip,Vector2(387.+289.*swell,91.+261.*swell*(1.-tuck)),.08-.22*swell,.91*a,Vector2(.67,.58),Color("95dfd6"))
+	if tier>1:
+		var wrist := hand+Vector2(26.,25.)
+		var p := wrist.bezier_interpolate(wrist+Vector2(81.,56.),toe+Vector2(91.,-126.),toe,pour)
+		Art.image(c,Art.ALCHEMY,Art.VENOM,p,Vector2(103.,151.),-.13,a*(1.-smoothstep(.18,.28,t)),Vector2(.5,.5),Color("abd3ee"))
 
-# Cast-only froth also plays on an unpoisoned target. The answering
-# bubbles below require a committed increase from this exact card type.
+# A dry snap at the fingers is common to both outcomes. The enemy
+# response below requires a real increase, delivered via apothecary_dose.
 static func _foam(c:Node2D,p:Vector2,t:float) -> void:
-	for i in 5:
-		var u:=(t-.039*i)/.53
-		if u<=0. or u>=1.:continue
-		var pos := p+Vector2(49.+139.*u+48.*sin(i*2.6+u*4.),56.-160.*u+23.*sin(i*1.93))
-		if pos.y< -558.:pos.x=maxf(314.,pos.x)
-		_glass(c,pos,54.+i*13.,B._gate(u,0.,.25,.62,.97),u*2.+i)
+	var a := B._gate(t,.006,.062,.137,.231)
+	if a<.01:return
+	var swell := smoothstep(.015,.136,t)
+	var pop := smoothstep(.126,.218,t)
+	var at := p+Vector2(49.+21.*swell,-8.-36.*swell)
+	Art.image(c,MOON,BUBBLE,at,Vector2(59.+46.*swell,63.+45.*swell-76.*pop),-.22,a*(1.-pop),Vector2(.5,.5),Color("d2cde0"))
+	for i:int in 3:
+		var axis := Vector2.from_angle(-2.08+1.38*i)
+		Art.streak(c,at+axis*(37.+57.*pop),42.-28.*pop,11.,axis.angle(),a*pop)
 
 static func _cluster(c:Node2D,hit:Vector2,u:float) -> void:
-	for j in 5:
-		var phase := PI*j*.79+.64*u
-		var pos := hit+Vector2(cos(phase)*(86.+59.*u),94.-115.*u+46.*sin(phase))
-		_glass(c,pos,(46.+j*12.)*(.5+.57*sin(u*PI)),B._gate(u,.0,.16,.57,.99),phase)
+	if not hit.is_finite():return
+	var pool := hit+Vector2(0.,98.)
+	var gate := B._gate(u,0.,.095,.53,.97)
+	Art.image(c,Art.BRUSH,Art.SILVER,pool,Vector2(404.,89.)*(.72+.28*gate),-.07,.89*gate,Vector2(.5,.5),Color("80ce98"))
+	for j:int in 3:
+		var v := clampf((u-.092*j)/.79,0.,1.)
+		var lift := smoothstep(.05,.96,v)
+		var pop := smoothstep(.64,.95,v)
+		var side := -1. if j==1 else 1.
+		var d := (254.-34.*j)*smoothstep(0.,.36,v)
+		var pos := pool+Vector2(side*(204.+51.*j+60.*lift),-(254.-24.*j)*lift-.31*d)
+		Art.image(c,MOON,BUBBLE,pos,Vector2(d,d*(.40+.73*lift))*(1.-.44*pop),side*.18,gate*(1.-pop),Vector2(.5,.5),MINT)
+		if pop>.001:
+			var spray := pos+Vector2(59.*side,-74.)*pop
+			Art.image(c,Art.ALCHEMY,Art.VENOM,spray,Vector2(48.,66.),.48*side,gate*sin(PI*pop))
 
 static func _seed(c:Node2D,p:Vector2,t:float) -> void:
 	var a := B._gate(t,.01,.084,.264,.61)

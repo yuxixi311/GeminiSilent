@@ -4,46 +4,45 @@ extends RefCounted
 const Paint := preload("res://gemini_silent/scripts/hakimi_relics.gd")
 
 static func paint(c: Node2D, key: String, t: float, points: Array[Vector2],
-		sprite: Node, front_seat: float) -> void:
+		_sprite: Node, front_seat: float) -> void:
 	if points.is_empty() or not points[0].is_finite() or points[0].is_zero_approx() or not is_finite(t):
 		return
 	if key == "dagger_throw":
-		_stream(c, t, sprite, front_seat)
+		_stream(c, t, points[0], front_seat)
 	elif key == "predator":
 		_stoop(c, t, points[0], front_seat)
 
 
-# One crystal dagger already leaves the hand on the 190 ms Spine key.
-# Fold the ink back behind its actual hilt. Never draw a second missile.
-static func _stream(c: Node2D, t: float, sprite: Node, front_seat: float) -> void:
-	if t <= .19 or t >= .56 or not is_instance_valid(sprite) or not sprite.has_method("get_skeleton"):
-		return
-	var rig = sprite.call("get_skeleton")
-	if not is_instance_valid(rig): return
-	var slot = rig.find_slot("vfx_blade_01")
-	if not is_instance_valid(slot): return
-	var item = slot.get_attachment()
-	if not is_instance_valid(item) or item.get_attachment_name() != "vfx2_crystal_shiv_hero":
-		return
-	var blade = rig.find_bone("vfx_blade_01")
-	if not is_instance_valid(blade): return
-	var pin: Vector2 = blade.local_to_world(Vector2(-73., 0.))
-	if not pin.is_finite() or pin.x < 248.: return
-	var a := smoothstep(.19, .235, t) * (1. - smoothstep(.403, .56, t))
-	if front_seat > 0.:
-		a *= 1. - smoothstep(front_seat-270., front_seat-146., pin.x)
-	if a < .01: return
-	var fan := smoothstep(.21, .44, t)
-	var turn := smoothstep(.32, .54, t)
-	var width := minf(pin.x-193., 166.+267.*fan)
-	var height := 91.+53.*fan-49.*turn
-	# Two painted folds share the same clasp. The paper curls away
-	# without displaying cards, even when the player cannot draw.
-	Paint.image(c, Paint.PAPER, Paint.INK, pin, Vector2(width,height),
-			-.18+.25*turn, .93*a, Vector2(.965,.21))
-	Paint.image(c, Paint.BRUSH, Paint.SILVER, pin, Vector2(.89*width,-.62*height),
-			.22-.19*turn, .86*a, Vector2(.96,.12))
-
+# A single throw. The guard catches up to the tip, never crosses it.
+# Leave the actual draw and the selected discard to the native hand.
+static func _stream(c:Node2D,t:float,at:Vector2,front_seat:float) -> void:
+	if t<.002 or t>.54:return
+	var side := signf(at.x)
+	var distance := absf(at.x)
+	if distance<110.:return
+	var start := Vector2(side*minf(distance*.31,257.),-411.)
+	var touch := at+Vector2(-side*minf(45.,.09*distance),-14.)
+	var z := clampf(distance/1290.,.26,1.)
+	var u := smoothstep(0.,.143,t)
+	var spin := smoothstep(.008,.104,t)
+	var fold := smoothstep(.139,.254,t)
+	var rise := minf(486.,.174*distance)
+	var pivot := start.lerp(touch,u)-Vector2(0.,rise*4.*u*(1.-u))
+	var axis := (touch-start+Vector2(0.,4.*rise*(2.*u-1.))).normalized()
+	var roll := side*TAU*(spin-1.)
+	var length := (398.+237.*spin-239.*fold)*z
+	var tip := pivot-axis*39.*fold
+	var blade := tip-axis.rotated(roll)*(.5*length)
+	var a := smoothstep(.0,.028,t)*(1.-fold)
+	if front_seat>0. and side>0. and absf(blade.x-front_seat)<295.:a*=.19
+	if a>.012:
+		var tail := tip-axis*length*.62
+		Paint.streak(c,tail,length*.98,135.*z,axis.angle(),a*.74,2)
+		Paint.blade(c,blade,axis.angle()+roll,length,cos(roll),u,a,true)
+	# Wrist recoils in two directions. No fake cards or guaranteed draws.
+	var home := smoothstep(.208,.476,t)
+	var w := start+Vector2(-side*123.*home,82.*sin(PI*home))
+	Paint.image(c,Paint.BRUSH,Paint.SILVER,w,Vector2(276.*side,88.),-.44*side,.69*sin(PI*home),Vector2(.73,.5))
 
 # The diving steel rolls from edge to broadside at the 173 ms arm cue.
 # End the sweep on the near edge, leaving the game's damage number alone.

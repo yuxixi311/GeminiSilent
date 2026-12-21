@@ -24,26 +24,27 @@ static func paint(c:Node2D,key:String,t:float,tier:int,points:Array[Vector2],gif
 
 
 static func _glass(c:Node2D,p:Vector2,side:float,t:float) -> void:
-	if t>.78: return
-	var f := smoothstep(.0,.21,t)
-	var shed := smoothstep(.33,.78,t)
-	var a := smoothstep(0.,.065,t)*(1.-shed)
-	# A falling last grain follows the hit. Keep the sand over that
-	# enemy, even when the dial has to lean in from the viewport edge.
-	var pos := p+Vector2(-side*(546.-68.*f),-952.+202.*f-104.*shed)
-	var angle := side*(-1.09*(1.-f)+.14*sin(f*PI)-.11*shed)
-	var scale := .82+.20*f-.14*shed
-	# A single last drop carries the eye to the actual struck creature.
-	var foot := pos+Vector2.DOWN.rotated(angle)*364.*scale
-	var fall := smoothstep(.153,.47,t)
-	var arc := sin(PI*fall)
-	var bead := foot.lerp(p+Vector2(-91.*side,-59.),fall)+Vector2(-44.*side,-48.)*arc
-	if arc>.01:
-		Art.image(c,Art.ALCHEMY,Art.VENOM,bead,Vector2(36.,60.)*arc,-.32*side,a*arc,Vector2(.5,.5),Color(1.4,.84,.55))
-	Art.image(c,Art.ALCHEMY,Art.GLASS,pos,Vector2(398.,773.)*scale,angle,a)
-	var cut := smoothstep(.109,.24,t)
-	if cut>0.:
-		Art.streak(c,p+Vector2(-52.*side,-22.),882.*cut,98.,-.44*side,a*(1.-shed),1)
+	# The real target has already been selected by AfterDamageGiven.
+	# Tip the glass immediately. The final grain becomes the drawing nib.
+	if t>.413:return
+	var turn := smoothstep(.0,.145,t)
+	var vanish := smoothstep(.089,.225,t)
+	var a := smoothstep(.0,.025,t)
+	var pos := p+Vector2(-side*(553.-69.*turn),-721.+68.*turn)
+	var angle := side*(-.29-.51*turn)
+	var sc := .93-.24*vanish
+	var foot := pos+Vector2.DOWN.rotated(angle)*346.*sc
+	var contact := p+Vector2(-148.*side,45.)
+	var f := smoothstep(.023,.201,t)
+	var bead := foot.lerp(contact,f)+Vector2(-41.*side,28.)*sin(PI*f)
+	Art.image(c,Art.ALCHEMY,Art.GLASS,pos,Vector2(398.,773.)*sc,angle,a*(1.-vanish))
+	Art.image(c,Art.ALCHEMY,Art.VENOM,bead,Vector2(54.,82.),angle,a*(1.-smoothstep(.17,.214,t)),Vector2(.5,.5),Color(1.26,.81,.56))
+	var sweep := smoothstep(.176,.264,t)
+	var erase := smoothstep(.248,.411,t)
+	var dir := Vector2(419.*side,-234.)
+	var trail := dir*(sweep-erase)
+	if trail.length_squared()>4.:
+		Art.streak(c,contact+dir*erase+trail*.5,trail.length(),86.-51.*erase,dir.angle(),(1.-erase)*a,1)
 
 
 # The raven is an ink impression matching the card art. Break away the
@@ -90,59 +91,82 @@ static func _flight(c:Node2D,p:Vector2,side:float,t:float) -> void:
 		Art.streak(c,aim+Vector2(0.,-76.-90.*k),812.*k,81.,-.13*side,a*.78,0)
 
 
-# The fan's paper is folded on radial ribs meeting at the painted brass
-# rivet. Each rib pivots separately. Outer points use a clamped UV so
-# neighbouring art on the same sheet cannot leak onto the fan.
-static func _paper(c:Node2D,hinge:Vector2,openness:float,tilt:float,a:float,tier:int) -> void:
-	var n := 36 if tier>1 else 22
-	var extent := Art.FAN.size
-	var pivot := Vector2(316.,415.)
-	var xy := PackedVector2Array()
+# Fan of Knives equips the caster. The long shape on the ground is a
+# foreshortened reflection, never a hit marker on a creature.
+static func _fan_print(c:Node2D,hub:Vector2,spread:float,a:float,tier:int) -> void:
+	if spread<.045 or a<.01:return
+	var xf := c.get_global_transform_with_canvas()
+	if absf(xf.determinant())<.000001:return
+	var viewport := c.get_viewport_rect()
+	var origin := xf*hub
+	var floor_edge := xf.affine_inverse()*Vector2(viewport.end.x-viewport.size.x*.049,origin.y)
+	if not floor_edge.is_finite() or floor_edge.x<hub.x+300.:return
+	var end := lerpf(hub.x+158.,floor_edge.x,spread)
+	var run := end-hub.x
+	var n := 16 if tier>1 else 10
+	var points := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var colors := PackedColorArray()
-	var index := PackedInt32Array()
+	var idx := PackedInt32Array()
 	var sheet := Art.PAPER.get_size()
-	xy.push_back(hinge)
-	uv.push_back((Art.FAN.position+pivot)/sheet)
-	colors.push_back(Color(Color.WHITE,a))
+	var pivot := Vector2(316.,415.)
+	points.append(hub)
+	uv.append((Art.FAN.position+pivot)/sheet)
+	colors.append(Color(.52,.54,.87,.32*a))
 	for j in n+1:
-		var angle := lerpf(-1.34,1.34,float(j)/n)
-		var d := Vector2.UP.rotated(angle)
-		var edge := minf((pivot.y-2.)/maxf(.01,-d.y),(minf(pivot.x,extent.x-pivot.x)-1.)/maxf(.001,absf(d.x)))
-		var fold := 1.-openness
-		var shade := 1.-(.11 if j%2 else .0)*fold
-		var v := Vector2.UP.rotated(tilt+angle*(.06+.94*openness))
-		xy.push_back(hinge+v*edge*(1.89-.055*fold*(j%2)))
-		uv.push_back((Art.FAN.position+pivot+d*edge)/sheet)
-		colors.push_back(Color(shade,shade,shade,a))
+		var f := float(j)/n
+		var d := Vector2.UP.rotated(lerpf(-1.29,1.29,f))
+		var radius := minf(411./maxf(.01,-d.y),309./maxf(.01,absf(d.x)))
+		var lip := hub+Vector2(run*(.49+.51*f),(lerpf(-97.,48.,f)-45.*sin(PI*f))*spread)
+		points.append(lip)
+		uv.append((Art.FAN.position+pivot+d*radius)/sheet)
+		colors.append(Color(.69,.75,1.,a*(.21+.33*sin(PI*f))))
 		if j>0:
-			index.append(0)
-			index.append(j)
-			index.append(j+1)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),index,xy,colors,uv,PackedInt32Array(),PackedFloat32Array(),Art.PAPER.get_rid())
-	Art.image(c,Art.PAPER,Rect2(270.,1118.,94.,50.),hinge,Vector2(177.,94.),tilt,a,Vector2(.5,0.))
+			idx.append(0)
+			idx.append(j)
+			idx.append(j+1)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,points,colors,uv,PackedInt32Array(),PackedFloat32Array(),Art.PAPER.get_rid())
+	# Horizontal washes fade out below the enemy, away from intent and HP.
+	for j in 3:
+		var ray := points[1+roundi((.18+.32*j)*n)]-hub
+		Art.streak(c,hub+ray*.56,ray.length()*.88,23.+17.*spread,ray.angle(),.34*a,0,j==1)
 
 
 static func _fan(c:Node2D,t:float,gifts:Array[float],tier:int) -> void:
-	if t>1.58: return
-	var open := smoothstep(.025,.337,t)
-	var fold := smoothstep(.82,1.28,t)
-	var a := smoothstep(0.,.090,t)*(1.-smoothstep(1.,1.37,t))
-	var hinge := Vector2(548.+73.*open,-516.-81.*open+120.*fold)
-	var tilt := -.56*(1.-open)+.14-.37*fold
-	if a>.01:
-		_paper(c,hinge,open*(1.-fold),tilt,a,tier)
+	if t>1.53:return
+	var host:Object = c.get("owner_vfx")
+	var grip := Vector2(188.,-473.)
+	if is_instance_valid(host) and host.has_method("_blade_wrist"):
+		var now:Vector2 = host.call("_blade_wrist")
+		if now.is_finite():grip = now
+	var open := smoothstep(.016,.317,t)
+	var close := smoothstep(.756,1.087,t)
+	var lift := open*(1.-close)
+	var alpha := smoothstep(.0,.081,t)*(1.-smoothstep(.942,1.172,t))
+	var hub := grip+Vector2(29.+14.*lift,26.)
+	var tilt := -.42+.31*open+.71*close
+	if alpha>.005:
+		_fan_print(c,Vector2(maxf(169.,hub.x),-21.),lift,alpha,tier)
+		# The blades share a point just behind the guard. Spread to the
+		# outside of the forearm, with the longest blade at the centre.
+		for j in 5:
+			var b := 4.-floorf(j*.5) if j%2==0 else floorf(j*.5)
+			var k := b-2.
+			var angle := tilt+k*(.043+.368*lift)
+			var axis := Vector2.from_angle(angle)
+			var length_px := (347.+232.*lift-49.*absf(k))*(1.-.31*close)
+			var root := hub+Vector2(7.*absf(k),k*13.*lift)
+			var a := alpha*(1.-.098*absf(k))
+			Art.blade(c,root+axis*length_px*.29,angle,length_px,.42*k,open,a,j%2==0)
+	# A grant leaves the hinge on its own clock, never the enemy row.
 	for i in gifts.size():
-		var dt := t-gifts[i]
-		var u := smoothstep(.0,.21,dt)
-		var give := smoothstep(.91,1.39,t)
-		var alpha := smoothstep(0.,.063,dt)*(1.-smoothstep(1.19,1.48,t))
-		if alpha<.01: continue
-		var angle := (-.86+.57*i)*open+tilt
-		var dir := Vector2.UP.rotated(angle)
-		var site := hinge+dir*(318.+376.*u)
-		site=site.lerp(Vector2(348.+117.*i,-331.),give)
-		Art.blade(c,site,dir.angle()+give*.95,434.,sin(u*PI),u,alpha,i%2==0)
+		var age := t-gifts[i]
+		if age<=0. or age>.46:continue
+		var f := smoothstep(.0,.437,age)
+		var tip := Vector2(262.+109.*(i%4),46.)
+		var center := hub.bezier_interpolate(hub+Vector2(270.,44.),tip+Vector2(98.,-176.),tip,f)
+		var ink := smoothstep(.0,.041,age)*(1.-smoothstep(.248,.43,age))
+		Art.blade(c,center,.43+1.46*f,268.-112.*f,.7-f,f,ink,i%2==0)
 
 
 static func _write(c:Node2D,t:float,gifts:Array[float]) -> void:

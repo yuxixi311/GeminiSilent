@@ -229,9 +229,9 @@ func discard_reaction() -> void:
 	if is_instance_valid(_constellation):
 		_constellation._forget_gesture()
 
-func notify_power_cast(card_id:String) -> void:
+func notify_power_cast(card_id:String,ink_fan:bool=false) -> void:
 	if _auras_enabled and _quality_tier>0 and is_instance_valid(_constellation):
-		_constellation.cast_card(card_id)
+		_constellation.cast_card(card_id,ink_fan)
 
 func set_party_layout(rear:float,front:float) -> void:
 	if is_instance_valid(_constellation):

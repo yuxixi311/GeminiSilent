@@ -493,7 +493,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 		if is_instance_valid(face_rig):
 			_eyes=_bone(face_rig,"eye_r_lid",_eyes)
 	if is_instance_valid(_trim):
-		_trim.visible = visible and (not _cue_only or _chapter=="card_backflip_star") and (_chart>.004 or _show(2)>.004 or _show(3)>.004 or _lake>.005 or _spot >= .005 or (_chapter=="idle_loop" and _alpha.has(DOUBLE)))
+		_trim.visible = visible and (not _cue_only or _chapter=="card_backflip_star") and (_on_hand38() or _chart>.004 or _show(2)>.004 or _show(3)>.004 or _lake>.005 or _spot >= .005 or (_chapter=="idle_loop" and _alpha.has(DOUBLE)))
 		if _trim.visible:
 			_trim.queue_redraw()
 	if not visible:
@@ -1906,10 +1906,13 @@ var _ahead:=0.
 var _room:=1.
 var _edge_mat:ShaderMaterial
 
-func cast_card(card_id:String) -> void:
+var _has_ink_fan := false
+
+func cast_card(card_id:String,ink_fan:bool=false) -> void:
 	var key:=card_id.strip_edges().to_lower()
 	if not OPENINGS.has(key):return
 	_cast=key
+	_has_ink_fan=ink_fan and key=="fan_of_knives"
 	_cast_age=0.
 	_cast_len=.96 if key in FLOURISH else .69
 	if key=="accelerant":_cast_len=1.03
@@ -2009,7 +2012,115 @@ func _draw_silver_cast(which:String, origin:Vector2, zoom:float, weight:float) -
 	if is_mirror:
 		_swatch(1,pivot+Vector2(-27.*reach,7.),Vector2(86.,58.)*zoom,-2.61+.18*turn,opacity*.62)
 
+# One-shot surface pass. The equipped knife case, proc counters and
+# on-benefit reactions keep their own ownership and clocks.
+const FirstSteel38 := preload("res://gemini_silent/scripts/hakimi_relics.gd")
+
+func _on_hand38() -> bool:
+	return _cast=="infinite_blades" or _cast=="accuracy" or _cast=="phantom_blades" or _cast=="tools_of_the_trade"
+
+
+func _intro38(layer:Node2D) -> void:
+	if not _posed or _cue_only or not _on_hand38():return
+	var t := clampf(_cast_age/_cast_len,0.,1.)
+	var a := smoothstep(.0,.091,t)*(1.-smoothstep(.707,.994,t))*_fade
+	if a<.006:return
+	# This is an opening only. The idle gear and actual turn-start benefits
+	# still use their own hooks. Route the hand-off above the character.
+	var left_room := 1. if _rear<=0. else clampf((_rear-95.)/185.,.36,1.)
+	var right_room := 1. if _ahead<=0. else clampf((_ahead-95.)/185.,.36,1.)
+	var size := .76 if _packed_party() else 1.
+	if _cast=="tools_of_the_trade":
+		# A single card turns at the hands. Separate the dark intake from
+		# the light reverse without showing an immediate draw or discard.
+		var intake := smoothstep(.03,.495,t)
+		var send := smoothstep(.475,.91,t)
+		var flip := smoothstep(.4,.576,t)
+		var seat := Vector2(27.,-89.).lerp(_hand,.28)
+		seat.y = maxf(seat.y,_eyes.y+84.)
+		var port := Vector2(-192.*left_room,-72.)
+		var exit_at := Vector2(189.*right_room,-58.)
+		var take := port.lerp(seat,intake)-Vector2(0.,29.*sin(PI*intake))
+		var release := seat.lerp(exit_at,send)-Vector2(0.,23.*sin(PI*send))
+		var here := take.lerp(release,flip)
+		var width := .15+.85*absf(cos(PI*flip))
+		var lean := -.85*(1.-intake)+.71*send
+		_g24_flow(layer,port,port+Vector2(13.,-53.),seat-Vector2(48.,0.),take,9.,IRIS,ICE,a*(1.-flip)*.78,intake)
+		_g24_flow(layer,seat,seat+Vector2(31.,-26.),exit_at-Vector2(44.,18.),release,8.,PEARL,ROSE,a*flip*(1.-send),send)
+		_stamp(layer,LEAF,here,Vector2(75.*width,100.)*size,lean,a*(1.-flip))
+		_ink(layer,8,here,(104.-39.*send)*size,lean,a*flip)
+		_ink(layer,6,here,22.+27.*(1.-width),lean,a*.86)
+		return
+	if _cast=="infinite_blades":
+		# Keep the two hilts apart until after the power flash. The blade
+		# tips arrive first; hide their length inside the belt as they seat.
+		var lock := _hip_socket()
+		for i in 2:
+			var side := -1. if i==0 else 1.
+			var room := left_room if i==0 else right_room
+			var phase := t-.067*i
+			var open := smoothstep(.0,.32,phase)
+			var close := smoothstep(.41,.826,phase)
+			var grip := lock+Vector2(side*(94.+52.*open)*room,-39.-35.*open)*size
+			grip.y = maxf(grip.y,_eyes.y+62.)
+			grip = grip.lerp(lock+Vector2(13.*side,-18.),close)
+			var point := lock+Vector2(-side*24.*open,-2.)*size
+			var axis_in := point-grip
+			var span := minf(214.*size,axis_in.length()/.86)
+			var crop := 1.-.75*close
+			var rect := Rect2(809. if i==0 else 1180.,1.,341.,1019.*crop)
+			FirstSteel38.image(layer,FirstSteel38.FORGE,rect,grip,Vector2(58.*size,span),axis_in.angle()-PI*.5,a*(1.-smoothstep(.72,.88,phase)),Vector2(.5,.14))
+		var clasp := smoothstep(.55,.8,t)
+		FirstSteel38.streak(layer,lock,73.-28.*clasp,13.,-.38,a*clasp,1)
+		_ink(layer,6,lock,15.+33.*sin(PI*clasp),.22,a*clasp)
+		return
+	if not _holds_edge[0]:return
+	var hilt:Vector2 = _steel[0]
+	var tip:Vector2 = _steel[1]
+	var axis := tip-hilt
+	var length_px := axis.length()
+	if not axis.is_finite() or length_px<5. or length_px>119.:return
+	if Geometry2D.get_closest_point_to_segment(_eyes,hilt,tip).distance_to(_eyes)<29.:return
+	var normal := axis.orthogonal().normalized()
+	if _cast=="accuracy":
+		# Hone both bevels into the actual point. No reticle over a target.
+		var run := smoothstep(.145,.707,t)
+		var p := hilt.lerp(tip,run)
+		var r := (11.-8.*run)*minf(1.,length_px/36.)
+		# Two short glints close onto the actual point, clear of the face.
+		for side in [-1.,1.]:
+			var offset := normal*float(side)*(1.-run)*29.
+			var tail := hilt.lerp(tip,maxf(0.,run-.74))+offset
+			if Geometry2D.get_closest_point_to_segment(_eyes,tail,p).distance_to(_eyes)<31.:continue
+			_g24_flow(layer,tail,tail.lerp(p,.32)+offset*.48,p-axis*.12,p,r,Color("8476bb"),Color("c1faff"),a,run)
+		FirstSteel38.streak(layer,p-axis*.083,21.+30.*sin(PI*run),7.,axis.angle(),a,0)
+		_ink(layer,6,p,21.+27.*run,.25+axis.angle(),a*run,Color("ddfcff"))
+		return
+	# Fan below the held blade before folding back into the sleeve.
+	var cuff := _hand.lerp(_elbow,.44)
+	var down := normal if normal.y>=0. else -normal
+	for i in 2:
+		var phase := t-.103*i
+		var open := smoothstep(.048,.33,phase)
+		var tuck := smoothstep(.417,.77,phase)
+		var spread := open*(1.-tuck)
+		var base := hilt.lerp(cuff,tuck)
+		var edge := tip.lerp(cuff,tuck)+spread*(down*(30.+41.*i)+axis.normalized()*(40.-18.*i)*right_room)*size
+		edge.y = minf(edge.y,-28.)
+		if Geometry2D.get_closest_point_to_segment(_eyes,base,edge).distance_to(_eyes)<27.:continue
+		var reach := edge-base
+		if reach.length_squared()<20.:continue
+		var opacity := a*open*(1.-tuck)*(.91-.17*i)
+		FirstSteel38.blade(layer,base+reach*.419,reach.angle(),reach.length()*1.16,.26,open,opacity,true)
+		_ink(layer,7,edge,18.+9.*spread,.12,opacity*.84)
+	var close := smoothstep(.49,.84,t)
+	_ink(layer,7,tip.lerp(cuff,close),34.-13.*close,-.16,a*close,Color("b5d9f5"))
+
+
 func _opening() -> void:
+	if _on_hand38():
+		if not is_instance_valid(_trim) or not _trim.visible:_intro38(self)
+		return
 	if _cast.is_empty():return
 	var t:=clampf(_cast_age/_cast_len,0.,1.)
 	var a:=smoothstep(0.,.136,t)*(1.-smoothstep(.57,1.,t))*_fade
@@ -2055,26 +2166,6 @@ func _opening() -> void:
 				var c:=Vector2((-176.+(i-1)*57.+14.*cos(TAU*q+i))*z,-71.-103.*h-18.*i)
 				_stamp(self,[SERP_L,SERP_M,SERP_R][i],c,Vector2(141.,150.+107.*h)*z,.23*(i-1)-.18*sin(TAU*q),a*h*coils,Color(1.17,1.12,1.19))
 			_stroke(water-Vector2(100.,0.),water-Vector2(38.,39.*arc),_boot,6.,IRIS,ICE,a)
-		"phantom_blades":
-			if _packed_party():
-				_draw_silver_cast(_cast,p,z,a)
-				return
-			# Ghost edges peel from the real blade in one sweep. The stern,
-			# book and water remain clear. No conjured cards are implied.
-			var edge:Vector2=_steel[1]-_steel[0]
-			if edge.length_squared()<1.:return
-			var direction:=edge.angle()
-			for i in 3:
-				var phase:=clampf((t-.145-.061*i)*1.48,0.,1.)
-				var open:=smoothstep(.035,.51,phase)*(1.-smoothstep(.62,1.,phase))
-				if open<.01:continue
-				var bend:=open*(.29+.34*i)
-				var hinge:Vector2=_steel[0]+Vector2(7.+5.*i,3.+9.*i)*open
-				var span:=(86.+i*5.)*(.73+.27*open)
-				var tilt:=direction+bend
-				var tip:=hinge+Vector2(.61*span,0.).rotated(tilt)
-				_stroke(hinge,hinge.lerp(tip,.53)+Vector2(3.,2.),tip,2.8,IRIS,ICE,a*open*.8)
-				_silver_at(hinge,span,tilt+PI*.5,sin(phase*PI+.7*i),a*open*.87)
 		"panache":
 			# Five petals open from the mast, one for each card in the counter.
 			for i in 5:
@@ -2086,18 +2177,22 @@ func _opening() -> void:
 				_star(tip,8.,PEARL,a,r)
 			_swatch(0,p,Vector2(117.,127.)*z,t*.97,a)
 		"tracking":
-			var hub:=_opening_anchor(p,z)+Vector2(0.,11.-18.*arc)
-			var close:=smoothstep(.13,.49,t)
-			var loose:=smoothstep(.47,.67,t)
-			var aperture:=(70.-54.*close+9.*loose)*z
-			for k in [-1.,1.]:
-				var tip:=hub+Vector2(k*aperture,0.)
-				var mid:=tip+Vector2(24.*k*z,0.)
-				_stroke(tip+Vector2(0.,-39.*z),mid,tip+Vector2(0.,39.*z),5.,ROSE,GOLD,a)
-				_stroke(mid+Vector2(k*17.*z,0.),mid,tip,3.,ICE,PEARL,a)
-			var chase:=hub+Vector2(-40.*(1.-close),22.*(1.-close))
-			_star(chase,10.+10.*close,GOLD,a,.8*close)
-			_glow(chase,39.,PEARL,a*.34*close)
+			# Pick up a trail at her heel; sight along it. No target has
+			# been marked yet and no enemy-side debuff is drawn.
+			var reach:=131.*z
+			var nose:=_instep+Vector2(8.,-11.)
+			for i in 3:
+				var when:=smoothstep(.05+.13*i,.29+.13*i,t)
+				var tip:=nose+Vector2((.29+.37*i)*reach,-11.-26.*(i%2))
+				var tail:=tip-Vector2(56.*z,1.)
+				_stroke(tail,tail+Vector2(22.,-11.),tip,5.8*z,ICE,GOLD,a*when)
+				_stamp(self,THORN,tip,Vector2(20.,38.)*z,1.17,a*when)
+			var eye:=nose+Vector2(reach*sweep,-23.-85.*sweep)
+			var sharpen:=smoothstep(.27,.71,t)
+			for d:float in [-1.,1.]:
+				var offset:=Vector2(0.,d*(38.-31.*sharpen)*z)
+				_stroke(eye-Vector2(51.,0.)*z,eye+2.*offset,eye+Vector2(51.,0.)*z,5.*z,ROSE,PEARL,a*sharpen)
+			_star(eye,15.*z,GOLD,a,.44*fall)
 		"well_laid_plans":
 			var shelf:=_opening_anchor(p,z)
 			var open:=smoothstep(.06,.33,t)*(1.-smoothstep(.53,.89,t))
@@ -2108,18 +2203,18 @@ func _opening() -> void:
 				_stroke(tip+Vector2(k*9.,20.),tip+Vector2(-k*5.,44.),shelf+Vector2(k*13.,55.-8.*open),4.,ROSE,GOLD,a)
 			_star(shelf+Vector2(0.,27.),12.,GOLD,a*fall,.76)
 		"master_planner":
-			var page:=_opening_anchor(p,z)
-			_ink(self,0,page,105.*z,-.29+.37*sweep,a)
-			var pen:=page+Vector2(89.*sweep-44.,12.-38.*arc)
-			_stroke(page+Vector2(-42.,12.),page+Vector2(15.,44.),pen,4.6,ROSE,GOLD,a)
-			_stamp(self,PETAL,pen+Vector2(14.,-22.),Vector2(28.,54.)*z,.63-.28*sweep,a,quiet)
-			_star(pen,10.,PEARL,a,.26)
-		"tools_of_the_trade":
-			var hinge:=_opening_anchor(p,z)
-			var toss:=Vector2(46.*cos(PI*sweep),-42.*sin(PI*sweep))*z
-			_ink(self,8,hinge-toss,80.*z,-.63+.9*sweep,a)
-			_stamp(self,LEAF,hinge+toss,Vector2(41.,64.)*z,.5-1.13*sweep,a,quiet)
-			_stroke(hinge-toss,hinge+Vector2(-39.,22.),hinge+toss,3.,ICE,GOLD,a*.73)
+			# A moving seam embosses a corner on every passing skill.
+			var hub:=Vector2(0.,-67.)
+			for i in 3:
+				var k:=float(i)-1.
+				var pen:=smoothstep(.07+i*.133,.38+i*.133,t)
+				var angle:=k*.46
+				var leaf:=hub+Vector2(k*71.*z,absf(k)*16.-25.*pen)
+				leaf=leaf.lerp(_hand+Vector2(18.,23.),1.-smoothstep(.01,.22,t))
+				_stamp(self,LEAF,leaf,Vector2(55.,77.)*z,angle,a,quiet)
+				var stamp:=leaf+Vector2(17.,-23.).rotated(angle)*z
+				_stroke(leaf,leaf+Vector2(0.,-21.*pen),stamp,5.,ROSE,GOLD,a*pen)
+				_star(stamp,z*(11.+14.*sin(PI*pen)),GOLD,a*pen,angle)
 		"abrasive":
 			_stamp(self,BRIAR,water-Vector2(0.,19.*arc),Vector2(119.,44.)*z,-.21*arc,a,quiet)
 			for i in 3:
@@ -2129,7 +2224,12 @@ func _opening() -> void:
 				var echo:=Vector2(-92.-(16.+21.*arc)*i,-94.+11.*i)
 				_stamp(self,MANTLE,echo,Vector2(70.,58.),-.23,a*(.81-.19*i),Color("edb2fc"))
 		"sneaky":
-			_stamp(self,GAZE,p+Vector2(0.,28.-17.*arc),Vector2(104.,54.+26.*arc)*z,.07,a)
+			# Tuck the mask into the hem towards the seated ally.
+			var side := -1. if _rear>0. or _ahead<=0. else 1.
+			var tuck := smoothstep(.06,.79,t)
+			var pt := Vector2(side*(132.-59.*tuck)*z,-131.+76.*tuck)
+			_stamp(self,MANTLE,pt,Vector2(-side*142.,85.)*z,side*(.13+.56*tuck),a*.79,quiet)
+			_stamp(self,GAZE,pt+Vector2(0.,-27.+23.*tuck),Vector2(107.,63.-52.*tuck)*z,side*.26,a*(1.-tuck))
 		"footwork":
 			_stamp(self,WIND,water+Vector2(72.*sweep-26.,8.-14.*arc),Vector2(126.,27.),-.14,a,quiet)
 			_stroke(water-Vector2(52.,-3.),water+Vector2(9.,14.),_instep,3.,ICE,IRIS,a)
@@ -2161,13 +2261,20 @@ func _opening() -> void:
 				palm.x=maxf(palm.x,_eyes.x+83.)
 				core=palm.lerp(spot,smoothstep(.62,.98,t))
 			var tilt:=PI*flip-.17*(1.-flip)+.13*sin(TAU*flip)
-			var sink:=core+Vector2(2.,36.).rotated(tilt)*z
-			var lip:=core+Vector2(1.,-26.).rotated(tilt)*z
-			var curl:=Vector2(54.+10.*arc,5.).rotated(tilt)*z
-			_g24_flow(self,lip,lip+curl,sink+curl*.88,sink,5.8*z,Color("8073b6"),Color("f4b476"),a*.75,t)
-			_g32_glass(self,core,Vector2(123.,131.)*z,tilt,a,0.)
-			var drop:=lip.bezier_interpolate(lip+curl,sink+curl*.88,sink,flip)
-			_stamp(self,DROPLET,drop,Vector2(58.,44.)*z,.45*cos(PI*flip),a*arc,Color("ffca8d"))
+			var lip:=core+Vector2(0.,31.)*z
+			var fork:=core+Vector2(0.,-14.)*z
+			var rise:=smoothstep(.024,.327,t)
+			var split:=smoothstep(.281,.593,t)
+			var back:=smoothstep(.571,.88,t)
+			_g32_glass(self,core,Vector2(112.,123.)*z,tilt,a,0.)
+			var bead:=lip.lerp(fork,rise)
+			_stamp(self,DROPLET,bead,Vector2(47.,53.)*z,PI,a*(1.-smoothstep(.27,.361,t)),Color("ffd494"))
+			for sign_x:float in [-1.,1.]:
+				var tip:=fork+Vector2(sign_x*(59.-46.*back)*split,split*(-52.+87.*back-12.*sign_x))*z
+				var bright:=a*smoothstep(.269,.366,t)*(1.-back)
+				if bright>.003:
+					_g24_flow(self,fork,fork-Vector2(0.,24.*z),tip+Vector2(0.,17.*z),tip,4.1*z,Color("94698b"),Color("e9b771"),bright*.86,t)
+					_stamp(self,DROPLET,tip,Vector2(42.,48.)*z,PI+sign_x*.43,bright,Color("ffca86"))
 		"noxious_fumes":
 			var neck:=_opening_anchor(p,z)+Vector2(0.,35.*z)
 			for i in 3:
@@ -2176,18 +2283,8 @@ func _opening() -> void:
 				var cloud:=neck+Vector2(23.*k*sin(PI*w),-83.*w-8.*i)*z
 				var shade:=Color("8883c4") if i==0 else (Color("7fdfb5") if i==1 else Color("dcffbc"))
 				_stamp(self,FOG,cloud,Vector2(118.+48.*w,67.+49.*w)*z,k*(.43-w*.8),a*sin(PI*w)*.89,shade)
-		"fan_of_knives","infinite_blades":
-			_draw_silver_cast(_cast,p,z,a)
-		"accuracy":
-			if not _packed_party():
-				var aim:=smoothstep(.13,.49,t)
-				var point:Vector2=_steel[0].lerp(_steel[1],aim)
-				_stamp(self,GLINT,point,Vector2(39.,39.)*(.4+.65*arc),.56*t,a*.96)
-				_stroke(_steel[0],_steel[0].lerp(point,.62),point,1.86,GOLD,ICE,a*aim)
-				return
-			var c:=p+Vector2(-31.+49.*sweep,1.)
-			_stamp(self,GLINT,c,Vector2(67.,65.)*z,.5*t,a)
-			_stroke(p-Vector2(52.,0.),p+Vector2(0.,.8),c+Vector2(21.,0.),2.4,GOLD,ICE,a)
+		"fan_of_knives":
+			if not _has_ink_fan:_draw_silver_cast(_cast,p,z,a)
 		"automation":
 			var hub:=_opening_anchor(p,z)
 			for i in 5:
@@ -2555,6 +2652,16 @@ func _draw() -> void:
 		_footfalls()
 	_echo_notes()
 	_opening()
+	# on_benefit is called for a confirmed Sneaky gain, not on cast.
+	var guard := _answer("sneaky")*_lit("sneaky")
+	if guard>.004:
+		var side := -1. if _rear>0. or _ahead<=0. else 1.
+		var room := _rear if side<0. else _ahead
+		var size := clampf((room-79.)/145.,.55,1.) if room>0. else 1.
+		var fold := smoothstep(.02,.216,float(_flashes["sneaky"]))
+		var edge := Vector2(side*(112.+23.*fold)*size,-37.-86.*fold)
+		_stamp(self,MANTLE,edge,Vector2(-side*124.,47.+106.*fold)*size,side*(.75-.48*fold),guard*.91,Color("adcded"))
+		_stamp(self,GAZE,edge,Vector2(107.,67.*fold)*size,-side*.16,guard*fold)
 	if _decanting:_decant()
 	if _chapter=="card_backflip_star" and _spot>0.0:
 		_passage()
@@ -3117,6 +3224,7 @@ func _dress() -> void:
 	if _chart>.004 and not _packed_party():_mantle_fold(true)
 	_wear_knives()
 	_charge_glass()
+	if _on_hand38():_intro38(_trim)
 	var watch:=0.0
 	if _chapter=="idle_loop":
 		watch=clampf(_weight(DOUBLE)*1.55,0.0,1.0)*smoothstep(0.0,0.17,_time)

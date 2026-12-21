@@ -7,12 +7,11 @@ const SHEET := preload("res://gemini_silent/vfx_hd/hakimi_keel_atlas.png")
 const BOAT := Rect2(38,120,461,290)
 const TRAP := Rect2(556,73,439,371)
 const SHEATH := Rect2(1090,24,412,440)
-const PAW := Rect2(49,557,437,402)
-const FEATHER := Rect2(534,522,464,462)
-const COMPASS := Rect2(1080,519,389,472)
+const NIGHT_TRAIN := preload("res://gemini_silent/vfx_hd/hakimi_mantle.png")
+const Deal := preload("res://gemini_silent/scripts/hakimi_deal_scenes.gd")
 
 
-static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],grants:Array[float]) -> void:
+static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],grants:Array[float],anchor:=Vector2.ZERO) -> void:
 	if tier<1 or t<=0. or t>=1.85: return
 	var u := smoothstep(0.,.53,t)
 	var a := smoothstep(.015,.13,t)*(1.-smoothstep(.48,.81,t))
@@ -25,7 +24,9 @@ static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],gr
 			if tier>1:
 				Art.image(c,SHEET,BOAT,p+Vector2(-4.,175.),Vector2(size.x,-size.y*.44),-roll*.32,.22*a)
 			Art.image(c,SHEET,BOAT,p,size,roll,a)
-		"hidden_daggers","storm_of_steel":
+		"hidden_daggers":
+			_pocket38(c,t,grants)
+		"storm_of_steel":
 			_forge(c,key,t,u,a,grants)
 		"knife_trap":
 			if targets.is_empty() or not targets[0].is_finite():return
@@ -33,22 +34,79 @@ static func paint(c:Node2D,key:String,t:float,tier:int,targets:Array[Vector2],gr
 			var width := 420.+203.*smoothstep(.02,.22,t)-68.*smoothstep(.22,.32,t)
 			Art.image(c,SHEET,TRAP,p,Vector2(width,width*.84),-.23+.30*u,a)
 		"shadow_step":
-			for i in range(3):
-				var b := t-.105*i
-				var ink := smoothstep(.0,.096,b)*(1.-smoothstep(.23,.54,b))
-				var p := Vector2(279.+186.*i,-85.-89.*i-69.*(i%2))
-				var edge := 240.+57.*(1.-smoothstep(.005,.091,b))
-				Art.image(c,SHEET,PAW,p,Vector2(edge,edge*.92),.64+.39*(i%2),ink)
+			# The trailing cloth tears away from the toe, folds back under
+			# the heel and stays loaded there. No discard or damage claim.
+			var retreat := smoothstep(.048,.376,t)
+			var coil := smoothstep(.289,.582,t)
+			var settle := smoothstep(.643,1.06,t)
+			var ink := smoothstep(.006,.112,t)*(1.-settle)
+			if ink<.006:return
+			var heel := Vector2(156.-391.*retreat,-33.-14.*coil)
+			var fall := sin(PI*retreat)
+			var sweep := Vector2(576.+404.*fall-176.*coil,197.+289.*fall+96.*coil)
+			var angle := -.38+.74*retreat-.29*coil
+			Art.image(c,Art.PAPER,Art.INK,heel,sweep,angle,ink,Vector2(.47,.81))
+			var width := 528.+345.*retreat-158.*coil
+			var height := 148.+227.*retreat+138.*coil-121.*settle
+			var at := heel+Vector2(71.+123.*coil,-26.*fall)
+			Art.image(c,NIGHT_TRAIN,Rect2(0,0,1774,887),at,Vector2(width,height),.31*fall-.14*coil,ink,Vector2(.58,.90))
+			if tier>1:
+				Art.streak(c,heel+Vector2(160.,-24.),893.*fall,128.,-.067,ink*fall,2)
 		"reflex":
-			var p := Vector2(487.+164.*sin(PI*u),-288.-269.*u)
-			Art.image(c,SHEET,FEATHER,p,Vector2(394.,395.),.75-1.12*u,a)
+			# Snatch back a falling page at the top of the jump; the second
+			# page follows the first under the elbow, away from the face.
+			var grip:=Vector2(268.,-435.) if anchor.is_zero_approx() else anchor
+			grip.x=clampf(grip.x,242.,361.)
+			grip.y=clampf(grip.y,-537.,-352.)
+			for i in 2:
+				var at:=t-.098*i
+				var pull:=smoothstep(.0,.261,at)
+				var fling:=smoothstep(.235,.579,at)
+				var ink:=smoothstep(.0,.065,at)*(1.-smoothstep(.393,.621,at))
+				var tip:=Vector2(981.,-87.).lerp(grip,pull)+Vector2(76.*i,-217.*sin(PI*pull))
+				tip+=Vector2(-516.*fling,364.*fling+96.*i)
+				Art.streak(c,tip+Vector2(152.,63.),508.,102.,.61-pull*.63,ink*sin(PI*pull))
+				Deal._packet(c,tip,331.-95.*fling,1.61-2.1*pull-.35*i,ink,PI*pull)
 		"tactician":
-			var fall := smoothstep(.237,.682,t)
-			var p := Vector2(609.-417.*fall,-373.-119.*sin(PI*u)+312.*fall)
-			var size := 402.-204.*fall
-			Art.image(c,SHEET,COMPASS,p,Vector2(size,size*.89),.25-1.02*u,a)
-			var r := p+Vector2(-56.-53.*fall,62.+36.*fall)
-			Art.streak(c,r,194.*u,42.,-.62,.78*a,1)
+			var heel:=Vector2(135.,-42.) if anchor.is_zero_approx() else anchor
+			var plant:=smoothstep(.0,.217,t)
+			var p:=Vector2(634.,-397.).lerp(heel,plant)
+			Deal._packet(c,p,399.-105.*plant,.18+1.2*plant,smoothstep(0.,.04,t)*(1.-smoothstep(.72,1.,plant)),plant*.86)
+			Deal.current(c,heel,t-.087,smoothstep(.076,.136,t)*(1.-smoothstep(.536,.777,t)),false)
+
+
+# Draw from a slit at the hip. The returning fold is decorative. There is
+# no extra discard count, and no blade until ink_gift records a real shiv.
+static func _pocket38(c:Node2D,t:float,grants:Array[float]) -> void:
+	var host:Object = c.get("owner_vfx")
+	var hip := Vector2(13.,-418.)
+	var palm := Vector2(208.,-437.)
+	if is_instance_valid(host) and host.has_method("_blade_wrist"):
+		var sprite:Object = host.get("_spine_sprite")
+		if is_instance_valid(sprite) and host.has_method("_tap_point28"):
+			var pin:Vector2 = host.call("_tap_point28","hip",Vector2(34.,-9.))
+			if pin.is_finite():hip = pin
+		var now:Vector2 = host.call("_blade_wrist")
+		if now.is_finite():palm = now
+	var slit := hip+Vector2(38.,62.)
+	var fold := smoothstep(.0,.183,t)
+	var weight := smoothstep(.0,.07,t)*(1.-smoothstep(.255,.458,t))
+	if weight>.01:
+		var crease := slit+Vector2(282.*(1.-fold),164.*(1.-fold))
+		Art.streak(c,crease,282.-113.*fold,36.,.59-1.21*fold,weight*.86,1)
+	for i in grants.size():
+		var age := t-maxf(.094,grants[i])-.067*i
+		if age<=0. or age>.648:continue
+		var draw := smoothstep(.0,.24,age)
+		var return_hand := smoothstep(.209,.603,age)
+		var k := float(i%3)
+		var hilt := slit.lerp(palm+Vector2(71.,67.*k+9.),draw)
+		var bottom := Vector2(291.+128.*k,18.)
+		hilt = hilt.bezier_interpolate(hilt+Vector2(193.,39.),bottom+Vector2(68.,-201.),bottom,return_hand)
+		var angle := 2.58-.44*draw-.84*return_hand-.24*k
+		var len_px := (112.+293.*draw)*(1.-.59*return_hand)
+		var opacity := smoothstep(.0,.07,age)*(1.-smoothstep(.399,.625,age))
+		Art.blade(c,hilt+Vector2.from_angle(angle)*.27*len_px,angle,len_px,.8-1.56*draw,draw,opacity,i%2==0)
 
 
 static func _forge(c:Node2D,key:String,t:float,u:float,a:float,grants:Array[float]) -> void:

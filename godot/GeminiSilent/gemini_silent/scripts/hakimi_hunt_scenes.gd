@@ -42,23 +42,35 @@ static func _slice(c:Node2D,t:float,at:Vector2,side:float,scale:float) -> void:
 	Relics.streak(c,center,edge.length()*scale,(232.-83.*drift)*scale,edge.angle(),fade)
 	_flare(c,center+edge*scale*.287+Vector2(0.,83.*scale),173.*scale,fade*.75)
 
-# One long fletching streams from a curved, moving edge. The gold quill
-# follows the leading edge, so the wing reads as one piece at game size.
+# Block at the shoulder, load the back foot, then carry the same cloth
+# forward. Only the very tip turns up at the native hit (~416 ms).
 static func _dash(c:Node2D,t:float,lead:Vector2,at:Vector2,side:float,scale:float) -> void:
-	var drive := smoothstep(.055,.321,t)
-	var rebound := smoothstep(.332,.64,t)
-	var a := smoothstep(.006,.079,t)*(1.-smoothstep(.37,.66,t))
-	if a < .01:return
-	var center := lead.lerp(Vector2(-116.,-196.),drive)+Vector2(-60.*rebound,-122.*sin(PI*drive))
-	var span := .68+.38*drive-.15*rebound
-	var trail := clampf(center.x-lead.x+109.,81.,1080.)
-	var edge := at+(center*Vector2(side,1.))*scale
-	var angle := (-.22+.123*drive-.13*rebound)*side
+	var a := smoothstep(.0,.054,t)*(1.-smoothstep(.415,.594,t))
+	if a<.01:return
+	var set_guard := smoothstep(.0,.137,t)
+	var drive := smoothstep(.198,.414,t)
+	var release := smoothstep(.405,.59,t)
+	var from := lead+Vector2(-113.-42.*set_guard,-16.+63.*set_guard)
+	var touch := Vector2(-39.,-19.)
+	var head := from.lerp(touch,drive)+Vector2(0.,91.*sin(PI*drive))
+	var hem := from+Vector2(-245.,228.)
+	var trail := hem.lerp(head,clampf(1.34*drive-.46+.11*release,0.,.98))
+	var flip := Vector2(side,1.)*scale
+	var edge := at+head*flip
+	var root := at+trail*flip
+	var shoulder := 136.+244.*set_guard-114.*release
+	var span := root.distance_to(edge)
 	c.draw_set_transform(Vector2.ZERO)
-	Relics.image(c,Relics.BRUSH,Rect2(2,38,409,191),edge+Vector2(0.,87.*scale),Vector2(trail,409.*span)*scale,
-			angle+(PI if side<0. else 0.),a*drive,Vector2(.98,.5),Color(1.23,1.18,1.14))
-	Relics.streak(c,edge,743.*span*scale,221.*span*scale,angle-PI*.5*side,a,1)
-	_flare(c,edge+Vector2(side*106.,-62.)*scale,194.*scale,a*drive,false)
+	# The cape and its silver lining turn around one moving seam.
+	var angle := (edge-root).angle()
+	Relics.image(c,Relics.VIOLET,Rect2(517.,1.,528.,489.),edge,Vector2(-minf(span+113.*scale,1130.*scale),side*shoulder*scale),angle,a*.89,Vector2(.08,.48),Color("a7c9e6"))
+	var foot := at+(lead+Vector2(-158.,300.)).lerp(Vector2(-72.,70.),drive)*flip
+	var wake := (248.+507.*sin(PI*drive))*scale
+	Relics.image(c,Relics.BRUSH,Relics.SILVER,foot,Vector2(side*wake,89.*scale),-.043*side,a*set_guard*.83,Vector2(.92,.5),Color("acdae5"))
+	var turn := smoothstep(.298,.428,t)
+	var normal := Vector2(side*(.06+.57*turn),-.998+.18*turn)
+	var length := (284.+157.*set_guard+132.*turn)*scale
+	Relics.streak(c,edge+normal*(31.*turn*scale),length,(188.-96.*turn)*scale,normal.angle(),a,0,side<0.)
 
 # The canvas transform includes the stage camera, but not draw_set_transform.
 # Reserve the HUD strip before choosing a lift or a rake direction.

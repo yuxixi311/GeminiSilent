@@ -16,6 +16,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Cards;
@@ -338,7 +339,7 @@ public static class CardActionPatch
             }
             PlayAction(director, cardKey, targetPositions, allEnemyPositions);
             if (cardKey is "blade_of_ink" or "fan_of_knives" or "memento_mori" or "cloak_and_dagger" or "up_my_sleeve"
-                or "hidden_daggers" or "storm_of_steel"
+                or "hidden_daggers" or "storm_of_steel" or "calculated_gamble" or "expertise"
                 && GeminiSilentConfig.EnableExtendedCombatVfx && director.HasMethod("ink_serial"))
             {
                 var serial = director.Call("ink_serial", cardKey).AsInt64();
@@ -537,6 +538,88 @@ public static class CardActionPatch
 
     [HarmonyFinalizer, HarmonyPatch(typeof(StormOfSteel), "OnPlay")]
     private static void EndStormOfSteel(CardPlay? __state) => EndEcho(__state);
+
+    // OnPlay receives a fresh branching context. The requested count is
+    // only a ceiling. A successful entry into hand is the only release.
+    private sealed record DealScope(CardPlay Play, AttackCue Cue, PlayerChoiceContext Context, int Limit)
+    {
+        public int Seen;
+        public bool Claimed;
+    }
+    private static readonly AsyncLocal<DealScope?> PendingDeal = new();
+    private static readonly AsyncLocal<DealScope?> DrawingDeal = new();
+
+    [HarmonyPrefix, HarmonyPatch(typeof(CalculatedGamble), "OnPlay")]
+    private static void EnterWager(CardPlay cardPlay, PlayerChoiceContext choiceContext, out DealScope? __state)
+    {
+        __state = PendingDeal.Value;
+        PendingDeal.Value = null;
+        try
+        {
+            if (!AttackCues.TryGetValue(cardPlay, out var cue) ||
+                cue.SkyKey is not ("calculated_gamble" or "expertise") ||
+                !ReferenceEquals(cardPlay.Card.Owner, cardPlay.Player) ||
+                !ReferenceEquals(choiceContext.LastInvolvedModel, cardPlay.Card)) return;
+            int limit = cardPlay.Card is CalculatedGamble
+                ? PileType.Hand.GetPile(cardPlay.Player).Cards.Count : CardPile.MaxCardsInHand;
+            if (limit > 0) PendingDeal.Value = new(cardPlay, cue, choiceContext, limit);
+        }
+        catch (Exception) { /* No estimate on failure. */ }
+    }
+    [HarmonyFinalizer, HarmonyPatch(typeof(CalculatedGamble), "OnPlay")]
+    private static void LeaveWager(DealScope? __state) => PendingDeal.Value = __state;
+
+    [HarmonyPrefix, HarmonyPatch(typeof(Expertise), "OnPlay")]
+    private static void EnterLedger(CardPlay cardPlay, PlayerChoiceContext choiceContext, out DealScope? __state)
+        => EnterWager(cardPlay, choiceContext, out __state);
+    [HarmonyFinalizer, HarmonyPatch(typeof(Expertise), "OnPlay")]
+    private static void LeaveLedger(DealScope? __state) => PendingDeal.Value = __state;
+
+    // Mask every nested draw. An unrelated discard passive cannot claim
+    // the parent's request, even if it draws for the same player.
+    [HarmonyPrefix, HarmonyPatch(typeof(CardPileCmd), nameof(CardPileCmd.Draw),
+        typeof(PlayerChoiceContext), typeof(decimal), typeof(Player), typeof(bool))]
+    private static void StartDeal(PlayerChoiceContext choiceContext, decimal count, Player player,
+        bool fromHandDraw, out DealScope? __state)
+    {
+        __state = DrawingDeal.Value;
+        if (__state != null) DrawingDeal.Value = null;
+        try
+        {
+            if (fromHandDraw || count <= 0 || PendingDeal.Value is not { Claimed: false } d ||
+                !ReferenceEquals(d.Context, choiceContext) || !ReferenceEquals(d.Play.Player, player) ||
+                !ReferenceEquals(choiceContext.LastInvolvedModel, d.Play.Card) ||
+                (d.Play.Card is CalculatedGamble && count != d.Limit)) return;
+            d.Claimed = true;
+            DrawingDeal.Value = d;
+        }
+        catch (Exception) { /* Preserve the native command. */ }
+    }
+    [HarmonyFinalizer, HarmonyPatch(typeof(CardPileCmd), nameof(CardPileCmd.Draw),
+        typeof(PlayerChoiceContext), typeof(decimal), typeof(Player), typeof(bool))]
+    private static void EndDeal(DealScope? __state)
+    {
+        if (!ReferenceEquals(DrawingDeal.Value, __state)) DrawingDeal.Value = __state;
+    }
+
+    [HarmonyPrefix, HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardDrawn))]
+    private static void DealArrived(ICombatState combatState, PlayerChoiceContext choiceContext,
+        CardModel card, bool fromHandDraw)
+    {
+        try
+        {
+            if (fromHandDraw || DrawingDeal.Value is not { } d || d.Seen >= d.Limit ||
+                !ReferenceEquals(PendingDeal.Value, d) || !ReferenceEquals(choiceContext, d.Context) ||
+                !ReferenceEquals(choiceContext.LastInvolvedModel, d.Play.Card) ||
+                !ReferenceEquals(card.Owner, d.Play.Player) || card.Pile?.Type != PileType.Hand ||
+                d.Cue.SkyKey is not { } key || !ReferenceEquals(LiveSky(d.Play, key, combatState), d.Cue) ||
+                d.Cue.Director.Call("ink_serial", key).AsInt64() != d.Cue.SkySerial) return;
+            d.Cue.Director.Call("ink_gift", key, d.Cue.SkySerial, ++d.Seen);
+            if (System.Environment.GetEnvironmentVariable("GS_READABILITY_TRACE") == "1")
+                Godot.GD.Print($"[Deal] {key} accepted {d.Seen}");
+        }
+        catch (Exception) { /* Missing or expired canvas: no card. */ }
+    }
 
     private static AttackCue? LiveSky(CardPlay play, string key, ICombatState state)
     {

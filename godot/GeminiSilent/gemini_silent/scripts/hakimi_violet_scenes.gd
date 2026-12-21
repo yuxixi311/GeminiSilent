@@ -3,9 +3,9 @@ extends RefCounted
 ## Five actions in local stage coordinates. The only blades conjured by
 ## the cloak and cuff follow actual, deduplicated additions to the hand.
 const Art := preload("res://gemini_silent/scripts/hakimi_relics.gd")
+const Deal := preload("res://gemini_silent/scripts/hakimi_deal_scenes.gd")
 const MANTLE := Rect2(513,7,510,490)
 const SIGHT := Rect2(11,518,492,486)
-const BROOCH := Rect2(514,608,509,311)
 const WATCH := Rect2(1073,508,411,495)
 
 
@@ -17,72 +17,103 @@ static func paint(c:Node2D, key:String, t:float, tier:int, points:Array[Vector2]
 		"pinpoint":
 			if not points.is_empty() and points[0].is_finite():
 				_sight(c,t,points[0])
-		"adrenaline": _pulse(c,t)
+		"adrenaline": _pulse(c,t,hand)
 		"bullet_time": _brake(c,t,tier)
 
 
-# Attach at the clasp. Each column shares its neighbours' boundary, and
-# the hem, not the clasp, carries the last fold through the turn.
+# The painted pin is at 18% x, 19% y of this rectangle. Resolve the
+# shoulder every frame; only the lower pleats get to trail the forearm.
 static func _mantle(c:Node2D,t:float,gifts:Array[float],tier:int,hand:Vector2,releases:Array[Vector2]) -> void:
-	var open := smoothstep(.00,.21,t)
-	var fold := smoothstep(.34,.85,t)
-	var a := smoothstep(.0,.068,t)*(1.-smoothstep(.55,.91,t))
-	var pin := hand+Vector2(7.,-5.)
-	if a>.01:
-		var slices := 20 if tier>1 else 10
+	var owner:Object = c.get("owner_vfx")
+	var shoulder := Vector2(73.,-531.)
+	if is_instance_valid(owner) and owner.has_method("_tap_point28"):
+		var sprite:Object = owner.get("_spine_sprite")
+		if is_instance_valid(sprite):
+			var joint:Vector2 = owner.call("_tap_point28","arm_l_upper",Vector2(13.,-24.))
+			if joint.is_finite():shoulder = joint
+	shoulder.y = maxf(shoulder.y,-550.)
+	var cover := smoothstep(.0,.214,t)
+	var peel := smoothstep(.303,.732,t)
+	var lock := cover*(1.-peel)
+	var alpha := smoothstep(.006,.075,t)*(1.-smoothstep(.498,.826,t))
+	var reach := clampf(hand.x-shoulder.x+309.,381.,611.)
+	var pull := clampf(hand.y-shoulder.y,12.,174.)
+	var width := lerpf(208.,reach*1.23,lock)
+	var height := 292.+224.*cover-161.*peel
+	if alpha>.005:
+		var n := 16 if tier>1 else 9
 		var xy := PackedVector2Array()
 		var uv := PackedVector2Array()
 		var idx := PackedInt32Array()
-		var height := 553.-311.*fold
-		var width := 173.+707.*open-666.*fold
-		for i in slices+1:
-			var u := float(i)/slices
-			var wave := sin(5.1*u-10.*t)
-			for j in 2:
-				var v := float(j)
-				var free := (u-.18)
-				var x := width*free+(v-.19)*(94.+wave*64.+82.*fold)
-				var y := height*(v-.19)+free*(75.*wave-154.*open+265.*fold)
-				xy.append(pin+Vector2(x,y))
-				uv.append((MANTLE.position+MANTLE.size*Vector2(u,v))/Art.VIOLET.get_size())
-			if i>0:
-				var k := 2*i
-				idx.append_array(PackedInt32Array([k-2,k-1,k,k,k-1,k+1]))
-		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,xy,PackedColorArray([Color(1.,1.,1.,a)]),uv,PackedInt32Array(),PackedFloat32Array(),Art.VIOLET.get_rid())
+		var colors := PackedColorArray()
+		var sheet := Art.VIOLET.get_size()
+		var row := n+1
+		for j in 4:
+			var v := float(j)/3.
+			var hem := v-.19
+			for i in row:
+				var u := float(i)/n
+				var across := u-.18
+				var twist := sin(5.3*across-9.3*t)
+				var x := width*across+hem*(-118.+218.*lock-125.*peel)
+				var y := height*hem+across*(81.+pull*.62-123.*lock+78.*peel)
+				y += across*hem*twist*76.
+				xy.append(shoulder+Vector2(x,y))
+				uv.append((MANTLE.position+MANTLE.size*Vector2(u,v))/sheet)
+				var shade := .878+.106*sin(6.4*across-3.6*t)+.067*lock
+				colors.append(Color(shade,shade,1.,alpha))
+				if i>0 and j>0:
+					var k := j*row+i
+					idx.append(k-row-1)
+					idx.append(k-row)
+					idx.append(k)
+					idx.append(k-row-1)
+					idx.append(k)
+					idx.append(k-1)
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,xy,colors,uv,PackedInt32Array(),PackedFloat32Array(),Art.VIOLET.get_rid())
+	# With block only, the cloth simply settles. Never invent a grant.
 	for i in gifts.size():
-		var dt := t-maxf(gifts[i],.132+.052*i)
-		if dt<=0.:continue
-		var draw := smoothstep(.0,.22,dt)
-		var back := smoothstep(.30,.64,dt)
-		var origin := releases[i] if i<releases.size() else pin
-		var hilt := origin+Vector2(32.+281.*draw,39.+112.*draw+82.*i)
-		hilt=hilt.lerp(hand,back)
-		var angle := -.08-.95*draw+.35*i-.41*back
-		var span := (255.+519.*draw)*(1.-.58*back)
-		Art.blade(c,hilt+Vector2.RIGHT.rotated(angle)*span*.39,angle,span,.37,draw,smoothstep(.0,.075,dt)*(1.-back),true)
+		var age := t-gifts[i]-.023*i
+		if age<=0. or age>.56:continue
+		var held := releases[i] if i<releases.size() else hand
+		var grip := shoulder+Vector2(.465*width,.46*height)
+		var peel_out := smoothstep(.0,.193,age)
+		var turn := smoothstep(.185,.51,age)
+		var root := grip.lerp(held+Vector2(81.+58.*i,106.),peel_out)
+		root = root.lerp(hand+Vector2(84.+59.*i,259.),turn)
+		var angle := .63-1.06*peel_out+1.62*turn
+		var span := (98.+342.*peel_out)*(1.-.62*turn)
+		var ink := smoothstep(.0,.066,age)*(1.-smoothstep(.374,.55,age))
+		Art.blade(c,root+Vector2.from_angle(angle)*span*.32,angle,span,1.-1.75*peel_out,peel_out,ink,i%2==0)
 
 
-# The costume already has a cuff. The wrist opens and releases steel.
-# A leaving blade inherits its own world-space origin, not the later wrist.
+# The sleeve itself stays on the rig. The cropped texture grows out from
+# its seam, pommel first. Every blade has the timestamp of a real grant.
 static func _sleeve(c:Node2D,t:float,gifts:Array[float],hand:Vector2,releases:Array[Vector2]) -> void:
+	if not hand.is_finite():return
+	var cock := smoothstep(.028,.175,t)
+	var glint := cock*(1.-smoothstep(.191,.322,t))
+	if glint>.01:
+		Art.streak(c,hand+Vector2(-29.,13.),93.+171.*cock,39.,.58-.66*cock,.87*glint,0)
 	for i in gifts.size():
-		var dt := t-gifts[i]
-		if dt<=0. or dt>.67: continue
-		var release := releases[i] if i<releases.size() else hand
-		var fan := 1.-pow(1.-clampf(dt/.302,0.,1.),2.)
-		var follow := smoothstep(.004,.086,dt)
-		var back := smoothstep(.368,.656,dt)
-		var bend := float(i%4)
-		var turn := -1.34+.771*bend+.238*fan+.40*back
-		var edge := Vector2.RIGHT.rotated(turn)
-		var base := hand.lerp(release,follow)
-		var hilt := base+Vector2(164.+23.*bend,-70.+60.*bend)*fan+edge*(162.*fan)
-		hilt.y-=80.*sin(PI*fan)
-		hilt=hilt.lerp(Vector2(287.+92.*bend,-163.),back)
-		var length := (113.+399.*fan)*(1.-.55*back)
-		var alpha := smoothstep(.0,.042,dt)*(1.-back)
-		var angle := turn-.26*(1.-fan)+.38*back
-		Art.blade(c,hilt+Vector2.RIGHT.rotated(angle)*length*.37,angle,length,.55-1.18*fan,fan,alpha,i!=1)
+		var age := t-gifts[i]-.033*i
+		if age<=0. or age>=.489:continue
+		var saved := releases[i] if i<releases.size() else hand
+		var pull := smoothstep(.0,.168,age)
+		var drop := smoothstep(.133,.461,age)
+		var flick := sin(PI*pull)
+		var lane := float(i%3)
+		var axis := .74+.293*lane-.67*flick+.42*drop
+		var length_px := (426.+57.*lane)*(1.-.58*drop)
+		var at := hand.lerp(saved,pull)+Vector2(-9.+13.*lane,8.)
+		at += Vector2(174.+116.*lane,314.)*drop
+		at.y = minf(at.y,23.)
+		var region := Rect2(809. if i%2==0 else 1180.,1.,341.,1019.*pull)
+		var size := Vector2(length_px*(.325-.059*flick),length_px*pull)
+		var a := smoothstep(.001,.056,age)*(1.-smoothstep(.291,.486,age))
+		Art.image(c,Art.FORGE,region,at,size,axis+PI*.5,a,Vector2(.5,1.))
+		if flick>.09:
+			Art.streak(c,at+Vector2.from_angle(axis)*length_px*pull*.74,84.*flick,17.,axis,.81*flick*a,1)
 
 
 # The four gilt scrolls come from the open parts of the original rim.
@@ -120,105 +151,57 @@ static func _sight(c:Node2D,t:float,at:Vector2) -> void:
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,xy,colors,uv,PackedInt32Array(),PackedFloat32Array(),Art.VIOLET.get_rid())
 
 
-# A continuous sheet keeps both roots attached to the rigid gold setting.
-# The outer primaries lag the heart. The two wings recover a beat apart.
-static func _pulse(c:Node2D,t:float) -> void:
-	if t>=.79:return
-	var first := sin(PI*clampf(t/.24,0.,1.))
-	var second := sin(PI*clampf((t-.205)/.315,0.,1.))
-	var rise := smoothstep(.0,.37,t)
-	var back := smoothstep(.39,.79,t)
-	var a := smoothstep(.0,.068,t)*(1.-smoothstep(.52,.79,t))
+static func _pulse(c:Node2D,t:float,hand:Vector2) -> void:
+	# Contract at the ribs. Unfurl along both arms. The strong beat goes
+	# through the supporting foot, the echo feeds a pair of turning backs.
+	var a:=smoothstep(0.,.066,t)*(1.-smoothstep(.58,.86,t))
 	if a<.008:return
-	var p := Vector2(557.+80.*rise-129.*back,-528.-170.*rise+218.*back)
-	var size := 714.+156.*first+172.*second-270.*back
-	var tilt := -.102+.096*rise+.052*back
-	var xy := PackedVector2Array()
-	var uv := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var atlas := Art.VIOLET.get_size()
-	for i in 21:
-		var u := float(i)*.05
-		var x := u-.5
-		var reach := smoothstep(.178,.51,absf(x))
-		var dt := t-.049*reach-(.018 if x>0. else 0.)
-		var lift := sin(PI*clampf(dt/.221,0.,1.))+.96*sin(PI*clampf((dt-.249)/.302,0.,1.))
-		var hinge := (.218-.55*lift+.18*back)*reach
-		for j in 4:
-			var v := float(j)/3.
-			var q := Vector2(x,(v-.5)*.611)
-			var root := Vector2(.19*signf(x),.014)
-			q=root+(q-root).rotated(signf(x)*hinge)
-			q.y+=reach*(v-.5)*(.057*lift-.031)
-			xy.append(p+q.rotated(tilt)*size)
-			uv.append((BROOCH.position+BROOCH.size*Vector2(u,v))/atlas)
-			if i>0 and j>0:
-				var k := xy.size()-1
-				idx.append_array(PackedInt32Array([k-5,k-4,k-1,k-1,k-4,k]))
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,xy,PackedColorArray([Color(1.,1.,1.,a)]),uv,PackedInt32Array(),PackedFloat32Array(),Art.VIOLET.get_rid())
+	var release:=smoothstep(.121,.332,t)
+	var body:=Vector2(10.,-514.)
+	var right:=Vector2(300.,-445.) if hand.is_zero_approx() else hand
+	right.x=clampf(right.x,176.,375.)
+	right.y=clampf(right.y,-558.,-322.)
+	var beat:=sin(PI*release)
+	# A pair of tight pressure waves travel along the braced arms. They
+	# begin at the belt instead of materialising in empty space.
+	for d:float in [-1.,1.]:
+		var origin:=body+Vector2(29.*d,136.)
+		var shoulder:=body+Vector2(139.*d,-25.)
+		var elbow:=right if d>0. else body+Vector2(-276.,59.)
+		var far:=elbow+Vector2(389.*d,-168.)
+		var phase:=smoothstep(.075,.366,t)
+		var tip:=origin.bezier_interpolate(shoulder,elbow,far,phase)
+		var root:=origin.lerp(elbow,smoothstep(.26,.465,t))
+		var v:=tip-root
+		var flare:=smoothstep(.01,.18,t)*(1.-smoothstep(.242,.498,t))
+		Art.streak(c,root.lerp(tip,.5),d*v.length()*1.36,169.+141.*beat,atan2(d*v.y,d*v.x),a*flare,1,true)
+		Deal._star(c,tip,135.+144.*beat,d*release,flare*a)
+	Deal.current(c,Vector2(-85.,-65.),t-.09,a,true)
+	for i in 2:
+		var at:=t-.125-.068*i
+		var push:=smoothstep(0.,.437,at)
+		var fly:=sin(PI*push)
+		var stream:=right.lerp(Vector2(709.+218.*i,201.),push)
+		stream+=Vector2((27.+164.*i)*fly,-(349.-109.*i)*fly)
+		var ink:=a*smoothstep(.0,.071,at)*(1.-smoothstep(.302,.505,at))
+		Art.streak(c,stream+Vector2(-121.,0.),388.,77.,-.64+1.48*push,ink*fly,1)
+		Deal._packet(c,stream,181.+189.*fly,-.28+1.12*push+.48*i,ink,PI*.44*(1.-push))
 
-
-# Keep the bezel still while the hands brake. Both blades and mechanism
-# are motionless from .403 to .673, then the minute hand slips forward.
+# Arrest the escaping cards as a group. The watch is the small pivot at
+# the caster's wrist. Stop motion lasts longer than its anticipation.
 static func _brake(c:Node2D,t:float,tier:int) -> void:
-	if t>=1.24:return
-	var spin := 1.-pow(1.-clampf(t/.381,0.,1.),3.)
-	var drop := smoothstep(.755,1.22,t)
-	var a := smoothstep(.0,.086,t)*(1.-smoothstep(.86,1.24,t))
+	var a:=smoothstep(.0,.069,t)*(1.-smoothstep(.711,.986,t))
 	if a<.008:return
-	var p := Vector2(644.-78.*(1.-spin),-713.+231.*drop)
-	var size := (428.+333.*spin)*(1.-.43*drop)
-	var phi := -.71*(1.-spin)+.049*sin(t*39.)*(1.-smoothstep(.307,.403,t))+.55*drop
-	var unit := size/WATCH.size.y
-	Art.image(c,Art.VIOLET,WATCH,p,WATCH.size*unit,phi,a)
-	var wind := smoothstep(.086,.355,t)
-	var stop_kick := sin(PI*clampf((t-.332)/.071,0.,1.))
-	var slip := smoothstep(.673,.856,t)
-	if wind>0. and slip<1.:
-		# The hands are painted into the face. Sample the opposite enamel
-		# over the two resting hands, then turn the original brushwork about
-		# the star. The fading margins stay inside the dial, off the bezel.
-		var hub := Vector2(1282.,792.)
-		var origin := p+((hub-WATCH.get_center())*unit).rotated(phi)
-		var atlas := Art.VIOLET.get_size()
-		var xy := PackedVector2Array()
-		var uv := PackedVector2Array()
-		var idx := PackedInt32Array()
-		var colors := PackedColorArray()
-		var motion := minf(1.,wind*18.)*minf(1.,(1.-slip)*18.)
-		for layer in 4:
-			var cover := layer<2
-			var minute := layer%2==1
-			var axis := Vector2(106.,-69.).normalized() if minute else Vector2(-92.,-60.).normalized()
-			var theta := (5.04*wind+(TAU-5.04)*slip) if minute else (.59*(wind-slip))
-			theta+=(.096 if minute else .034)*stop_kick
-			var half := (9. if minute else 11.)+(5. if cover else 0.)
-			var length := (134. if minute else 118.) if cover else (106. if minute else 109.)
-			for j in 4:
-				var d := float([13.,29.,length-11.,length][j])
-				for k in 4:
-					var across := float([-1.,-.66,.66,1.][k])*half
-					var src := axis*d+axis.orthogonal()*across
-					var dst := src if cover else (src+axis*(d*.104 if minute else 0.)).rotated(theta)
-					if cover:src.y=-src.y
-					xy.append(origin+dst.rotated(phi)*unit)
-					uv.append((hub+src)/atlas)
-					var edge := 0. if k==0 or k==3 else motion
-					colors.append(Color(1.,1.,1.,edge))
-					if j>0 and k>0:
-						var n := xy.size()-1
-						idx.append_array(PackedInt32Array([n-5,n-4,n-1,n-1,n-4,n]))
-		# Restore the original central jewel over the moving pivots.
-		var first := xy.size()
-		for v:Vector2 in [Vector2.ZERO,Vector2(0,-34),Vector2(10,-11),Vector2(30,0),Vector2(10,10),Vector2(0,34),Vector2(-10,10),Vector2(-30,0),Vector2(-10,-11)]:
-			xy.append(origin+v.rotated(phi)*unit)
-			uv.append((hub+v)/atlas)
-			colors.append(Color(1.,1.,1.,motion))
-		for j in 8:idx.append_array(PackedInt32Array([first,first+j+1,first+(j+1)%8+1]))
-		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),idx,xy,colors,uv,PackedInt32Array(),PackedFloat32Array(),Art.VIOLET.get_rid())
-	var count := 3 if tier>1 else 2
+	var brake:=1.-pow(1.-clampf(t/.248,0.,1.),3.)
+	var loose:=smoothstep(.635,.975,t)
+	var pivot:=Vector2(255.,-316.)
+	var count:=5 if tier>1 else 3
 	for i in count:
-		var angle := TAU*i/count+spin*2.57-.24+.092*slip
-		var arm := Vector2.RIGHT.rotated(angle)
-		var blade := p+Vector2(406.,471.)*arm+Vector2(0.,215.*drop)
-		Art.blade(c,blade,angle+PI*.54+drop*1.13,361.-94.*drop,.61,spin,a,i!=0)
+		var k:=float(i)/float(count-1)
+		var ray:=Vector2.RIGHT.rotated(-1.15+1.64*k)
+		var p:=pivot+ray*(222.+577.*brake)+Vector2(148.*loose,294.*loose)
+		var frost:=smoothstep(.115,.244,t)*(1.-loose)
+		Deal.leaf(c,p,266.-89.*loose,ray.angle()+.52-.39*brake,1.48*(1.-brake),a,Color.WHITE.lerp(Color("b3dfff"),frost))
+		Deal._star(c,p+Vector2(0.,-76.),88.,k*.44,frost*a,true)
+		if tier>1:Art.streak(c,p-ray*198.,365.,55.,ray.angle(),a*(1.-brake))
+	Art.image(c,Art.VIOLET,WATCH,pivot,Vector2(244.,291.),-.71+.87*brake+.59*loose,a)

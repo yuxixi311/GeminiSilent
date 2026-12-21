@@ -382,3 +382,20 @@ static func _knot(c:Node2D,_h:Vector2,p:Vector2,u:float,n:int) -> void:
 	if n>12:
 		_wash(c,clasp+Vector2(-k.x,k.y),clasp+Vector2(-44.,-12.),clasp+Vector2(58.,13.),clasp+Vector2(k.x,-k.y),49.,ochre,gold,cream,snap*.84,1.+tug)
 	_glow(c,clasp,144.+65.*pull,snap*.78,false)
+
+
+# A matching pair only folds shut on the ally's confirmed attack.
+# Both jaws stay to either side of the target's native number.
+static func close_flank(c:Node2D,at:Vector2,t:float,entry:float) -> void:
+	if not at.is_finite() or t<0. or t>.32:return
+	var open := smoothstep(.0,.094,t)
+	var a := 1.-smoothstep(.093,.301,t)
+	for side:float in [-1.,1.]:
+		var ally := side==entry
+		var span := (347. if ally else 242.)*(1.-open)+87.
+		var tip := at+Vector2(side*span,31.)
+		var offset := Vector2(133.*side,89.)
+		var edge := tip+offset
+		var dye := AZURE if ally else GOLD
+		_wash(c,edge,edge+Vector2(0.,-42.),tip+Vector2(side*66.,-6.),tip,23.,IRIS,dye,SILVER,a,.32)
+		_wash(c,tip,tip+Vector2(side*31.,4.),edge-Vector2(0.,106.),edge-Vector2(0.,201.),31.,IRIS,dye,SILVER,a,.58)
