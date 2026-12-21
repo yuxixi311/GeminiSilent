@@ -497,6 +497,29 @@ attack_venom.apply(rig, channel, signal)
 attack_family.apply(rig, channel, signal)
 attack_fit.fit(rig, channel, signal)
 
+# Preserve the signed v1.0.7 arm corrections and Ricochet recovery.
+# These were authored after the procedural pass, like the contact cues below.
+curves = json.loads(Path(__file__).with_name("reviewed_pose_curves.json").read_text("utf-8"))
+for name, bones_by_name in curves.items():
+    rig["animations"][name]["bones"].update(bones_by_name)
+
+# Apply last so actions derived from these poses do not inherit the slash.
+tracks = json.loads(Path(__file__).with_name("idle_and_cut_tracks.json").read_text("utf-8"))
+for name, layer in tracks.items():
+    clip = rig["animations"][name]
+    if name == "idle_loop":
+        clip["bones"]["head"]["rotate"] = layer["head"]
+        deform = clip.setdefault("attachments", {}).setdefault("default", {})
+        for slot, shapes in layer["attachments"]["default"].items():
+            deform.setdefault(slot, {}).update(shapes)
+        continue
+    for section in ("bones", "slots"):
+        clip[section].update(layer[section])
+    for event in layer["events"]:
+        if event not in clip["events"]:
+            clip["events"].append(event)
+    clip["events"].sort(key=lambda event: event.get("time", 0))
+
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:
     if json.loads(raw) != rig:

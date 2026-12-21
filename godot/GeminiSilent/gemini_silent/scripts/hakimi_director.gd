@@ -1717,6 +1717,10 @@ func _on_animation_event(_sprite, _state, _track_entry, event) -> void:
 	if payload == "" and edata.has_method("get_string_value"):
 		payload = str(edata.call("get_string_value"))
 
+	# The shared close-up poses carry a basic follow-through. Prefer a card's
+	# own active stage, but keep the basic cue when the stage is unavailable.
+	if ename in ["vfx_gpu_burst", "vfx_ghost_snapshot"] and _using_dedicated_cut():
+		return
 	if _last_anim_name=="cast" and (ename=="rim_emerald_cast" or payload.begins_with("stream_poison_droplets|")) and is_instance_valid(_persistent_auras) and _persistent_auras.call("neutral_card_cast"):return
 	# These two old stream events drift past the bottle long before the next turn.
 	# Do not filter real power triggers or other casts sharing the same preset.
@@ -1772,9 +1776,21 @@ func apothecary_dose(key:String, world:Vector2) -> void:
 	if key == _cue_card_key and is_instance_valid(_stage_vfx):
 		_stage_vfx.apothecary_dose(key,world)
 
+func _using_dedicated_cut() -> bool:
+	return (_last_anim_name in ["card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive"]
+		and is_instance_valid(_stage_vfx) and _stage_vfx.owns_motion_arc(_cue_card_key))
+
+
 func _on_before_world_transforms_change(_sprite) -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
+	if _using_dedicated_cut():
+		var cut_rig = _spine_sprite.call("get_skeleton")
+		if is_instance_valid(cut_rig):
+			for cut_name in ["vfx_back_speedlines", "vfx_smear_blade", "vfx_slash_hero", "vfx_impact_ring", "vfx_star_burst"]:
+				var cut_slot = cut_rig.call("find_slot", cut_name)
+				if is_instance_valid(cut_slot) and cut_slot.call("get_attachment") != null:
+					cut_slot.call("set_color", Color(1., 1., 1., 0.))
 	# The single dagger and confirmed bounces own their image. The
 	# underlying clips retain their hand pose and fallback slots.
 	if is_instance_valid(_stage_vfx) and ((_cue_card_key=="dagger_throw" and _stage_vfx.has_target_arc("dagger_throw")) or _stage_vfx.rebound_live()):

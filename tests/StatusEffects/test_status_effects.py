@@ -58,8 +58,30 @@ class StatusEffects(unittest.TestCase):
             pose = clips[name]
             self.assertTrue({"body_root", "hip", "chest", "head", "eye_l_lid", "eye_r_lid",
                              "arm_r_upper", "arm_l_upper", "hand_r", "hand_l"} <= pose["bones"].keys())
-            self.assertTrue(all(e["name"] in {"rim_cyan_slash", "vfx_ghost_snapshot"}
-                                for e in pose["events"]))
+            events = ["rim_cyan_slash", "vfx_gpu_burst"]
+            if name in ("card_light_strike", "card_heavy_predator"):
+                events.insert(0, "vfx_ghost_snapshot")
+            self.assertEqual([e["name"] for e in pose["events"]], events)
+            self.assertTrue(pose["events"][-1]["string"].startswith("burst_starlight_prismatic|"))
+            for key in ("vfx_back_speedlines", "vfx_smear_blade", "vfx_slash_hero",
+                        "vfx_impact_ring", "vfx_star_burst"):
+                self.assertIn(key, pose["bones"])
+                timeline = pose["slots"][key]["attachment"]
+                self.assertIsNone(timeline[0]["name"])
+                self.assertIsNone(timeline[-1]["name"])
+                self.assertTrue(any(frame["name"] for frame in timeline[1:-1]))
+
+    def test_idle_contact_mesh(self):
+        clip = self.rig["animations"]["idle_loop"]
+        deforms = clip["attachments"]["default"]
+        for key in ("leg_l_thigh", "leg_r_thigh", "head_face_base"):
+            for frame in clip["slots"][key]["attachment"]:
+                name = frame["name"]
+                offsets = deforms[key][name]["deform"][0]["vertices"]
+                mesh = self.rig["skins"][0]["attachments"][key][name]
+                self.assertEqual(len(offsets)*2, len(mesh["vertices"])-len(mesh["uvs"])//2)
+                self.assertTrue(any(offsets))
+        self.assertEqual([r["value"] for r in clip["bones"]["head"]["rotate"]], [1.6, -.4, 1.6])
 
     def test_active_guard_and_release(self):
         clips = self.rig["animations"]
