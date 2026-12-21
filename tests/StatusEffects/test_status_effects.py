@@ -1,4 +1,4 @@
-"""Read-only v1.0.6 integration checks. Run with Python 3.10+; no game or editor needed."""
+"""Read-only integration checks. Run with Python 3.10+; no game or editor needed."""
 import json
 import math
 import re
@@ -313,6 +313,11 @@ class StatusEffects(unittest.TestCase):
             "card_combo_skewer": "aGhFDd", "card_combo_return": "dHgHd", "card_combo_drive": "dDeIiIedFha",
         }
         self.assertEqual(set("".join(faces.values())), set("abcdefghiABCDEFGHI"))
+        bite = self.rig["animations"]["card_brew_snakebite"]
+        self.assertEqual(bite["drawOrder"], self.rig["animations"]["idle_loop"]["drawOrder"])
+        for side in ("l", "r"):
+            self.assertEqual(bite["slots"]["dagger_" + side]["attachment"],
+                             [{"time": 0, "name": "dagger_" + side}])
         variants = constant(text(ART / "scripts/hakimi_director.gd"), "POSE_FAMILIES")
         for name, clip in self.rig["animations"].items():
             for slot, tracks in clip.get("slots", {}).items():
@@ -325,6 +330,18 @@ class StatusEffects(unittest.TestCase):
                         continue
                     if art.startswith(TURN_PREFIXES):
                         if slot in {"arm_r_upper", "torso_chest_bodice", "torso_waist_belt"} and art == setup[slot]:
+                            self.assertIn(art, skins[slot])
+                            continue
+                        if name == "card_brew_snakebite":
+                            # Stable clothing avoids the first mesh swap. The sleeve
+                            # carrying the palm uses its dedicated attachment above.
+                            self.assertIn(slot, {
+                                "arm_l_upper", "arm_l_forearm_sleeve", "tail_cat_full",
+                                "leg_l_thigh", "leg_r_thigh", "skirt_front_apron",
+                                "leg_l_shin_sock", "leg_r_shin_sock", "pelvis_skirt_ruffle",
+                            })
+                            idle = self.rig["animations"]["idle_loop"]
+                            self.assertEqual(tracks["attachment"], [idle["slots"][slot]["attachment"][0]])
                             self.assertIn(art, skins[slot])
                             continue
                         self.assertIn(name, {
@@ -874,7 +891,9 @@ class StatusEffects(unittest.TestCase):
         self.assertFalse(self.routes["backflip"]["enemy_hit_allowed"])
         self.assertEqual(self.routes["backflip"]["target_mode"], "none")
         self.assertEqual({k for k, v in self.routes.items() if v["anim"] == "card_backflip"},
-                         {"anticipate", "escape_plan", "expertise", "sidestep", "speedster"})
+                         {"anticipate", "escape_plan", "sidestep"})
+        self.assertEqual(self.routes["expertise"]["anim"], "card_wear_well_laid_plans")
+        self.assertEqual(self.routes["speedster"]["anim"], "card_footwork")
         atlas = text(ART / "skeleton/hakimi.atlas").splitlines()
         for key in ("hakimi_turn.png", "flip_glance", "flip_watch", "flip_profile", "flip_cheer"):
             self.assertIn(key, atlas)

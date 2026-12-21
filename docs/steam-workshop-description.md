@@ -1,22 +1,24 @@
-# GeminiSilent v1.0.6 · Steam 创意工坊
+# GeminiSilent v1.0.7 · Steam 创意工坊
 
-[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [完整更新记录](../release/steam_workshop/changelog-1.0.6.txt)
+[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [完整更新记录](../release/steam_workshop/changelog-1.0.7.txt)
 
-以下是工坊双语简介的 BBCode 源文。与本版 VDF 的 description 字段相同。
+以下为本版工坊的双语简介。
 
 ```text
-[b]打完这把小刀，先别急着看手牌。看哈基米身后，哪条蛇先抬头了？[/b]
+[b]出一张《后空翻》，看看哈基米在半空中抓到了什么。[/b]
 
-这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。让星夜双子猫哈基米陪你爬塔。你选牌，她出招。卡牌费用、效果、抽牌和伤害结算照旧。支持简体中文和英文，需要 BaseLib。
+一道攻击从脚下掠过。她向后翻起，伸手够到头顶的一小片星夜，顺势摘下两张牌。
+
+这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。你来选择下一张牌，她用动作回应你。星空披风、纸舟、刀匣和药瓶共同承载 63 种状态提示。原有卡牌费用、伤害、抽牌与联机规则保持不变。
 [i]English below  ·  Full Silent skin  ·  Requires BaseLib[/i]
 
-[h2]这一局，星光落在哪儿？[/h2]
+[h2]v1.0.7 · 刀尖落下，双星接拍[/h2]
 [list]
-[*][b]肩后一本书。[/b]打出《计划妥当》，书页在披风上打开。接一张《精准》，刀尖亮起金星，肩后的书还在。披风、纸舟、刀匣和药瓶一起承载 63 种状态的提示。
-[*][b]一刀，两拍。[/b]《涂毒》让刀刃泛青。《群蛇形态》追击时，蛇首抬起，金色的牙跟着落下。回头看看哈基米，她的耳朵和目光也跟了过去。
-[*][b]一滴会往上走的药。[/b]有《腐蚀波》时，后空翻抽两张，浪花就在中毒的敌人脚下涌两次。等《触媒》让毒伤再跳一次，裙边那只双腔瓶里的药滴会逆流而上。
+[*][b]一眨眼的三镖。[/b]看第一枚飞镖从卡面下方穿过去。下一张打蛇咬，视线跟到敌人脚下。
+[*][b]星夜还在，手里已换了招。[/b]幻影之刃从水面上方展开，接一张防御，盾光就在手边亮起。她肩后的书和披风上的星空还在。
+[*][b]给队友的一小瓶星光。[/b]调制的药瓶会飞到队友身边。再试试刀刃交响曲，两颗星各领一个声部，两个人都能收到小刀。
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6]看 v1.0.6 的四段实机短片[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7]看四段实机动图与高清短片[/url]
 
 [h2]从手牌到营火[/h2]
 92 张卡图，连一闪而过的小刀也有自己的画。她在战斗中有 14 种表情，完美格挡时会笑着弹起耳朵。再去看看商店、地图、星辉能量球和 10 枚重绘的遗物图标。到了营火边，她会随机换上两种睡姿中的一种。
@@ -36,22 +38,24 @@ yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅
 [url=https://github.com/yuxixi311/GeminiSilent]项目源码[/url]
 
 [b]下一版预告与反馈[/b]
-第四批将继续打磨战斗动作，先看连续出牌时她怎么收招、接招。谢谢你订阅哈基米！哪两张牌连着打时最容易看漏动作？欢迎在 Steam 创意工坊评论区或 GitHub Issues 留下牌序、遇到的问题或建议。
+下一版，陪你从战场走到营火。我们会先打磨地图上的猫猫角标和休息时的动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam 创意工坊评论区[/url]　[url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
 
 [hr][/hr]
 
-[b]Play a Shiv and watch Hakimi’s back. Which serpent raises its head first?[/b]
+[b]Play Backflip. Watch what she catches on the way down.[/b]
 
-Bring Hakimi, the starlit cat, along for your next climb in [b]Slay the Spire 2[/b]. This full skin for the Silent changes the visuals and text. You still choose the cards, and their costs, effects, draws and damage work as usual. Requires BaseLib. Available in English and Simplified Chinese.
+A sweep skims the ground. Hakimi springs over it, reaches into a pocket of night sky and plucks two cards from the stars.
 
-[h2]Where did that spark land?[/h2]
+A [b]full skin for the Silent in Slay the Spire 2[/b]. Watch for 63 status cues across her cloak, paper boat, scabbard and flask. Card costs, damage, draws and co-op rules stay the same.
+
+[h2]v1.0.7 · A duet for two Shivs[/h2]
 [list]
-[*][b]A book in the stars.[/b] Well-Laid Plans opens a book on Hakimi’s cloak. Play Accuracy and a gold spark lights up her blade. The book stays open. Her cloak, paper boat, blade case and vial carry cues for 63 status effects.
-[*][b]One Shiv, two beats.[/b] Envenom gives her blades a cool sheen. When Serpent Form follows up, a serpent rears up and golden fangs snap shut. Watch her ears and eyes follow the strike.
-[*][b]A drop that rises.[/b] With Corrosive Wave, Backflip draws two cards and two waves roll in under the enemies that gain Poison. When Accelerant triggers a second Poison tick, a drop of amber climbs the glass at her hip.
+[*][b]Three darts in a blink.[/b] Watch the first dart slip beneath the card. Play Snakebite next and follow the fangs to your target.
+[*][b]Keep the sky in view.[/b] Phantom Blades fans out above the water, leaving room for the shield when you play Defend.
+[*][b]A little starlight for a friend.[/b] Follow the flask to see who gets Concoct. Try Blade Symphony together. Two stars share the melody, and both players receive Shivs.
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6]Watch four gameplay clips from v1.0.6[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7]Watch four short gameplay clips[/url]
 
 [h2]From your opening hand to the campfire[/h2]
 Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There’s new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
@@ -71,6 +75,6 @@ Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
 [url=https://github.com/yuxixi311/GeminiSilent]Source code[/url]
 
 [b]Up next and feedback[/b]
-For our fourth update in this series, we’ll focus on how Hakimi finishes one move and starts the next. Thanks for subscribing! Which two cards are hardest to follow when played back to back? Share the sequence, report a bug or suggest a change in the Steam Workshop comments or on GitHub Issues.
+Next, we’re taking Hakimi to the map and the campfire. We’ll work on spotting her marker at a glance and giving her more to do at rest sites. Thanks for subscribing! Share a bug or a little moment you’d love to see in the Steam Workshop comments or on GitHub Issues.
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam Workshop comments[/url] · [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
 ```

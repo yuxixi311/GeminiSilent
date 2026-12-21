@@ -1,0 +1,43 @@
+GeminiSilent v1.0.7  |  刀尖落下，双星接拍
+
+打出《刀刃交响曲》，看看哈基米头顶。两颗星各领一个声部，等旋律落下来，你和队友手里都多了两张小刀。
+
+这次我们把静默猎手的本职牌和小刀一张张打了两遍，高低画质各 92 张。改了几个只有一眨眼的小地方。
+
+· 飞镖从出牌的卡面下穿过。紧接着打蛇咬，留意敌人脚边合拢的蛇牙。
+· 幻影之刃从水面上方展开。后空翻避过脚下的来袭，再从星空摘下两张牌。
+· 双人对局里，调制的药瓶飞到受益者身边。消影也能看出给了谁。
+· 减轻蛇咬起手和首次防御的停顿，清理中途取消抽牌时留下的拖尾记录，及时释放演出插图的引用。
+
+四段实机短片
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7
+
+只改外观与演出，卡牌规则保持原样。低画质会简化部分演出。需启用 BaseLib。手装与订阅请只保留一种。
+角色原案 ZipZipPipe（胖次狐）。免费非商业同人作品，非 Google 或 Mega Crit 官方。
+
+下一版预告与反馈
+下一版，陪你从战场走到营火。我们会先打磨地图上的猫猫角标和休息时的动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.0.7  |  A duet for two Shivs
+
+Play Blade Symphony and look above Hakimi. Two stars take a part each. When the music settles, you and your teammate each have two new Shivs.
+
+We tested all 92 Silent cards including Shiv on both High and Low. Here are a few details worth catching.
+
+· Flechettes slips beneath the card. Follow it with Snakebite and watch the fangs close around the target.
+· Phantom Blades opens above the water. Backflip clears an incoming sweep and plucks two cards from the stars.
+· In co-op, follow the flask to see who receives Concoct. Fade marks its recipient too.
+· Smoother starts for Snakebite and the first Defend. Cancelled draws drop their trail bindings and hidden overlays let go of their artwork.
+
+Four gameplay clips
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7
+
+Cosmetic only. Low quality simplifies some effects. Requires BaseLib. Use either the Workshop copy or a manual install.
+Original character design by ZipZipPipe (胖次狐). Free, non-commercial fan work, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+Next, we’re taking Hakimi to the map and the campfire. We’ll work on spotting her marker at a glance and giving her more to do at rest sites. Thanks for subscribing! Share a bug or a little moment you’d love to see in the Steam Workshop comments or on GitHub Issues.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues

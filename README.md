@@ -1,33 +1,32 @@
 # GeminiSilent · 哈基米陪你爬塔
 
-《杀戮尖塔 2》静默猎手全套外观 · Full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
+《杀戮尖塔 2》静默猎手全套外观 · A full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
 
-**v1.0.6 · 一刀，两拍**　打出涂毒的小刀，先看刀刃掠过的青光。等群蛇追上去，金色的牙才合拢。趁着下张牌还没打，看看她肩后的书、刀尖的星和裙边那滴往上走的琥珀。
+**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/GeminiSilent-v1.0.7.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.7)
 
-**[▶ 她把夜空穿上了 · A sky to wear  |  00:48](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/00-A-Sky-to-Wear.mp4)**  ·  [SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/SHA256SUMS.txt)
+## v1.0.7 · 刀尖落下，双星接拍 | A duet for two Shivs
 
-[下载手动安装包 / Download ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/GeminiSilent-v1.0.6.zip) · [Steam 创意工坊 / Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)
+打出《刀刃交响曲》，抬头看一眼。两颗星各领一个声部，旋律落下来时，你和队友手里都多了两张小刀。
 
-| 披风上的书 / Well-Laid Plans | 一刀，两拍 / Shiv & Serpent Form |
+Play Blade Symphony and look up. Two stars trade notes. When the music settles, you and your teammate each have two new Shivs.
+
+| [刀刃交响曲 · Blade Symphony](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/04-Blade-Symphony.mp4) | [幻影之刃接防御 · Phantom Blades to Defend](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/01-Phantom-Guard.mp4) |
 | --- | --- |
-| [![披风上的书 / Well-Laid Plans](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/07_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.mp4) | [![一刀，两拍 / Shiv & Serpent Form](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/08_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.mp4) |
-| [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/01-Starbook.gif) | [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/02-Fangs.gif) |
+| [![刀刃交响曲](release/steam_workshop/showcase/1.0.7/10_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/04-Blade-Symphony.mp4) | [![幻影之刃接防御](release/steam_workshop/showcase/1.0.7/07_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/01-Phantom-Guard.mp4) |
 
-| 一翻两潮 / Backflip & Corrosive Wave | 琥珀逆流 / Accelerant |
+| [飞镖接蛇咬 · Flechettes to Snakebite](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/02-Flechettes-Snakebite.mp4) | [调制与消影 · Concoct and Fade](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/03-Concoct-Fade.mp4) |
 | --- | --- |
-| [![一翻两潮 / Backflip & Corrosive Wave](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/09_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.mp4) | [![琥珀逆流 / Accelerant](https://raw.githubusercontent.com/yuxixi311/GeminiSilent/v1.0.6/release/steam_workshop/showcase/1.0.6/10_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.mp4) |
-| [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/03-Tides.gif) | [MP4](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.mp4) · [GIF](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.6/04-Amber.gif) |
+| [![飞镖接蛇咬](release/steam_workshop/showcase/1.0.7/08_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/02-Flechettes-Snakebite.mp4) | [![调制与消影](release/steam_workshop/showcase/1.0.7/09_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/03-Concoct-Fade.mp4) |
 
-点动图看对应的实机短片。第二支对比两个开发阶段，慢放标注 0.5×。点击[双语更新记录](release/steam_workshop/changelog-1.0.6.txt)查看完整变化。
-
-Watch the blue slash, then the golden bite. Click a GIF to play its in-game clip. The second clip compares two development builds. [Bilingual release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.6)
+点击动图打开 MP4。高画质实机局部放大，刀刃交响曲放慢至约三分之二速，方便看双星起拍。其他三段为原速。
+Click a GIF for the MP4. Cropped gameplay on High. Blade Symphony plays at two-thirds speed. The other clips run at normal speed.
 
 ## 安装 · Installation
 
-- 订阅并启用 BaseLib 与 GeminiSilent，选择静默猎手。手装请把 Release 的 ZIP 解压至游戏的 `mods` 目录，保留四个子目录。两种方式任选一种。切换来源时先将旧副本移出 `mods`，重启游戏。
+- 订阅并启用 BaseLib 与 GeminiSilent，重启游戏，选择静默猎手。手装请解压本版 ZIP 到游戏的 `mods` 文件夹，保留四个子目录。手装和工坊只保留一种，换来源时先移出旧副本。
 - Enable BaseLib and subscribe on Steam, or extract the release ZIP into the game’s `mods` folder with all four subfolders intact. Keep one installation. Restart the game and choose the Silent.
-- 92 张卡图、75 个角色动画、63 种状态提示。数字对应插图、骨骼动画和状态映射，部分动作与特效共用。支持简体中文和英文，低画质会简化部分演出。卡牌规则与数值保持原样。
-- [排查与实测边界](docs/maintenance-1.0.6.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
+- 92 张卡图，本职与小刀覆盖 92 张，实测使用 66 段主动作。相近牌义共用部分动作。63 种常驻提示与即时演出配合。低画质会简化演出。支持简体中文和英文。
+- [实测范围与排查](docs/maintenance-1.0.7.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
 
 ## 仓库核心文档
 - [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)
