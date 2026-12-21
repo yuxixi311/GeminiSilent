@@ -375,6 +375,26 @@ internal static class FlaskWarmupPatch
             });
         }
 
+        // Bouncing Flask changes the enemy's normal Spine material one frame
+        // before its first liquid draw. Warm one UV/colour Canvas polygon.
+        // Never attach an overlay to a creature or mutate the borrowed material.
+        private bool liquidTried;
+        private static void PrimeLiquidOverlay(SubViewport target)
+        {
+            const string path = "res://materials/vfx/potion/potion_liquid_overlay.tres";
+            if (!ResourceLoader.Exists(path) ||
+                ResourceLoader.Load<ShaderMaterial>(path) is not { } paint ||
+                !GodotObject.IsInstanceValid(paint) || paint.Shader == null) return;
+
+            var sample = new Node2D { Material = paint };
+            sample.Draw += () => sample.DrawPolygon(
+                new Vector2[] { new(2, 2), new(18, 2), new(2, 18) },
+                new Color[] { Colors.White, Colors.White, Colors.White },
+                new Vector2[] { Vector2.Zero, Vector2.Right, Vector2.Down });
+            target.AddChild(sample);
+            if (Trace) GD.Print("[GeminiSilent] Liquid overlay polygon queued.");
+        }
+
         private bool foilTried, ghostTried;
         private int visualPass;
 
@@ -573,6 +593,17 @@ internal static class FlaskWarmupPatch
                         view != null && NCombatRoom.Instance == null &&
                         RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer)
                         PrimeStageOpening(view, openingPass++);
+                    else if (!liquidTried && openingPass == 3 && !multiplayer && scope == Scope.Stage &&
+                        view != null && NCombatRoom.Instance == null &&
+                        RunManager.Instance?.NetService?.Type == NetGameType.Singleplayer)
+                    {
+                        liquidTried = true;
+                        try { PrimeLiquidOverlay(view); }
+                        catch (Exception ex)
+                        {
+                            if (Trace) GD.Print($"[GeminiSilent] Liquid preparation skipped: {ex.GetType().Name}");
+                        }
+                    }
                     if (iconPass < 2 && view != null)
                     {
                         try { PowerIconWarmup.TryDraw(view, ++iconPass, Covered(game)); }

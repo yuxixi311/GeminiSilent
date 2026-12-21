@@ -2157,7 +2157,7 @@ func _focus39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float)
 	var axis := tip-hilt
 	var along := axis.normalized()
 	var normal := along.orthogonal()
-	var gather := smoothstep(.062,.495,t)
+	var gather := smoothstep(.044,.574,t)
 	var track := smoothstep(.21,.648,t)
 	var flare := smoothstep(.47,.65,t)*(1.-smoothstep(.755,.932,t))
 	var settle := smoothstep(.72,.976,t)
@@ -2167,18 +2167,22 @@ func _focus39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float)
 	if gather<.998:
 		for j in 2:
 			var sign_side := 1. if j==0 else -1.
-			var tail := hilt+along*(42.-13.*j)*width+normal*(52.+11.*j)*width*sign_side
+			var tail := tip+along*(70.-13.*j)*width+normal*(79.+5.*j)*width*sign_side
+			tail.y = minf(tail.y,-61.)
 			if Geometry2D.get_closest_point_to_segment(_eyes,tail,p).distance_to(_eyes)<42.:continue
 			var path := p-tail
 			var reach := path.length()
 			if reach<4.:continue
-			FirstSteel38.streak(layer,(tail+p)*.5,reach*1.14,17.*space+4.,path.angle(),a*(1.-gather*gather),1-j,j==1)
+			var focus := a*(1.-gather*gather)
+			FirstSteel38.streak(layer,(tail+p)*.5,reach*1.19,31.*space+4.,path.angle(),focus*.78,2)
+			FirstSteel38.streak(layer,(tail+p)*.5,reach*1.14,18.*space+4.,path.angle(),focus,1-j,j==1)
+			_ink(layer,6+j,tail,space*(36.+22.*gather),path.angle(),focus)
 	# A narrow plum underpaint separates the real bevel from the purple cast light.
 	var stroke := origin.lerp(tip,.5)
 	var span := origin.distance_to(tip)
 	FirstSteel38.streak(layer,stroke,span+16.,16.,axis.angle(),a*.83,2)
 	FirstSteel38.streak(layer,stroke,span+8.,8.+7.*track,axis.angle(),a,1)
-	var diameter := (34.+16.*track+43.*flare-21.*settle)*space
+	var diameter := (40.+23.*track+51.*flare-25.*settle)*space
 	var gleam := p+along*(3.*flare)
 	_ink(layer,6,gleam,diameter,.14+axis.angle()-.33*track,a,Color(1.19,1.08,.9))
 	if flare>.005:
@@ -2191,31 +2195,41 @@ func _focus39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float)
 # tip pulls away first, the middle bows and the heel follows. On return
 # the exposed surface closes from the heel, travelling up the engraving.
 func _peel39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float,j:int) -> void:
-	var phase := t-.139*j
-	if phase<=.043 or phase>=.849:return
+	var phase := t-.101*j
+	if phase<=.043 or phase>=.898:return
 	var release := smoothstep(.052,.323,phase)
 	var follow := smoothstep(.143,.424,phase)
-	var retract := smoothstep(.503,.84,phase)
+	var retract := smoothstep(.536,.891,phase)
 	var spread := release*(1.-retract)
-	var weight := a*smoothstep(.048,.185,phase)*(1.-smoothstep(.632,.84,phase))
+	var weight := a*smoothstep(.048,.179,phase)*(1.-smoothstep(.685,.894,phase))
 	if weight<.009:return
-	var heel := hilt+Vector2(22.-13.*j,22.+23.*j)*space*follow*(1.-retract)
-	var peak := tip+Vector2(88.-39.*j,37.+58.*j)*space*spread
-	peak.y = minf(-31.,peak.y)
+	# The heel stays against the grip. Open the two reflections like
+	# shears around the actual edge, with the lower tip clear of the lake.
+	var side_y := -1. if j==0 else 1.
+	var heel := hilt+Vector2(17.,side_y*8.)*space*follow*(1.-retract)
+	var far_end := hilt+Vector2(191.-15.*j, -103. if j==0 else 48.)*space
+	far_end.y = clampf(far_end.y,_eyes.y+19.,-87.)
+	var peak := tip.lerp(far_end,spread)
+	var heel_glow := smoothstep(.14,.38,phase)*(1.-retract)
 	var edge := peak-heel
 	var span := edge.length()
 	if span<8. or Geometry2D.get_closest_point_to_segment(_eyes,heel,peak).distance_to(_eyes)<43.:return
 	var side := edge.orthogonal()/span
 	var bow := (release-follow-1.12*retract*(1.-retract))*space*(18.+4.*j)
-	var breadth := (9.+12.*spread)*space
+	var breadth := (11.+17.*spread)*space
 	var cut := .83*retract*retract
 	var n := 9 if _high else 6
 	var verts := PackedVector2Array()
 	var ink := PackedColorArray()
 	var uv := PackedVector2Array()
 	var sheet := FirstSteel38.FORGE.get_size()
-	var tint := Color(.73,1.25,1.42) if j==0 else Color(1.12,.87,1.42)
-	var shade := Color(.34,.32,.71) if j==0 else Color(.45,.26,.63)
+	var tint := Color(.77,1.19,1.37) if j==0 else Color(1.19,.94,1.05)
+	var shade := Color(.45,.44,.84) if j==0 else Color(.65,.42,.61)
+	var crop_x := 979. if j==0 else 1350.
+	# One bearing glints as each separated bevel reaches full length.
+	if heel_glow>.03:
+		FirstSteel38.streak(layer,heel.lerp(peak,.48),span*1.12,breadth*1.59,edge.angle(),weight*heel_glow*.85,2)
+		_ink(layer,6+j,heel,space*(33.+15.*heel_glow),edge.angle(),weight*heel_glow)
 	var glint := smoothstep(.192,.55,phase)
 	verts.resize(3*(n+1))
 	ink.resize(verts.size())
@@ -2233,10 +2247,10 @@ func _peel39(layer:Node2D,hilt:Vector2,tip:Vector2,t:float,a:float,space:float,j
 		ink[k] = Color(shade,wash*.63)
 		ink[k+1] = Color(ridge,wash)
 		ink[k+2] = Color(tint,wash*.78)
-		var v := lerpf(408.,1009.,u)
-		uv[k] = Vector2(877.,v)/sheet
-		uv[k+1] = Vector2(979.,v)/sheet
-		uv[k+2] = Vector2(1081.,v)/sheet
+		var v := lerpf(342.,1007.,u)
+		uv[k] = Vector2(crop_x-97.,v)/sheet
+		uv[k+1] = Vector2(crop_x,v)/sheet
+		uv[k+2] = Vector2(crop_x+97.,v)/sheet
 	RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(),_grid_index(n,2),verts,ink,uv,PackedInt32Array(),PackedFloat32Array(),FirstSteel38.FORGE.get_rid())
 	if spread>.17:
 		var mark := heel+edge*glint+side*(bow*4.*glint*(1.-glint))
@@ -3169,19 +3183,19 @@ func _phantom25(at:Vector2,power:float,flare:float,forge:float) -> void:
 	if _moon_verts26.is_empty():_edge26()
 	var breath:=sin(_clock*1.76)
 	var lift:=sin(_clock*2.31)
-	var angle:=-2.566-.059*breath+.06*flare
-	var length:=(87.+6.*lift+13.*flare)*(1.-.10*_lake)
+	var angle:=lerpf(-2.566,-1.96,_lake)-.059*breath+.06*flare
+	var length:=(96.+5.*lift+15.*flare)*(1.+.045*_lake)
 	var root:=at+Vector2(-19.-6.*forge,6.+2.*breath)
 	var axis:=Vector2.UP.rotated(angle)
 	var tip:=root+axis*length
-	var twin:=root+axis*length*.46+axis.orthogonal()*(10.+2.*breath+7.*flare)
+	var twin:=root+axis*length*.46+axis.orthogonal()*(15.+2.*breath+7.*flare)
 	var p:=power*(1.+.19*_crowd)
 	# The tail and the lamp on the water are different planes. Keep both
 	# silhouettes by limiting the penumbra to the crossing under the steel.
 	_stamp(_trim,_light,root.lerp(tip,.43)+Vector2(2.15,2.45),Vector2(35.,length*1.34),angle,.88*p,Color("1e1438"))
 	if _lake>.005:
 		_stamp(_trim,_light,root.lerp(tip,.74),Vector2(38.,length*1.23),angle,.83*p*_lake,Color("1b1032"))
-	_stamp(_trim,ECHO_KNIFE,twin,Vector2(length*.59,length*1.09),angle-.075,p*(.63+.26*flare),Color("90d5ff"))
+	_stamp(_trim,ECHO_KNIFE,twin,Vector2(length*.59,length*1.09),angle-.152,p*(.79+.15*flare),Color("90d5ff"))
 	_trim.draw_set_transform(root,angle,Vector2.ONE*length)
 	var cols:=_moon_cols26
 	if p<.999:
@@ -3367,6 +3381,8 @@ func _dress() -> void:
 			_ink(_trim,6+index,p,34.0+2.5*breath,0.1*breath,watch)
 	if _spot<0.005:
 		return
+	if _chapter=="card_wear_burst" and _posed:
+		_charge_pair41()
 	var flip:=_chapter=="card_backflip_star"
 	for j in 2:
 		var loc:=_near if j==0 else _far
@@ -3386,6 +3402,33 @@ func _dress() -> void:
 			diam*=.93-.34*smoothstep(beat-.012,beat+.023,_time)
 		_trim.draw_texture_rect(_light,Rect2(loc-Vector2.ONE*diam,Vector2.ONE*2*diam),false,Color(tint,val*0.29))
 		_ink(_trim,6+j,loc,diam,0.14*sin(3.2*_time+j),val)
+
+# Two charges gather at the hands in sequence. No second skill is
+# depicted here. The repeated play is driven by the game's own callback.
+func _charge_pair41() -> void:
+	var size := .72 if _packed_party() else 1.
+	for j in 2:
+		var t := clampf((_time-.05-.17*j)/.76,0.,1.)
+		var lit := _spot*smoothstep(.0,.21,t)*(1.-smoothstep(.66,.995,t))
+		if lit<.004:continue
+		var start := _near if j==0 else _far
+		var end := _other if j==0 else _hand
+		var side := -1. if j==0 else 1.
+		end.y = maxf(end.y,_eyes.y+72.)
+		var reach := smoothstep(.085,.78,t)
+		var c1 := start+Vector2(side*87.,12.)*size
+		var c2 := end+Vector2(side*81.,65.)*size
+		var p := start.bezier_interpolate(c1,c2,end,reach)
+		var tip := start.lerp(c1,reach)
+		var turn := tip.lerp(c1.lerp(c2,reach),reach)
+		var tint := GOLD if j==0 else ICE
+		if start.distance_to(_eyes)>54.:
+			_g24_flow(_trim,start,tip,turn,p,11.*size,tint,PEARL,lit*.87,reach)
+			_ink(_trim,6+j,start,(99.-52.*reach)*size,side*t*.45,lit)
+		if p.distance_to(_eyes)>51.:
+			_ink(_trim,6+j,p,(43.+28.*reach)*size,-side*t*.54,lit)
+			FirstSteel38.streak(_trim,p,77.*size,11.*size,.23*side,lit*.9,1-j)
+
 
 # Add short responses after Spine evaluates its clip, then restore the original
 # values before the next apply. Never add offsets on top of the previous sample.

@@ -50,26 +50,51 @@ static func _dash(c:Node2D,t:float,lead:Vector2,at:Vector2,side:float,scale:floa
 	var set_guard := smoothstep(.0,.137,t)
 	var drive := smoothstep(.198,.414,t)
 	var release := smoothstep(.405,.59,t)
-	var from := lead+Vector2(-113.-42.*set_guard,-16.+63.*set_guard)
+	var from := lead+Vector2(-72.-24.*set_guard,81.+65.*set_guard)
 	var touch := Vector2(-39.,-19.)
 	var head := from.lerp(touch,drive)+Vector2(0.,91.*sin(PI*drive))
-	var hem := from+Vector2(-245.,228.)
+	var hem := from+Vector2(-218.,142.)
 	var trail := hem.lerp(head,clampf(1.34*drive-.46+.11*release,0.,.98))
 	var flip := Vector2(side,1.)*scale
 	var edge := at+head*flip
 	var root := at+trail*flip
-	var shoulder := 136.+244.*set_guard-114.*release
+	var shoulder := 131.+196.*set_guard-114.*release
 	var span := root.distance_to(edge)
 	c.draw_set_transform(Vector2.ZERO)
 	# The cape and its silver lining turn around one moving seam.
 	var angle := (edge-root).angle()
-	Relics.image(c,Relics.VIOLET,Rect2(517.,1.,528.,489.),edge,Vector2(-minf(span+113.*scale,1130.*scale),side*shoulder*scale),angle,a*.89,Vector2(.08,.48),Color("a7c9e6"))
+	# Pin the blue fold to the moving wrist, let the folded edge lag
+	# behind and turn the lining up only as it reaches the target.
+	var cloth:=minf(span+113.*scale,1130.*scale)
+	var bow:=sin(PI*drive)
+	var lift:=smoothstep(.316,.429,t)
+	var verts:=PackedVector2Array()
+	var tex:=PackedVector2Array()
+	var dyes:=PackedColorArray()
+	var tris:=PackedInt32Array()
+	var dir:=Vector2.from_angle(angle)
+	var across:=-dir.orthogonal()*side
+	for i in 13:
+		var f:=i/12.
+		var bend:=sin(PI*f)
+		var sag:=(91.*bow-65.*lift)*bend+47.*f*f*set_guard
+		var seam:=edge-dir*cloth*(f-.08)+across*sag*scale
+		var width:=shoulder*scale*(.78+.22*bend+.27*bow)
+		var shade:=.74+.23*cos(3.1*f+drive*PI)
+		for j in 2:
+			verts.append(seam+across*(j-.48)*width)
+			tex.append((Vector2(517.,1.)+Vector2(528.*f,489.*j))/Relics.VIOLET.get_size())
+			dyes.append(Color(.71*shade,.87*shade,1.,a*.92))
+		if i>0:
+			var k:=2*i
+			tris.append_array(PackedInt32Array([k-2,k-1,k,k,k-1,k+1]))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),tris,verts,dyes,tex,PackedInt32Array(),PackedFloat32Array(),Relics.VIOLET.get_rid())
 	var foot := at+(lead+Vector2(-158.,300.)).lerp(Vector2(-72.,70.),drive)*flip
 	var wake := (248.+507.*sin(PI*drive))*scale
 	Relics.image(c,Relics.BRUSH,Relics.SILVER,foot,Vector2(side*wake,89.*scale),-.043*side,a*set_guard*.83,Vector2(.92,.5),Color("acdae5"))
 	var turn := smoothstep(.298,.428,t)
 	var normal := Vector2(side*(.06+.57*turn),-.998+.18*turn)
-	var length := (284.+157.*set_guard+132.*turn)*scale
+	var length := (176.+176.*set_guard+208.*turn)*scale
 	Relics.streak(c,edge+normal*(31.*turn*scale),length,(188.-96.*turn)*scale,normal.angle(),a,0,side<0.)
 
 # The canvas transform includes the stage camera, but not draw_set_transform.
@@ -160,7 +185,26 @@ static func _press(c:Node2D,t:float,tier:int,at:Vector2,side:float,scale:float) 
 	var angle := -.077*(1.-travel)+.013*bounce+.027*release
 	var p := at+Vector2(side*width*.054*(1.-travel),y)*scale
 	c.draw_set_transform(Vector2.ZERO)
-	Relics.seal(c,p,width*scale,angle*side,a)
+	# Enamel stays rigid above the striking foot. Compress only the
+	# lower rim against the same contact plane, then release the base.
+	var seat:=smoothstep(.326,.356,t)*(1.-smoothstep(.379,.443,t))
+	var stamp:=width*scale
+	if seat<.002:
+		Relics.seal(c,p,stamp,angle*side,a)
+	else:
+		var h:=stamp*.978
+		var foot:=.17*h
+		var depth:=foot*(1.-.31*seat)
+		var pivot:=Vector2(.55,.958)
+		var cut:=.788
+		var seam_y:=-depth
+		c.draw_set_transform(p,angle*side)
+		var tone:=Color(1.,1.,1.,a)
+		c.draw_texture_rect_region(Relics.VIOLET,Rect2(-stamp*pivot.x,seam_y-h*cut,stamp,h*cut),Rect2(1.,1.,505.,494.*cut),tone)
+		c.draw_texture_rect_region(Relics.VIOLET,Rect2(-stamp*pivot.x,seam_y,stamp,depth+.042*h),Rect2(1.,1.+494.*cut,505.,494.*(1.-cut)),tone)
+		c.draw_set_transform(Vector2.ZERO)
+		var glint:=smoothstep(.333,.355,t)*(1.-smoothstep(.367,.418,t))
+		Relics.streak(c,p+Vector2(-.074,-.023)*stamp,stamp*.74,stamp*.054,-.014,a*.87*glint,1)
 	_grit(c,t,tier,at+Vector2(0.,-82.*scale),width*scale)
 
 # A rose stiletto parts the dark arc. The upper and lower edges peel
@@ -172,11 +216,21 @@ static func _eclipse(c:Node2D,t:float,at:Vector2,side:float,scale:float) -> void
 	if a < .005: return
 	var mid := at+Vector2(side*36.,-85.)*scale
 	var axis := Vector2(-.72*side,.694).normalized()
-	var tip := mid+axis*(-206.+328.*f+160.*spread)*scale
-	var length := 1470.*scale
+	# On contact the guard settles, the two dry edges pull apart and
+	# the wrist draws the blade back along its entry. No second plunge.
+	var pull:=smoothstep(.239,.567,t)
+	var depth:=-258.+384.*f+41.*sin(PI*smoothstep(.153,.264,t))-465.*pull
+	var tip := mid+axis*depth*scale
+	var room:=_clearance(c,at,side,scale)
+	var span:=minf(1435.,maxf(300.,(room.z-109.+depth*.694)/.83))
+	var length:=span*scale*(1.-.18*pull)
 	c.draw_set_transform(Vector2.ZERO)
 	for half:float in [-1.,1.]:
-		var pos := mid+axis.orthogonal()*half*scale*(124.+235.*spread)
-		Relics.streak(c,pos,985.*scale,258.*scale,axis.angle()+(.0 if half<0. else PI),a*.92,2 if half<0. else 1)
-	Relics.blade(c,tip-axis*(length*.5),axis.angle(),length,.37-f*.58,f,a,false)
-	_flare(c,tip-axis*length*.71,171.*scale,a,false)
+		var air:=smoothstep(.042,.181,t)*(1.-smoothstep(.271,.531,t))
+		var pos:=mid+axis.orthogonal()*half*scale*(80.+164.*spread)-axis*scale*(129.+224.*pull)
+		Relics.streak(c,pos,(559.+362.*air)*scale,(96.+98.*air)*scale,axis.angle()+(.0 if half<0. else PI)+half*.16*spread,a*air*.86,2 if half<0. else 1)
+	var center:=tip-axis*(length*.5)
+	Relics.streak(c,center,length*1.03,length*.19,axis.angle(),.64*a,2)
+	Relics.blade(c,center,axis.angle(),length,.7-1.03*f+1.26*pull,f-.56*pull,a,false)
+	var slip:=smoothstep(.147,.423,t)
+	_flare(c,tip-axis*length*(.09+.59*slip),163.*scale,a*sin(PI*slip),false)

@@ -96,21 +96,35 @@ static func _sleeve(c:Node2D,t:float,gifts:Array[float],hand:Vector2,releases:Ar
 	if glint>.01:
 		Art.streak(c,hand+Vector2(-29.,13.),93.+171.*cock,39.,.58-.66*cock,.87*glint,0)
 	for i in gifts.size():
-		var age := t-gifts[i]-.033*i
-		if age<=0. or age>=.489:continue
-		var saved := releases[i] if i<releases.size() else hand
-		var pull := smoothstep(.0,.168,age)
-		var drop := smoothstep(.133,.461,age)
+		var age := t-gifts[i]-.038*i
+		if age<=0. or age>=.561:continue
+		var saved := releases[i] if i<releases.size() and releases[i].is_finite() else hand
+		var pull := smoothstep(.0,.139,age)
+		var drop := smoothstep(.183,.512,age)
 		var flick := sin(PI*pull)
 		var lane := float(i%3)
-		var axis := .74+.293*lane-.67*flick+.42*drop
-		var length_px := (426.+57.*lane)*(1.-.58*drop)
+		# Hilt clears the cuff first. Then roll around the guard and
+		# bank down, keeping the cut edge attached to the releasing hand.
+		var lift:=smoothstep(.077,.189,age)
+		var axis := .65+.352*lane-.53*lift+.95*drop
+		var length_px := (527.+38.*lane)*(1.-.48*drop)
 		var at := hand.lerp(saved,pull)+Vector2(-9.+13.*lane,8.)
-		at += Vector2(174.+116.*lane,314.)*drop
-		at.y = minf(at.y,23.)
+		at+=Vector2(95.+88.*lane,3.+17.*lane)*lift
+		at+=Vector2(222.+136.*lane,303.)*drop+Vector2(73.,-91.)*sin(PI*drop)
+		at.y=minf(at.y,lerpf(28.,-40.-length_px*sin(axis)*.84,drop))
+		# Keep the anchored end on the cuff until the whole blade is out.
+		var aim:=Vector2.from_angle(axis)
+		var edge:=aim.orthogonal()
+		var reveal:=smoothstep(.045,.123,age)*(1.-smoothstep(.216,.424,age))
+		if reveal>.01:
+			var center:=at+aim*.48*length_px*pull
+			Art.streak(c,center,length_px*pull,115.*pull,axis,.68*reveal,2)
+			Art.streak(c,center+edge*(53.+61.*drop),length_px*.72,49.,axis-.16,.74*reveal,1,true)
+
+
 		var region := Rect2(809. if i%2==0 else 1180.,1.,341.,1019.*pull)
-		var size := Vector2(length_px*(.325-.059*flick),length_px*pull)
-		var a := smoothstep(.001,.056,age)*(1.-smoothstep(.291,.486,age))
+		var size := Vector2(length_px*(.332-.066*flick-.071*drop),length_px*pull)
+		var a := smoothstep(.001,.048,age)*(1.-smoothstep(.342,.546,age))
 		Art.image(c,Art.FORGE,region,at,size,axis+PI*.5,a,Vector2(.5,1.))
 		if flick>.09:
 			Art.streak(c,at+Vector2.from_angle(axis)*length_px*pull*.74,84.*flick,17.,axis,.81*flick*a,1)

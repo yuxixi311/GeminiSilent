@@ -23,22 +23,36 @@ static func _stream(c:Node2D,t:float,at:Vector2,front_seat:float) -> void:
 	var start := Vector2(side*minf(distance*.31,257.),-411.)
 	var touch := at+Vector2(-side*minf(45.,.09*distance),-14.)
 	var z := clampf(distance/1290.,.26,1.)
-	var u := smoothstep(0.,.143,t)
-	var spin := smoothstep(.008,.104,t)
-	var fold := smoothstep(.139,.254,t)
-	var rise := minf(486.,.174*distance)
-	var pivot := start.lerp(touch,u)-Vector2(0.,rise*4.*u*(1.-u))
-	var axis := (touch-start+Vector2(0.,4.*rise*(2.*u-1.))).normalized()
-	var roll := side*TAU*(spin-1.)
-	var length := (398.+237.*spin-239.*fold)*z
-	var tip := pivot-axis*39.*fold
-	var blade := tip-axis.rotated(roll)*(.5*length)
-	var a := smoothstep(.0,.028,t)*(1.-fold)
-	if front_seat>0. and side>0. and absf(blade.x-front_seat)<295.:a*=.19
-	if a>.012:
-		var tail := tip-axis*length*.62
-		Paint.streak(c,tail,length*.98,135.*z,axis.angle(),a*.74,2)
-		Paint.blade(c,blade,axis.angle()+roll,length,cos(roll),u,a,true)
+	# Roll about the middle, not around a tip sweeping across the face.
+	# Use the old .143 aim time and leave the blade resting on its bevel
+	# while the first thrust of the native number goes by.
+	var u:=smoothstep(.016,.143,t)
+	var grip:=smoothstep(0.,.049,t)
+	var roll:=smoothstep(.02,.115,t)
+	var fold:=smoothstep(.19,.343,t)
+	var rise:=minf(351.,distance*.137)
+	var pivot:=start.lerp(touch,u)-Vector2(0.,rise*4.*u*(1.-u))
+	var axis:=(touch-start+Vector2(0.,4.*rise*(2.*u-1.))).normalized()
+	var angle:=axis.angle()+side*(-.65*(1.-grip)+TAU*(roll-1.)+.24*fold)
+	var length:=(473.+275.*grip-265.*fold)*z
+	var center:=pivot+Vector2(side*length*.39,0.)*(1.-u)-axis*length*.50*u
+	center-=axis*(119.*fold*z)
+	var alpha:=smoothstep(.0,.026,t)*(1.-fold)
+	if front_seat>0. and side>0.:
+		alpha*=smoothstep(176.,442.,absf(center.x-front_seat))
+	if alpha>.006:
+		var spine:=Vector2.from_angle(angle)
+		var edge:=spine.orthogonal()
+		var heel:=center-spine*length*.32
+		Paint.streak(c,center,length*1.095,.24*length,angle,.85*alpha,2)
+		var sweep:=sin(PI*roll)
+		Paint.streak(c,heel-axis*length*.23,length*(.5+.67*sweep),length*.126,axis.angle(),alpha*(.34+.61*sweep),1)
+		Paint.blade(c,center,angle,length,.87*cos(TAU*roll)-.56*u,grip-.48*fold,alpha,true)
+		var pass_at:=smoothstep(.089,.226,t)
+		var glint:=center+spine*length*(-.19+.56*pass_at)+edge*length*.018
+		Paint.streak(c,glint,length*.212,length*.046,angle-.13*side,sin(PI*pass_at)*alpha)
+
+
 	# Wrist recoils in two directions. No fake cards or guaranteed draws.
 	var home := smoothstep(.208,.476,t)
 	var w := start+Vector2(-side*123.*home,82.*sin(PI*home))

@@ -733,7 +733,7 @@ func sky_shiv(serial: int, count: int) -> void:
 func clear_active() -> void:
 	_flank_age=1.
 	_last_bounce=Vector2.INF
-	if _active_card_key=="ricochet" and is_instance_valid(_front_canvas):
+	if _active_card_key in ["ricochet","flechettes"] and is_instance_valid(_front_canvas):
 		_front_canvas.material=_add_mat
 		_front_canvas.z_index=0
 	_dose_points.clear()
@@ -901,6 +901,10 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 			_measure_scene(all_enemy_world_positions)
 		if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
 			_back_canvas.material = null
+	# Aim is for the near half of the cast only. Do not inherit the generic
+	# fallback enemy coordinates. Contact still requires the validated beat.
+	if _active_card_key=="flechettes" and is_instance_valid(_front_root):
+		_cast_points=_sky_points(target_world_positions)
 	# A missing single target must never pick a different enemy or the fallback slot.
 	if _uses_cast_points():
 		_targets_local.assign(_cast_points)
@@ -1313,7 +1317,16 @@ func _update_conjured_shiv_list(t: float, shiv_cfgs: Array, t_hold_end: float, t
 
 
 # --- PURE SELF SHIELD CARDS (`vfx_hd_03_star_prism_shield.png`, enemy_hit == 0!) ---
+func _brace_progress(v:float) -> float:
+	# Open edge first, recoil without confirming a hit, fold back to the wrist.
+	return smoothstep(.14,.39,v)*(1.-smoothstep(.71,.97,v))
+
 func _ward_at(t:float) -> Vector2:
+	if _active_card_key=="defend_silent":
+		var v:=t/maxf(.85,_duration_sec)
+		var q:=_brace_progress(v)
+		var carry:=smoothstep(.24,.38,v)*(1.-smoothstep(.38,.51,v))
+		return Vector2(235.+134.*q+29.*carry,-366.-86.*q-34.*sin(q*PI))
 	var step:=0.0
 	if _active_anim=="card_backflip" or _active_card_key=="dash":
 		step = 194.0*smoothstep(.04,.31,t)*(1.0-smoothstep(.78,1.12,t))
@@ -1333,6 +1346,11 @@ func _update_self_shield(t: float) -> void:
 			var drift:=sin(PI*clampf(t/dur,0.,1.))
 			_shield_sprite.scale = Vector2(sc*(.49+.36*settle),sc)*(.91+.09*drift)
 			_shield_sprite.rotation = lerpf(-.22,.043,settle)-.055*drift
+			if _active_card_key=="defend_silent":
+				var v:=t/dur
+				var q:=_brace_progress(v)
+				_shield_sprite.scale=Vector2(sc*(.22+.78*q),sc*(.91+.12*q))
+				_shield_sprite.rotation=lerpf(-.42,.055,q)+.099*smoothstep(.27,.39,v)*(1.-smoothstep(.39,.52,v))
 			_shield_mat.set_shader_parameter("u_time", t)
 			_shield_mat.set_shader_parameter("u_tint_color", _rim_tint_color().lerp(Color.WHITE, 0.45))
 			_shield_mat.set_shader_parameter("u_alpha_scale", sa * 0.94)
@@ -1452,7 +1470,7 @@ func throw_contact(key: String, serial: int, beat: int, world: Vector2) -> int:
 		_throw_serial += 1
 		_throw_beat = 0
 		_last_bounce=Vector2.INF
-		if key=="ricochet" and is_instance_valid(_front_canvas):
+		if key in ["ricochet","flechettes"] and is_instance_valid(_front_canvas):
 			_front_canvas.material=null
 			_front_canvas.z_index=-_front_root.z_index
 		return _throw_serial
@@ -1475,19 +1493,86 @@ func _draw_throw_contact(c: CinemaStageCanvas, t: float) -> void:
 	if _active_card_key=="ricochet" and _throw_beat>0 and not _targets_local.is_empty():
 		STORM.rebound(c,_targets_local[0],_last_bounce,_throw_beat,t)
 		return
-	if _throw_beat <= 0 or _targets_local.is_empty() or t >= .225:
-		return
-	var center := _targets_local[0]
-	var u := smoothstep(.0, .185, t)
-	var fade := 1.0 - smoothstep(.055, .225, t)
-	var span := 1.0 - .41 * u
-	if _active_card_key == "flechettes":
-		# A pair of tapered ice marks, one glint per registered impact.
-		var dir := Vector2(101., -29.)
-		var ink := Color("72c5f8")
-		_wash(c,center-dir*span,center,center+dir*(.55+.33*u),15.,fade,ink,Color("f1fcff"))
-		_wash(c,center-dir*.74+Vector2(0,22),center+Vector2(0,13),center+dir*.51,8.,fade*.76,ink,Color("b5efff"))
-		_fleck(c,6,center,Vector2(69.,85.)*span,-.31,fade*.78)
+	if _active_card_key!="flechettes":return
+	if _throw_beat==0:
+		if t<.24 and not _cast_points.is_empty():
+			_prime41(c,t,_cast_points[0])
+	elif _throw_beat>0 and t<.296 and not _targets_local.is_empty():
+		_land41(c,t,_targets_local[0],_throw_beat)
+
+
+# Only the two painted flights separate. One shaft, with no inferred hit count.
+const DartArt41 := preload("res://gemini_silent/scripts/hakimi_relics.gd")
+
+func _dart41(c:CinemaStageCanvas,tip:Vector2,angle:float,span:float,fan:float,roll:float,a:float) -> void:
+	if a<.008 or span<12.:return
+	var axis:=Vector2.from_angle(angle)
+	var mid:=tip-axis*(.5*span)
+	var notch:=tip-axis*(.73*span)
+	DartArt41.streak(c,mid,span*1.14,span*.24,angle,.84*a,2)
+	for k:int in 2:
+		var side:=-1. if k==0 else 1.
+		var plume:=axis.rotated(side*(.093+.68*fan))
+		var size:=span*(.29+.29*fan)
+		DartArt41.streak(c,notch-plume*size*.42,size,span*(.093+.106*fan),plume.angle(),a*(.63+.34*fan),k,k==0)
+	DartArt41.blade(c,mid,angle,span,roll,.42,a,true)
+	_fleck(c,6,notch,Vector2.ONE*(span*.16),angle,a*.86)
+
+
+# The primary attack resolves very early. Open at the wrist, tuck in the
+# fins and bank below the native card. Stop well short without a callback.
+func _prime41(c:CinemaStageCanvas,t:float,aim:Vector2) -> void:
+	if not aim.is_finite() or absf(aim.x)<490.:return
+	var side:=signf(aim.x)
+	var d:=absf(aim.x)
+	var hand:=_blade_wrist()
+	var origin:=Vector2(side*clampf(hand.x*side,163.,336.),clampf(hand.y,-497.,-277.))
+	var open:=smoothstep(.0,.058,t)
+	var cast:=smoothstep(.096,.161,t)
+	var alpha:=smoothstep(.0,.028,t)*(1.-smoothstep(.137,.222,t))
+	var span:=minf(476.,d*.242)*(.38+.62*open)
+	var splay:=open*(1.-smoothstep(.105,.154,t))
+	var turn:=-.43+.62*open+.14*sin(PI*cast)
+	var axis:=Vector2(side*cos(turn),sin(turn))
+	var held:=origin+axis*(span*.84)
+	var tip:=held.lerp(origin.lerp(aim,.82),cast)+Vector2(0.,103.*sin(PI*cast))
+	if _front_seat>0. and side>0.:
+		alpha*=smoothstep(165.,425.,absf(tip.x-span*.5-_front_seat))
+	_dart41(c,tip,axis.angle(),span,splay,1.-1.64*open,alpha)
+
+
+# This function begins on AfterDamageGiven, including fully blocked hits.
+# Repeated beats get distinct approach angles without replaying the hand.
+func _land41(c:CinemaStageCanvas,t:float,hit:Vector2,beat:int) -> void:
+	if not hit.is_finite() or absf(hit.x)<85.:return
+	var side:=signf(hit.x)
+	var z:=clampf(absf(hit.x)/1430.,.18,1.)
+	var lane:=float((beat-1)%3)
+	var fold:=smoothstep(.033,.164,t)
+	var out:=smoothstep(.092,.296,t)
+	var a:=1.-smoothstep(.132,.295,t)
+	var fan:=sin(PI*smoothstep(.0,.186,t))
+	var axis:=Vector2(side,.255-.17*lane-.16*fold).normalized()
+	var tip:=hit-axis*(28.+51.*out)*z
+	var span:=(695.-63.*fold-292.*out)*z
+	var n:=axis.orthogonal()*side
+	var cut:=minf(1130.*z,absf(hit.x)*.52)
+	if _front_seat>0. and side>0.:
+		var room:=maxf(0.,hit.x-_front_seat-226.)
+		span=minf(span,room*.88)
+		cut=minf(cut,room)
+	if span<21.:return
+	# Start at the actual target. Split the wet trail away from the bevel
+	# and draw it back into the notch without a second strike.
+	for j:int in 2:
+		var sign_y:=-1. if j==0 else 1.
+		var end:=tip-axis*(span*.57)
+		var tail:=tip-axis*cut+n*sign_y*(46.+118.*fan)*z
+		var mid:=(tail+end)*.5+n*sign_y*158.*fan*z
+		_wash(c,tail.lerp(end,fold),mid.lerp(end,fold),end,25.*z, .81*(1.-fold),Color("67568c"),Color("ffe7b0") if j==0 else Color("9ce7f5"))
+	_dart41(c,tip,axis.angle(),span,.12+.84*fan,.68-1.49*fold,a)
+	var spark:=smoothstep(.0,.108,t)
+	_fleck(c,7,tip-axis*17.*z,Vector2.ONE*(125.-54.*spark)*z,axis.angle(),.83*(1.-spark))
 
 
 func _update_attack_enemies(t: float) -> void:
@@ -1694,6 +1779,11 @@ func _ward_ink(c:CinemaStageCanvas,at:Vector2,t:float,a:float,span:float) -> voi
 	var iris:=Color("b9b4ef")
 	var pale:=Color("fff3d5")
 	var side:=Vector2(span*.62,span*.95)
+	if _active_card_key=="defend_silent":
+		var q:=_brace_progress(t)
+		side.x*=.18+.95*q
+		wave=smoothstep(.19,.51,t)*(1.-smoothstep(.70,.94,t))
+		a*=.34+.66*q
 	for i in [-1.,1.]:
 		var x:=side.x*float(i)
 		var lower:=at+Vector2(0.,side.y)
@@ -1970,49 +2060,38 @@ func _pearl28(c:CinemaStageCanvas,pt:Vector2,r:float,amount:float,tilt:float) ->
 
 func _brew28(c:CinemaStageCanvas,t:float) -> void:
 	if not is_instance_valid(_spine_sprite) or not _active_enemy_hit_allowed or _targets_local.is_empty():return
-	# Snakebite uses the confirmed hitbox in hakimi_poison_impact only.
-	if _active_card_key=="snakebite":return
+	# Let hakimi_poison_impact own the confirmed hitbox. A guessed second
+	# plume over a short enemy would paint directly over its intent.
+	if _active_card_key=="snakebite" or _active_card_key=="deadly_poison" or _active_card_key=="haze":return
+	if _active_card_key=="bouncing_flask" and t>=.759:return
 	var low:=_quality_tier<2
-	var tgt:=_targets_local[0]+Vector2(0.,-340.)
 	var lip:=_tap_point28("potion_flask_hand",Vector2(0.,25.))
-	var side:=1. if tgt.x>=0. else -1.
 	match _active_card_key:
 		"poisoned_stab":
 			# The costume follows the blade. Enemy fog and contact run separately.
 			return
-		"deadly_poison":
-			var a:=_env_alpha(t,.27,.431,.811,1.063)
-			if a<.005:return
-			var open:=smoothstep(.51,.938,t)
-			_ink28(c,BREW_MIST,tgt,Vector2(281.,316.)*open,-.36,BREW_TEA,a*.39)
 		"bouncing_flask":
-			# Preserve the hand position at release. In multi-target scenes
-			# use the short airborne flourish without predicting a random hit.
+			# Only the wrist toss is cosmetic. Native projectiles own every
+			# random target, rebound and landing (including late bounces).
 			if t<.47:
 				_launch28=lip+Vector2(0.,24.)
-				if t>.12:_fleck(c,7,lip,Vector2.ONE*71.,t,.54,BREW_TEA)
+				if t<.089:return
+				var wind := _env_alpha(t,.089,.272,.371,.47)
+				_fleck(c,7,lip+Vector2(13.,-8.),Vector2.ONE*(51.+47.*wind),t*2.,.79*wind,BREW_TEA)
 				return
-			# The third bounce clears before the hip attachment returns at 1.18.
-			if t >= 1.13: return
-			var end := tgt + Vector2(-125., 29.) if _targets_local.size() == 1 and side > 0. else _launch28 + Vector2(496., 231.)
-			if end.x < _launch28.x + 120.: end = _launch28 + Vector2(251., 170.)
-			var u := clampf((t - .47) / .676, 0., 1.)
-			var stage := minf(2., floorf(u * 3.))
-			var local := 3. * u - stage
-			var pos := _flight29(end, u)
-			var v := 1. - smoothstep(.843, .975, u)
-			# Sample the same arc as the glass, clipping at each floor contact.
-			var past := maxf(stage / 3., u - .086)
-			var base := _flight29(end, past)
-			var mid := _flight29(end, (past + u) * .5)
-			if u - past > .003:
-				_wash(c, base, mid * 2. - (base + pos) * .5, pos, 15., .84 * v, BREW_AMETHYST, BREW_MINT)
-			var span := Vector2(106., 119.) * (.57 + .53 * smoothstep(.0, .185, u))
-			_ink28(c, BREW_ATLAS, pos, span, TAU * 1.29 * u, Color("bafce3"), v)
-			_fleck(c, 7, pos - Vector2(6., 10.), span * .64, u * 3., v * .51, BREW_LIGHT)
-			if stage > 0.:
-				var contact := _flight29(end, stage / 3.)
-				_ink28(c, BREW_MIST, contact, Vector2(239., 101.) * (.65 + local), 0., BREW_MINT, (1. - local) * .45 * v)
+			var u := clampf((t-.47)/.289,0.,1.)
+			var lift := 4.*u*(1.-u)
+			var spin := smoothstep(.018,.951,u)
+			var opacity := 1.-smoothstep(.533,1.,u)
+			var reach := 186. if (_rear_seat>0. or _front_seat>0.) else 277.
+			var pos := _launch28+Vector2(reach*u,-146.*lift-34.*u)
+			var swell := .697+.44*lift
+			var size := Vector2(149.,160.)*swell
+			var turn := -.471+3.61*spin
+			_ink28(c,BREW_ATLAS,pos,size,turn,Color("b8ffdf"),opacity)
+			# Rotate the reflected facet with the painted glass, not the canvas.
+			var rim := pos+Vector2(31.,-15.).rotated(turn)*swell
+			_fleck(c,7,rim,size*.46,turn,opacity*(.23+.58*lift),BREW_LIGHT)
 		"bubble_bubble":
 			if t<.14 or t>1.23:return
 			for i in 3:
@@ -2028,22 +2107,3 @@ func _brew28(c:CinemaStageCanvas,t:float) -> void:
 					for j in (3 if low else 5):
 						var ray:=Vector2.RIGHT.rotated(j*2.41+.17*i)
 						_fleck(c,7,p+ray*radius*(.71+kick),Vector2.ONE*41.*(1.-kick),kick,.92*(1.-kick),BREW_TEA)
-		"haze":
-			var a:=_env_alpha(t,.267,.481,.895,1.302)
-			if a<.005:return
-			# The open hand owns the fan. Leave only soft mist on the enemy side.
-			var sweep:=smoothstep(.216,.89,t)
-			var count:=mini(_targets_local.size(),3 if low else 5)
-			for i in count:
-				var u:=float(i)/maxi(1,count-1)
-				var bank:Vector2=_targets_local[i]+Vector2(-side*64.*(1.-sweep),-300.+32.*sin(5.6*t+2.6*u))
-				var span:=Vector2(298.+161.*u,165.+139.*u)
-				_ink28(c,BREW_MIST,bank,span,-.41+.83*u,BREW_TEA.lerp(BREW_MINT,u),a*(.45-.114*u))
-
-
-func _flight29(end: Vector2, u: float) -> Vector2:
-	var stage := minf(2., floorf(u * 3.))
-	var phase := 3. * u - stage
-	var p := _launch28.lerp(end, u * (2. - u))
-	p.y -= 4. * phase * (1. - phase) * (265. - 69. * stage)
-	return p
