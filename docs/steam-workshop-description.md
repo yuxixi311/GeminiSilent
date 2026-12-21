@@ -1,6 +1,6 @@
-# GeminiSilent v1.0.8 · Steam 创意工坊
+# GeminiSilent v1.0.9 · Steam 创意工坊
 
-[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [完整更新记录](../release/steam_workshop/changelog-1.0.8.txt)
+[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [完整更新记录](../release/steam_workshop/changelog-1.0.9.txt)
 
 以下为本版工坊的双语简介。
 
@@ -12,19 +12,19 @@
 这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。你来选择下一张牌，她用动作回应你。星空披风、纸舟、刀匣和药瓶共同承载 63 种状态提示。原有卡牌费用、伤害、抽牌与联机规则保持不变。
 [i]English below  ·  Full Silent skin  ·  Requires BaseLib[/i]
 
-[h2]v1.0.8 · 热修复：挥刀光效、全局腿型与灵动待机表情[/h2]
+[h2]v1.0.9 · 全动作零抽帧、联机队友同步与全路径死亡动画修复[/h2]
 [list]
-[*][b]补齐近身挥刀光效。[/b]为《打击》《串刺》及连击补回五层近身斩击光效，并与专属演出自动错开避免重复。
-[*][b]全 21 套动作腿部与膝盖顺滑衔接。[/b]从共享网格根治待机、挥刀、格挡、飞刀、毒系与后空翻中的大腿增粗与膝盖偏折。
-[*][b]脸型净修与灵动待机表情回归。[/b]清除脸侧划痕杂点与发梢断层，恢复原版粉金异色竖瞳、招牌小虎牙微笑与局内实时光标眼动追踪。
+[*][b]全 87 段动作零抽帧平滑收招。[/b]统一全套表情为连续微骨骼平滑过渡，对齐 83 段返待机动作的头发、裙摆、外套与尾巴基准轮廓，并补充颈头/发束自然随动、全 74 动作右肘封口与双腿肤色统一。
+[*][b]多人联机队友静默同步显示。[/b]默认开启「联机同步替换其他静默猎手玩家」，订阅端进入多人对局时场上所有静默猎手队友也会呈现哈基米模型、动作、光环与营火/商人立绘，左侧弹窗与全屏镜头仍仅限本地。
+[*][b]正常战败与建筑师结局死亡动画修复。[/b]修复结算界面跨层移动清空死亡节点的问题，正常战斗阵亡与建筑师击杀现均无缝播放星辉消散与双刃交错双星退场演出，不再卡在跪地姿态。
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8]查看 v1.0.8 完整更新记录与校验值[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9]查看 v1.0.9 完整更新记录与校验值[/url]
 
 [h2]从手牌到营火[/h2]
 92 张卡图，连一闪而过的小刀也有自己的画。她在战斗中有 14 种表情，完美格挡时会笑着弹起耳朵。再去看看商店、地图、星辉能量球和 10 枚重绘的遗物图标。到了营火边，她会随机换上两种睡姿中的一种。
 
 [h2]怎么开始[/h2]
-订阅并启用 [b]BaseLib[/b] 和本页的 [b]GeminiSilent[/b]，选静默猎手开局。如果以前手动装过，请先把旧副本移出 mods 文件夹，避免重复加载。BaseLib 设置能单独开关卡图、卡框和常驻光环。想安静算牌，可以把表情弹窗概率调到 0%。低画质下部分效果沿用原游戏。
+订阅并启用 [b]BaseLib[/b] 和本页的 [b]GeminiSilent[/b]，选静默猎手开局。如果以前手动装过，请先把旧副本移出 mods 文件夹，避免重复加载。BaseLib 设置能单独开关卡图、卡框、常驻光环与联机队友同步。想安静算牌，可以把表情弹窗概率调到 0%。低画质下部分效果沿用原游戏。
 
 [hr][/hr]
 [h2]原作与致谢[/h2]
@@ -49,19 +49,19 @@ A sweep skims the ground. Hakimi springs over it, reaches into a pocket of night
 
 A [b]full skin for the Silent in Slay the Spire 2[/b]. Watch for 63 status cues across her cloak, paper boat, scabbard and flask. Card costs, damage, draws and co-op rules stay the same.
 
-[h2]v1.0.8 · Hotfix: Close-cut VFX, smooth knees and live idle face[/h2]
+[h2]v1.0.9 · Zero-twitch transitions, co-op Silent sync & full defeat animation fix[/h2]
 [list]
-[*][b]Close-cut slash VFX restored.[/b] Brought back the five-layer slash cues on Strike, Skewer and combo hits, stepping aside cleanly when dedicated card scenes run.
-[*][b]Smooth thigh-to-knee lines across all 21 poses.[/b] Rebuilt the shared continuous leg mesh to remove thigh swelling and knee kinks across idle, strikes, guards, shivs, poison casts and Backflip.
-[*][b]Clean cheek contour and live idle expression.[/b] Removed the base cheek scratch and hairline gap, restoring Hakimi's heterochromia cat-slit eyes, playful fang smirk and live cursor eye tracking.
+[*][b]Zero-twitch transitions across all 87 clips.[/b] Unified continuous micro-rig expressions, exact idle silhouette alignment across 83 returning clips, organic hair/neck/wrist follow-through, 74-clip right-elbow sealing and matched leg skin tones.
+[*][b]Co-op Silent teammates show as Hakimi.[/b] Enabled "Show Skin on Other Silent Players (Co-op)" by default so teammates playing the Silent also render as Hakimi across combat, campfires, merchants and portraits while keeping popups and fullscreen effects local.
+[*][b]Normal combat & Architect defeat animation fixed.[/b] Fixed Game Over reparenting clearing the death visual so normal combat losses and Architect defeats now seamlessly play the starlight dissolve, crossed daggers and permanent twin comet stars instead of staying stuck kneeling.
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8]View v1.0.8 release notes and checksums[/url]
+[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9]View v1.0.9 release notes and checksums[/url]
 
 [h2]From your opening hand to the campfire[/h2]
 Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There's new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
 
 [h2]Getting started[/h2]
-Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. If you installed a copy by hand, move it out of your mods folder first. In BaseLib settings you can toggle card art, frames and auras separately, or set the cut-in chance to 0% for a quieter game. Low quality retains some original effects.
+Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. If you installed a copy by hand, move it out of your mods folder first. In BaseLib settings you can toggle card art, frames, auras and co-op teammate sync separately, or set the cut-in chance to 0% for a quieter game. Low quality retains some original effects.
 
 [hr][/hr]
 [h2]Credits[/h2]

@@ -1,0 +1,39 @@
+GeminiSilent v1.0.9  |  丝滑全动作表情、全 74 动作右肘封口、联机队友同步与全路径死亡动画修复
+
+这是一次覆盖动作丝滑度、细节封口、联机体验与败北演出的大面积打磨更新。
+
+· 全 87 段动画零抽帧平滑过渡：将所有表情统一为连续微骨骼驱动（闭眼/闭唇桥接与平滑混入），对齐 83 段返待机动作的裙摆、头发、外套、飘带与尾巴基准姿态并升级混合时长，彻底消除动作收招瞬间的头部、面部与衣摆抽动。
+· 自然随动与全 74 动作右肘封口：解锁僵硬发束、颈头分离滞后随动、手腕与匕首跟随与轻肩部缓冲，优化《后空翻》空中曲线；同步扩展右臂肘部网格封口至全部 74 套动作，并校准双腿肤色过渡。
+· 多人联机队友静默同步显示：新增默认开启的「联机同步替换其他静默猎手玩家」开关，只要客户端启用本模组，场上其他选择静默猎手的队友也会同步渲染为哈基米（含战斗骨骼、边缘光、出牌动作、状态光环、营火右侧镜像、真假商人与头像）；左侧对话弹窗与全屏镜头仍严格限定本地玩家。
+· 正常战斗阵亡与建筑师结局死亡动画修复：修复结算界面跨层移动（Reparent）误清空死亡演出节点的问题，正常战败、建筑师击杀、主动放弃与读档阵亡现均正常播放炫彩星辉丝带消散 -> 双刃交错插地与常驻双彗星动画，不再滞留跪地姿态，并完整保留复活复原逻辑。
+
+完整发布包与校验值
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9
+
+只改外观与演出，卡牌规则保持原样。低画质会简化部分演出。需启用 BaseLib。手装与订阅请只保留一种。
+角色原案 ZipZipPipe（胖次狐）。免费非商业同人作品，非 Google 或 Mega Crit 官方。
+
+下一版预告与反馈
+下一版，继续陪你从战场走到营火。我们会重点打磨地图上的猫猫角标与休息营火的互动动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.0.9  |  Zero-twitch transitions, 74-clip elbow sealing, co-op Silent sync & full defeat animation fix
+
+A broad polish and bug-fix update eliminating end-of-action face/head/cloth snaps, sealing right-elbow silhouettes across 74 clips, showing Hakimi on co-op Silent teammates by default, and restoring the starlight dissolve farewell on normal combat and Architect defeats.
+
+· Zero-twitch transitions across all 87 clips: unified facial expressions onto continuous micro-bone rigging with full lid/lip closure bridges, aligned all 83 returning clips to exact idle hair, skirt, coat, ribbon and tail silhouettes, and refined Spine mix durations to eliminate head, face and cloth pops on return to idle.
+· Organic follow-through & 74-clip right-elbow sealing: unfroze rigid hair strands and wrists, added neck-head lag and shoulder give, smoothed Backflip arcs, generalized right-elbow sealing across all 74 guard-arm clips, and color-matched both legs.
+· Multiplayer teammate Silent replacement: added the default-on "Show Skin on Other Silent Players (Co-op)" setting so all Silent teammates appear as Hakimi on your client (combat rig, rim shader, card actions, status auras, mirrored campfire seats, real/fake merchants and portraits), while keeping cut-in popups and fullscreen effects strictly local.
+· Combat & Architect defeat animation fix: fixed Godot Reparent clearing the death visual when the Game Over screen opens, so normal combat deaths, Architect defeats, abandoned runs and mid-combat dead reloads all play the starlight dissolve, crossed daggers and permanent twin comet stars cleanly (with full revive restoration intact).
+
+Release archive & checksums
+https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9
+
+Cosmetic only. Low quality simplifies some effects. Requires BaseLib. Use either the Workshop copy or a manual install.
+Original character design by ZipZipPipe (胖次狐). Free, non-commercial fan work, unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+Next, we're taking Hakimi to the map and the campfire, refining her map marker and adding lively rest-site moments. Thanks for subscribing! Share a bug or a little moment you'd love to see in the Steam Workshop comments or on GitHub Issues.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues

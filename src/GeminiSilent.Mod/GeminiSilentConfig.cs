@@ -63,5 +63,12 @@ public sealed class GeminiSilentConfig : SimpleModConfig
     public static double CardFrameShimmerSpeed { get; set; } = 1.0;
 
     [ConfigSection("Multiplayer")]
-    public static bool LocalPlayerOnly { get; set; } = true;
+    public static bool ReplaceTeammateSilent { get; set; } = true;
+
+    [ConfigIgnore]
+    public static bool LocalPlayerOnly
+    {
+        get => !ReplaceTeammateSilent;
+        set => ReplaceTeammateSilent = !value;
+    }
 }

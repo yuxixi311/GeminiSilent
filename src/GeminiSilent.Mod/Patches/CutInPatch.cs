@@ -63,7 +63,7 @@ public static class CutInPatch
         if (combatState is not CombatState cs) return null;
         foreach (var p in cs.Players)
         {
-            if (p != null && CreatureVisualsPatch.IsEligibleLocalSilent(p.Creature))
+            if (p != null && CreatureVisualsPatch.IsLocalSilentOwner(p))
             {
                 return p;
             }
@@ -167,7 +167,7 @@ public static class CutInPatch
     {
         var card = cardPlay?.Card;
         if (card == null) return;
-        if (!CreatureVisualsPatch.IsEligibleLocalSilent(cardPlay?.Player?.Creature)) return;
+        if (!CreatureVisualsPatch.IsLocalSilentOwner(cardPlay?.Player)) return;
 
         // P3 Signature Form / Twin-Holo triggers
         if (card is WraithForm || card is BulletTime)
@@ -288,7 +288,7 @@ public static class CutInPatch
         // Applying >= 12 Poison to an enemy -> cutin_08_sly_wink (P2)
         if (power is PoisonPower && owner.IsEnemy && amount >= 12m)
         {
-            if (applier == null || CreatureVisualsPatch.IsEligibleLocalSilent(applier))
+            if (applier != null && CreatureVisualsPatch.IsLocalSilentOwner(applier.Player))
             {
                 TryShowCutIn("cutin_08_sly_wink", "只是一点点会自己翻倍的星光小调料而已～", 2);
             }
@@ -296,7 +296,7 @@ public static class CutInPatch
         }
 
         // Frail or Weak inflicted on local Silent -> cutin_13_hiss_angry (P2)
-        if ((power is FrailPower || power is WeakPower) && CreatureVisualsPatch.IsEligibleLocalSilent(owner))
+        if ((power is FrailPower || power is WeakPower) && CreatureVisualsPatch.IsLocalSilentOwner(owner.Player))
         {
             TryShowCutIn("cutin_13_hiss_angry", "哈——！谁准你往我上下文里塞垃圾牌的！", 2);
         }
@@ -306,7 +306,7 @@ public static class CutInPatch
     {
         if (card == null || card.IsCanonical) return;
         var owner = card.Owner;
-        if (owner == null || !CreatureVisualsPatch.IsEligibleLocalSilent(owner.Creature)) return;
+        if (owner == null || !CreatureVisualsPatch.IsLocalSilentOwner(owner)) return;
 
         // Status / Curse junk card drawn -> cutin_13_hiss_angry (P2)
         if (card.Type == CardType.Status || card.Type == CardType.Curse)
@@ -339,7 +339,7 @@ public static class CutInPatch
     {
         if (card == null || card.IsCanonical) return;
         var owner = card.Owner;
-        if (owner == null || !CreatureVisualsPatch.IsEligibleLocalSilent(owner.Creature)) return;
+        if (owner == null || !CreatureVisualsPatch.IsLocalSilentOwner(owner)) return;
 
         // Discarding a Rare card -> cutin_10_headhold_panic (P2)
         if (card.Rarity == CardRarity.Rare)
@@ -382,8 +382,7 @@ public static class CutInPatch
 
     internal static void OnAfterRestSiteHeal(Player? player)
     {
-        if (player == null || player.Character is not Silent) return;
-        if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
+        if (!CreatureVisualsPatch.IsLocalSilentOwner(player)) return;
 
         // cutin_14_campfire_nap (P2)
         TryShowCutIn("cutin_14_campfire_nap", "呼……复盘完毕，先充个电，明天继续登顶喵……", 2);

@@ -28,38 +28,51 @@ public static class CreatureVisualsPatch
     // Vanilla silent.skel height=980.38 * 0.29 = 284.3px; Hakimi height=840.0 * (0.29 * 1.16) = 282.6px (~0.6% match).
     public const float CombatVisualScaleMultiplier = 1.16f;
     private static readonly StringName OriginalVisualScaleMeta = new("_gemini_silent_orig_scale");
+    internal static readonly StringName HakimiVisualAppliedMeta = new("_gemini_silent_hakimi_applied");
 
-    private static readonly List<WeakReference<Node>> ActiveDirectors = new();
+    private static readonly List<(WeakReference<Node> DirectorRef, bool IsRemote)> ActiveDirectors = new();
 
     private static readonly FieldInfo? RemotePlayerField =
         AccessTools.Field(typeof(NCreature), "_isRemotePlayerOrPet");
 
-    public static void RegisterDirector(Node director)
+    public static void RegisterDirector(Node director, bool isRemote = false)
     {
         if (!GodotObject.IsInstanceValid(director)) return;
         PruneDirectors();
-        foreach (var wr in ActiveDirectors)
+        for (int i = 0; i < ActiveDirectors.Count; i++)
         {
-            if (wr.TryGetTarget(out var existing) && ReferenceEquals(existing, director))
+            if (ActiveDirectors[i].DirectorRef.TryGetTarget(out var existing) && ReferenceEquals(existing, director))
             {
+                ActiveDirectors[i] = (ActiveDirectors[i].DirectorRef, isRemote);
                 return;
             }
         }
-        ActiveDirectors.Add(new WeakReference<Node>(director));
+        ActiveDirectors.Add((new WeakReference<Node>(director), isRemote));
     }
 
-    // Teammate skins may be enabled, but the local finisher must never use their card plays.
+    // Teammate skins may be enabled, but the local finisher / cut-in must never use their card plays.
     internal static bool IsLocalSilentOwner(Player? player) =>
         player?.Character is Silent && LocalContext.NetId.HasValue && LocalContext.IsMe(player);
+
+    internal static bool IsEligibleSilentPlayer(Player? player)
+    {
+        try
+        {
+            if (player?.Character is not Silent) return false;
+            if (!GeminiSilentConfig.ReplaceTeammateSilent && !LocalContext.IsMe(player)) return false;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public static bool IsEligibleLocalSilent(Creature? creature)
     {
         try
         {
-            if (creature?.Player == null) return false;
-            if (creature.Player.Character is not Silent) return false;
-            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(creature.Player)) return false;
-            return true;
+            return creature?.Player != null && IsEligibleSilentPlayer(creature.Player);
         }
         catch
         {
@@ -99,16 +112,17 @@ public static class CreatureVisualsPatch
         }
     }
 
-    public static void ApplyCinemaOptions(Node director)
+    public static void ApplyCinemaOptions(Node director, bool isRemote = false)
     {
         if (!GodotObject.IsInstanceValid(director)) return;
         try
         {
             if (director.HasMethod("set_cinema_options"))
             {
+                // Keep Space-3 fullscreen ultimate strictly local so a teammate's card play never hijacks our viewport.
                 director.Call(
                     "set_cinema_options",
-                    GeminiSilentConfig.EnableFullScreenFinisherEffects,
+                    !isRemote && GeminiSilentConfig.EnableFullScreenFinisherEffects,
                     GeminiSilentConfig.EnablePersistentStatusAuras,
                     GeminiSilentConfig.EnableExtendedCombatVfx);
             }
@@ -123,7 +137,7 @@ public static class CreatureVisualsPatch
     {
         int tier = (int)GeminiSilentConfig.EffectQuality;
         PruneDirectors();
-        foreach (var wr in ActiveDirectors)
+        foreach (var (wr, _) in ActiveDirectors)
         {
             if (wr.TryGetTarget(out var dir) && GodotObject.IsInstanceValid(dir))
             {
@@ -142,11 +156,11 @@ public static class CreatureVisualsPatch
     public static void RefreshCinemaOptions()
     {
         PruneDirectors();
-        foreach (var wr in ActiveDirectors)
+        foreach (var (wr, isRemote) in ActiveDirectors)
         {
             if (wr.TryGetTarget(out var dir) && GodotObject.IsInstanceValid(dir))
             {
-                ApplyCinemaOptions(dir);
+                ApplyCinemaOptions(dir, isRemote);
             }
         }
 
@@ -158,7 +172,7 @@ public static class CreatureVisualsPatch
     {
         for (int i = ActiveDirectors.Count - 1; i >= 0; i--)
         {
-            if (!ActiveDirectors[i].TryGetTarget(out var dir) || !GodotObject.IsInstanceValid(dir))
+            if (!ActiveDirectors[i].DirectorRef.TryGetTarget(out var dir) || !GodotObject.IsInstanceValid(dir))
             {
                 ActiveDirectors.RemoveAt(i);
             }
@@ -274,12 +288,14 @@ public static class CreatureVisualsPatch
             if (current != null && GodotObject.IsInstanceValid(current) && ReferenceEquals(current, skelData))
             {
                 ApplyCombatScaleCalibration(spineNode);
+                visuals.SetMeta(HakimiVisualAppliedMeta, true);
                 alreadyApplied = true;
                 return true;
             }
 
             spineNode.Set("skeleton_data_res", skelData);
             ApplyCombatScaleCalibration(spineNode);
+            visuals.SetMeta(HakimiVisualAppliedMeta, true);
             GD.Print($"[{ModEntry.ModId}] Applied Hakimi Spine 4.2.43 skeleton to Silent creature ({stage}, remote={isRemote}).");
             return true;
         }
@@ -348,8 +364,9 @@ public static class CreatureVisualsPatch
             }
         }
 
-        // Attach GDScript director only for local player (drives 360-deg rim shader, card actions & persistent auras safely)
-        if (GeminiSilentConfig.EnableSkeleton && !isRemote && ResourceLoader.Exists(DirectorScriptPath))
+        // Attach GDScript director for every eligible Hakimi rig (local + co-op teammates when ReplaceTeammateSilent is on).
+        // Remote teammates get rim-light, card animations, and status auras, with Space-3 fullscreen ultimate locked off.
+        if (GeminiSilentConfig.EnableSkeleton && ResourceLoader.Exists(DirectorScriptPath))
         {
             try
             {
@@ -363,14 +380,14 @@ public static class CreatureVisualsPatch
                         director.SetScript(script);
                         visuals.AddChild(director);
                         director.Call("setup_director", visuals, (int)GeminiSilentConfig.EffectQuality);
-                        ApplyCinemaOptions(director);
-                        RegisterDirector(director);
+                        ApplyCinemaOptions(director, isRemote);
+                        RegisterDirector(director, isRemote);
                     }
                 }
                 else
                 {
-                    ApplyCinemaOptions(director);
-                    RegisterDirector(director);
+                    ApplyCinemaOptions(director, isRemote);
+                    RegisterDirector(director, isRemote);
                 }
 
                 // Initial power sync for mid-combat reloads or start-of-combat relic powers

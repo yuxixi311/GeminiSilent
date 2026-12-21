@@ -316,9 +316,8 @@ public static class PowerStatusSyncPatch
             if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras) return true;
             // The local replacement is off at Low. Keep the game's original visible.
             if (GeminiSilentConfig.EffectQuality <= QualityPreset.Low) return true;
-            // Remote skins have no local aura director. Never take away a
-            // teammate's native response, or hide it during scene setup.
-            if (!CreatureVisualsPatch.IsLocalSilentOwner(target?.Player)) return true;
+            // Only suppress vanilla green snake VFX when this Silent actually has a live HakimiCinemaAuras ready.
+            if (!CreatureVisualsPatch.IsEligibleLocalSilent(target)) return true;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);
             if (director == null || !GodotObject.IsInstanceValid(director) ||
                 !director.IsInsideTree() || director.IsQueuedForDeletion()) return true;

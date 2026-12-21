@@ -88,13 +88,12 @@ internal static class PowerOpeningPatch
         try
         {
             if (!Enabled || nodes == null) return;
-            foreach (var local in nodes)
+            foreach (var actor in nodes)
             {
-                if (!PlayerNode(local) || !CreatureVisualsPatch.IsLocalSilentOwner(local.Entity.Player)) continue;
-                var director = CreatureVisualsPatch.TryFindDirector(local);
+                if (!PlayerNode(actor) || !CreatureVisualsPatch.IsEligibleLocalSilent(actor.Entity)) continue;
+                var director = CreatureVisualsPatch.TryFindDirector(actor);
                 if (director != null && director.IsInsideTree() && !director.IsQueuedForDeletion())
-                    Layout(local, director, nodes);
-                return;
+                    Layout(actor, director, nodes);
             }
         }
         catch (Exception e) { Skipped(e); }

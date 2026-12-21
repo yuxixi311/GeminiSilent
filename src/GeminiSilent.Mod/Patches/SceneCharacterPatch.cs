@@ -384,6 +384,18 @@ public static class SceneCharacterPatch
         }
     }
 
+    internal static void FlipRestSiteHakimi(NRestSiteCharacter restChar)
+    {
+        if (restChar == null || !GodotObject.IsInstanceValid(restChar)) return;
+        var visual = restChar.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
+        if (visual == null || !GodotObject.IsInstanceValid(visual)) return;
+
+        // NRestSiteCharacter.FlipX only flips SpineSprite and direct Sprite2D children (not Node2D).
+        // Mirror our dedicated sleeping Hakimi visual horizontally for seats 3 & 4 on the right side of the campfire.
+        visual.Scale = new Vector2(-visual.Scale.X, visual.Scale.Y);
+        visual.Position = new Vector2(-visual.Position.X, visual.Position.Y);
+    }
+
     private static List<Node> CollectSpineSprites(NRestSiteCharacter restChar)
     {
         var result = new List<Node>();
@@ -537,6 +549,23 @@ public static class RestSiteCharacterPatch
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] RestSiteCharacterPatch skipped: {ex.Message}");
+        }
+    }
+}
+
+[HarmonyPatch(typeof(NRestSiteCharacter), nameof(NRestSiteCharacter.FlipX))]
+public static class RestSiteCharacterFlipPatch
+{
+    [HarmonyPostfix]
+    public static void FlipXPostfix(NRestSiteCharacter __instance)
+    {
+        try
+        {
+            SceneCharacterPatch.FlipRestSiteHakimi(__instance);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] RestSiteCharacterFlipPatch skipped: {ex.Message}");
         }
     }
 }

@@ -81,9 +81,9 @@ class StatusEffects(unittest.TestCase):
             ("face_micro_base", "face_micro_base"),
             ("hair_bangs_front", "hair_bangs_front"),
             ("hairpin_star_l", "hairpin_star_l"),
-            ("mouth_rig", "mouth_01_smirk_fang"),
-            ("brow_r", "brow_r"),
-            ("brow_l", "brow_l"),
+            ("mouth_rig", "action_smile"),
+            ("brow_r", "action_brow_r"),
+            ("brow_l", "action_brow_l"),
         ):
             self.assertEqual([f["name"] for f in slots[slot]["attachment"]], [expected])
         self.assertEqual(slots["face_micro_base"]["rgba"], [{"time": 0, "color": "ffffff00"}])
@@ -111,8 +111,7 @@ class StatusEffects(unittest.TestCase):
             for part in ("torso_chest_bodice", "torso_waist_belt", "arm_r_upper",
                          "arm_l_forearm_sleeve", "head_face_base"):
                 art = [f["name"] for f in slots[part]["attachment"]]
-                expected_start = "turn5_focus_a" if part == "head_face_base" else idle[part]["attachment"][0]["name"]
-                self.assertEqual(art[0], expected_start)
+                self.assertEqual(art[0], idle[part]["attachment"][0]["name"])
                 self.assertEqual(art[-1], art[0])
             self.assertEqual(bones["hand_r"]["translate"], bones["turn4_hem_r"]["translate"])
             if card != "shiv":
@@ -225,12 +224,18 @@ class StatusEffects(unittest.TestCase):
     def test_strike_isolation(self):
         moves = {"card_light_strike", "card_heavy_predator", "card_combo_skewer",
                  "card_combo_return", "card_combo_drive"}
+        shared_face_actions = {
+            "action_brow_r", "action_brow_l",
+            "action_eye_r_lash_open", "action_eye_l_lash_open",
+            "action_smile", "action_laugh", "action_teeth",
+        }
         for name, clip in self.rig["animations"].items():
             for slot, tracks in clip.get("slots", {}).items():
                 for frame in tracks.get("attachment", []):
                     item = frame.get("name") or ""
                     if item.startswith("action_"):
-                        self.assertIn(name, moves)
+                        if item not in shared_face_actions:
+                            self.assertIn(name, moves)
                         self.assertIn(item, self.rig["skins"][0]["attachments"][slot])
             if name not in moves:
                 continue
@@ -272,9 +277,12 @@ class StatusEffects(unittest.TestCase):
                 self.assertEqual(keys[-1]["name"], guard[0]["name"], (key, slot))
                 if key not in turns:
                     self.assertEqual(keys, guard, (key, slot))
-        for key in ("card_wear_tracking", "card_wear_blur", "card_wear_burst", "card_wear_accuracy"):
+        for key in ("card_wear_tracking", "card_wear_accuracy"):
             sleeve = clips[key]["slots"]["arm_r_forearm_sleeve"]["attachment"]
             self.assertEqual(sleeve, [{"name": "sleeve_palm", "time": 0}])
+        for key in ("card_wear_blur", "card_wear_burst"):
+            sleeve = clips[key]["slots"]["arm_r_forearm_sleeve"]["attachment"]
+            self.assertEqual(sleeve, [{"name": "turn22_elbow_palm", "time": 0}])
 
     def test_cuff_extends_at_elbow_only(self):
         slot = "arm_r_forearm_sleeve"
@@ -297,7 +305,17 @@ class StatusEffects(unittest.TestCase):
                     changed += 1
         self.assertEqual(list(result), [])
         self.assertGreater(changed, 0)
-        for name in ("card_brew_snakebite", "card_brew_bouncing_flask"):
+        for name in (
+            "card_brew_snakebite", "card_brew_bouncing_flask",
+            "card_brew_accelerant", "card_brew_bubble_bubble",
+            "card_wear_blur", "card_wear_burst",
+            "card_wear_phantom_blades", "card_wear_serpent_form",
+            "card_adrenaline", "card_grand_finale", "card_neutralize",
+            "card_backflip", "card_assassinate", "card_murder",
+            "card_the_hunt", "card_leading_strike", "card_fan_of_knives",
+            "card_burst", "card_leg_sweep", "card_nightmare",
+            "card_suppress", "card_survivor", "card_acrobatics", "react_heavy",
+        ):
             keys = self.rig["animations"][name]["slots"][slot]["attachment"]
             self.assertIn("turn22_elbow_palm", [k["name"] for k in keys])
 
@@ -344,33 +362,91 @@ class StatusEffects(unittest.TestCase):
         setup = {slot["name"]: self.rig["animations"]["idle_loop"]["slots"].get(
             slot["name"], {"attachment": [{"name": slot.get("attachment")}]}
         )["attachment"][0]["name"] for slot in self.rig["slots"]}
-        faces = {
-            "card_light_strike": "aAbBcBCa", "card_heavy_predator": "dDeEfEeDdFa",
-            "card_combo_skewer": "aGhFDd", "card_combo_return": "dHgHd", "card_combo_drive": "dDeIiIedFha",
+        core_attacks = (
+            "card_light_strike", "card_heavy_predator",
+            "card_combo_skewer", "card_combo_return", "card_combo_drive",
+        )
+        shared_idle_slots = {
+            "arm_r_upper", "torso_chest_bodice", "torso_waist_belt",
+            "ear_cat_r", "ear_cat_l", "hair_bun_r", "ahoge",
+            "hair_back_main", "hair_side_lock_near", "hair_side_lock_far",
+            "leg_r_thigh", "leg_l_thigh", "leg_r_shin_sock", "leg_l_shin_sock",
+            "pelvis_skirt_ruffle", "skirt_front_apron", "tail_cat_full",
         }
-        self.assertEqual(set("".join(faces.values())), set("abcdefghiABCDEFGHI"))
         bite = self.rig["animations"]["card_brew_snakebite"]
         self.assertEqual(bite["drawOrder"], self.rig["animations"]["idle_loop"]["drawOrder"])
+        self.assertIn("turn4_socket_l", bite["bones"])
         for side in ("l", "r"):
             self.assertEqual(bite["slots"]["dagger_" + side]["attachment"],
                              [{"time": 0, "name": "dagger_" + side}])
+            self.assertEqual(bite["slots"]["hand_" + side + "_swap"]["attachment"],
+                             [{"time": 0.0, "name": None}])
         variants = constant(text(ART / "scripts/hakimi_director.gd"), "POSE_FAMILIES")
         for name, clip in self.rig["animations"].items():
-            for slot, tracks in clip.get("slots", {}).items():
+            slots = clip.get("slots", {})
+            # Unified 87/87 continuous System 1 face & crown invariant: zero cel-swaps or sticker snaps!
+            self.assertEqual([k["name"] for k in slots["head_face_base"]["attachment"]], ["head_face_base"], name)
+            self.assertEqual([k["name"] for k in slots["face_micro_base"]["attachment"]], ["face_micro_base"], name)
+            self.assertEqual(slots["face_micro_base"].get("rgba"), [{"time": 0, "color": "ffffff00"}], name)
+            self.assertEqual([k["name"] for k in slots["face_native_expr"]["attachment"]], [None], name)
+            self.assertEqual([k["name"] for k in slots["hair_bangs_front"]["attachment"]], ["hair_bangs_front"], name)
+            self.assertEqual([k["name"] for k in slots["hairpin_star_l"]["attachment"]], ["hairpin_star_l"], name)
+            for side in ("r", "l"):
+                cl = slots.get(f"eye_{side}_lid_closed", {}).get("attachment", [])
+                lid_sc = clip.get("bones", {}).get(f"eye_{side}_lid", {}).get("scale", [])
+                prev_closed = False
+                open_t = None
+                for fr in cl:
+                    is_closed = bool(fr.get("name"))
+                    if is_closed and not prev_closed:
+                        before = [k for k in lid_sc if k["time"] <= fr["time"] + 0.001]
+                        self.assertLessEqual(before[-1]["y"] if before else 1.0, 0.35, (name, side, fr["time"]))
+                        open_t = fr["time"]
+                    elif not is_closed and prev_closed and open_t is not None:
+                        self.assertLessEqual(fr["time"] - open_t, 0.42, (name, side, open_t))
+                        open_t = None
+                    prev_closed = is_closed
+                # Enforce strict anime aesthetic & proportion bounds across all 87 animations
+                xlo, xhi, ylo, yhi = (-0.45, 3.65, -1.25, 1.85) if side == "r" else (-0.65, 2.95, -1.25, 1.65)
+                for fr in clip.get("bones", {}).get(f"eye_{side}_iris", {}).get("translate", []):
+                    self.assertTrue(xlo <= fr["x"] <= xhi and ylo <= fr["y"] <= yhi, (name, side, fr))
+                for fr in clip.get("bones", {}).get(f"eye_{side}_iris", {}).get("scale", []):
+                    self.assertTrue(0.925 <= fr["x"] <= 1.035 and 0.925 <= fr["y"] <= 1.035, (name, side, fr))
+                for fr in clip.get("bones", {}).get(f"eye_{side}_lid", {}).get("scale", []):
+                    self.assertLessEqual(fr["y"], 1.03, (name, side, fr))
+                for fr in clip.get("bones", {}).get(f"brow_{side}", {}).get("translate", []):
+                    self.assertTrue(-1.70 <= fr["x"] <= 1.70 and -1.20 <= fr["y"] <= 2.60, (name, side, fr))
+                for fr in clip.get("bones", {}).get(f"brow_{side}", {}).get("rotate", []):
+                    self.assertTrue(-6.25 <= fr["value"] <= 6.25, (name, side, fr))
+            # Zero solo far-eye (eye_l) winks across all 87 animations (prevents lopsided 3/4 face!)
+            cl_r = {round(fr["time"], 2) for fr in slots.get("eye_r_lid_closed", {}).get("attachment", []) if fr.get("name")}
+            cl_l = {round(fr["time"], 2) for fr in slots.get("eye_l_lid_closed", {}).get("attachment", []) if fr.get("name")}
+            self.assertTrue(cl_l <= cl_r, (name, cl_l, cl_r))
+            for slot, tracks in slots.items():
                 for key in tracks.get("attachment", []):
                     art = key.get("name") or ""
+                    self.assertFalse(art.startswith(("turn5_", "turn6_", "turn8_", "expr_")), (name, slot, art))
+                    self.assertNotEqual(art, "turn7_pin", (name, slot, art))
                     if art == "turn22_elbow_palm":
-                        self.assertIn(name, {"card_brew_bouncing_flask", "card_brew_snakebite"})
+                        self.assertIn(name, {
+                            "card_brew_bouncing_flask", "card_brew_snakebite",
+                            "card_brew_accelerant", "card_brew_bubble_bubble",
+                            "card_wear_blur", "card_wear_burst",
+                            "card_wear_phantom_blades", "card_wear_serpent_form",
+                            "card_adrenaline", "card_grand_finale", "card_neutralize",
+                            "card_backflip", "card_assassinate", "card_murder",
+                            "card_the_hunt", "card_leading_strike", "card_fan_of_knives",
+                            "card_burst", "card_leg_sweep", "card_nightmare",
+                            "card_suppress", "card_survivor", "card_acrobatics", "react_heavy",
+                        })
                         self.assertEqual(slot, "arm_r_forearm_sleeve")
                         self.assertIn(art, skins[slot])
                         continue
                     if art.startswith(TURN_PREFIXES):
-                        if slot in {"arm_r_upper", "torso_chest_bodice", "torso_waist_belt"} and art == setup[slot]:
+                        if slot in shared_idle_slots and art == setup[slot]:
                             self.assertIn(art, skins[slot])
                             continue
                         if name == "card_brew_snakebite":
-                            # Stable clothing avoids the first mesh swap. The sleeve
-                            # carrying the palm uses its dedicated attachment above.
                             self.assertIn(slot, {
                                 "arm_l_upper", "arm_l_forearm_sleeve", "tail_cat_full",
                                 "leg_l_thigh", "leg_r_thigh", "skirt_front_apron",
@@ -381,21 +457,13 @@ class StatusEffects(unittest.TestCase):
                             self.assertIn(art, skins[slot])
                             continue
                         self.assertIn(name, {
-                            *faces, "idle_loop", "card_defend", "card_deflect", "card_shiv",
+                            *core_attacks, "idle_loop", "card_defend", "card_deflect", "card_shiv",
                             *variants,
                             "card_backflip_star", "card_brew_deadly_poison", "card_brew_poisoned_stab", "card_brew_haze",
                         })
                         self.assertIn(art, skins[slot])
-            if name not in faces:
+            if name not in core_attacks:
                 continue
-            slots = clip["slots"]
-            head = slots["head_face_base"]["attachment"]
-            self.assertEqual([f["name"] for f in head],
-                             [("turn6_link_" if c.isupper() else "turn5_focus_") + c.lower() for c in faces[name]] + ["turn5_focus_a"])
-            impact = dict(zip(faces, "cfhgi"))[name]
-            for point in (0.133, 0.150, 0.167, 0.183):
-                pose = [f for f in head if f["time"] <= point][-1]
-                self.assertEqual(pose["name"], "turn5_focus_" + impact)
             self.assertIsNone(slots["neck"]["attachment"][0]["name"])
             self.assertEqual(slots["torso_chest_bodice"]["attachment"][0]["name"], "turn11_guard")
             self.assertEqual(slots["arm_r_upper"]["attachment"][0]["name"], "turn11_guard_r")
@@ -413,18 +481,13 @@ class StatusEffects(unittest.TestCase):
                 self.assertTrue(extended and all(.124 <= t < .317 for t in extended))
             self.assertAlmostEqual(reach[-1], 53.1, delta=.1)
             self.assertEqual((wrist[-1]["x"], wrist[-1]["y"]), (2.37, -5.96))
-            ts = [f["time"] for f in head]
-            self.assertEqual(ts[0], 0)
-            self.assertGreater(ts[-1], .425)
-            self.assertTrue(all(y - x >= .0299 for x, y in pairwise(ts)))
-            self.assertEqual([0, ts[-1]], [f["time"] for f in clip["drawOrder"]])
+            stop = clip["drawOrder"][-1]["time"]
+            self.assertGreater(stop, .425)
+            self.assertEqual([0, stop], [f["time"] for f in clip["drawOrder"]])
             self.assertEqual(clip["drawOrder"][-1]["offsets"], self.rig["animations"]["idle_loop"]["drawOrder"][0]["offsets"])
-            for slot, default in setup.items():
-                if slot.startswith(("eye_", "brow_")) or slot in (
-                    "face_native_expr", "face_micro_base", "mouth_rig", "hair_bangs_front"
-                ):
-                    self.assertEqual(slots[slot]["attachment"],
-                                     [{"time": 0, "name": None}, {"time": ts[-1], "name": None}])
+            for side in "rl":
+                self.assertEqual(slots[f"brow_{side}"]["attachment"], [{"time": 0.0, "name": f"action_brow_{side}"}])
+            self.assertTrue(all(f["name"] in {"action_smile", "action_laugh", "action_teeth"} for f in slots["mouth_rig"]["attachment"]))
             for side in "rl":
                 link = clip["bones"]["turn4_socket_" + side]
                 # The guard has its own elbow position. Check the scale at
@@ -465,11 +528,10 @@ class StatusEffects(unittest.TestCase):
         for name in ("card_light_strike", "card_heavy_predator", "card_combo_skewer",
                      "card_combo_return", "card_combo_drive"):
             slots = clips[name]["slots"]
-            stop = slots["head_face_base"]["attachment"][-1]["time"]
+            stop = clips[name]["drawOrder"][-1]["time"]
             for slot, art in {**shared, "arm_r_upper": "turn11_guard_r", "ear_cat_l": "turn7_far",
-                              "ear_cat_r": "turn7_ear", "ahoge": "turn7_curl",
-                              "hairpin_star_l": "turn7_pin"}.items():
-                rest = "turn7_pin" if slot == "hairpin_star_l" else (idle[slot]["attachment"][0]["name"] if slot in idle else setup[slot])
+                              "ear_cat_r": "turn7_ear", "ahoge": "turn7_curl"}.items():
+                rest = idle[slot]["attachment"][0]["name"] if slot in idle else setup[slot]
                 keys = slots[slot]["attachment"]
                 if slot == "arm_r_upper":
                     self.assertEqual([(k["time"], k["name"]) for k in keys],
@@ -484,6 +546,7 @@ class StatusEffects(unittest.TestCase):
                     keys = [keys[0], keys[-1]]
                 self.assertEqual(keys,
                                  [{"time": 0, "name": art}, {"time": stop, "name": rest}])
+            self.assertEqual(slots["hairpin_star_l"]["attachment"], [{"time": 0, "name": "hairpin_star_l"}])
         # Lower edges of both ears stay on the skull as the ear tips flex.
         for side, key in (("r", "turn7_ear"), ("l", "turn7_far")):
             part = skin["ear_cat_" + side][key]
@@ -519,8 +582,7 @@ class StatusEffects(unittest.TestCase):
             for slot in ("arm_l_upper", "arm_r_upper", "head_face_base", "hairpin_star_l",
                          "hair_side_lock_near", "hair_side_lock_far", "torso_waist_belt",
                          "skirt_front_apron", "leg_l_thigh", "leg_r_thigh"):
-                expected_end = {"head_face_base": "turn5_focus_a", "hairpin_star_l": "turn7_pin"}.get(slot, poses[slot])
-                self.assertEqual(clip["slots"][slot]["attachment"][-1]["name"], expected_end)
+                self.assertEqual(clip["slots"][slot]["attachment"][-1]["name"], poses[slot])
             for part in ("arm_r_upper", "arm_r_forearm", "arm_l_upper", "arm_l_forearm",
                          "hand_r", "dagger_r", "hand_l", "dagger_l", "head",
                          "turn4_hem_r", "turn4_waist", "turn4_pleat"):
@@ -560,10 +622,10 @@ class StatusEffects(unittest.TestCase):
 
     def test_probe_and_finish(self):
         for beat in ("skewer", "return", "drive"):
-            keys = self.rig["animations"]["card_combo_"+beat]["slots"]["head_face_base"]["attachment"]
-            for millis in range(320, 421):
-                actual = [k for k in keys if k["time"] <= millis / 1000][-1]
-                self.assertEqual(actual["name"], "turn5_focus_d")
+            clip = self.rig["animations"]["card_combo_" + beat]
+            self.assertEqual([k["name"] for k in clip["slots"]["head_face_base"]["attachment"]], ["head_face_base"])
+            self.assertEqual([k["name"] for k in clip["slots"]["face_micro_base"]["attachment"]], ["face_micro_base"])
+            self.assertGreater(len(clip["bones"]["eye_r_lid"]["scale"]), 5)
         def step(track):
             legs = self.rig["animations"]["card_combo_" + track]["bones"]
             return max(k["x"] for k in legs["ik_foot_l"]["translate"])
@@ -889,7 +951,8 @@ class StatusEffects(unittest.TestCase):
     def test_venom_poses_keep_one_flask(self):
         expressions = set()
         for key, transfer in (("deadly_poison", [.126, 1.047]), ("haze", [.142, 1.103]), ("poisoned_stab", [])):
-            slot = self.rig["animations"]["card_brew_" + key]["slots"]
+            clip = self.rig["animations"]["card_brew_" + key]
+            slot = clip["slots"]
             hand = slot["potion_flask_hand"]["attachment"]
             hip = slot["potion_flask_nebula"]["attachment"]
             self.assertEqual([k["time"] for k in hand], [0, *transfer])
@@ -898,8 +961,12 @@ class StatusEffects(unittest.TestCase):
                 self.assertEqual(a["name"], "potion_flask_nebula" if i == 1 else None)
                 self.assertEqual(b["name"], None if i == 1 else "potion_flask_nebula")
             head = [k["name"] for k in slot["head_face_base"]["attachment"]]
-            self.assertEqual(head[0], head[-1])
-            expressions.add(tuple(head))
+            self.assertEqual(head, ["head_face_base"])
+            sig = (
+                tuple(k["name"] for k in slot["mouth_rig"]["attachment"]),
+                tuple(round(k["y"], 3) for k in clip["bones"]["eye_r_lid"]["scale"]),
+            )
+            expressions.add(sig)
         self.assertEqual(len(expressions), 3)
 
     def test_acting_variants(self):
@@ -1006,6 +1073,35 @@ class StatusEffects(unittest.TestCase):
         self.assertIn("nameof(NCardTrailVfx._Ready)", trail)
         self.assertNotIn("nameof(NCardTrailVfx.Create)", trail)
         self.assertIn("typeof(Patches.CardTrailPatch)", text(PATCHES.parent / "ModEntry.cs"))
+
+    def test_multiplayer_teammate_replacement(self):
+        cfg = text(PATCHES.parent / "GeminiSilentConfig.cs")
+        self.assertIn("public static bool ReplaceTeammateSilent { get; set; } = true;", cfg)
+        self.assertRegex(cfg, r"\[ConfigIgnore\]\s*public static bool LocalPlayerOnly")
+        cv = text(PATCHES / "CreatureVisualsPatch.cs")
+        self.assertNotIn("EnableSkeleton && !isRemote", cv)
+        self.assertIn("!isRemote && GeminiSilentConfig.EnableFullScreenFinisherEffects", cv)
+        scene = text(PATCHES / "SceneCharacterPatch.cs")
+        self.assertIn("nameof(NRestSiteCharacter.FlipX)", scene)
+        self.assertIn("FlipRestSiteHakimi", scene)
+        cutin = text(PATCHES / "CutInPatch.cs")
+        self.assertNotIn("IsEligibleLocalSilent", cutin)
+        loc = text(PATCHES / "LocalizationPatch.cs")
+        self.assertIn("GEMINISILENT-REPLACE_TEAMMATE_SILENT.title", loc)
+        self.assertIn("GEMINISILENT-REPLACE_TEAMMATE_SILENT.hover.desc", loc)
+
+    def test_death_visual_reparent_safety(self):
+        dv_gd = text(ROOT / "godot/GeminiSilentIcons/gemini_silent_icons/scripts/hakimi_death_visual.gd")
+        self.assertIn("if not is_queued_for_deletion():", dv_gd)
+        self.assertIn("func _enter_tree()", dv_gd)
+        self.assertIn("func is_healthy() -> bool:", dv_gd)
+        self.assertIn("Node.PROCESS_MODE_ALWAYS", dv_gd)
+        dv_cs = text(PATCHES / "DeathVisualPatch.cs")
+        self.assertIn("MoveCreaturesPrefix", dv_cs)
+        self.assertIn("CollectPreReparentCombatSilentVisuals", dv_cs)
+        self.assertIn("IsHealthyDeathVisual", dv_cs)
+        self.assertIn("clear_active_powers", dv_cs)
+        self.assertIn("ReadyAlreadyDeadPostfix", dv_cs)
 
 
 if __name__ == "__main__":

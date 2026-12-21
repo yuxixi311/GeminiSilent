@@ -3,7 +3,7 @@
   "name": "哈基米 / Gemini猫娘 · 遗物图标与大招演出",
   "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "静默猎手专属遗物图标、星辉能量图标与处决大招视听资源包。免费非商业同人 Mod，零玩法侵入（affects_gameplay: false），角色原案署名 ZipZipPipe（胖次狐），非 Google / 非 Mega Crit 官方。",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "has_pck": true,
   "has_dll": false,
   "dependencies": [

@@ -1,4 +1,4 @@
-[gd_resource type="SpineSkeletonDataResource" load_steps=13 format=3]
+[gd_resource type="SpineSkeletonDataResource" load_steps=15 format=3]
 
 [ext_resource type="SpineAtlasResource" path="res://gemini_silent/skeleton/hakimi.atlas" id="1_atlas"]
 [ext_resource type="SpineSkeletonFileResource" path="res://gemini_silent/skeleton/hakimi.spine-json" id="2_skel"]
@@ -14,45 +14,55 @@ to = "die"
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_3"]
 from = "idle_loop"
 to = "hurt"
-mix = 0.02
+mix = 0.035
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_4"]
 from = "low_health_loop"
 to = "hurt"
-mix = 0.02
+mix = 0.035
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_5"]
 from = "attack"
 to = "idle_loop"
-mix = 0.08
+mix = 0.22
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_6"]
 from = "cast"
 to = "idle_loop"
-mix = 0.08
+mix = 0.22
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_7"]
 from = "idle_loop"
 to = "attack"
-mix = 0.04
+mix = 0.08
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_8"]
 from = "idle_loop"
 to = "cast"
-mix = 0.04
+mix = 0.08
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_9"]
 from = "idle_loop"
 to = "low_health_loop"
-mix = 0.14
+mix = 0.18
 
 [sub_resource type="SpineAnimationMix" id="SpineAnimationMix_10"]
 from = "low_health_loop"
 to = "idle_loop"
-mix = 0.14
+mix = 0.18
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_11"]
+from = "hurt"
+to = "idle_loop"
+mix = 0.24
+
+[sub_resource type="SpineAnimationMix" id="SpineAnimationMix_12"]
+from = "hurt"
+to = "low_health_loop"
+mix = 0.24
 
 [resource]
 atlas_res = ExtResource("1_atlas")
 skeleton_file_res = ExtResource("2_skel")
-default_mix = 0.06
-animation_mixes = [SubResource("SpineAnimationMix_1"), SubResource("SpineAnimationMix_2"), SubResource("SpineAnimationMix_3"), SubResource("SpineAnimationMix_4"), SubResource("SpineAnimationMix_5"), SubResource("SpineAnimationMix_6"), SubResource("SpineAnimationMix_7"), SubResource("SpineAnimationMix_8"), SubResource("SpineAnimationMix_9"), SubResource("SpineAnimationMix_10")]
+default_mix = 0.14
+animation_mixes = [SubResource("SpineAnimationMix_1"), SubResource("SpineAnimationMix_2"), SubResource("SpineAnimationMix_3"), SubResource("SpineAnimationMix_4"), SubResource("SpineAnimationMix_5"), SubResource("SpineAnimationMix_6"), SubResource("SpineAnimationMix_7"), SubResource("SpineAnimationMix_8"), SubResource("SpineAnimationMix_9"), SubResource("SpineAnimationMix_10"), SubResource("SpineAnimationMix_11"), SubResource("SpineAnimationMix_12")]

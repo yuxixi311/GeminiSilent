@@ -83,21 +83,61 @@ class DeathStarlightCanvas extends Node2D:
 
 func _ready() -> void:
 	name = "HakimiDeathVisual"
-	_init_deterministic_seeds()
-	_build_nodes()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _stardust_seeds.is_empty():
+		_init_deterministic_seeds()
+	if not is_instance_valid(_back_fx):
+		_build_nodes()
+
+
+func _enter_tree() -> void:
+	# Survive NGameOverScreen.MoveCreaturesToDifferentLayerAndDisableUi()'s Node.Reparent() seamlessly!
+	# Godot 4 Reparent() calls remove_child -> _exit_tree -> add_child -> _enter_tree (NOT _ready).
+	if not _active:
+		return
+	visible = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if not is_instance_valid(_back_fx) or not is_instance_valid(_front_fx):
+		_build_nodes()
+	if _play_dissolve and _elapsed < DISSOLVE_DUR and is_instance_valid(_target_spine) and _target_spine.get_class() == "SpineSprite" and is_instance_valid(_dissolve_mat):
+		_set_spine_normal_material(_target_spine, _dissolve_mat)
+	_apply_timeline()
 
 
 func _exit_tree() -> void:
+	# CRITICAL: Never destroy children or strip _dissolve_mat during Node.Reparent()!
+	# Only clean up when this node is actually queued for deletion (scene unload / revive).
+	if not is_queued_for_deletion():
+		return
 	_clear_dissolve_material_only()
-	for ch in get_children():
-		if is_instance_valid(ch):
-			ch.queue_free()
-	_back_fx = null
-	_dagger_a_sprite = null
-	_dagger_b_sprite = null
-	_front_fx = null
 	_dissolve_mat = null
 	_target_spine = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_clear_dissolve_material_only()
+		_dissolve_mat = null
+		_target_spine = null
+
+
+func _set_spine_normal_material(spine: Node, mat: Variant) -> void:
+	if not is_instance_valid(spine):
+		return
+	if spine.has_method("set_normal_material"):
+		spine.call("set_normal_material", mat)
+	else:
+		spine.set("normal_material", mat)
+
+
+func is_healthy() -> bool:
+	return (
+		_active
+		and is_instance_valid(_back_fx)
+		and is_instance_valid(_dagger_a_sprite)
+		and is_instance_valid(_dagger_b_sprite)
+		and is_instance_valid(_front_fx)
+	)
 
 
 func _init_deterministic_seeds() -> void:
@@ -220,15 +260,22 @@ func start_death(spine_node: Node = null, play_dissolve: bool = true) -> void:
 	_elapsed = 0.0
 	_play_dissolve = play_dissolve
 	_active = true
+	visible = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_target_spine = spine_node
 	_has_saved_spine_mat = false
+
+	if not is_instance_valid(_back_fx) or not is_instance_valid(_front_fx):
+		if _stardust_seeds.is_empty():
+			_init_deterministic_seeds()
+		_build_nodes()
 
 	if is_instance_valid(_target_spine):
 		if _target_spine is CanvasItem:
 			_saved_spine_visible = (_target_spine as CanvasItem).visible
 			_saved_spine_modulate = (_target_spine as CanvasItem).modulate
 		if _target_spine.get_class() == "SpineSprite":
-			_saved_spine_mat = _target_spine.get("normal_material")
+			_saved_spine_mat = _target_spine.call("get_normal_material") if _target_spine.has_method("get_normal_material") else _target_spine.get("normal_material")
 			_has_saved_spine_mat = true
 			if play_dissolve and ResourceLoader.exists(DISSOLVE_SHADER_PATH):
 				var sh := ResourceLoader.load(DISSOLVE_SHADER_PATH) as Shader
@@ -237,7 +284,7 @@ func start_death(spine_node: Node = null, play_dissolve: bool = true) -> void:
 					_dissolve_mat.shader = sh
 					_dissolve_mat.set_shader_parameter("u_time", 0.0)
 					_dissolve_mat.set_shader_parameter("u_dissolve", 0.0)
-					_target_spine.set("normal_material", _dissolve_mat)
+					_set_spine_normal_material(_target_spine, _dissolve_mat)
 		if not play_dissolve and _target_spine is CanvasItem:
 			(_target_spine as CanvasItem).visible = false
 
@@ -245,8 +292,8 @@ func start_death(spine_node: Node = null, play_dissolve: bool = true) -> void:
 
 
 func _clear_dissolve_material_only() -> void:
-	if is_instance_valid(_target_spine) and _has_saved_spine_mat and _target_spine.get_class() == "SpineSprite":
-		_target_spine.set("normal_material", _saved_spine_mat)
+	if is_instance_valid(_target_spine) and not _target_spine.is_queued_for_deletion() and _has_saved_spine_mat and _target_spine.get_class() == "SpineSprite":
+		_set_spine_normal_material(_target_spine, _saved_spine_mat)
 	_has_saved_spine_mat = false
 
 
@@ -254,7 +301,7 @@ func restore_for_revive() -> void:
 	_active = false
 	if is_instance_valid(_target_spine):
 		if _has_saved_spine_mat and _target_spine.get_class() == "SpineSprite":
-			_target_spine.set("normal_material", _saved_spine_mat)
+			_set_spine_normal_material(_target_spine, _saved_spine_mat)
 		if _target_spine is CanvasItem:
 			(_target_spine as CanvasItem).visible = _saved_spine_visible
 			(_target_spine as CanvasItem).modulate = _saved_spine_modulate
@@ -746,6 +793,7 @@ func _draw_death_fx(c: Node2D, is_fg: bool) -> void:
 func get_debug_state() -> Dictionary:
 	return {
 		"active": _active,
+		"healthy": is_healthy(),
 		"elapsed": _elapsed,
 		"dissolve_done": _elapsed >= DISSOLVE_DUR,
 		"daggers_crossed": (

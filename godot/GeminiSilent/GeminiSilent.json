@@ -3,7 +3,7 @@
   "name": "哈基米 / Gemini猫娘（静默猎手全替换皮肤）",
   "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "将静默猎手替换为中文互联网「哈基米 / Gemini 猫娘」的免费非商业同人外观与演出皮肤包（含程序化 Spine 4.2.43 骨骼、蓝紫幻彩星夜卡框 Shader、全模块 BaseLib 独立开关与联机本地玩家隔离）。零玩法侵入（affects_gameplay: false）。角色原案基于 ZipZipPipe（胖次狐）《大AI和小AI们》公开允许非商业再创作设定，非 Google 官方、非 Mega Crit 官方，全部 Mod 资产与代码均独立制作。",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "has_pck": true,
   "has_dll": true,
   "dependencies": [

@@ -3,7 +3,7 @@
   "name": "哈基米 / Gemini猫娘 · 静默猎手卡面",
   "author": "yuxixi311; Gemini 娘原案设计: ZipZipPipe（胖次狐）",
   "description": "静默猎手及衍生牌（小刀等）的「哈基米 / Gemini 猫娘」原创卡面插画包（统一深星夜氛围底 × 局部流派高光编码，官方满血 1000×760 详情卡 + 500×380 2× 手牌图集，无损 VP8L）。免费非商业同人 Mod，零玩法侵入（affects_gameplay: false），角色原案署名 ZipZipPipe（胖次狐），非 Google / 非 Mega Crit 官方。",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "has_pck": true,
   "has_dll": false,
   "dependencies": [

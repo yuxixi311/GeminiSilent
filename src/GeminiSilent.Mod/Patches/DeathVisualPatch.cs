@@ -62,17 +62,53 @@ public static class DeathVisualPatch
         return null;
     }
 
+    private static bool IsHealthyDeathVisual(Node? visual)
+    {
+        if (visual == null || !GodotObject.IsInstanceValid(visual) || visual.IsQueuedForDeletion())
+            return false;
+        try
+        {
+            if (visual.HasMethod("is_healthy"))
+                return visual.Call("is_healthy").AsBool();
+            if (visual.GetChildCount() < 4)
+                return false;
+            if (visual.HasMethod("get_debug_state"))
+            {
+                var st = visual.Call("get_debug_state").AsGodotDictionary();
+                return st != null && st.TryGetValue("active", out var act) && act.AsBool();
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     internal static void TriggerDeathVisualOnHost(Node host, Node? spineNode, bool playDissolve)
     {
         if (!IsEnabled()) return;
         if (host == null || !GodotObject.IsInstanceValid(host)) return;
         if (!ResourceLoader.Exists(DeathVisualScriptPath)) return;
 
-        // Avoid restarting if already mounted & running cleanly on this visuals host
+        // Avoid restarting ONLY if already mounted AND healthy (survives Node.Reparent cleanly);
+        // if an older/broken shell exists with missing children, replace it cleanly.
         var existing = host.GetNodeOrNull<Node>(DeathVisualNodeName);
         if (existing != null && GodotObject.IsInstanceValid(existing))
         {
-            return;
+            if (IsHealthyDeathVisual(existing))
+            {
+                return;
+            }
+            try
+            {
+                host.RemoveChild(existing);
+            }
+            catch
+            {
+                // Ignore if already detached
+            }
+            existing.QueueFree();
         }
 
         // Cleanly clear persistent status auras / fullscreen ult if HakimiDirector is present
@@ -81,7 +117,11 @@ public static class DeathVisualPatch
         {
             try
             {
-                if (director.HasMethod("sync_persistent_powers"))
+                if (director.HasMethod("clear_active_powers"))
+                {
+                    director.Call("clear_active_powers");
+                }
+                else if (director.HasMethod("sync_persistent_powers"))
                 {
                     director.Call("sync_persistent_powers", new Godot.Collections.Dictionary());
                 }
@@ -95,7 +135,11 @@ public static class DeathVisualPatch
         var script = ResourceLoader.Load<Script>(DeathVisualScriptPath);
         if (script == null || !GodotObject.IsInstanceValid(script)) return;
 
-        var visual = new Node2D { Name = DeathVisualNodeName };
+        var visual = new Node2D
+        {
+            Name = DeathVisualNodeName,
+            ProcessMode = Node.ProcessModeEnum.Always,
+        };
         visual.SetScript(script);
         host.AddChild(visual);
         visual.Call("start_death", spineNode ?? (Variant)default, playDissolve);
@@ -125,7 +169,7 @@ public static class DeathVisualPatch
         }
     }
 
-    internal static void HandleCombatDeath(NCreature creature)
+    internal static void HandleCombatDeath(NCreature creature, bool playDissolve = true)
     {
         if (!IsEnabled()) return;
         if (creature == null || !GodotObject.IsInstanceValid(creature)) return;
@@ -135,10 +179,29 @@ public static class DeathVisualPatch
         if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return;
 
         var spineNode = TryFindSpineChild(visuals);
-        TriggerDeathVisualOnHost(visuals, spineNode, playDissolve: true);
+        TriggerDeathVisualOnHost(visuals, spineNode, playDissolve);
     }
 
-    internal static void HandleGameOverCreatures(NGameOverScreen screen)
+    internal static HashSet<NCreatureVisuals>? CollectPreReparentCombatSilentVisuals()
+    {
+        if (!IsEnabled()) return null;
+        var combatRoom = NCombatRoom.Instance;
+        if (combatRoom == null || !GodotObject.IsInstanceValid(combatRoom)) return null;
+
+        HashSet<NCreatureVisuals>? result = null;
+        foreach (var node in combatRoom.CreatureNodes)
+        {
+            if (node == null || !GodotObject.IsInstanceValid(node)) continue;
+            if (!CreatureVisualsPatch.IsEligibleLocalSilent(node.Entity)) continue;
+            var visuals = node.Visuals;
+            if (visuals == null || !GodotObject.IsInstanceValid(visuals)) continue;
+            result ??= new HashSet<NCreatureVisuals>(ReferenceEqualityComparer.Instance);
+            result.Add(visuals);
+        }
+        return result;
+    }
+
+    internal static void HandleGameOverCreatures(NGameOverScreen screen, HashSet<NCreatureVisuals>? preCombatSilentVisuals = null)
     {
         if (!IsEnabled()) return;
         if (screen == null || !GodotObject.IsInstanceValid(screen)) return;
@@ -147,26 +210,29 @@ public static class DeathVisualPatch
         var container = GameOverCreatureContainerField?.GetValue(screen) as Control;
         if (runState == null || container == null || !GodotObject.IsInstanceValid(container)) return;
 
-        // Collect eligible local Silent players in this run
+        // Collect eligible Silent players in this run (local + co-op teammates when ReplaceTeammateSilent is on)
         var silentPlayers = new List<Player>();
         foreach (var p in runState.Players)
         {
-            if (p?.Character is not Silent) continue;
-            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(p)) continue;
+            if (!CreatureVisualsPatch.IsEligibleSilentPlayer(p)) continue;
             silentPlayers.Add(p);
         }
         if (silentPlayers.Count == 0) return;
 
-        // Case 1: Combat room — NCreatureVisuals already reparented into container; ensure death visual is mounted
+        // Case 1: Combat room (normal combat death, Architect defeat, or abandon-in-combat) —
+        // NCreatureVisuals were just reparented into _creatureContainer.
+        // Match via pre-reparent NCreature mapping + HakimiVisualAppliedMeta (immune to Godot duplicate node renames like Silent2!).
         if (NCombatRoom.Instance != null)
         {
             foreach (var child in container.GetChildren())
             {
                 if (child is NCreatureVisuals cv && GodotObject.IsInstanceValid(cv))
                 {
-                    var hasHakimiDir = cv.GetNodeOrNull<Node>("HakimiDirector") != null;
-                    var isSilentName = cv.Name.ToString().Equals("Silent", StringComparison.OrdinalIgnoreCase);
-                    if (hasHakimiDir || isSilentName)
+                    var isMatched = (preCombatSilentVisuals != null && preCombatSilentVisuals.Contains(cv))
+                        || cv.HasMeta(CreatureVisualsPatch.HakimiVisualAppliedMeta)
+                        || cv.GetNodeOrNull<Node>("HakimiDirector") != null
+                        || (preCombatSilentVisuals == null && cv.Name.ToString().StartsWith("Silent", StringComparison.OrdinalIgnoreCase));
+                    if (isMatched)
                     {
                         var sp = TryFindSpineChild(cv);
                         TriggerDeathVisualOnHost(cv, sp, playDissolve: true);
@@ -188,8 +254,7 @@ public static class DeathVisualPatch
                 {
                     var p = mPlayers[i];
                     var mv = mVisuals[i];
-                    if (p?.Character is not Silent) continue;
-                    if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(p)) continue;
+                    if (!CreatureVisualsPatch.IsEligibleSilentPlayer(p)) continue;
                     if (mv == null || !GodotObject.IsInstanceValid(mv)) continue;
 
                     var merchVis = mv.GetNodeOrNull<CanvasItem>("HakimiMerchantVisual");
@@ -225,9 +290,9 @@ public static class DeathVisualPatch
             var isTargetSilent = false;
             if (i < players.Count && players[i]?.Character is Silent)
             {
-                isTargetSilent = !GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(players[i]);
+                isTargetSilent = CreatureVisualsPatch.IsEligibleSilentPlayer(players[i]);
             }
-            else if (cv.Name.ToString().Equals("Silent", StringComparison.OrdinalIgnoreCase))
+            else if (cv.Name.ToString().StartsWith("Silent", StringComparison.OrdinalIgnoreCase))
             {
                 isTargetSilent = true;
             }
@@ -267,6 +332,24 @@ public static class DeathVisualPatch
 [HarmonyPatch(typeof(NCreature))]
 public static class CreatureDeathVisualHarmonyPatch
 {
+    [HarmonyPatch(nameof(NCreature._Ready))]
+    [HarmonyPostfix]
+    [HarmonyPriority(Priority.Last)]
+    public static void ReadyAlreadyDeadPostfix(NCreature __instance)
+    {
+        try
+        {
+            if (__instance?.Entity?.IsDead == true)
+            {
+                DeathVisualPatch.HandleCombatDeath(__instance, playDissolve: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] ReadyAlreadyDeadPostfix skipped: {ex.Message}");
+        }
+    }
+
     [HarmonyPatch(nameof(NCreature.StartDeathAnim))]
     [HarmonyPostfix]
     public static void StartDeathAnimPostfix(NCreature __instance)
@@ -313,12 +396,26 @@ public static class CreatureDeathVisualHarmonyPatch
 [HarmonyPatch(typeof(NGameOverScreen), "MoveCreaturesToDifferentLayerAndDisableUi")]
 public static class GameOverDeathVisualHarmonyPatch
 {
+    [HarmonyPrefix]
+    public static void MoveCreaturesPrefix(out HashSet<NCreatureVisuals>? __state)
+    {
+        __state = null;
+        try
+        {
+            __state = DeathVisualPatch.CollectPreReparentCombatSilentVisuals();
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] GameOverDeathVisualHarmonyPatch.Prefix skipped: {ex.Message}");
+        }
+    }
+
     [HarmonyPostfix]
-    public static void MoveCreaturesPostfix(NGameOverScreen __instance)
+    public static void MoveCreaturesPostfix(NGameOverScreen __instance, HashSet<NCreatureVisuals>? __state)
     {
         try
         {
-            DeathVisualPatch.HandleGameOverCreatures(__instance);
+            DeathVisualPatch.HandleGameOverCreatures(__instance, __state);
         }
         catch (Exception ex)
         {

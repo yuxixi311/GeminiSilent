@@ -2,9 +2,15 @@
 
 《杀戮尖塔 2》静默猎手全套外观 · A full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
 
-**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.8/GeminiSilent-v1.0.8.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.8/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.8)
+**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.9/GeminiSilent-v1.0.9.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.9/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9)
 
-## v1.0.8 · 挥刀光效、全局腿型与灵动待机表情热修复 | Close-cut VFX, smooth knees & live idle face
+## v1.0.9 · 全动作零抽帧、联机队友同步与全路径死亡动画修复 | Zero-twitch transitions, co-op Silent sync & full defeat animation fix
+
+统一全 87 段动画连续微骨骼表情并对齐 83 段返待机轮廓消除头/脸/衣摆抽帧，补齐自然随动、全 74 动作右肘封口与双腿肤色校准；默认开启联机队友静默同步显示（战斗、营火、真假商人与头像，弹窗与全屏镜头仍仅限本地）；修复正常战斗阵亡与建筑师结局因结算跨层移动导致的跪地残留，全路径正常播放星辉消散与双刃双星退场演出。
+
+Unifies all 87 clips onto continuous micro-rig expressions with aligned idle silhouettes (zero face/head/cloth snaps), adds organic hair/neck/wrist follow-through, seals right elbows across 74 clips and matches leg skin tones; enables co-op teammate Silent skin sync by default (keeping cut-ins and fullscreen effects local); and fixes Game Over reparenting so normal combat losses and Architect defeats seamlessly play the starlight dissolve farewell instead of remaining stuck kneeling.
+
+### v1.0.8 · 挥刀光效、全局腿型与灵动待机表情热修复 | Close-cut VFX, smooth knees & live idle face
 
 补齐《打击》《串刺》五层近身斩击光效，重构全 21 套战斗与待机动作的大腿/膝盖连续网格，像素级清理右脸颊划痕与发际断层，并回归原版粉金异色竖瞳分层微骨骼待机表情与实时光标眼动追踪。
 
@@ -32,7 +38,7 @@ Click a GIF for the MP4. Cropped gameplay on High. Blade Symphony plays at two-t
 - 订阅并启用 BaseLib 与 GeminiSilent，重启游戏，选择静默猎手。手装请解压本版 ZIP 到游戏的 `mods` 文件夹，保留四个子目录。手装和工坊只保留一种，换来源时先移出旧副本。
 - Enable BaseLib and subscribe on Steam, or extract the release ZIP into the game’s `mods` folder with all four subfolders intact. Keep one installation. Restart the game and choose the Silent.
 - 92 张卡图，本职与小刀覆盖 92 张，实测使用 66 段主动作。相近牌义共用部分动作。63 种常驻提示与即时演出配合。低画质会简化演出。支持简体中文和英文。
-- [实测范围与排查](docs/maintenance-1.0.8.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
+- [实测范围与排查](docs/maintenance-1.0.9.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
 
 ## 仓库核心文档
 - [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)

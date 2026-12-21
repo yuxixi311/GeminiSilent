@@ -1,5 +1,9 @@
 # Project State
 
+## 2026-12-22 · v1.0.9 零抽帧动作、联机队友同步与全路径死亡动画签收
+
+[发布与维护](docs/maintenance-1.0.9.md) · [中英文变更](release/steam_workshop/changelog-1.0.9.txt)。全 87 段动画统一 System 1 连续微骨骼表情并对齐 83 段返待机轮廓（0 处头/脸/裙摆抽动），补齐发束/颈头/手腕随动、全 74 动作右肘封口与双腿肤色一致；联机配置升级为默认开启 `ReplaceTeammateSilent = true`（队友战斗骨骼+导演光环+营火右侧镜像+真假商人+头像全同步，左侧 Cut-In 与全屏大招严格隔离本地）；修复 `NGameOverScreen` 跨层 `Reparent` 误触 `hakimi_death_visual.gd._exit_tree()` 导致的正常战败与建筑师结局跪地残留问题。下一批继续推进路线角标与营火互动。
+
 ## 2026-12-21 · v1.0.8 战斗与形象热修复签收
 
 [发布与维护](docs/maintenance-1.0.8.md) · [B05 战斗修正记录](docs/b05-combat-repair.md)。补齐《打击》《串刺》五层近身斩击光效，全局重构 21 套 `turn9` 动作大腿/膝盖网格消除增粗与偏折，净修 `hakimi.png` 右脸颊划痕与前刘海碎边并复归星形发卡，待机恢复原版 System 1 分层微骨骼表情与实时眼动追踪。下一批继续推进路线角标与营火互动。

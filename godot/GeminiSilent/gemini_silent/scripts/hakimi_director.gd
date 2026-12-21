@@ -967,7 +967,12 @@ func _play_reaction(clip: String) -> void:
 		if queued != null and queued.has_method("set_mix_duration"):
 			queued.call("set_mix_duration", 0.24)
 	else:
-		state.call("add_animation", rest, 0.0, true, 0)
+		var ret_idle = state.call("add_animation", rest, 0.0, true, 0)
+		if ret_idle != null:
+			if ret_idle.has_method("set_mix_duration"):
+				ret_idle.call("set_mix_duration", 0.24)
+			if ret_idle.has_method("set_attachment_threshold"):
+				ret_idle.call("set_attachment_threshold", 0.5)
 
 
 func _cancel_reaction() -> void:
@@ -1411,7 +1416,9 @@ func sky_attack(key: String, serial: int, beat: int) -> bool:
 		_stage_vfx_latched_anim = pose
 		_cue_card_key = key
 		state.call("set_animation", pose, false, 0)
-		state.call("add_animation", "idle_loop", 0., true, 0)
+		var ret_pose = state.call("add_animation", "idle_loop", 0., true, 0)
+		if ret_pose != null and ret_pose.has_method("set_mix_duration"):
+			ret_pose.call("set_mix_duration", 0.24)
 		_card_action_lock_timer = .30
 	return true
 
@@ -1486,13 +1493,22 @@ func repeat_throw(key: String, beat: int) -> bool:
 	if state.call("set_animation", clip, false, 0) == null:
 		_stage_vfx_latched_anim = ""
 		return false
-	state.call("add_animation", "idle_loop", 0.0, true, 0)
+	var ret_clip = state.call("add_animation", "idle_loop", 0.0, true, 0)
+	if ret_clip != null and ret_clip.has_method("set_mix_duration"):
+		ret_clip.call("set_mix_duration", 0.24)
 	return true
 
 
 # Prefer the attachments already worn in idle. Replacing the old head,
 # torso, hands and legs at once stalls the first Spine mesh submission.
 # Keep the card's target and effect route, fall back on older skeletons.
+const GUARD_ALIGNED_POSES := [
+	"card_light_strike", "card_heavy_predator", "card_combo_skewer", "card_combo_return", "card_combo_drive",
+	"card_shiv", "card_dagger_throw", "card_flechettes", "card_pinpoint", "card_ricochet",
+	"card_defend", "card_deflect", "card_hand_trick", "card_mirage", "card_untouchable",
+	"card_backflip_star", "card_brew_deadly_poison", "card_brew_haze", "card_brew_poisoned_stab",
+]
+
 const FIELD_POSES := {
 	"memento_mori": "card_light_strike",
 	"shockwave": "card_deflect",
@@ -1589,11 +1605,20 @@ func _play_card_route(card_id: String, route: Dictionary, target_world_positions
 			# Release before the descending left wrist crosses the torso.
 			flip_weight = smoothstep(0.21, 0.34, t) * (1.0 - smoothstep(0.42, 0.48, t))
 	var action = state.call("set_animation", pose_name, false, 0)
-	if flip_weight > 0.0 and action != null and action.has_method("set_mix_duration") and action.has_method("get_mix_duration"):
-		var original := float(action.call("get_mix_duration"))
-		if original < 0.14:
-			action.call("set_mix_duration", lerpf(original, 0.14, flip_weight))
-	state.call("add_animation", "idle_loop", 0.0, true, 0)
+	var is_guard_aligned := pose_name in GUARD_ALIGNED_POSES
+	if action != null and action.has_method("set_mix_duration"):
+		var entry_mix := 0.06 if is_guard_aligned else 0.14
+		if flip_weight > 0.0:
+			entry_mix = maxf(entry_mix, lerpf(entry_mix, 0.14, flip_weight))
+		action.call("set_mix_duration", entry_mix)
+		if not is_guard_aligned and action.has_method("set_attachment_threshold"):
+			action.call("set_attachment_threshold", 0.5)
+	var ret_clip = state.call("add_animation", "idle_loop", 0.0, true, 0)
+	if ret_clip != null:
+		if ret_clip.has_method("set_mix_duration"):
+			ret_clip.call("set_mix_duration", 0.24)
+		if not is_guard_aligned and ret_clip.has_method("set_attachment_threshold"):
+			ret_clip.call("set_attachment_threshold", 0.5)
 	_card_action_lock_timer = 0.30
 
 	if _active_card_rim_override != "":
@@ -1849,9 +1874,8 @@ func _on_before_world_transforms_change(_sprite) -> void:
 					var arc_slot = rig.call("find_slot",arc_name)
 					if is_instance_valid(arc_slot) and arc_slot.has_method("set_color"):
 						arc_slot.call("set_color",Color(1.,1.,1.,0.))
-	# Pupil aim is keyed in these three clips. Resume cursor offsets with idle.
-	if _last_anim_name.begins_with("card_brew_") or _last_anim_name in ["card_wear_accuracy","card_wear_phantom_blades","card_wear_serpent_form"]:
-		return
+	# Live cursor gaze smoothly eases to zero during action clips (in step_director)
+	# so authored pupil aim never snaps on entry or exit.
 	if not _eye_tracking_enabled and _look_current_norm.length_squared() < 0.0001:
 		return
 	var skel = _spine_sprite.call("get_skeleton") if _spine_sprite.has_method("get_skeleton") else null
@@ -2041,8 +2065,10 @@ func step_director(delta: float) -> void:
 	if not _is_face_micro_active():
 		_look_current_norm = Vector2.ZERO
 	else:
-		var desired_look := _look_target_norm if _eye_tracking_enabled else Vector2.ZERO
-		_look_current_norm = _look_current_norm.lerp(desired_look, 1.0 - exp(-12.0 * dt))
+		var allow_cursor_gaze := _eye_tracking_enabled and not is_card_action_locked() and _last_anim_name in ["idle_loop", "relaxed_loop", "low_health_loop"]
+		var desired_look := _look_target_norm if allow_cursor_gaze else Vector2.ZERO
+		var gaze_rate := 12.0 if allow_cursor_gaze else 18.0
+		_look_current_norm = _look_current_norm.lerp(desired_look, 1.0 - exp(-gaze_rate * dt))
 
 	if _cur_flash > 0.001:
 		_cur_flash = maxf(0.0, _cur_flash - dt * 3.4)

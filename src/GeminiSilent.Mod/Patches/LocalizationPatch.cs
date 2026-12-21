@@ -109,8 +109,8 @@ public static class LocalizationPatch
         ["GEMINISILENT-CARD_FRAME_SHIMMER_SPEED.title"] = "卡框星辉流光速度",
         ["GEMINISILENT-CARD_FRAME_SHIMMER_SPEED.hover.desc"] = "调整静默猎手幻彩卡框的流光流动速度（0.0x 为静态星夜渐变）。",
 
-        ["GEMINISILENT-LOCAL_PLAYER_ONLY.title"] = "联机仅替换本地玩家",
-        ["GEMINISILENT-LOCAL_PLAYER_ONLY.hover.desc"] = "开启后多人联机仅替换自己的静默猎手外观与演出，不影响队友视角与其他静默玩家。",
+        ["GEMINISILENT-REPLACE_TEAMMATE_SILENT.title"] = "联机同步替换其他静默猎手玩家",
+        ["GEMINISILENT-REPLACE_TEAMMATE_SILENT.hover.desc"] = "开启后多人联机中，凡订阅并启用本模组的客户端会将场上所有选择静默猎手的队友一并渲染为哈基米外观与动作（默认开启；纯视觉，不影响玩法或未安装玩家的视角）。",
     };
 
     internal static readonly Dictionary<string, string> SettingsUiEng = new(StringComparer.Ordinal)
@@ -171,8 +171,8 @@ public static class LocalizationPatch
         ["GEMINISILENT-CARD_FRAME_SHIMMER_SPEED.title"] = "Card Frame Shimmer Speed",
         ["GEMINISILENT-CARD_FRAME_SHIMMER_SPEED.hover.desc"] = "Adjusts the starlit card frame shimmer speed (0.0x = static starlit gradient).",
 
-        ["GEMINISILENT-LOCAL_PLAYER_ONLY.title"] = "Local Player Only (Co-op Safe)",
-        ["GEMINISILENT-LOCAL_PLAYER_ONLY.hover.desc"] = "Restricts visual replacements to your own Silent character in multiplayer runs.",
+        ["GEMINISILENT-REPLACE_TEAMMATE_SILENT.title"] = "Show Skin on Other Silent Players (Co-op)",
+        ["GEMINISILENT-REPLACE_TEAMMATE_SILENT.hover.desc"] = "When enabled in multiplayer, teammates who choose The Silent also render as Hakimi with animations and auras on your screen (enabled by default; purely visual).",
     };
 
     private static bool IsChineseLanguageCode(string? rawLang)

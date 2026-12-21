@@ -16,6 +16,7 @@ import attack_sky
 import attack_throw
 import attack_venom
 import attack_views
+import unified_face
 
 source = Path(sys.argv[1])
 rig = json.loads(source.read_text("utf-8-sig"))
@@ -50,7 +51,20 @@ def channel(times, values, typ):
     return lines
 
 
-template = rig["animations"]["card_wear_tracking"]
+template = deepcopy(rig["animations"]["card_wear_tracking"])
+# Seed template's rest cloth/tail/hair/skirt baseline from idle_loop so every built clip
+# AND envelope() hem clearance use the exact idle_loop silhouette identically on pass 1 & pass 2.
+_idle_b = rig["animations"]["idle_loop"]["bones"]
+for _bn, _tr in template["bones"].items():
+    if _bn.startswith(("coat_", "ribbon_", "tail_", "hair_", "skirt_")) or _bn in (
+        "ahoge", "earring_star_l", "hairpin_star_l", "potion_flask_hip", "shoe_r_bow",
+    ):
+        if _bn in _idle_b:
+            for _typ in ("rotate", "translate", "scale"):
+                if _typ in _idle_b[_bn]:
+                    _tr[_typ] = [deepcopy(_idle_b[_bn][_typ][0])]
+        elif _bn == "tail_1" and "rotate" in _tr:
+            _tr["rotate"] = [{"time": 0, "value": 0.0}]
 new = {}
 
 
@@ -58,8 +72,12 @@ def build(length, beats, entries, wind):
     b = {}
     s = {}
     for bone, tracks in template["bones"].items():
+        if bone.startswith("action_") or bone == "mouth_rig":
+            continue
         b[bone] = {}
         for typ, t in tracks.items():
+            if typ == "translate" and bone in attack_views.SEATS:
+                continue
             x = t[0]
             v = x["value"] if typ == "rotate" else (x["x"], x["y"])
             b[bone][typ] = channel([0, length], [v, v], typ)
@@ -511,88 +529,6 @@ for name, layer in tracks.items():
     if name == "idle_loop":
         clip["bones"]["head"]["rotate"] = layer["head"]
         clip.pop("attachments", None)
-        slots = clip["slots"]
-        bones = clip["bones"]
-        # Restore original System 1 micro-rig face on idle_loop (re-enabling live
-        # eye-tracking in hakimi_director.gd) with refined playful-confident poise.
-        # Keep face_micro_base non-null at alpha=0 so eye-tracking stays active while
-        # clean head_face_base porcelain cheek skin renders without edge speckles;
-        # seat native hairpin_star_l cleanly over the top-right bangs cutout.
-        slots["head_face_base"] = {"attachment": [{"time": 0, "name": "head_face_base"}]}
-        slots["face_micro_base"] = {
-            "attachment": [{"time": 0, "name": "face_micro_base"}],
-            "rgba": [{"time": 0, "color": "ffffff00"}],
-        }
-        slots["face_native_expr"] = {"attachment": [{"time": 0, "name": None}]}
-        slots["hair_bangs_front"] = {"attachment": [{"time": 0, "name": "hair_bangs_front"}]}
-        slots["hairpin_star_l"] = {"attachment": [{"time": 0, "name": "hairpin_star_l"}]}
-        bones["hairpin_star_l"]["translate"] = channel([0, 2.8], [(-1, -1), (-1, -1)], "translate")
-        slots["mouth_rig"] = {"attachment": [{"time": 0, "name": "mouth_01_smirk_fang"}]}
-        slots["brow_r"] = {"attachment": [{"time": 0, "name": "brow_r"}]}
-        slots["brow_l"] = {"attachment": [{"time": 0, "name": "brow_l"}]}
-        slots["neck"] = {"attachment": [{"time": 0, "name": None}]}
-        t_close, t_open = 1.97, 2.055
-        for side in ("r", "l"):
-            for part in ("white", "clip", "iris", "lash_open"):
-                slot = f"eye_{side}_{part}"
-                slots[slot] = {
-                    "attachment": [
-                        {"time": 0, "name": slot},
-                        {"time": t_close, "name": None},
-                        {"time": t_open, "name": slot},
-                    ]
-                }
-            closed = f"eye_{side}_lid_closed"
-            slots[closed] = {
-                "attachment": [
-                    {"time": 0, "name": None},
-                    {"time": t_close, "name": closed},
-                    {"time": t_open, "name": None},
-                ]
-            }
-        bones["eye_r_iris"] = {
-            "translate": channel(
-                [0, 0.9, 1.4, 2.2, 2.8],
-                [(1.55, 0.2), (1.95, 0.35), (1.55, 0.2), (1.75, 0.35), (1.55, 0.2)],
-                "translate",
-            )
-        }
-        bones["eye_l_iris"] = {
-            "translate": channel(
-                [0, 0.9, 1.4, 2.2, 2.8],
-                [(0.75, 0.2), (1.05, 0.32), (0.75, 0.2), (0.9, 0.32), (0.75, 0.2)],
-                "translate",
-            )
-        }
-        for side in ("r", "l"):
-            bones[f"eye_{side}_lid"] = {
-                "scale": channel(
-                    [0, 1.4, 1.91, 1.965, 1.97, 2.055, 2.13, 2.8],
-                    [(1, 0.94), (1, 0.96), (1, 0.94), (1, 0.35), (1, 1.0), (1, 0.42), (1, 0.94), (1, 0.94)],
-                    "scale",
-                )
-            }
-        bones["brow_r"] = {
-            "translate": channel(
-                [0, 1.4, 1.97, 2.15, 2.8],
-                [(-0.2, 1.0), (-0.4, 1.7), (-0.15, 0.3), (-0.2, 1.1), (-0.2, 1.0)],
-                "translate",
-            ),
-            "rotate": channel([0, 1.4, 1.97, 2.15, 2.8], [3.5, 4.8, 2.7, 3.5, 3.5], "rotate"),
-        }
-        bones["brow_l"] = {
-            "translate": channel(
-                [0, 1.4, 1.97, 2.15, 2.8],
-                [(0.2, 0.85), (0.4, 1.45), (0.15, 0.25), (0.2, 0.95), (0.2, 0.85)],
-                "translate",
-            ),
-            "rotate": channel([0, 1.4, 1.97, 2.15, 2.8], [-3.0, -4.2, -2.2, -3.0, -3.0], "rotate"),
-        }
-        bones["mouth_rig"] = {
-            "translate": channel([0, 1.4, 2.8], [(0.0, 0.45), (0.2, 0.85), (0.0, 0.45)], "translate"),
-            "rotate": channel([0, 1.4, 2.8], [2.4, 3.2, 2.4], "rotate"),
-            "scale": channel([0, 1.4, 2.8], [(0.96, 0.95), (0.99, 0.98), (0.96, 0.95)], "scale"),
-        }
         continue
     for section in ("bones", "slots"):
         clip[section].update(layer[section])
@@ -600,6 +536,10 @@ for name, layer in tracks.items():
         if event not in clip["events"]:
             clip["events"].append(event)
     clip["events"].sort(key=lambda event: event.get("time", 0))
+
+unified_face.apply(rig, channel, signal)
+attack_fit.fix_snakebite_arms_and_grips(rig, channel)
+attack_fit.seal_guard_elbows(rig)
 
 result = json.dumps(rig, ensure_ascii=False, separators=(",", ":"))
 if "--check" in sys.argv:
