@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 
 internal static class Program
@@ -135,6 +136,33 @@ internal static class Program
         foreach(string getter in new[]{"MapMarkerPathPostfix","MapMarkerPostfix"})
             Ordered(ui,getter,"res://gemini_silent_icons/ui_icons/map_marker_silent_49x64.png",
                               "res://gemini_silent_icons/ui_icons/map_marker_silent_46x60.png");
-        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks} including locale={localeChecks}, compiled adapter contracts={passed-policyChecks}; no running game)");
+        int bindingChecks=passed-policyChecks;
+
+        // Check the shipping specification, not a second copy of the translated captions.
+        // The Godot acceptance run checks the actual Label text against this same catalog.
+        const string banner = "BONFIRE LIT";
+        foreach(var entry in catalog.RootElement.GetProperty("options").EnumerateObject())
+        {
+            var zh = entry.Value.GetProperty("bubble_zhs").GetString() ?? "";
+            var en = entry.Value.GetProperty("bubble_eng").GetString() ?? "";
+            if(entry.Name == "KINDLE")
+            {
+                Check(zh == banner,"KINDLE Chinese banner: exact spelling, spacing and case");
+                Check(en == banner,"KINDLE English banner: exact spelling, spacing and case");
+                continue;
+            }
+            // Digits, apostrophes, punctuation, etc. are allowed; the words may not mix scripts.
+            var zhLetters = zh.EnumerateRunes().Where(Rune.IsLetter).ToArray();
+            var enLetters = en.EnumerateRunes().Where(Rune.IsLetter).ToArray();
+            Check(zhLetters.Length > 0 && zhLetters.All(IsHan),entry.Name+" must have a Chinese caption");
+            Check(enLetters.Length > 0 && enLetters.All(r=>r.IsAscii && char.IsAsciiLetter((char)r.Value)),
+                entry.Name+" must have an English caption");
+            Check(en != banner,entry.Name+" may not reuse the KINDLE banner");
+        }
+        int captionChecks=passed-policyChecks-bindingChecks;
+        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks} including locale={localeChecks}, compiled adapter contracts={bindingChecks}, catalog caption contracts={captionChecks}; no running game)");
     }
+
+    static bool IsHan(Rune r) => r.Value is >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF
+        or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x2FA1F or >= 0x30000 and <= 0x3347F;
 }

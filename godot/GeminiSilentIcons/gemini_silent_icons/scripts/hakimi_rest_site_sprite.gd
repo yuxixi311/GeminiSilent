@@ -340,8 +340,8 @@ const REACTIONS := {
 		"res://gemini_silent_icons/scenes/b06_camp_kindle_flame.png",
 		"res://gemini_silent_icons/scenes/b06_camp_kindle_embers.png",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_kindle.wav",
-		"愿太阳常伴！",
-		"Long may the sun shine!"
+		"BONFIRE LIT",
+		"BONFIRE LIT"
 	],
 	"LIFT": [
 		"res://gemini_silent_icons/scenes/b06_camp_lift_body.png",
@@ -446,6 +446,7 @@ var _accent: Sprite2D
 var _ghost: Sprite2D
 var _bubble: Node2D
 var _speech: Node2D
+var _banner_glow: Label
 var _audio: AudioStreamPlayer
 var _flash: ShaderMaterial
 var _idle_alphas: Array[float] = []
@@ -497,6 +498,8 @@ func _paint(role:String, i:int, pos:Vector2, size:Vector2, angle:float, alpha:fl
 	s.rotation = angle
 	s.modulate.a = clampf(alpha,0.0,1.0)
 	s.visible = alpha > 0.001
+	if _opt == "KINDLE": _above_caption_clearance(s,-381.0)
+	elif _opt in ["DIG","HATCH"]: _above_caption_clearance(s,-354.0)
 
 func _stamp(role:String, i:int, pos:Vector2, size:float, angle:float, alpha:float) -> void:
 	_paint(role,i,pos,Vector2.ONE*size,angle,alpha)
@@ -656,7 +659,8 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 	if allow_bubble:
 		var lang := locale.strip_edges().to_lower().replace("_", "-")
 		var chinese := lang in ["zhs","zht","zh","chinese","schinese","tchinese"] or lang.begins_with("zh-")
-		_build_bubble(row[4] if chinese else row[5])
+		if id == "KINDLE": _build_bonfire_lit_banner()
+		else: _build_bubble(row[4] if chinese else row[5])
 	if allow_sfx:
 		var clip := _load_opt(row[3]) as AudioStream
 		if clip:
@@ -669,14 +673,87 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 	step_reaction(0.0)
 	return true
 
-func _build_bubble(line: String) -> void:
-	_bubble = Node2D.new()
-	_bubble.name = "ReactionBubble"
-	_reaction.add_child(_bubble)
-	# Child handles the spring independently of counter-reflection on its parent.
+func _new_caption_root() -> void:
+	_bubble = _layer("ReactionBubble")
 	_speech = Node2D.new()
 	_speech.name = "Speech"
 	_bubble.add_child(_speech)
+
+func _build_bonfire_lit_banner() -> void:
+	_new_caption_root()
+	var band := _plate_texture("bonfire_banner")
+	if band:
+		var ground := _new_sprite(_speech,band,"Band")
+		ground.scale = Vector2(0.62,0.42)
+	var sys := SystemFont.new()
+	sys.font_names = PackedStringArray(["Cinzel","Trajan Pro","Palatino Linotype","Book Antiqua","Georgia","Times New Roman","serif"])
+	sys.allow_system_fallback = true
+	var roman := FontVariation.new()
+	roman.base_font = sys
+	roman.spacing_glyph = 3
+	for i in 2:
+		var l := Label.new()
+		l.name = "Glow" if i==0 else "Caption"
+		l.text = "BONFIRE LIT"
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size = Vector2(352,46)
+		l.pivot_offset = l.size*0.5
+		l.position = -l.pivot_offset
+		l.add_theme_font_override("font",roman)
+		l.add_theme_font_size_override("font_size",32)
+		l.add_theme_color_override("font_color",Color("#e88a2e") if i==0 else Color("#f8d488"))
+		l.add_theme_constant_override("outline_size",5 if i==0 else 2)
+		l.add_theme_color_override("font_outline_color",Color("#90430d99") if i==0 else Color("#32180dec"))
+		if i==0:
+			l.material = _add_light
+			_banner_glow = l
+		_speech.add_child(l)
+	sync_mirror_state()
+
+func _step_banner(t:float) -> void:
+	_bubble.position=Vector2(-46,-378)
+	# The band has height. Center the artwork above its nominal attachment so that
+	# the entire feathered plate, not only the type, clears the flame and the crop.
+	_speech.position=Vector2(0,-36)
+	var up:=smoothstep(0.0,0.28,t)
+	var hold:=smoothstep(0.28,1.98,t)
+	_speech.scale=Vector2.ONE*(0.90+0.10*up+0.05*hold)
+	_speech.modulate.a=up*(1.0-smoothstep(1.98,2.36,t))
+	if is_instance_valid(_banner_glow):
+		var ember:=0.5+0.5*sin(t*4.3)
+		_banner_glow.scale=Vector2.ONE*(1.02+0.015*ember)
+		_banner_glow.modulate.a=0.29+0.15*ember
+
+func _strike(t:float, beat:float, tail:float, lead:float=0.036) -> float:
+	return smoothstep(beat-lead,beat,t)*(1.0-smoothstep(beat,beat+tail,t))
+
+# x = impact squash; y = flight; z = signed tip (left/right alternate).
+func _pot_beats(t:float) -> Vector3:
+	var p:=Vector3.ZERO
+	for i in 4:
+		var start:=0.06+0.20*i
+		var strike:=_strike(t,start,0.045,0.033)
+		var hop:=_event(t,start,start+0.166)
+		p+=Vector3(strike,hop,(1.0 if i%2 else -1.0)*(0.35*strike+hop))
+	return p
+
+func _evolution(t:float) -> float:
+	return maxf(maxf(0.55*_strike(t,0.28,0.14),0.68*_strike(t,0.64,0.13)),maxf(0.80*_strike(t,0.90,0.14),_strike(t,1.18,0.37,0.062)))
+
+func _fire_scale(t:float) -> float:
+	return 0.35+0.65*smoothstep(0.14,0.27,t)+0.12*_strike(t,0.27,0.15,0.09)
+
+# Geometry only constrains the painted sprite; it never produces visual primitives.
+func _above_caption_clearance(s:Sprite2D,limit_y:float) -> void:
+	if not is_instance_valid(_bubble) or not is_instance_valid(s) or not s.visible: return
+	var rect:Rect2=s.transform*s.get_rect()
+	s.position.y+=maxf(0.0,limit_y-rect.position.y)
+
+
+func _build_bubble(line: String) -> void:
+	_new_caption_root()
 	var tail := Polygon2D.new()
 	tail.color = Color("#f6e2b3")
 	tail.polygon = PackedVector2Array([Vector2(-10,-5),Vector2(5,11),Vector2(11,-5)])
@@ -727,6 +804,7 @@ func hide_reaction_bubble() -> void:
 		_bubble.queue_free()
 	_bubble = null
 	_speech = null
+	_banner_glow = null
 
 func sync_mirror_state() -> void:
 	if is_instance_valid(_bubble):
@@ -769,6 +847,7 @@ func clear_reaction() -> void:
 	_add_light = null
 	_bubble = null
 	_speech = null
+	_banner_glow = null
 	_audio = null
 	_flash = null
 
@@ -788,8 +867,34 @@ func step_reaction(delta: float) -> void:
 	var contact_y := 267.0 if _pose_idx == 0 else 284.0
 	# Scale and lean around the authored foot; the ground contact never slides during the bounce.
 	_rig.position = Vector2(CONTACT.x, contact_y)
-	_rig.scale = ACTOR_SCALE * Vector2(1.0-0.025*bounce,1.0+0.035*bounce)
-	_rig.rotation = (sin(minf(t,0.6)/0.6*PI)*0.065) if _opt == "MEND" else 0.0
+	var bend:=0.035*bounce
+	var lean:=0.0
+	match _opt:
+		"KINDLE":
+			bend=-0.035*_strike(t,0.12,0.11,0.11)+0.013*_strike(t,0.31,0.16,0.14)
+		"COOK":
+			var rhythm:=_pot_beats(t)
+			bend=-0.026*rhythm.x+0.014*rhythm.y+0.027*_strike(t,0.88,0.23,0.08)
+			lean=0.017*rhythm.z
+		"DIG":
+			bend=-0.020*_strike(t,0.06,0.10)-0.017*_strike(t,0.23,0.10)-0.022*_strike(t,0.40,0.12)+0.003*_strike(t,0.58,0.19,0.07)
+		"SMITH":
+			bend=0.021*_strike(t,0.05,0.10)-0.025*_strike(t,0.27,0.11)+0.036*_strike(t,0.35,0.20)
+			lean=0.026*_strike(t,0.34,0.24)
+		"MEND":
+			bend=-0.035*_strike(t,0.14,0.12,0.14)+0.025*_strike(t,0.32,0.25,0.12)
+			lean=-0.038*_strike(t,0.14,0.12,0.14)+0.073*_strike(t,0.31,0.27,0.15)
+		"LIFT":
+			bend=0.025*_event(t,0.03,0.36)+0.020*_event(t,0.40,0.74)
+			lean=0.008*_event(t,0.03,0.36)-0.006*_event(t,0.40,0.74)
+		"CLONE":
+			bend=-0.065*_strike(t,0.115,0.075,0.11)+0.041*_strike(t,0.205,0.18,0.07)
+		"HATCH":
+			bend=0.014*_strike(t,0.12,0.16)-0.016*_strike(t,0.50,0.16)+0.022*_strike(t,0.92,0.20)
+		"EVOLVE":
+			bend=0.013*_evolution(t)
+	_rig.scale=ACTOR_SCALE*Vector2(1.0-0.72*bend,1.0+bend)
+	_rig.rotation=lean
 	_rig.modulate.a = a
 	var parts := _idle_parts()
 	for i in _idle_alphas.size():
@@ -806,53 +911,76 @@ func step_reaction(delta: float) -> void:
 		_prop.position = anchor-FOOT
 		match _opt:
 			"KINDLE":
-				_prop.scale = Vector2.ONE*(0.54+0.035*sin(t*8.0))
-				_prop.position.y -= 20.0*sin(minf(t,1.0)*PI/2.0)
+				var breath:=smoothstep(0.42,0.67,t)*(0.036*sin(8.1*t)+0.018*sin(15.7*t+0.7))
+				_prop.scale=0.54*_fire_scale(t)*Vector2(1.0-breath,1.0+breath)
+				_prop.position.y-=20.0*smoothstep(0.26,1.02,t)
+				_prop.rotation=0.032*sin(t*5.8)*smoothstep(0.36,0.66,t)
 			"LIFT":
-				_prop.scale = Vector2.ONE*0.48
-				_prop.position.y -= 64.0+8.0*absf(sin(t*5.0))
-				_prop.rotation = 2.0*t
+				var gyro:=0.5+0.5*sin(6.4*t)
+				_prop.scale=0.48*Vector2(1.0-0.034*gyro,1.0+0.021*gyro)
+				_prop.position+=Vector2(2.2*sin(5.4*t),-64.0-5.2*gyro-3.0*_event(t,0.40,0.74))
+				_prop.rotation=2.0*t+0.105*sin(5.8*t)
 			"SMITH":
-				_prop.scale = Vector2.ONE*0.50
-				_prop.position.y -= sin(t*3.0)*13.0
-				_prop.rotation = -0.14+sin(t*3.3)*0.12
-				var gleam := exp(-pow((t-0.38)/0.08,2))
-				if is_instance_valid(_flash):
-					_flash.set_shader_parameter("flash", 0.72*gleam)
+				var snap:=_strike(t,0.05,0.17)
+				var brass:=_strike(t,0.34,0.21)
+				_prop.scale=Vector2.ONE*0.50*(1.0+0.05*brass)
+				_prop.position+=Vector2(3.7*brass*sin(55*t),-9.0*sin(3*t)-7.0*snap)
+				_prop.rotation=-0.14+0.14*snap-0.19*brass+0.08*sin(t*3.3)
+				if is_instance_valid(_flash): _flash.set_shader_parameter("flash",0.80*brass)
 			"MEND":
-				var pop := 0.32+0.34*smoothstep(0.05,0.30,t)+0.04*sin(t*8.0)
-				_prop.scale = Vector2.ONE*pop
-				_prop.rotation = t*1.8
+				var push:=0.15+0.85*smoothstep(0.14,0.30,t)+0.12*_strike(t,0.30,0.16,0.09)
+				_prop.scale=Vector2.ONE*0.66*push*(1.0+0.035*sin(7.5*t)*smoothstep(0.34,0.53,t))
+				_prop.rotation=t*1.8+0.17*_strike(t,0.30,0.20)
 			"DIG":
-				_prop.scale = Vector2.ONE*0.56
-				_prop.rotation = 0.045*sin(t*25.0)*exp(-1.5*t)
+				var climb:=smoothstep(0.05,0.105,t)+smoothstep(0.22,0.275,t)+smoothstep(0.39,0.445,t)
+				var reveal:=_strike(t,0.58,0.19,0.064)
+				var taps:=_strike(t,0.06,0.09)+_strike(t,0.23,0.09)+_strike(t,0.40,0.10)
+				# A smaller starting silhouette buys real space between the ears and caption.
+				# Step in visual-root pixels: the actor's squash must not undo the three rises.
+				var chest_scale:=0.36+0.035*climb+0.03*smoothstep(0.455,0.54,t)+0.032*reveal+0.025*smoothstep(0.80,0.98,t)
+				_prop.scale=Vector2.ONE*chest_scale
+				_prop.position.y=(ACTOR_SCALE*(anchor.y-FOOT.y)+12.0-4.6*climb-0.9*reveal)/_rig.scale.y
+				_prop.rotation=0.028*sin(t*42.0)*taps+0.031*sin((t-0.58)*35.0)*reveal
 			"COOK":
-				_prop.scale = Vector2(0.78+0.05*cos(t*12.0),0.78-0.05*cos(t*12.0))
-				_prop.position.y -= 7.0*absf(sin(t*6.0))
+				var rhythm:=_pot_beats(t)
+				var finale:=_strike(t,0.88,0.21,0.085)
+				var landing:=_strike(t,1.095,0.105,0.045)
+				_prop.scale=0.78*Vector2(1.0+0.14*rhythm.x-0.055*rhythm.y-0.06*finale+0.10*landing,1.0-0.18*rhythm.x+0.10*rhythm.y+0.13*finale-0.12*landing)
+				_prop.position.y-=(8.5*rhythm.y+24.0*finale)/_rig.scale.y
+				_prop.rotation=0.115*rhythm.z+0.055*finale-0.035*landing
 			"HATCH":
-				_prop.scale = Vector2.ONE*0.72
-				_prop.rotation = 0.20*sin(TAU*2.0*clampf(t/1.1,0.0,1.0))
+				var left:=smoothstep(0.065,0.12,t)*(1.0-smoothstep(0.22,0.33,t))
+				var right:=smoothstep(0.43,0.50,t)*(1.0-smoothstep(0.59,0.71,t))
+				var tremor:=sin(TAU*2.0*clampf((t-0.78)/0.14,0,1))*_event(t,0.78,0.92)
+				_prop.rotation=-0.23*left+0.20*right+0.10*tremor
+				var crack:=_strike(t,0.92,0.20)
+				_prop.scale=0.72*Vector2(1.0+0.043*crack,1.0-0.046*crack)
 	if is_instance_valid(_accent):
 		var lift := Vector2(512,10)-FOOT+Vector2(0,-92.0*fmod(t,1.0))
 		_accent.transform = _rig.transform*Transform2D(0.0,Vector2.ONE*0.85,0.0,lift)
-		_accent.modulate.a = sin(PI*fmod(t,1.0))
+		_accent.modulate.a = sin(PI*fmod(t,1.0))*smoothstep(0.14,0.32,t)
+		_above_caption_clearance(_accent,-381.0)
 	if is_instance_valid(_ghost):
 		_ghost.centered = false
-		var drift := -FOOT+Vector2(-210.0*smoothstep(0.22,0.65,t),0)
+		var travel:=smoothstep(0.13,0.38,t)+0.085*_strike(t,0.38,0.20,0.105)
+		var drift := -FOOT+Vector2(-210.0*travel,4.0*sin(3.7*t)*smoothstep(0.43,0.72,t))
 		_ghost.transform = _rig.transform*Transform2D(0.0,drift)
-		_ghost.modulate = Color(0.62,0.59,1,0.52*smoothstep(0.18,0.50,t)*(1.0-smoothstep(1.25,1.75,t)))
+		_ghost.modulate = Color(0.62,0.59,1,0.52*smoothstep(0.13,0.33,t)*(1.0-smoothstep(1.25,1.75,t)))
 	if _opt == "EVOLVE" and is_instance_valid(_actor):
-		var pulse := exp(-pow((t-0.52)/0.13,2)) + exp(-pow((t-1.16)/0.16,2))
+		var pulse := _evolution(t)
 		if is_instance_valid(_flash):
 			_flash.set_shader_parameter("flash", minf(0.90, pulse))
 	_step_plates(t,a)
 	if is_instance_valid(_bubble) and is_instance_valid(_speech):
 		sync_mirror_state()
+		if _opt == "KINDLE":
+			_step_banner(t)
+			return
 		if _opt == "HEAL":
 			# The two sleeping poses face opposite ways. Aim the tail above each ear tip (637,53) / (253,188) in the source art.
 			_bubble.position = Vector2(25,-328) if _pose_idx == 0 else Vector2(-214,-238)
 		else:
-			_bubble.position = Vector2(-46.0,-372.0) if _opt in ["KINDLE","LIFT","DIG","HATCH"] else Vector2(-46.0,-310.0)
+			_bubble.position = Vector2(-46.0,-372.0) if _opt in ["LIFT","DIG","HATCH"] else Vector2(-46.0,-310.0)
 		var progress := clampf(t/POP,0.0,1.0)
 		_speech.scale = Vector2.ONE*(0.78+0.22*progress+0.09*sin(PI*progress))
 		_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
@@ -868,9 +996,10 @@ func _step_plates(t:float, envelope:float) -> void:
 	var throb := 0.5+0.5*sin(t*4.2)
 	match _opt:
 		"KINDLE":
-			_paint("Aura",0,at+Vector2(0,43),Vector2(1.08,0.96),0,0.52+0.14*throb)
-			_paint("Shaft",0,at+Vector2(0,105),Vector2(0.70,0.49),0.07*sin(t),0.36)
-			_stamp("Crest",0,at,0.41+0.035*throb,0.25+t*0.36,0.66)
+			var ignition:=smoothstep(0.14,0.28,t)
+			_paint("Aura",0,at+Vector2(0,43),Vector2(1.08,0.96),0,(0.52+0.14*throb)*ignition)
+			_paint("Shaft",0,at+Vector2(0,105),Vector2(0.70,0.49),0.07*sin(t),0.41*ignition)
+			_stamp("Crest",0,at,(0.29+0.095*ignition+0.018*throb)*_fire_scale(t),0.25+t*0.36,0.66*ignition)
 			for i in 6:
 				var u:=fposmod(t*0.64+i/6.0,1.0)
 				var side:=1.0 if i%2==0 else -1.0
@@ -892,13 +1021,13 @@ func _step_plates(t:float, envelope:float) -> void:
 				var side:=1.0 if i%2==0 else -1.0
 				_stamp("Shard",i,at+Vector2(side*(28+30*u)+7*sin(i+u*TAU),86-100*u),0.09+0.055*sin(PI*u),side*(-0.4+0.7*u),sin(PI*u)*0.95)
 		"SMITH":
-			var hit:=exp(-pow((t-0.38)/0.115,2))
+			var hit:=_strike(t,0.34,0.17,0.035)
 			_paint("Aura",0,at,Vector2(1.00,0.77)*(1.0+0.12*hit),-0.32,0.29+0.38*hit)
-			var u:=clampf((t-0.28)/0.44,0.0,1.0)
+			var u:=clampf((t-0.275)/0.225,0.0,1.0)
 			_paint("Brush",0,at+Vector2(-64+132*u,43-87*u),Vector2(0.25+0.42*sin(PI*u),0.69),-0.54,0.97*sin(PI*u))
 			_stamp("Flare",0,at+Vector2(13,-9),0.12+0.18*hit,-0.26,0.80*hit)
 			for i in 6:
-				var phase:=clampf((t-0.30-i*0.048)/1.17,0.0,1.0)
+				var phase:=clampf((t-0.34-i*0.040)/1.17,0.0,1.0)
 				var tilt:=(-1.0 if i%2==0 else 1.0)
 				var p:=at+Vector2((i-1.3)*(20+16*phase)*phase,-(65+12*i)*sin(PI*phase)+(58+4*i)*phase)
 				_paint("Petal",i,p,Vector2(0.095+0.095*absf(cos(phase*5+i)),0.20+0.025*(i%3)),tilt*(phase*3.5+i*0.6),sin(PI*phase))
@@ -907,7 +1036,7 @@ func _step_plates(t:float, envelope:float) -> void:
 			_stamp("Crest",0,at,0.42,-t*0.34,0.37+0.12*throb)
 			for i in 6:
 				var u:=fposmod(0.66*t+i/6.0,1.0)
-				var p:=at+Vector2(12+u*(104+10*i),-sin(PI*u)*(42+8*i)-u*14)
+				var p:=at+Vector2(12+u*(104+10*i),-sin(PI*u)*(42+8*i)-u*14+8*sin(u*TAU+i))
 				_paint("Petal",i,p,Vector2(0.13+0.065*cos(u*TAU+i),0.21+0.02*(i%3)),u*2.5+i*0.7,sin(PI*u)*0.97)
 				var v:=fposmod(0.56*t+i/6.0+0.13,1.0)
 				var glint:=at+Vector2(8+(101+i*7)*v,-(41+6*i)*sin(PI*v)+14*cos(i+v*5))
@@ -921,18 +1050,18 @@ func _step_plates(t:float, envelope:float) -> void:
 					if tex: lamp.texture=tex
 					if t<0.38: _stamp("Mote",5,at,0.17+0.19*_event(t,0,0.38),0.2,0.85*_event(t,0,0.38))
 		"DIG":
-			_paint("Shaft",0,at+Vector2(0,116),Vector2(1.18,0.67+0.04*throb),0,0.64+0.16*throb)
+			_paint("Shaft",0,at+Vector2(0,116),Vector2(1.18,0.67+0.04*throb),0,0.34+0.16*throb+0.44*_strike(t,0.58,0.38,0.065))
 			_paint("Aura",0,at+Vector2(0,35),Vector2(1.06,0.87),0,0.54)
-			_stamp("Crest",0,at,0.46+t*0.019,0.36*t,0.68)
-			var beat:=_event(t,0.24,0.90)
+			_stamp("Crest",0,at,0.32+0.13*smoothstep(0.40,0.58,t),0.36*t,0.42+0.39*_strike(t,0.58,0.35))
+			var beat:=_strike(t,0.58,0.29,0.063)
 			_stamp("Flare",0,at+Vector2(43,-7),0.14+0.21*beat,0.18,0.79*beat)
 			for i in 6:
-				var u:=clampf((t-0.24-i*0.032)/1.22,0.0,1.0)
+				var u:=clampf((t-0.58-i*0.025)/1.12,0.0,1.0)
 				var side:=1 if i%2==0 else -1
 				var p:=at+Vector2(side*(27+i*15)*u,-(56+i*9)*sin(PI*u)+(53+i*11)*u)
 				_stamp("Shard",i,p,0.13+0.065*sin(PI*u),side*(0.3+u*2.4),sin(PI*u))
 			for i in 4:
-				var u:=clampf((t-0.29-i*0.08)/1.25,0.0,1.0)
+				var u:=clampf((t-0.58-i*0.05)/1.18,0.0,1.0)
 				_stamp("Mote",i,at+Vector2((i-1.5)*58*u,-74*sin(PI*u)+86*u),0.07+0.09*sin(PI*u),0,sin(PI*u))
 		"HEAL":
 			# Sleep pose one faces right and pose two faces left. Give the face space.
@@ -943,8 +1072,8 @@ func _step_plates(t:float, envelope:float) -> void:
 			_stamp("Crest",0,glade+Vector2(-21*side,24),0.65,-0.18*t,0.24)
 			for i in 3:
 				var phase:=t*(1.7+0.13*i)+i*2.02
-				var p:=glade+Vector2(side*(-64+55*i+24*sin(phase)),-22-23*i+22*cos(phase*1.21))
-				var wing:=0.40+0.60*absf(cos(t*(7.6+i)+i))
+				var p:=glade+Vector2(side*(-64+55*i+24*sin(phase)),-22-23*i+19*sin(phase*2.0+0.19*i))
+				var wing:=0.36+0.64*absf(sin(t*(7.6+i)+i+0.22*sin(phase)))
 				_paint("Wing",i,p,Vector2((0.33+0.042*i)*wing,0.33+0.042*i),0.16*sin(phase),0.85+0.12*cos(phase))
 			for i in 6:
 				var u:=fposmod(t*0.37+i/6.0,1.0)
@@ -956,29 +1085,33 @@ func _step_plates(t:float, envelope:float) -> void:
 			_paint("Aura",0,at+Vector2(0,6),Vector2(1.35,0.78),0,0.46+0.11*throb)
 			for i in 3:
 				var u:=fposmod(t*0.56+i/3.0,1.0)
-				_paint("Vapor",i,at+Vector2(4+u*23+16*sin(TAU*u+i),-20-99*u),Vector2(0.16+u*0.29,0.19+u*0.29),-0.13+0.24*sin(PI*u+i),0.82*sin(PI*u))
+				var plume:=_strike(t,0.88+i*0.042,0.53,0.055)
+				var rise:=smoothstep(0.84,1.31,t)*plume
+				_paint("Vapor",i,at+Vector2(4+u*23+16*sin(TAU*u+i),-20-99*u-29*rise),Vector2(0.16+u*0.29,0.19+u*0.29)*(1.0+0.34*plume),-0.13+0.24*sin(PI*u+i),minf(1.0,0.72*sin(PI*u)+0.34*plume))
 			for i in 5:
 				var u:=fposmod(t*0.75+i/5.0,1.0)
 				_stamp("Mote",i,at+Vector2((i-2)*11+19*sin(i+TAU*u),-17-85*u),0.06+0.065*sin(PI*u),0,0.95*sin(PI*u))
 			for i in 2:
 				var u:=fposmod(t*0.71+i*0.5,1.0)
-				_stamp("Flare",i,at+Vector2(-23+50*i,-23-59*u),0.075+0.045*sin(PI*u),u*0.5,sin(PI*u))
+				_stamp("Flare",i,at+Vector2(-23+50*i,-23-59*u),0.075+0.045*sin(PI*u)+0.14*_strike(t,0.88,0.26),u*0.5,maxf(sin(PI*u)*0.66,_strike(t,0.88,0.26)))
 		"CLONE":
 			var base:=_rig.transform*(Vector2(415,633)-FOOT)
-			var puff:=_event(t,0.06,0.98)
+			var puff:=_strike(t,0.19,0.80,0.06)
 			_paint("Aura",0,base,Vector2(1.62,1.32),0,0.21+0.55*puff)
 			for i in 4:
-				var u:=clampf((t-0.06)/0.92,0.0,1.0)
+				var u:=smoothstep(0.13,0.51,t)+0.08*_strike(t,0.51,0.27)
 				var dir:=Vector2.from_angle(-2.85+i*0.84)
 				_paint("Vapor",i,base+dir*(24+108*u)+Vector2(-48*u,-17*u),Vector2(0.20+0.29*u,0.22+0.34*u),-0.28+i*0.10+0.27*sin(PI*u+i),0.88*puff)
-			_stamp("Flare",0,base+Vector2(-23,9),0.13+0.20*puff,-t*0.43,0.77*_event(t,0.09,0.72))
+			_stamp("Flare",0,base+Vector2(-23,9),0.13+0.20*puff,-t*0.43,0.77*_strike(t,0.15,0.48,0.02))
 			for i in 4:
 				var u:=clampf((t-0.16-i*0.025)/0.97,0.0,1.0)
 				_stamp("Shard",i,base+Vector2.from_angle(i*1.57-1.12)*(24+104*u),0.09+0.10*sin(PI*u),2.1*u+i,sin(PI*u))
 		"RESTORE":
 			at=_rig.transform*(Vector2(915,256)-FOOT)
-			var u:=smoothstep(0.08,1.93,t)
-			var open:=smoothstep(0.0,0.32,t)
+			var ticks:=clampf((t-0.145)/0.19,0.0,8.0)
+			var fraction:=fposmod(ticks,1.0)
+			var u:=(floorf(ticks)+0.40*fraction+0.60*smoothstep(0.0,0.21,fraction))/8.0
+			var open:=smoothstep(0.0,0.27,t)+0.13*_strike(t,0.27,0.17,0.08)
 			_paint("Aura",0,at,Vector2(1.23,1.14),0,0.41+0.1*throb)
 			_paint("Silk",0,at+Vector2(15,18+7*sin(3*t)),Vector2(0.36,0.32),-0.43+0.17*cos(t*2),0.44)
 			_stamp("Crest",0,at,0.44+0.035*throb,-t*0.30,0.48*open)
@@ -990,7 +1123,7 @@ func _step_plates(t:float, envelope:float) -> void:
 			_paint("Aura",0,at+Vector2(0,37),Vector2(0.99,1.02),0,0.37+0.16*throb)
 			_paint("Shaft",0,at+Vector2(0,105),Vector2(0.78,0.51),-0.07,0.43)
 			var u:=clampf((t-0.92)/0.68,0.0,1.0)
-			var pop:=sin(PI*u)
+			var pop:=_strike(t,0.92,0.58,0.035)
 			_stamp("Crest",0,at+Vector2(0,-17),0.17+0.28*pop,t*0.75,0.76*pop)
 			_stamp("Flare",0,at+Vector2(17,-26),0.10+0.19*pop,-u*0.38,0.84*pop)
 			for i in 6:
@@ -999,17 +1132,18 @@ func _step_plates(t:float, envelope:float) -> void:
 				_stamp("Shard",i,q,0.10+0.10*pop,ang+u*2,pop)
 		"EVOLVE":
 			var focus:=_rig.transform*(Vector2(512,460)-FOOT)
-			var hit:=maxf(exp(-pow((t-0.52)/0.15,2)),exp(-pow((t-1.16)/0.17,2)))
+			var hit:=_evolution(t)
+			var winding:=0.41*t+0.27*t*t
 			_paint("Shaft",0,focus+Vector2(0,-20),Vector2(1.14,0.82),0,0.32+0.35*hit)
 			_paint("Aura",0,focus,Vector2(1.60,1.32),0,0.38+0.18*hit)
 			for i in 2:
-				var u:=fposmod(t*0.65+i*0.5,1.0)
+				var u:=fposmod(winding+i*0.5,1.0)
 				_paint("Silk",i,focus+Vector2(20*sin(u*TAU),94-180*u),Vector2(0.55,0.33),(-0.28 if i==0 else 0.27)+0.11*sin(TAU*u),0.77*sin(PI*u))
 			_stamp("Flare",0,focus+Vector2(75,-44),0.16+0.36*hit,-t*0.34,hit)
 			for i in 4:
 				for j in 2:
 					var idx:=i*2+j
-					var u:=fposmod(t*0.50+idx/8.0,1.0)
+					var u:=fposmod(winding+idx/8.0,1.0)
 					var ang:=TAU*(u+idx/8.0)
 					var p:=focus+Vector2(cos(ang)*(77+25*sin(PI*u)),125-254*u)
 					_stamp("Shard" if j==0 else "Mote",i,p,0.095+0.105*sin(PI*u),ang*0.48,sin(PI*u))
