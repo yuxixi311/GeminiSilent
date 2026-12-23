@@ -82,7 +82,7 @@
       "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_flame.png",
       "extra_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_embers.png",
       "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_kindle.wav",
-      "bubble_zhs": "愿太阳常伴！Long may the sun shine!",
+      "bubble_zhs": "愿太阳常伴！",
       "bubble_eng": "Long may the sun shine!"
     },
     "LIFT": {
@@ -106,7 +106,7 @@
       "body_tex": "res://gemini_silent_icons/scenes/b06_camp_mend_body.png",
       "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_mend_healring.png",
       "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_mend.wav",
-      "bubble_zhs": "Heal! 治愈术～（放心，这次绝对是正经回血！）",
+      "bubble_zhs": "治愈术～（放心，这次绝对是正经回血！）",
       "bubble_eng": "Heal! (100% wholesome healing, promise~)"
     },
     "DIG": {

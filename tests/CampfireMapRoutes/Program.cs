@@ -63,6 +63,29 @@ internal static class Program
             Check((actual<0)==(seat is 2 or 4) && Math.Abs(actual)==initial,$"seat {seat} mirror");
             Check(flip(flip(actual))==actual,$"seat {seat} flip round trip");
         }
+        var bubbleLocale = Method("RestSiteReactionPolicy","BubbleLocale").CreateDelegate<Func<string?,Func<string?>,string>>();
+        int beforeLocale=passed;
+        foreach(var (tag, expected) in new (string,string)[]{
+            ("zhs","zh"),("zht","zh"),("zh","zh"),("zh_CN","zh"),("zh_TW","zh"),("zh-HK","zh"),
+            ("zh-Hans-CN","zh"),("ZH_hAnt_Tw","zh"),(" Chinese ","zh"),("SCHINESE","zh"),("tchinese","zh"),
+            ("eng","en"),("en","en"),("en_US","en"),("EN-gB","en"),
+            ("ara","en"),("deu","en"),("esp","en"),("fra","en"),("ind","en"),("ita","en"),("jpn","en"),
+            ("kor","en"),("pol","en"),("ptb","en"),("rus","en"),("spa","en"),("tha","en"),("tur","en"),
+            ("zhx","en"),("prefix-zh","en"),("unknown","en")})
+        {
+            Check(bubbleLocale(tag,()=>throw new Exception("unexpected engine fallback"))==expected,
+                "game language "+tag+" -> "+expected);
+        }
+        foreach(string? game in new string?[]{null,""," \t "})
+        foreach(var (engine,expected) in new (string?,string)[]{
+            ("  ZH_tW  ","zh"),("schinese","zh"),("eng","en"),("en_US","en"),("jpn","en"),("unknown","en"),
+            (null,"en"),("","en"),("  ","en")})
+        {
+            int calls=0;
+            Check(bubbleLocale(game,()=>{calls++; return engine;})==expected && calls==1,
+                $"blank game -> engine '{engine}' -> {expected}");
+        }
+        int localeChecks=passed-beforeLocale;
         int policyChecks=passed;
         using var il=new CompiledBindings(dll);
         const string scene="SceneCharacterPatch", ui="CharacterUiPatch", votes="MapVoteSkin";
@@ -96,6 +119,7 @@ internal static class Program
         Requires(scene,"React","RoomExiting","OptionOwner","TryRoute","get_OptionId","get_NetId","GetCharacterForPlayer",
             "get_Player","Live","play_rest_option_reaction","get_EnableTextOverride","get_Language","GetLocale");
         Ordered(scene,"React","TryRoute","GetCharacterForPlayer","get_Player","play_rest_option_reaction","get_EnableTextOverride","Call");
+        Ordered(scene,"React","get_Language","GetLocale","BubbleLocale","get_EnableTextOverride","Call");
         Requires(scene,"Live","IsInstanceValid","IsQueuedForDeletion","IsInsideTree");
         Requires(scene,"ApplyRestSiteHakimi","Eligible","get_EnableMod","get_EnableIcons","get_ReplaceTeammateSilent",
             "clear_reaction","hide_reaction_bubble","CanInstantiate","GetMeta","RemoveMeta","set_Visible");
@@ -111,6 +135,6 @@ internal static class Program
         foreach(string getter in new[]{"MapMarkerPathPostfix","MapMarkerPostfix"})
             Ordered(ui,getter,"res://gemini_silent_icons/ui_icons/map_marker_silent_49x64.png",
                               "res://gemini_silent_icons/ui_icons/map_marker_silent_46x60.png");
-        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks}, compiled adapter contracts={passed-policyChecks}; no running game)");
+        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks} including locale={localeChecks}, compiled adapter contracts={passed-policyChecks}; no running game)");
     }
 }

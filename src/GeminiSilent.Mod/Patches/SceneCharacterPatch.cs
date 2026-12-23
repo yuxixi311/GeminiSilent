@@ -190,8 +190,7 @@ public static class SceneCharacterPatch
             if (!Live(seat) || !ReferenceEquals(seat!.Player, owner)) return;
             var visual = seat.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
             if (!Live(visual) || !visual!.HasMethod("play_rest_option_reaction")) return;
-            var locale = LocManager.Instance?.Language;
-            if (string.IsNullOrEmpty(locale)) locale = TranslationServer.GetLocale();
+            var locale = RestSiteReactionPolicy.BubbleLocale(LocManager.Instance?.Language, TranslationServer.GetLocale);
             visual.Call("play_rest_option_reaction", option.OptionId, locale, GeminiSilentConfig.EnableTextOverride, true);
         }
         catch (Exception)
@@ -495,6 +494,15 @@ public static class SceneCharacterPatch
 internal static class RestSiteReactionPolicy
 {
     internal static float FlipX(float x) => -x;
+
+    // Prefer the game's chosen language; the engine is only a fallback before it is set.
+    internal static string BubbleLocale(string? gameLanguage, Func<string?> engineLocale)
+    {
+        var language = string.IsNullOrWhiteSpace(gameLanguage) ? engineLocale() : gameLanguage;
+        var tag = language?.Trim().Replace('_', '-').ToLowerInvariant();
+        return tag is "zh" or "zhs" or "zht" or "chinese" or "schinese" or "tchinese"
+            || tag?.StartsWith("zh-", StringComparison.Ordinal) == true ? "zh" : "en";
+    }
 
     internal static bool Eligible(bool mod, bool icons, bool silent, bool local, bool replaceTeammate) =>
         mod && icons && silent && (local || replaceTeammate);
