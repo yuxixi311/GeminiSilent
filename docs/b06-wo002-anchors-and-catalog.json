@@ -21,58 +21,58 @@
   },
   "measured_anchors_1024": {
     "kindle_body_bbox": [
-      197,
+      213,
       52,
-      826,
+      811,
       970
     ],
     "kindle_flame_center_in_1024": [
       512,
-      35
+      -16
     ],
     "lift_body_bbox": [
-      219,
+      208,
       52,
-      805,
+      815,
       970
     ],
     "lift_fingertip_px": [
-      724,
-      221
+      762,
+      86
     ],
     "smith_body_bbox": [
-      205,
+      132,
       52,
-      818,
+      892,
       970
     ],
     "smith_card_anchor_px": [
-      745,
-      365
+      825,
+      160
     ],
     "mend_body_bbox": [
-      116,
+      137,
       52,
-      907,
+      887,
       970
     ],
     "mend_palm_px": [
-      906,
-      262
+      915,
+      256
     ],
     "mend_healring_anchor_px": [
-      940,
+      941,
       252
     ],
     "dig_body_bbox": [
-      228,
+      212,
       52,
-      795,
+      812,
       970
     ],
     "dig_chest_center_in_1024": [
       512,
-      30
+      -28
     ]
   },
   "options": {
