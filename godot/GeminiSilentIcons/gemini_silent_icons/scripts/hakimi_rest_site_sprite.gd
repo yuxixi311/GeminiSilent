@@ -433,7 +433,7 @@ const HOLD := 1.90
 const FADE := 0.28
 const ATTACH := {
 	"KINDLE": Vector2(512,-16), "LIFT": Vector2(705,50), "SMITH": Vector2(905,388),
-	"MEND": Vector2(905,349), "DIG": Vector2(515,24), "COOK": Vector2(805,855), "HATCH": Vector2(688,395),
+	"MEND": Vector2(810,452), "DIG": Vector2(515,24), "COOK": Vector2(805,855), "HATCH": Vector2(688,395),
 	"CLONE": Vector2(330,415), "RESTORE": Vector2(878,255), "EVOLVE": Vector2(515,490)
 }
 var _opt := ""
@@ -612,6 +612,100 @@ void fragment() {
 			plate.material=mat
 
 
+# MEND only: preserve the cut-in's original dark manga ink with straight-alpha
+# mix, and feather painted light away from the LIVE caption and signed face.
+func _configure_mend_framing() -> void:
+	var ink:="""
+shader_type canvas_item;
+render_mode BLEND_HINT;
+uniform vec3 stage_x;
+uniform vec3 stage_y;
+uniform vec3 source_x;
+uniform vec3 source_y;
+uniform vec4 panel_bounds;
+uniform vec4 tail_bounds;
+uniform float with_caption = 0.0;
+varying vec2 stage;
+varying vec4 tint;
+void vertex() {
+	stage=vec2(dot(stage_x.xy,VERTEX)+stage_x.z,dot(stage_y.xy,VERTEX)+stage_y.z);
+	tint=COLOR;
+}
+float box_gap(vec2 at,vec4 bounds) {
+	vec2 d=max(bounds.xy-at,at-bounds.zw);
+	return length(max(vec2(0.0),d))+min(max(d.x,d.y),0.0);
+}
+void fragment() {
+	vec4 painted=texture(TEXTURE,UV)*tint;
+	float lettering=min(box_gap(stage,panel_bounds),box_gap(stage,tail_bounds));
+	vec2 src=vec2(dot(stage,source_x.xy)+source_x.z,dot(stage,source_y.xy)+source_y.z);
+	float head=box_gap(src,vec4(365.0,87.0,590.0,315.0));
+	painted.a*=mix(1.0,smoothstep(4.0,21.0,lettering),with_caption)*smoothstep(8.0,55.0,head);
+	COLOR=painted;
+}
+"""
+	var mix_paint:=Shader.new()
+	mix_paint.code=ink.replace("BLEND_HINT","blend_mix")
+	var add_paint:=Shader.new()
+	add_paint.code=ink.replace("BLEND_HINT","blend_add")
+	for role:String in _marks_by_role:
+		for plate:Sprite2D in _marks_by_role[role]:
+			if not is_instance_valid(plate): continue
+			var mat:=ShaderMaterial.new()
+			mat.shader=mix_paint if role in ["Cutin","Petal"] else add_paint
+			plate.material=mat
+
+func _sync_mend_framing() -> void:
+	if not is_instance_valid(_actor) or not is_instance_valid(_rig): return
+	# Keep the tail over the live actor while exposing more of the
+	# portrait on its opposite flank. Counter-flipped text stays upright.
+	var source:=(_rig.transform*_actor.transform).affine_inverse()
+	var panel_bounds:=Vector4.ZERO
+	var tail_bounds:=Vector4.ZERO
+	var with_caption:=0.0
+	if is_instance_valid(_bubble) and is_instance_valid(_speech):
+		var panel:=_speech.get_node_or_null("Panel") as PanelContainer
+		var tail:=_speech.get_child(0) as Polygon2D
+		if is_instance_valid(panel) and is_instance_valid(tail):
+			var side:=1.0 if global_transform.x.x>=0.0 else -1.0
+			panel.position.x=-panel.size.x*0.5+side*panel.size.x*0.37
+			var speech_to_stage:=_bubble.transform*_speech.transform
+			var box:=speech_to_stage*panel.get_transform()*Rect2(Vector2.ZERO,panel.size)
+			panel_bounds=Vector4(box.position.x,box.position.y,box.end.x,box.end.y)
+			var tri:=speech_to_stage*tail.transform*tail.polygon
+			var tail_rect:=Rect2(tri[0],Vector2.ZERO)
+			for point in tri: tail_rect=tail_rect.expand(point)
+			tail_bounds=Vector4(tail_rect.position.x,tail_rect.position.y,tail_rect.end.x,tail_rect.end.y)
+			with_caption=1.0
+	for role:String in _marks_by_role:
+		for plate:Sprite2D in _marks_by_role[role]:
+			if not is_instance_valid(plate) or not plate.material is ShaderMaterial: continue
+			var mat:=plate.material as ShaderMaterial
+			mat.set_shader_parameter("stage_x",Vector3(plate.transform.x.x,plate.transform.y.x,plate.position.x))
+			mat.set_shader_parameter("stage_y",Vector3(plate.transform.x.y,plate.transform.y.y,plate.position.y))
+			mat.set_shader_parameter("source_x",Vector3(source.x.x,source.y.x,source.origin.x))
+			mat.set_shader_parameter("source_y",Vector3(source.x.y,source.y.y,source.origin.y))
+			mat.set_shader_parameter("panel_bounds",panel_bounds)
+			mat.set_shader_parameter("tail_bounds",tail_bounds)
+			mat.set_shader_parameter("with_caption",with_caption)
+
+# Do not crop the portrait during the slide-in even in an edge seat. Preserve
+# its signed dimensions at the normal stage; translate only the minimum needed.
+func _keep_mend_cutin_inside(s:Sprite2D) -> void:
+	if not is_instance_valid(s) or not is_instance_valid(_reaction): return
+	var stage:=_reaction.get_global_transform_with_canvas()
+	if is_zero_approx(stage.determinant()): return
+	var safe:=get_viewport_rect().grow(-8.0)
+	if safe.size.x<=0.0 or safe.size.y<=0.0: return
+	var box:=stage*(s.transform*s.get_rect())
+	if box.size.x<=0.0 or box.size.y<=0.0: return
+	var fit:=minf(1.0,minf(safe.size.x/box.size.x,safe.size.y/box.size.y))
+	if fit<1.0:
+		s.scale*=fit
+		box=stage*(s.transform*s.get_rect())
+	var target:=box.position.clamp(safe.position,safe.end-box.size)
+	s.position+=stage.affine_inverse().basis_xform(target-box.position)
+
 func _configure_plates() -> void:
 	_add_light = CanvasItemMaterial.new()
 	_add_light.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -639,11 +733,13 @@ func _configure_plates() -> void:
 			_plates(front,"Petal","petal",7,Color("#fff2e1"),Color("#ffa0b8"))
 			_configure_painted_framing()
 		"MEND":
-			_plates(back,"Aura","heal_orb",1,MINT)
+			_plates(back,"Aura","heal_orb",1,Color("#8c2eff"))
 			_plates(back,"Crest","sun_star",1,MINT)
-			_plates(front,"Petal","heal_petal",6,Color("#cffff0"),Color("#fff8ca"))
+			_plates(back,"Cutin","mend_cutin",1)
+			_plates(front,"Petal","heal_petal",5,Color("#cffff0"),Color("#fff8ca"))
 			_plates(front,"Mote","heal_orb",6,MINT,HONEY)
 			_plate_texture("starburst") # sixth mote doubles as the initial palm flash
+			_configure_mend_framing()
 		"DIG":
 			_plates(back,"Shaft","godray_beam",1,HONEY)
 			# Gain painted transparency after sampling: vertex RGB >1 clips in LDR.
@@ -985,13 +1081,15 @@ func _build_bubble(line: String) -> void:
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption.custom_minimum_size.x = clampf(font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x + 2.0, 115.0, 308.0)
+	if _opt=="MEND": caption.custom_minimum_size.x=minf(caption.custom_minimum_size.x,260.0)
 	caption.text = line
 	box.add_child(caption)
 	box.reset_size()
 	# Container layout can wrap CJK after this frame: keep the tail below the panel.
 	box.resized.connect(func() -> void:
 		if is_instance_valid(box):
-			box.position = Vector2(-box.size.x * 0.5, -box.size.y - 3.0))
+			box.position = Vector2(-box.size.x * 0.5, -box.size.y - 3.0)
+			if _opt=="MEND": _sync_mend_framing())
 	box.position = Vector2(-box.size.x * 0.5, -box.size.y - 3.0)
 	sync_mirror_state()
 
@@ -1004,6 +1102,7 @@ func hide_reaction_bubble() -> void:
 	_bubble = null
 	_speech = null
 	_banner_glow = null
+	if _opt=="MEND": _sync_mend_framing()
 
 func sync_mirror_state() -> void:
 	if _opt in ["DIG","HATCH"]: _sync_dig_face_guard()
@@ -1011,6 +1110,9 @@ func sync_mirror_state() -> void:
 		# Basis test also works when Godot decomposes a negative X into rotation PI and negative Y.
 		var sign_x := -1.0 if global_transform.x.x < 0.0 else 1.0
 		_bubble.transform = Transform2D(Vector2(sign_x,0), Vector2.DOWN, _bubble.position)
+	if _opt=="MEND":
+		if _marks_by_role.has("Cutin"): _keep_mend_cutin_inside(_marks_by_role["Cutin"][0])
+		_sync_mend_framing()
 
 func set_manual_step_mode(enabled: bool) -> void:
 	_manual = enabled
@@ -1103,6 +1205,11 @@ func step_reaction(delta: float) -> void:
 		lean+=breath*0.46*sin((t-1.10)*3.85)
 	_rig.scale=ACTOR_SCALE*Vector2(1.0-0.72*bend,1.0+bend)
 	_rig.rotation=lean
+	if _opt=="MEND":
+		# The two painted boots straddle FOOT: tilt above the contact using
+		# horizontal shear, not rotation that pushes one sole below the floor.
+		var planted:=ACTOR_SCALE*Vector2(1.0-0.72*bend,1.0+bend)
+		_rig.transform=Transform2D(Vector2(planted.x,0),Vector2(-sin(lean)*planted.y,planted.y),_rig.position)
 	_rig.modulate.a = a
 	var parts := _idle_parts()
 	for i in _idle_alphas.size():
@@ -1137,7 +1244,7 @@ func step_reaction(delta: float) -> void:
 				_prop.rotation=-0.14+0.14*snap-0.19*brass+0.08*sin(t*3.3)
 				if is_instance_valid(_flash): _flash.set_shader_parameter("flash",0.88*brass)
 			"MEND":
-				_prop.self_modulate=Color("#ae6aec").lerp(Color.WHITE,smoothstep(0.28,0.36,t))
+				_prop.self_modulate=Color("#ae6aec").lerp(Color.WHITE,smoothstep(0.30,0.40,t))
 				var push:=0.15+0.85*smoothstep(0.14,0.30,t)+0.12*_strike(t,0.30,0.16,0.09)
 				_prop.scale=Vector2.ONE*0.66*push*(1.0+0.035*sin(7.5*t)*smoothstep(0.34,0.53,t))
 				_prop.rotation=t*1.8+0.17*_strike(t,0.30,0.20)
@@ -1196,10 +1303,12 @@ func step_reaction(delta: float) -> void:
 				"LIFT","DIG": _bubble.position=Vector2(-46,-372)
 				"COOK": _bubble.position=Vector2(-46,-215)
 				"HATCH": _bubble.position=Vector2(-46,-305)
+				"MEND": _bubble.position=Vector2(-46,-321)
 				_: _bubble.position=Vector2(-46,-310)
 		var progress := 1.0-pow(1.0-clampf(t/POP,0.0,1.0),3.0)
 		_speech.scale = Vector2.ONE*(0.78+0.22*progress+0.09*sin(PI*progress))
 		_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
+	if _opt=="MEND": _sync_mend_framing()
 
 # All offsets below are visual-root pixels. Follow the live prop/hand rather than
 # redrawing a static decal at an old sprite coordinate. No timers or per-frame spawns.
@@ -1266,16 +1375,29 @@ func _step_plates(t:float, envelope:float) -> void:
 				_paint("Petal",i,p,Vector2(0.34+0.18*tumble,0.40+0.04*(i%4)),turn*(phase*3.8+i*0.68),pow(maxf(0.0,sin(PI*phase)),0.62)*0.98)
 
 		"MEND":
-			var grace:=smoothstep(0.28,0.36,t)
-			_tint_plate("Aura",0,Color("#8c2eff").lerp(MINT,grace))
+			var grace:=smoothstep(0.30,0.40,t)
+			var arrival:=1.0-pow(1.0-clampf(t/0.42,0.0,1.0),3.0)
+			var release:=smoothstep(0.72,1.28,t)
+			var cutin_pos:=Vector2(-195.0-28.0*(1.0-arrival)-14.0*release,-245.0+8.0*release)
+			_stamp("Cutin",0,cutin_pos,lerpf(0.78,0.82,smoothstep(0.0,0.42,t)),0.0,0.86*arrival*(1.0-release))
+			if _marks_by_role.has("Cutin"):
+				var portrait:Sprite2D=_marks_by_role["Cutin"][0]
+				if is_instance_valid(portrait):
+					_keep_mend_cutin_inside(portrait)
+					cutin_pos=portrait.position
+			# Let the violet shadow linger on the left as the holy ring opens
+			# on the right. The same halo returns to the palm after the gag.
+			var benevolence:=smoothstep(0.62,1.20,t)
+			_tint_plate("Aura",0,Color("#8c2eff").lerp(MINT,benevolence))
 			_tint_plate("Crest",0,Color("#8c2eff").lerp(HONEY,grace))
 			_tint_plate("Mote",5,Color("#8c2eff").lerp(HONEY,grace))
-			_paint("Aura",0,at,Vector2(1.38,1.08),-0.2,0.54+0.21*throb)
+			_paint("Aura",0,cutin_pos.lerp(at,benevolence),Vector2(2.18,2.08).lerp(Vector2(1.38,1.08),benevolence),-0.2,lerpf(0.77,0.54,benevolence)+0.18*throb)
 			_stamp("Crest",0,at,0.53,-t*0.34,0.51+0.19*throb)
-			for i in 6:
-				var u:=fposmod(0.66*t+i/6.0,1.0)
+			for i in 5:
+				var u:=fposmod(0.66*t+i/5.0,1.0)
 				var p:=at+Vector2(12+u*(141+14*i),-sin(PI*u)*(42+8*i)-u*14+8*sin(u*TAU+i))
 				_paint("Petal",i,p,1.45*Vector2(0.13+0.065*cos(u*TAU+i),0.21+0.02*(i%3)),u*2.5+i*0.7,grace*0.95*pow(sin(PI*u),0.62))
+			for i in 6:
 				var v:=fposmod(0.56*maxf(0.0,t-0.38),1.0) if i==5 else fposmod(0.56*t+i/6.0+0.13,1.0)
 				var glint:=at+Vector2(8+(143+i*9)*v,-(41+6*i)*sin(PI*v)+14*cos(i+v*5))
 				if i==5: glint=at+Vector2(188*v,-71*sin(PI*v)+14*sin(v*TAU))
