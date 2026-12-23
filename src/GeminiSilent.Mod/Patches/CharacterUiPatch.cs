@@ -8,6 +8,8 @@ using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardLibrary;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.sts2.Core.Nodes.TopBar;
 
 namespace GeminiSilent.Patches;
@@ -58,6 +60,9 @@ public static class CharacterUiPatch
     {
         return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons;
     }
+
+    internal static bool IsCachedTexture(string path, Texture2D? texture) =>
+        texture != null && GodotObject.IsInstanceValid(texture) && TextureCache.TryGetValue(path, out var cached) && texture == cached;
 
     internal static Texture2D? TryLoadTexture2D(string resPath)
     {
@@ -236,6 +241,9 @@ public static class CharacterUiPatch
                 ApplyIconToControlTree(portrait, shouldUseCustom);
             }
 
+            // Keep optional map/rest UI independent of the established portrait/filter refresh.
+            try { SceneCharacterPatch.RefreshRestSiteVisuals(); } catch (Exception) { }
+            try { MapVoteSkin.RefreshActive(); } catch (Exception) { }
             var useCardLibCustom = IsEnabled();
             for (var i = TrackedCardLibraryFilters.Count - 1; i >= 0; i--)
             {
@@ -580,6 +588,105 @@ public static class SilentThemeColorPatches
         if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
         {
             __result = HakimiRemoteTargetingLineColor;
+        }
+    }
+}
+
+internal enum VoteLayerAction { Leave, Apply, Restore }
+
+internal static class VoteLayerPolicy
+{
+    // Art is a pair; on a disabled or incomplete pair only undo a layer this mod actually owns.
+    internal static VoteLayerAction Decide(bool eligible, bool pairAvailable, bool layerOwned) =>
+        eligible && pairAvailable ? VoteLayerAction.Apply : layerOwned ? VoteLayerAction.Restore : VoteLayerAction.Leave;
+}
+
+// Map vote rows are not top-bar portraits or single-player route markers. Use the host's
+// player-to-node pairing; never infer a player's identity from visible child order.
+[HarmonyPatch]
+internal static class MapVoteSkin
+{
+    const string Root = "res://gemini_silent_icons/ui_icons/";
+    const string Face = Root + "b06_vote_silent_face.png";
+    const string Outline = Root + "b06_vote_silent_outline.png";
+    static readonly Type Host = typeof(NMultiplayerVoteContainer);
+    static readonly MethodInfo? Hook = Host.GetMethod("RefreshPlayerVotes",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(bool) }, null);
+    static readonly Type? RowType = Host.GetNestedType("VoteIcon", BindingFlags.NonPublic | BindingFlags.Public);
+    static readonly FieldInfo? Rows = Host.GetField("_votes", BindingFlags.Instance | BindingFlags.NonPublic);
+    static readonly FieldInfo? Retiring = Host.GetField("_iconsAnimatingOut", BindingFlags.Instance | BindingFlags.NonPublic);
+    static readonly FieldInfo? Owner = RowType?.GetField("player");
+    static readonly FieldInfo? Icon = RowType?.GetField("node");
+    static readonly List<WeakReference<NMultiplayerVoteContainer>> Tracked = new();
+
+    [HarmonyPrepare] static bool Prepare() => Hook?.ReturnType == typeof(void) && Rows != null && Owner != null && Icon != null;
+    [HarmonyTargetMethod] static MethodBase? TargetMethod() => Hook;
+    [HarmonyPostfix] static void Postfix(NMultiplayerVoteContainer __instance)
+    {
+        try
+        {
+            if (!IsMapVote(__instance)) return;
+            var seen = false;
+            for (var i = Tracked.Count - 1; i >= 0; i--)
+            {
+                if (!Tracked[i].TryGetTarget(out var c) || !Live(c)) Tracked.RemoveAt(i);
+                else if (ReferenceEquals(c, __instance)) seen = true;
+            }
+            if (!seen) Tracked.Add(new WeakReference<NMultiplayerVoteContainer>(__instance));
+            Update(__instance);
+        }
+        catch (Exception) { /* optional host view */ }
+    }
+
+    static bool Live(Node? n) => n != null && GodotObject.IsInstanceValid(n) && n.IsInsideTree() && !n.IsQueuedForDeletion();
+    static bool IsMapVote(NMultiplayerVoteContainer c)
+    {
+        if (!Live(c)) return false;
+        for (Node? p = c.GetParent(); p != null; p = p.GetParent())
+            if (p is NMapPoint point) return point.VoteContainer == c;
+        return false;
+    }
+
+    internal static void RefreshActive()
+    {
+        for (var i = Tracked.Count - 1; i >= 0; i--)
+        {
+            if (!Tracked[i].TryGetTarget(out var c) || !IsMapVote(c)) Tracked.RemoveAt(i);
+            else Update(c);
+        }
+    }
+
+    static void Update(NMultiplayerVoteContainer c)
+    {
+        ApplyRows(Rows?.GetValue(c) as System.Collections.IEnumerable);
+        ApplyRows(Retiring?.GetValue(c) as System.Collections.IEnumerable);
+        void ApplyRows(System.Collections.IEnumerable? rows)
+        {
+            if (rows == null) return;
+            foreach (var row in rows)
+            {
+                if (row == null || !RowType!.IsInstanceOfType(row) || Owner?.GetValue(row) is not Player player
+                    || Icon?.GetValue(row) is not TextureRect face || !Live(face) || face.GetParent() != c) continue;
+                var outline = face.GetNodeOrNull<TextureRect>("Outline");
+                if (!Live(outline)) continue;
+                var use = RestSiteReactionPolicy.Eligible(GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableIcons,
+                    player.Character is Silent, LocalContext.IsMe(player), GeminiSilentConfig.ReplaceTeammateSilent);
+                var faceArt = use ? CharacterUiPatch.TryLoadTexture2D(Face) : null;
+                var outlineArt = use ? CharacterUiPatch.TryLoadTexture2D(Outline) : null;
+                var both = faceArt != null && outlineArt != null;
+                // Never restore a foreign or a vanilla layer. Query the host's current icon on
+                // restoration, not a stale portrait cached under different settings.
+                switch (VoteLayerPolicy.Decide(use, both, CharacterUiPatch.IsCachedTexture(Face, face.Texture)))
+                {
+                    case VoteLayerAction.Apply: face.Texture = faceArt; break;
+                    case VoteLayerAction.Restore: face.Texture = player.Character.IconTexture; break;
+                }
+                switch (VoteLayerPolicy.Decide(use, both, CharacterUiPatch.IsCachedTexture(Outline, outline!.Texture)))
+                {
+                    case VoteLayerAction.Apply: outline.Texture = outlineArt; break;
+                    case VoteLayerAction.Restore: outline.Texture = player.Character.IconOutlineTexture; break;
+                }
+            }
         }
     }
 }

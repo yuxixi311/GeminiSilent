@@ -5,6 +5,8 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.RestSite;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
@@ -23,8 +25,7 @@ namespace GeminiSilent.Patches;
 ///    加载 ShaderMaterial（含 uniform sampler2D transitionTex），绝不可直接返回 .png 字符串！
 ///    优先检查 custom .tres ShaderMaterial；同时在 NTransition.FadeOut/FadeIn Prefix 中安全替换原版
 ///    silent_transition_mat.tres 的 transitionTex 为 res://gemini_silent_icons/scenes/silent_transition.png（支持开关还原）；
-/// 3. 营火休息点：NRestSiteCharacter._Ready 替换 SpineSprite 骨架并立即将 3 幕动作（overgrowth_loop/hive_loop/glory_loop）
-///    覆盖为封版 relaxed_loop（兜底 idle_loop），叠加暖营火色温 #FFE0BC；
+/// 3. 营火休息点：保留原生 Spine、交互控件和网络流程，仅切换席位上的专属视觉根；
 /// 4. 商店地毯（[W2-A3]）：Hook NMerchantRoom._Ready（NMerchantCharacter 无 Player 字段），反射读取 _players 与
 ///    PlayerVisuals 配对校验静默与 LocalPlayerOnly，替换 Spine 骨架、对齐 0.28 缩放并播放 relaxed_loop！
 /// </summary>
@@ -43,12 +44,6 @@ public static class SceneCharacterPatch
 
     private static readonly StringName TransitionTexParam = new("transitionTex");
     private static readonly StringName OriginalTransitionTexMeta = new("_gemini_silent_orig_trans_tex");
-
-    // Hakimi skeleton height = 840px; combat uses 0.29 (~244px).
-    // RestSite parent scale = 0.76 -> child 0.45 yields 0.342 (~287px inside SelectionReticle/Hitbox).
-    private static readonly Vector2 RestSiteSpineScale = new(0.45f, 0.45f);
-    private static readonly Vector2 RestSiteSpinePos = new(0f, 32f);
-    private static readonly Color CampfireWarmTint = new(1.0f, 0.878f, 0.737f, 1.0f); // #FFE0BC
 
     // Merchant vanilla scale = 0.47 on ~480px rig (~226px) -> Hakimi 840px * 0.28 = 235px on shop carpet.
     private static readonly Vector2 MerchantSpineScale = new(0.28f, 0.28f);
@@ -111,67 +106,97 @@ public static class SceneCharacterPatch
         }
     }
 
+    private const string MirrorMeta = "_gemini_rest_mirrored";
+    private const string SpineVisibleMeta = "_gemini_rest_previous_visibility";
+    private static readonly PropertyInfo? OptionOwner = typeof(RestSiteOption).GetProperty("Owner",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    private static readonly FieldInfo? RoomExiting = typeof(NRestSiteRoom).GetField("_roomExiting",
+        BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private static bool Live(Node? node) => node != null && GodotObject.IsInstanceValid(node)
+        && !node.IsQueuedForDeletion() && node.IsInsideTree();
+
+    internal static void RefreshRestSiteVisuals()
+    {
+        var room = NRestSiteRoom.Instance;
+        if (!Live(room)) return;
+        foreach (var seat in room!.Characters)
+            if (Live(seat)) ApplyRestSiteHakimi(seat);
+    }
+
     internal static void ApplyRestSiteHakimi(NRestSiteCharacter restChar)
     {
-        if (!IsSceneReplacementEnabled()) return;
-        if (restChar == null || !GodotObject.IsInstanceValid(restChar)) return;
-
+        if (!Live(restChar)) return;
         var player = restChar.Player;
-        if (player?.Character is not Silent) return;
-
-        if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) return;
-
-        var spineNodes = CollectSpineSprites(restChar);
-
-        // Primary Path: Dedicated 1024x1024 Campfire Sitting Hakimi sprite + animated breathing/flicker shader
-        if (ResourceLoader.Exists(RestSiteVisualScriptPath) && ResourceLoader.Exists(RestSiteTexturePath))
+        var visual = restChar.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
+        var enabled = player != null && RestSiteReactionPolicy.Eligible(GeminiSilentConfig.EnableMod,
+            GeminiSilentConfig.EnableIcons, player.Character is Silent, LocalContext.IsMe(player),
+            GeminiSilentConfig.ReplaceTeammateSilent);
+        if (!enabled)
         {
-            foreach (var spineNode in spineNodes)
+            if (Live(visual))
             {
-                if (spineNode is CanvasItem ci && GodotObject.IsInstanceValid(ci))
-                {
-                    // Hide (NEVER queue_free) so vanilla NRestSiteCharacter deferred/internal Spine refs never throw!
-                    ci.Visible = false;
-                }
+                if (visual!.HasMethod("clear_reaction")) visual.Call("clear_reaction");
+                // Removal is limited to our own root; native input, hitboxes and UI stay in place.
+                restChar.RemoveChild(visual);
+                visual.QueueFree();
             }
-
-            if (restChar.GetNodeOrNull(RestSiteVisualNodeName) == null)
-            {
-                var script = ResourceLoader.Load<Script>(RestSiteVisualScriptPath);
-                if (script != null && GodotObject.IsInstanceValid(script))
+            // Even if the visual was already removed, restore only nodes we previously hid.
+            foreach (var spine in CollectSpineSprites(restChar))
+                if (spine is CanvasItem ci && ci.HasMeta(SpineVisibleMeta))
                 {
-                    var visual = new Node2D { Name = RestSiteVisualNodeName };
-                    visual.SetScript(script);
-                    restChar.AddChild(visual);
-                    // Render behind ControlRoot (SelectionReticle / Hitbox / ThoughtBubbleLeft / ThoughtBubbleRight)
-                    restChar.MoveChild(visual, 0);
+                    ci.Visible = ci.GetMeta(SpineVisibleMeta).AsBool();
+                    ci.RemoveMeta(SpineVisibleMeta);
                 }
-            }
             return;
         }
-
-        // Fallback Path: Only when GeminiSilentIcons dedicated rest-site sprite is unavailable
-        if (!ResourceLoader.Exists(CreatureVisualsPatch.SkelDataResPath)) return;
-
-        var skelData = ResourceLoader.Load<Resource>(CreatureVisualsPatch.SkelDataResPath);
-        if (skelData == null || !GodotObject.IsInstanceValid(skelData)) return;
-
-        foreach (var spineNode in spineNodes)
+        if (Live(visual))
         {
-            if (!GodotObject.IsInstanceValid(spineNode)) continue;
-
-            spineNode.Set("skeleton_data_res", skelData);
-            if (spineNode is Node2D n2d)
+            if (!GeminiSilentConfig.EnableTextOverride && visual!.HasMethod("hide_reaction_bubble"))
+                visual.Call("hide_reaction_bubble");
+            return;
+        }
+        // Never modify the native rig if the dedicated visual cannot be loaded.
+        if (!ResourceLoader.Exists(RestSiteVisualScriptPath) || !ResourceLoader.Exists(RestSiteTexturePath)) return;
+        var script = ResourceLoader.Load<Script>(RestSiteVisualScriptPath);
+        if (script == null || !GodotObject.IsInstanceValid(script) || !script.CanInstantiate()) return;
+        var spineNodes = CollectSpineSprites(restChar);
+        visual = new Node2D { Name = RestSiteVisualNodeName };
+        visual.SetScript(script);
+        if (restChar.HasMeta(MirrorMeta) && restChar.GetMeta(MirrorMeta).AsBool())
+            visual.Scale = new Vector2(RestSiteReactionPolicy.FlipX(1), 1);
+        restChar.AddChild(visual);
+        restChar.MoveChild(visual, 0);
+        if (visual.HasMethod("sync_mirror_state")) visual.Call("sync_mirror_state");
+        foreach (var spine in spineNodes)
+            if (spine is CanvasItem ci && GodotObject.IsInstanceValid(ci))
             {
-                n2d.Scale = RestSiteSpineScale;
-                n2d.Position = RestSiteSpinePos;
-                n2d.Modulate = CampfireWarmTint;
+                if (!ci.HasMeta(SpineVisibleMeta)) ci.SetMeta(SpineVisibleMeta, ci.Visible);
+                ci.Visible = false;
             }
+    }
 
-            // Override immediately AND deferred so it supersedes NRestSiteCharacter._Ready's
-            // RunWhenSpineReady callback (which attempts 'overgrowth_loop'/'hive_loop'/'glory_loop').
-            TryPlayRelaxedLoop(spineNode);
-            Callable.From(() => TryPlayRelaxedLoop(spineNode)).CallDeferred();
+    internal static void React(NRestSiteRoom room, RestSiteOption option, bool remote, bool success, ulong? notifyingPlayer)
+    {
+        try
+        {
+            if (!success || !Live(room) || option is null || RoomExiting?.GetValue(room) is true) return;
+            if (OptionOwner?.GetValue(option) is not Player owner) return;
+            if (!RestSiteReactionPolicy.TryRoute(option.OptionId, owner.NetId, LocalContext.NetId, notifyingPlayer,
+                    remote, success, GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableIcons,
+                    owner.Character is Silent, GeminiSilentConfig.ReplaceTeammateSilent)) return;
+
+            var seat = room.GetCharacterForPlayer(owner);
+            if (!Live(seat) || !ReferenceEquals(seat!.Player, owner)) return;
+            var visual = seat.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
+            if (!Live(visual) || !visual!.HasMethod("play_rest_option_reaction")) return;
+            var locale = LocManager.Instance?.Language;
+            if (string.IsNullOrEmpty(locale)) locale = TranslationServer.GetLocale();
+            visual.Call("play_rest_option_reaction", option.OptionId, locale, GeminiSilentConfig.EnableTextOverride, true);
+        }
+        catch (Exception)
+        {
+            // Optional presentation only. A changed/missing host API must not interrupt selection.
         }
     }
 
@@ -387,13 +412,14 @@ public static class SceneCharacterPatch
     internal static void FlipRestSiteHakimi(NRestSiteCharacter restChar)
     {
         if (restChar == null || !GodotObject.IsInstanceValid(restChar)) return;
+        // The host calls FlipX for zero-based odd indexes: the second and fourth seats.
+        var mirrored = !(restChar.HasMeta(MirrorMeta) && restChar.GetMeta(MirrorMeta).AsBool());
+        restChar.SetMeta(MirrorMeta, mirrored); // also remember flips while the skin is disabled
         var visual = restChar.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
-        if (visual == null || !GodotObject.IsInstanceValid(visual)) return;
-
-        // NRestSiteCharacter.FlipX only flips SpineSprite and direct Sprite2D children (not Node2D).
-        // Mirror our dedicated sleeping Hakimi visual horizontally for seats 3 & 4 on the right side of the campfire.
-        visual.Scale = new Vector2(-visual.Scale.X, visual.Scale.Y);
+        if (!Live(visual)) return;
+        visual!.Scale = new Vector2(RestSiteReactionPolicy.FlipX(visual.Scale.X), visual.Scale.Y);
         visual.Position = new Vector2(-visual.Position.X, visual.Position.Y);
+        if (visual.HasMethod("sync_mirror_state")) visual.Call("sync_mirror_state");
     }
 
     private static List<Node> CollectSpineSprites(NRestSiteCharacter restChar)
@@ -463,6 +489,48 @@ public static class SceneCharacterPatch
             GD.PushWarning($"[{ModEntry.ModId}] TryPlayRelaxedLoop skipped: {ex.Message}");
         }
     }
+}
+
+
+internal static class RestSiteReactionPolicy
+{
+    internal static float FlipX(float x) => -x;
+
+    internal static bool Eligible(bool mod, bool icons, bool silent, bool local, bool replaceTeammate) =>
+        mod && icons && silent && (local || replaceTeammate);
+
+    internal static bool TryRoute(string? id, ulong owner, ulong? localId, ulong? notifyingPlayer, bool remote,
+        bool success, bool mod, bool icons, bool silent, bool replaceTeammate)
+    {
+        if (!success || !localId.HasValue || !Eligible(mod, icons, silent, owner == localId, replaceTeammate)) return false;
+        if (remote ? owner == localId || notifyingPlayer != owner : owner != localId || notifyingPlayer.HasValue) return false;
+        return id is "KINDLE" or "LIFT" or "SMITH" or "MEND" or "DIG" or "HEAL"
+            or "COOK" or "HATCH" or "CLONE" or "EVOLVE" or "RESTORE";
+    }
+}
+
+// Resolve exact callback signatures without binding to private methods or changing results.
+[HarmonyPatch]
+internal static class RestSiteLocalSuccessPatch
+{
+    private static readonly MethodInfo? Hook = typeof(NRestSiteRoom).GetMethod("AfterSelectingOption",
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new[] { typeof(RestSiteOption) }, null);
+    [HarmonyPrepare] static bool Prepare() => Hook?.ReturnType == typeof(void);
+    [HarmonyTargetMethod] static MethodBase? TargetMethod() => Hook;
+    [HarmonyPostfix] static void Postfix(NRestSiteRoom __instance, RestSiteOption __0) =>
+        SceneCharacterPatch.React(__instance, __0, false, true, null);
+}
+
+[HarmonyPatch]
+internal static class RestSiteRemoteSuccessPatch
+{
+    private static readonly MethodInfo? Hook = typeof(NRestSiteRoom).GetMethod("OnAfterPlayerSelectedRestSiteOption",
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null,
+        new[] { typeof(RestSiteOption), typeof(bool), typeof(ulong) }, null);
+    [HarmonyPrepare] static bool Prepare() => Hook?.ReturnType == typeof(void);
+    [HarmonyTargetMethod] static MethodBase? TargetMethod() => Hook;
+    [HarmonyPostfix] static void Postfix(NRestSiteRoom __instance, RestSiteOption __0, bool __1, ulong __2) =>
+        SceneCharacterPatch.React(__instance, __0, true, __1, __2);
 }
 
 [HarmonyPatch(typeof(CharacterModel))]
