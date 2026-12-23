@@ -452,7 +452,11 @@ var _flash: ShaderMaterial
 var _idle_alphas: Array[float] = []
 
 # Per-reaction plates. Only the selected recipe loads pixels. A role contains at most
-# six instances of the same painted texture; their phase comes from elapsed seconds.
+# seven instances of the same painted texture; their phase comes from elapsed seconds.
+const SMITH_PETAL_WIND := [
+	Vector2(-167,93),Vector2(-94,-41),Vector2(3,-128),Vector2(102,-118),
+	Vector2(195,-54),Vector2(239,37),Vector2(188,141)
+]
 const PLATE_PATH := "res://gemini_silent_icons/scenes/vfx/b06_vfx_%s.png"
 const HONEY := Color("#ffe4af")
 const MINT := Color("#a9ffee")
@@ -500,12 +504,95 @@ func _paint(role:String, i:int, pos:Vector2, size:Vector2, angle:float, alpha:fl
 	s.visible = alpha > 0.001
 	if _opt == "KINDLE": _above_caption_clearance(s,-381.0)
 	elif _opt in ["DIG","HATCH"]: _above_caption_clearance(s,-354.0)
+	elif _opt=="LIFT": _above_caption_clearance(s,-343.0)
+	elif _opt=="SMITH" and s.material is ShaderMaterial:
+		s.material.set_shader_parameter("stage_y",Vector3(s.transform.x.y,s.transform.y.y,s.position.y))
+		s.material.set_shader_parameter("stage_x",Vector3(s.transform.x.x,s.transform.y.x,s.position.x))
+		s.material.set_shader_parameter("face_center",_rig.transform*(Vector2(552,155)-FOOT))
+		s.material.set_shader_parameter("with_caption",1.0 if is_instance_valid(_bubble) else 0.0)
 
 func _stamp(role:String, i:int, pos:Vector2, size:float, angle:float, alpha:float) -> void:
 	_paint(role,i,pos,Vector2.ONE*size,angle,alpha)
 
 func _event(t:float, start:float, finish:float) -> float:
 	return sin(PI*clampf((t-start)/(finish-start),0.0,1.0))
+
+# Dig's signed standing art has tall ears. Keep only its foreground glints off
+# the head in source-pixel space. The backlight and the four-note chest are untouched.
+func _guard_dig_face() -> void:
+	if not is_instance_valid(_vfx_front): return
+	var shader:=Shader.new()
+	shader.code="""
+shader_type canvas_item;
+render_mode blend_add;
+uniform vec3 source_x;
+uniform vec3 source_y;
+varying vec2 ink_position;
+void vertex() {
+	vec2 world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
+	ink_position=vec2(dot(world,source_x.xy)+source_x.z,dot(world,source_y.xy)+source_y.z);
+}
+void fragment() {
+	vec2 d=abs(ink_position-vec2(523.0,166.0))-vec2(98.0,101.0);
+	float edge=length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-30.0;
+	COLOR.a*=smoothstep(0.0,26.0,edge);
+}
+"""
+	var guard:=ShaderMaterial.new()
+	guard.shader=shader
+	_vfx_front.material=guard
+	for role in ["Flare","Shard","Mote"]:
+		for plate in _marks_by_role.get(role,[]):
+			if is_instance_valid(plate): plate.material=guard
+
+func _sync_dig_face_guard() -> void:
+	if not is_instance_valid(_vfx_front) or not is_instance_valid(_actor): return
+	var guard:=_vfx_front.material as ShaderMaterial
+	if not guard: return
+	var world:=_actor.global_transform
+	if is_zero_approx(world.determinant()): return
+	var tx:=world.affine_inverse()
+	guard.set_shader_parameter("source_x",Vector3(tx.x.x,tx.y.x,tx.origin.x))
+	guard.set_shader_parameter("source_y",Vector3(tx.x.y,tx.y.y,tx.origin.y))
+
+# Fade the oversized painted plates before the subtitle and protect the face from
+# foreground streaks. Both blend modes only sample the authored RGBA texture.
+func _configure_smith_framing() -> void:
+	var ink := """
+shader_type canvas_item;
+render_mode BLEND_HINT;
+uniform vec3 stage_x;
+uniform vec3 stage_y;
+uniform vec2 face_center;
+uniform float with_caption = 1.0;
+uniform float protect_face = 0.0;
+varying vec2 stage;
+void vertex() {
+	stage = vec2(dot(stage_x.xy,VERTEX)+stage_x.z,dot(stage_y.xy,VERTEX)+stage_y.z);
+}
+void fragment() {
+	vec4 painted = COLOR;
+	float dx = abs(stage.x + 46.0);
+	float panel = (1.0-smoothstep(-307.0,-248.0,stage.y)) * (1.0-smoothstep(146.0,205.0,dx));
+	float tail = (1.0-smoothstep(-295.0,-249.0,stage.y)) * (1.0-smoothstep(15.0,44.0,dx));
+	float ceiling = (1.0-with_caption*max(panel,tail))*smoothstep(-437.0,-397.0,stage.y);
+	float distance_from_face = length((stage-face_center)/vec2(88.0,85.0));
+	painted.a *= ceiling * mix(1.0,smoothstep(0.85,1.17,distance_from_face),protect_face);
+	COLOR = painted;
+}
+"""
+	var mix_paint:=Shader.new()
+	mix_paint.code=ink.replace("BLEND_HINT","blend_mix")
+	var add_paint:=Shader.new()
+	add_paint.code=ink.replace("BLEND_HINT","blend_add")
+	for role:String in _marks_by_role:
+		for plate:Sprite2D in _marks_by_role[role]:
+			if not is_instance_valid(plate): continue
+			var mat:=ShaderMaterial.new()
+			mat.shader=add_paint if role in ["Aura","Flare"] else mix_paint
+			mat.set_shader_parameter("protect_face",1.0 if role in ["Brush","Petal","Flare"] else 0.0)
+			plate.material=mat
+
 
 func _configure_plates() -> void:
 	_add_light = CanvasItemMaterial.new()
@@ -520,42 +607,56 @@ func _configure_plates() -> void:
 			_plates(front,"Mote","heal_orb",6,Color.CORAL,HONEY)
 			_plates(front,"Flare","starburst",1,HONEY)
 		"LIFT":
-			_plates(back,"Aura","heal_orb",1,ICE)
-			_plates(back,"Silk","wind_ribbon",2,HONEY,MINT)
+			_plates(back,"Aura","heal_orb",1,Color("#ffc970"))
+			_plates(back,"Silk","wind_ribbon",2,Color("#ffcb70"),Color("#64fff2"))
 			_plates(front,"Flare","starburst",1)
 			_plates(front,"Shard","crystal_spark",5,HONEY,ICE)
 			_plates(front,"Mote","heal_orb",2,HONEY)
 		"SMITH":
-			_plates(back,"Aura","heal_orb",1,ROSE)
-			_plates(front,"Brush","p5_slash",1,Color("#ff9abb"))
-			_plates(front,"Flare","starburst",1)
-			_plates(front,"Petal","petal",6,Color.WHITE,Color("#e9a9cb"))
+			_plates(back,"Aura","heal_orb",2,Color("#ff2255"),Color("#b73aff"))
+			_plates(back,"Sweep","p5_slash",1,Color("#ff969e"))
+			_plates(back,"Burst","smith_burst",1,Color.WHITE)
+			_plates(front,"Brush","p5_slash",1,Color("#fff0c9"))
+			_plates(front,"Flare","starburst",1,Color("#ffe8a3"))
+			_plates(front,"Petal","petal",7,Color("#fff2e1"),Color("#ffa0b8"))
+			_configure_smith_framing()
 		"MEND":
 			_plates(back,"Aura","heal_orb",1,MINT)
 			_plates(back,"Crest","sun_star",1,MINT)
-			_plates(front,"Petal","heal_petal",6,Color.WHITE,HONEY)
+			_plates(front,"Petal","heal_petal",6,Color("#cffff0"),Color("#fff8ca"))
 			_plates(front,"Mote","heal_orb",6,MINT,HONEY)
 			_plate_texture("starburst") # sixth mote doubles as the initial palm flash
 		"DIG":
 			_plates(back,"Shaft","godray_beam",1,HONEY)
+			# Gain painted transparency after sampling: vertex RGB >1 clips in LDR.
+			# This preserves the four-note envelope and the original gold/white hues.
+			if _marks_by_role.has("Shaft"):
+				var beam_shader:=Shader.new()
+				beam_shader.code="shader_type canvas_item; render_mode blend_add; uniform float radiant_gain=1.45; void fragment(){COLOR.a=min(1.0,COLOR.a*radiant_gain);}"
+				var beam_material:=ShaderMaterial.new()
+				beam_material.shader=beam_shader
+				_marks_by_role["Shaft"][0].material=beam_material
 			_plates(back,"Aura","heal_orb",1,HONEY)
 			_plates(back,"Crest","sun_star",1)
 			_plates(front,"Flare","starburst",1)
 			_plates(front,"Shard","crystal_spark",6,HONEY)
 			_plates(front,"Mote","heal_orb",4,HONEY)
+			_guard_dig_face()
 		"HEAL":
 			_plates(back,"Aura","heal_orb",1,LILAC)
 			_plates(back,"Crest","sun_star",1,ICE)
-			_plates(front,"Wing","dream_butterfly",3,Color.WHITE,LILAC)
+			_plates(front,"Wing","dream_butterfly",3,Color("#f3fbff"),Color("#eadfff"))
 			_plates(front,"Mote","heal_orb",6,LILAC,HONEY)
 			_plates(front,"Shard","crystal_spark",2,ICE)
 		"COOK":
 			_plates(back,"Aura","heal_orb",1,HONEY)
+			_plates(back,"Coals","heal_orb",1,Color("#ff6630"))
 			_plates(front,"Vapor","cloud_puff",3,Color("#ffe8bf"),Color("#ffedda"))
 			_plates(front,"Mote","heal_orb",5,HONEY)
 			_plates(front,"Flare","starburst",2,HONEY)
 		"CLONE":
 			_plates(back,"Aura","heal_orb",1,LILAC)
+			_plates(back,"EchoLight","heal_orb",1,Color("#84bfff"))
 			_plates(front,"Vapor","cloud_puff",4,LILAC,ICE)
 			_plates(front,"Flare","starburst",1,ICE)
 			_plates(front,"Shard","crystal_spark",4,LILAC,ICE)
@@ -570,11 +671,13 @@ func _configure_plates() -> void:
 			_plates(back,"Shaft","godray_beam",1,LILAC)
 			_plates(front,"Crest","sun_star",1,HONEY)
 			_plates(front,"Flare","starburst",1)
-			_plates(front,"Shard","crystal_spark",6,LILAC,MINT)
+			_plates(front,"Shard","crystal_spark",6)
+			var gems:Array=_marks_by_role.get("Shard",[])
+			for i in gems.size(): gems[i].modulate=[Color("#ff86e4"),Color("#65fff3"),Color("#ffda79")][i%3]
 		"EVOLVE":
 			_plates(back,"Shaft","godray_beam",1,MINT)
 			_plates(back,"Aura","heal_orb",1,MINT)
-			_plates(back,"Silk","wind_ribbon",2,ICE,HONEY)
+			_plates(back,"Silk","wind_ribbon",2,Color("#60ffec"),Color("#ffcb69"))
 			_plates(front,"Flare","starburst",1)
 			_plates(front,"Shard","crystal_spark",4,ICE,HONEY)
 			_plates(front,"Mote","heal_orb",4,MINT,HONEY)
@@ -684,7 +787,7 @@ func _build_bonfire_lit_banner() -> void:
 	var band := _plate_texture("bonfire_banner")
 	if band:
 		var ground := _new_sprite(_speech,band,"Band")
-		ground.scale = Vector2(0.62,0.42)
+		ground.scale = Vector2(0.62*1.18,0.42)
 	var sys := SystemFont.new()
 	sys.font_names = PackedStringArray(["Cinzel","Trajan Pro","Palatino Linotype","Book Antiqua","Georgia","Times New Roman","serif"])
 	sys.allow_system_fallback = true
@@ -724,7 +827,9 @@ func _step_banner(t:float) -> void:
 	if is_instance_valid(_banner_glow):
 		var ember:=0.5+0.5*sin(t*4.3)
 		_banner_glow.scale=Vector2.ONE*(1.02+0.015*ember)
-		_banner_glow.modulate.a=0.29+0.15*ember
+		var spark:=_strike(t,0.14,0.23,0.07)
+		_banner_glow.modulate.a=0.29+0.15*ember+0.38*spark
+		_banner_glow.scale*=1.0+0.017*spark
 
 func _strike(t:float, beat:float, tail:float, lead:float=0.036) -> float:
 	return smoothstep(beat-lead,beat,t)*(1.0-smoothstep(beat,beat+tail,t))
@@ -807,6 +912,7 @@ func hide_reaction_bubble() -> void:
 	_banner_glow = null
 
 func sync_mirror_state() -> void:
+	if _opt == "DIG": _sync_dig_face_guard()
 	if is_instance_valid(_bubble):
 		# Basis test also works when Godot decomposes a negative X into rotation PI and negative Y.
 		var sign_x := -1.0 if global_transform.x.x < 0.0 else 1.0
@@ -923,10 +1029,11 @@ func step_reaction(delta: float) -> void:
 			"SMITH":
 				var snap:=_strike(t,0.05,0.17)
 				var brass:=_strike(t,0.34,0.21)
-				_prop.scale=Vector2.ONE*0.50*(1.0+0.05*brass)
+				var settled:=smoothstep(0.25,0.34,t)
+				_prop.scale=Vector2.ONE*(0.50+0.06*settled+0.10*brass)
 				_prop.position+=Vector2(3.7*brass*sin(55*t),-9.0*sin(3*t)-7.0*snap)
 				_prop.rotation=-0.14+0.14*snap-0.19*brass+0.08*sin(t*3.3)
-				if is_instance_valid(_flash): _flash.set_shader_parameter("flash",0.80*brass)
+				if is_instance_valid(_flash): _flash.set_shader_parameter("flash",0.88*brass)
 			"MEND":
 				var push:=0.15+0.85*smoothstep(0.14,0.30,t)+0.12*_strike(t,0.30,0.16,0.09)
 				_prop.scale=Vector2.ONE*0.66*push*(1.0+0.035*sin(7.5*t)*smoothstep(0.34,0.53,t))
@@ -945,7 +1052,7 @@ func step_reaction(delta: float) -> void:
 				var rhythm:=_pot_beats(t)
 				var finale:=_strike(t,0.88,0.21,0.085)
 				var landing:=_strike(t,1.095,0.105,0.045)
-				_prop.scale=0.78*Vector2(1.0+0.14*rhythm.x-0.055*rhythm.y-0.06*finale+0.10*landing,1.0-0.18*rhythm.x+0.10*rhythm.y+0.13*finale-0.12*landing)
+				_prop.scale=0.94*Vector2(1.0+0.14*rhythm.x-0.055*rhythm.y-0.06*finale+0.10*landing,1.0-0.18*rhythm.x+0.10*rhythm.y+0.13*finale-0.12*landing)
 				_prop.position.y-=(8.5*rhythm.y+24.0*finale)/_rig.scale.y
 				_prop.rotation=0.115*rhythm.z+0.055*finale-0.035*landing
 			"HATCH":
@@ -998,49 +1105,66 @@ func _step_plates(t:float, envelope:float) -> void:
 		"KINDLE":
 			var ignition:=smoothstep(0.14,0.28,t)
 			_paint("Aura",0,at+Vector2(0,43),Vector2(1.08,0.96),0,(0.52+0.14*throb)*ignition)
-			_paint("Shaft",0,at+Vector2(0,105),Vector2(0.70,0.49),0.07*sin(t),0.41*ignition)
-			_stamp("Crest",0,at,(0.29+0.095*ignition+0.018*throb)*_fire_scale(t),0.25+t*0.36,0.66*ignition)
+			_paint("Shaft",0,at+Vector2(0,105),Vector2(1.07,0.86),0.07*sin(t),0.76*ignition)
+			_stamp("Crest",0,at,(0.33+0.15*ignition+0.025*throb)*_fire_scale(t),0.25+t*0.36,0.83*ignition)
 			for i in 6:
 				var u:=fposmod(t*0.64+i/6.0,1.0)
 				var side:=1.0 if i%2==0 else -1.0
-				var p:=at+Vector2(side*(19+30*u)+15*sin(TAU*u+i),51-100*u)
-				_stamp("Mote",i,p,0.06+0.075*sin(PI*u),0,0.9*sin(PI*u))
+				var p:=at+Vector2(side*(31+70*u)+22*sin(TAU*u+i),142-179*u)
+				_stamp("Mote",i,p,0.099+0.105*sin(PI*u),0,0.97*pow(sin(PI*u),0.7))
 			_stamp("Flare",0,at+Vector2(-24,9),0.21+0.075*throb,t*0.32,_event(t,0.22,0.94)*0.90)
 		"LIFT":
 			# Keep the full quad of each new effect below the elevated caption.
-			_paint("Aura",0,at+Vector2(8,57),Vector2(0.76,0.74),0,0.38+0.12*throb)
+			_paint("Aura",0,Vector2(-46,_rig.position.y-13),Vector2(1.71,0.51),0,0.54+0.18*throb)
 			for i in 2:
 				var u:=fposmod(t*0.62+i*0.5,1.0)
 				var side:=1.0 if i==0 else -1.0
-				_paint("Silk",i,at+Vector2(side*(15+12*sin(TAU*u)),89-57*u),Vector2(0.32,0.29+0.05*sin(PI*u)),side*(0.46+0.16*sin(TAU*u)),0.72*sin(PI*u))
+				_paint("Silk",i,Vector2(-46+side*(49+46*sin(TAU*u)),_rig.position.y-72-284*u),1.15*Vector2(0.91,0.64+0.10*sin(PI*u)),side*(-1.06+0.28*sin(TAU*u)),0.85*pow(sin(PI*u),0.57))
 				_stamp("Mote",i,at+Vector2(side*(26+13*cos(TAU*u)),60-52*u),0.065+0.055*sin(PI*u),0,0.88*sin(PI*u))
 			var tip:=_rig.transform*(ATTACH["LIFT"]-FOOT)
-			_stamp("Flare",0,tip,0.13+0.08*throb,-t*0.16,0.42+0.53*pow(throb,3))
+			_stamp("Flare",0,tip,0.19+0.11*throb,-t*0.16,0.58+0.41*pow(throb,3))
 			for i in 5:
 				var u:=fposmod(0.69*t+i/5.0,1.0)
 				var side:=1.0 if i%2==0 else -1.0
-				_stamp("Shard",i,at+Vector2(side*(28+30*u)+7*sin(i+u*TAU),86-100*u),0.09+0.055*sin(PI*u),side*(-0.4+0.7*u),sin(PI*u)*0.95)
+				_stamp("Shard",i,at+Vector2(side*(32+49*u)+9*sin(i+u*TAU),95-97*u),0.137+0.079*sin(PI*u),side*(-0.4+0.7*u),sin(PI*u)*0.95)
 		"SMITH":
-			var hit:=_strike(t,0.34,0.17,0.035)
-			_paint("Aura",0,at,Vector2(1.00,0.77)*(1.0+0.12*hit),-0.32,0.29+0.38*hit)
-			var u:=clampf((t-0.275)/0.225,0.0,1.0)
-			_paint("Brush",0,at+Vector2(-64+132*u,43-87*u),Vector2(0.25+0.42*sin(PI*u),0.69),-0.54,0.97*sin(PI*u))
-			_stamp("Flare",0,at+Vector2(13,-9),0.12+0.18*hit,-0.26,0.80*hit)
-			for i in 6:
-				var phase:=clampf((t-0.34-i*0.040)/1.17,0.0,1.0)
-				var tilt:=(-1.0 if i%2==0 else 1.0)
-				var p:=at+Vector2((i-1.3)*(20+16*phase)*phase,-(65+12*i)*sin(PI*phase)+(58+4*i)*phase)
-				_paint("Petal",i,p,Vector2(0.095+0.095*absf(cos(phase*5+i)),0.20+0.025*(i%3)),tilt*(phase*3.5+i*0.6),sin(PI*phase))
+			var hit:=_strike(t,0.34,0.22,0.044)
+			var open:=smoothstep(0.296,0.34,t)
+			var after:=1.0-smoothstep(0.68,1.64,t)
+			var swing:=smoothstep(0.278,0.53,t)
+			var slash:=_strike(t,0.34,0.41,0.055)
+			var center:=at+Vector2(-91,73)
+			_paint("Aura",0,center,Vector2(3.20,2.08)*(0.72+0.38*open+0.15*hit),-0.27,(0.30+0.62*hit)*after)
+			_paint("Aura",1,at+Vector2(-10,39),Vector2(2.46,1.93)*(0.64+0.39*open+0.14*hit),0.32,(0.26+0.49*open+0.18*hit)*after)
+			_paint("Sweep",0,center+Vector2(-113+174*swing,57-105*swing),1.35*Vector2(0.77+0.23*open,0.89),-0.41,0.94*slash)
+			var bloom:=0.25+0.60*open+0.30*_strike(t,0.34,0.23,0.044)
+			_stamp("Burst",0,at+Vector2(2,4),bloom,-0.28+0.32*swing+0.20*smoothstep(0.40,1.28,t),(0.68+0.28*hit)*open*after)
+			var u:=smoothstep(0.30,0.78,t)
+			var cut:=_strike(t,0.365,0.415,0.065)
+			_paint("Brush",0,at+Vector2(-40+113*u,-23+56*u),Vector2(0.65+0.30*cut,0.95),0.41,cut)
+			var star:=_strike(t,0.35,0.29,0.025)
+			_stamp("Flare",0,at+Vector2(28,-9),0.15+0.25*star,-0.24+t*0.44,0.95*star)
+			for i in 7:
+				var phase:=clampf((t-0.34-i*0.032)/(1.32+0.043*i),0.0,1.0)
+				var fan:=(float(i)-3.0)/3.0
+				var spread:=1.0-pow(1.0-phase,2.65)
+				var curl:=sin(TAU*phase+0.52*i)*sin(PI*phase)
+				var drift:Vector2=SMITH_PETAL_WIND[i]*spread+Vector2(47*phase*phase+(13+17*fan)*curl,112*phase*phase+21*fan*curl)
+				var p:=at+drift
+				var tumble:=0.5+0.5*cos(phase*TAU*1.34+i*0.83)
+				var turn:=-1.0 if i%2==0 else 1.0
+				_paint("Petal",i,p,Vector2(0.34+0.18*tumble,0.40+0.04*(i%4)),turn*(phase*3.8+i*0.68),pow(maxf(0.0,sin(PI*phase)),0.62)*0.98)
+
 		"MEND":
-			_paint("Aura",0,at,Vector2(1.04,0.84),-0.2,0.41+0.15*throb)
-			_stamp("Crest",0,at,0.42,-t*0.34,0.37+0.12*throb)
+			_paint("Aura",0,at,Vector2(1.38,1.08),-0.2,0.54+0.21*throb)
+			_stamp("Crest",0,at,0.53,-t*0.34,0.51+0.19*throb)
 			for i in 6:
 				var u:=fposmod(0.66*t+i/6.0,1.0)
-				var p:=at+Vector2(12+u*(104+10*i),-sin(PI*u)*(42+8*i)-u*14+8*sin(u*TAU+i))
-				_paint("Petal",i,p,Vector2(0.13+0.065*cos(u*TAU+i),0.21+0.02*(i%3)),u*2.5+i*0.7,sin(PI*u)*0.97)
+				var p:=at+Vector2(12+u*(141+14*i),-sin(PI*u)*(42+8*i)-u*14+8*sin(u*TAU+i))
+				_paint("Petal",i,p,1.45*Vector2(0.13+0.065*cos(u*TAU+i),0.21+0.02*(i%3)),u*2.5+i*0.7,0.95*pow(sin(PI*u),0.62))
 				var v:=fposmod(0.56*t+i/6.0+0.13,1.0)
-				var glint:=at+Vector2(8+(101+i*7)*v,-(41+6*i)*sin(PI*v)+14*cos(i+v*5))
-				_stamp("Mote",i,glint,0.07+0.09*sin(PI*v),0,0.94*sin(PI*v))
+				var glint:=at+Vector2(8+(143+i*9)*v,-(41+6*i)*sin(PI*v)+14*cos(i+v*5))
+				_stamp("Mote",i,glint,0.095+0.113*sin(PI*v),0,0.98*sin(PI*v))
 			# The sixth lamp is the palm flash first, then joins the falling lights.
 			# This time-share preserves the two painted cues under the 16-sprite cap.
 			if _marks_by_role.has("Mote"):
@@ -1050,16 +1174,17 @@ func _step_plates(t:float, envelope:float) -> void:
 					if tex: lamp.texture=tex
 					if t<0.38: _stamp("Mote",5,at,0.17+0.19*_event(t,0,0.38),0.2,0.85*_event(t,0,0.38))
 		"DIG":
-			_paint("Shaft",0,at+Vector2(0,116),Vector2(1.18,0.67+0.04*throb),0,0.34+0.16*throb+0.44*_strike(t,0.58,0.38,0.065))
+			if not is_instance_valid(_bubble): _sync_dig_face_guard()
+			_paint("Shaft",0,at+Vector2(0,154),Vector2(1.57,0.91+0.06*throb),0,0.34+0.16*throb+0.44*_strike(t,0.58,0.38,0.065))
 			_paint("Aura",0,at+Vector2(0,35),Vector2(1.06,0.87),0,0.54)
-			_stamp("Crest",0,at,0.32+0.13*smoothstep(0.40,0.58,t),0.36*t,0.42+0.39*_strike(t,0.58,0.35))
+			_stamp("Crest",0,at,0.40+0.22*smoothstep(0.40,0.58,t),0.36*t,0.48+0.49*_strike(t,0.58,0.35))
 			var beat:=_strike(t,0.58,0.29,0.063)
-			_stamp("Flare",0,at+Vector2(43,-7),0.14+0.21*beat,0.18,0.79*beat)
+			_stamp("Flare",0,at+Vector2(81,-10),0.14+0.21*beat,0.18,0.79*beat)
 			for i in 6:
 				var u:=clampf((t-0.58-i*0.025)/1.12,0.0,1.0)
 				var side:=1 if i%2==0 else -1
-				var p:=at+Vector2(side*(27+i*15)*u,-(56+i*9)*sin(PI*u)+(53+i*11)*u)
-				_stamp("Shard",i,p,0.13+0.065*sin(PI*u),side*(0.3+u*2.4),sin(PI*u))
+				var p:=at+Vector2(side*(33+i*19)*u,-(65+i*11)*sin(PI*u)+(80+i*18)*u)
+				_stamp("Shard",i,p,0.18+0.095*sin(PI*u),side*(0.3+u*2.4),pow(sin(PI*u),0.7))
 			for i in 4:
 				var u:=clampf((t-0.58-i*0.05)/1.18,0.0,1.0)
 				_stamp("Mote",i,at+Vector2((i-1.5)*58*u,-74*sin(PI*u)+86*u),0.07+0.09*sin(PI*u),0,sin(PI*u))
@@ -1068,40 +1193,44 @@ func _step_plates(t:float, envelope:float) -> void:
 			var side:=1 if _pose_idx==0 else -1
 			var focus:=Vector2(-47,12)
 			var glade:=focus+Vector2(-194*side,-184)
-			_paint("Aura",0,glade,Vector2(1.95,1.40),0,0.36+0.08*throb)
+			_paint("Aura",0,glade,Vector2(2.15,1.55),0,0.44+0.15*throb)
 			_stamp("Crest",0,glade+Vector2(-21*side,24),0.65,-0.18*t,0.24)
 			for i in 3:
 				var phase:=t*(1.7+0.13*i)+i*2.02
 				var p:=glade+Vector2(side*(-64+55*i+24*sin(phase)),-22-23*i+19*sin(phase*2.0+0.19*i))
 				var wing:=0.36+0.64*absf(sin(t*(7.6+i)+i+0.22*sin(phase)))
-				_paint("Wing",i,p,Vector2((0.33+0.042*i)*wing,0.33+0.042*i),0.16*sin(phase),0.85+0.12*cos(phase))
+				_paint("Wing",i,p,1.22*Vector2((0.33+0.042*i)*wing,0.33+0.042*i),0.16*sin(phase),0.93+0.07*cos(phase))
 			for i in 6:
 				var u:=fposmod(t*0.37+i/6.0,1.0)
-				_stamp("Mote",i,glade+Vector2((i-2.5)*42+15*sin(TAU*u+i),84-116*u),0.08+0.12*sin(PI*u),0,0.74*sin(PI*u))
+				_stamp("Mote",i,glade+Vector2((i-2.5)*42+15*sin(TAU*u+i),84-116*u),0.10+0.14*sin(PI*u),0,0.87*sin(PI*u))
 			for i in 2:
 				var u:=fposmod(t*0.55+i*0.49,1.0)
-				_stamp("Shard",i,glade+Vector2((-82+155*i)*side,42-78*u),0.14,0.4+u,0.83*sin(PI*u))
+				_stamp("Shard",i,glade+Vector2((-82+155*i)*side,42-78*u),0.177+0.023*cos(t*3.9+i),0.4+u,0.92*sin(PI*u))
 		"COOK":
+			var simmer:=0.5+0.5*sin(t*8.2+0.45*sin(t*12.9))
+			_paint("Coals",0,at+Vector2(0,49),Vector2(1.27,0.48)*(0.94+0.12*simmer),0,0.68+0.22*simmer)
 			_paint("Aura",0,at+Vector2(0,6),Vector2(1.35,0.78),0,0.46+0.11*throb)
 			for i in 3:
 				var u:=fposmod(t*0.56+i/3.0,1.0)
 				var plume:=_strike(t,0.88+i*0.042,0.53,0.055)
 				var rise:=smoothstep(0.84,1.31,t)*plume
-				_paint("Vapor",i,at+Vector2(4+u*23+16*sin(TAU*u+i),-20-99*u-29*rise),Vector2(0.16+u*0.29,0.19+u*0.29)*(1.0+0.34*plume),-0.13+0.24*sin(PI*u+i),minf(1.0,0.72*sin(PI*u)+0.34*plume))
+				_paint("Vapor",i,at+Vector2(4+u*23+16*sin(TAU*u+i),-20-99*u-29*rise),Vector2(0.16+u*0.29,0.19+u*0.29)*(1.08+0.55*plume),-0.13+0.24*sin(PI*u+i),minf(1.0,0.72*sin(PI*u)+0.34*plume))
 			for i in 5:
 				var u:=fposmod(t*0.75+i/5.0,1.0)
 				_stamp("Mote",i,at+Vector2((i-2)*11+19*sin(i+TAU*u),-17-85*u),0.06+0.065*sin(PI*u),0,0.95*sin(PI*u))
 			for i in 2:
 				var u:=fposmod(t*0.71+i*0.5,1.0)
-				_stamp("Flare",i,at+Vector2(-23+50*i,-23-59*u),0.075+0.045*sin(PI*u)+0.14*_strike(t,0.88,0.26),u*0.5,maxf(sin(PI*u)*0.66,_strike(t,0.88,0.26)))
+				_stamp("Flare",i,at+Vector2(-23+50*i,-23-59*u),0.11+0.055*sin(PI*u)+0.236*_strike(t,0.88,0.26),u*0.5,maxf(sin(PI*u)*0.66,_strike(t,0.88,0.26)))
 		"CLONE":
 			var base:=_rig.transform*(Vector2(415,633)-FOOT)
 			var puff:=_strike(t,0.19,0.80,0.06)
+			var echo:=base+Vector2(-115*smoothstep(0.13,0.40,t),-66)
+			_paint("EchoLight",0,echo,Vector2(1.47,1.95),0.21,0.65*puff)
 			_paint("Aura",0,base,Vector2(1.62,1.32),0,0.21+0.55*puff)
 			for i in 4:
 				var u:=smoothstep(0.13,0.51,t)+0.08*_strike(t,0.51,0.27)
 				var dir:=Vector2.from_angle(-2.85+i*0.84)
-				_paint("Vapor",i,base+dir*(24+108*u)+Vector2(-48*u,-17*u),Vector2(0.20+0.29*u,0.22+0.34*u),-0.28+i*0.10+0.27*sin(PI*u+i),0.88*puff)
+				_paint("Vapor",i,base+dir*(24+108*u)+Vector2(-48*u,-17*u),1.30*Vector2(0.20+0.29*u,0.22+0.34*u),-0.28+i*0.10+0.27*sin(PI*u+i),0.88*puff)
 			_stamp("Flare",0,base+Vector2(-23,9),0.13+0.20*puff,-t*0.43,0.77*_strike(t,0.15,0.48,0.02))
 			for i in 4:
 				var u:=clampf((t-0.16-i*0.025)/0.97,0.0,1.0)
@@ -1113,33 +1242,33 @@ func _step_plates(t:float, envelope:float) -> void:
 			var u:=(floorf(ticks)+0.40*fraction+0.60*smoothstep(0.0,0.21,fraction))/8.0
 			var open:=smoothstep(0.0,0.27,t)+0.13*_strike(t,0.27,0.17,0.08)
 			_paint("Aura",0,at,Vector2(1.23,1.14),0,0.41+0.1*throb)
-			_paint("Silk",0,at+Vector2(15,18+7*sin(3*t)),Vector2(0.36,0.32),-0.43+0.17*cos(t*2),0.44)
+			_paint("Silk",0,at+Vector2(15,18+7*sin(3*t)),Vector2(0.50,0.45),-0.43+0.17*cos(t*2),0.77+0.10*throb)
 			_stamp("Crest",0,at,0.44+0.035*throb,-t*0.30,0.48*open)
-			_stamp("Dial",0,at,(0.25+0.13*open)*(0.98+0.022*throb),-TAU*u,open)
+			_stamp("Dial",0,at,1.20*(0.25+0.13*open)*(0.98+0.022*throb),-TAU*u,open)
 			for i in 6:
 				var angle:=TAU*(i/6.0-u)
-				_stamp("Mote",i,at+Vector2(cos(angle)*77,sin(angle)*62),0.07+0.065*(0.5+0.5*cos(angle)),0,0.81*open)
+				_stamp("Mote",i,at+Vector2(cos(angle)*77,sin(angle)*62),0.093+0.077*(0.5+0.5*cos(angle)),0,0.94*open)
 		"HATCH":
 			_paint("Aura",0,at+Vector2(0,37),Vector2(0.99,1.02),0,0.37+0.16*throb)
-			_paint("Shaft",0,at+Vector2(0,105),Vector2(0.78,0.51),-0.07,0.43)
+			_paint("Shaft",0,at+Vector2(0,105),Vector2(1.01,0.65),-0.07,0.66+0.12*throb)
 			var u:=clampf((t-0.92)/0.68,0.0,1.0)
 			var pop:=_strike(t,0.92,0.58,0.035)
-			_stamp("Crest",0,at+Vector2(0,-17),0.17+0.28*pop,t*0.75,0.76*pop)
-			_stamp("Flare",0,at+Vector2(17,-26),0.10+0.19*pop,-u*0.38,0.84*pop)
+			_stamp("Crest",0,at+Vector2(0,-17),0.17+0.38*pop,t*0.75,0.95*pop)
+			_stamp("Flare",0,at+Vector2(17,-26),0.12+0.263*pop,-u*0.38,0.98*pop)
 			for i in 6:
 				var ang:=i/6.0*TAU-0.45
 				var q:=at+Vector2.from_angle(ang)*(24+73*u)+Vector2(0,67*u*u)
-				_stamp("Shard",i,q,0.10+0.10*pop,ang+u*2,pop)
+				_stamp("Shard",i,q,0.13+0.127*pop,ang+u*2,pop)
 		"EVOLVE":
 			var focus:=_rig.transform*(Vector2(512,460)-FOOT)
 			var hit:=_evolution(t)
 			var winding:=0.41*t+0.27*t*t
-			_paint("Shaft",0,focus+Vector2(0,-20),Vector2(1.14,0.82),0,0.32+0.35*hit)
+			_paint("Shaft",0,focus+Vector2(0,-20),Vector2(1.42,1.02),0,0.51+0.37*hit)
 			_paint("Aura",0,focus,Vector2(1.60,1.32),0,0.38+0.18*hit)
 			for i in 2:
 				var u:=fposmod(winding+i*0.5,1.0)
-				_paint("Silk",i,focus+Vector2(20*sin(u*TAU),94-180*u),Vector2(0.55,0.33),(-0.28 if i==0 else 0.27)+0.11*sin(TAU*u),0.77*sin(PI*u))
-			_stamp("Flare",0,focus+Vector2(75,-44),0.16+0.36*hit,-t*0.34,hit)
+				_paint("Silk",i,focus+Vector2(61*sin(u*TAU),155-295*u),Vector2(0.85,0.57),(-0.77 if i==0 else 0.77)+0.17*sin(TAU*u),0.85*pow(sin(PI*u),0.62))
+			_stamp("Flare",0,focus+Vector2(75,-44),0.16+0.49*hit,-t*0.34,hit)
 			for i in 4:
 				for j in 2:
 					var idx:=i*2+j
