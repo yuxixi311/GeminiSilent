@@ -1,6 +1,6 @@
 using System;
 using System.Reflection;
-using BaseLib.Config;
+using System.IO;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
@@ -26,19 +26,6 @@ public static class ModEntry
 
         try
         {
-            // Instantiate & register singleton config cleanly inside ModEntry.Initialize (after Godot & BaseLib are ready)
-            var config = GeminiSilentConfig.Instance ?? new GeminiSilentConfig();
-            ModConfigRegistry.Register(ModId, config);
-            try
-            {
-                // Explicit reload guard after Register since ModConfigRegistry.Register does not invoke Load()
-                config.Load();
-            }
-            catch (Exception loadEx)
-            {
-                GD.PushWarning($"[{ModId}] Non-fatal config reload skipped: {loadEx.Message}");
-            }
-
             void RefreshLiveModules()
             {
                 Patches.CardFramePatch.RefreshShaderParameters();
@@ -50,14 +37,30 @@ public static class ModEntry
                 Patches.LocalizationPatch.RefreshActiveTable();
             }
 
-            config.ConfigChanged += (_, _) => RefreshLiveModules();
-            config.OnConfigReloaded += RefreshLiveModules;
+            // Never probe the disk for a disabled optional mod.
+            bool settingsReady = false;
+            if (Array.Exists(AppDomain.CurrentDomain.GetAssemblies(),
+                    a => string.Equals(a.GetName().Name, "BaseLib", StringComparison.OrdinalIgnoreCase)))
+            {
+                try
+                {
+                    BaseLibConfigBridge.Register(RefreshLiveModules);
+                    settingsReady = true;
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or TypeLoadException)
+                {
+                    // Missing or incompatible optional settings assembly. Continue installing visuals.
+                }
+            }
+            if (!settingsReady)
+                GD.PushWarning("[GeminiSilent] BaseLib not loaded; running with default visual config (settings UI disabled).");
 
             _harmony = new Harmony("com.yuxixi311.geminisilent");
             // These patches decorate cards in flight. A conflicting cosmetic
             // hook must not stop character, UI and scene patches from loading.
             foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
             {
+                if (type.Namespace != typeof(Patches.LocalizationPatch).Namespace) continue;
                 if (type == typeof(Patches.DreamForeground) ||
                     type == typeof(Patches.PulseForeground) ||
                     type == typeof(Patches.StrangleCue) ||

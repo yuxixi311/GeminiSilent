@@ -1,4 +1,4 @@
-using BaseLib.Config;
+using ConfigIgnore = System.Runtime.Serialization.IgnoreDataMemberAttribute;
 
 namespace GeminiSilent;
 
@@ -10,21 +10,20 @@ public enum QualityPreset
 }
 
 /// <summary>
-/// GeminiSilent 全模块独立开关与滑块配置面板（接入 BaseLib 设置 UI，支持中英双语标签与悬停说明）。
+/// GeminiSilent 全模块独立开关与滑块配置面板（无外部依赖的运行时状态）。
 /// 关闭任意开关均可干净回退《杀戮尖塔 2》原版静默猎手表现，零玩法侵入。
 /// </summary>
-[ConfigHoverTipsByDefault]
-public sealed class GeminiSilentConfig : SimpleModConfig
+
+public sealed class GeminiSilentConfig
 {
     [ConfigIgnore]
-    public static GeminiSilentConfig? Instance { get; private set; }
+    public static GeminiSilentConfig Instance { get; private set; } = new();
 
     public GeminiSilentConfig()
     {
         Instance = this;
     }
 
-    [ConfigSection("CoreModules")]
     public static bool EnableMod { get; set; } = true;
 
     public static bool EnableSkeleton { get; set; } = true;
@@ -37,7 +36,6 @@ public sealed class GeminiSilentConfig : SimpleModConfig
 
     public static bool EnableTextOverride { get; set; } = true;
 
-    [ConfigSection("PerformanceAndPresentation")]
     public static bool EnableCardDirector { get; set; } = true;
 
     public static bool EnableFullScreenFinisherEffects { get; set; } = true;
@@ -46,23 +44,18 @@ public sealed class GeminiSilentConfig : SimpleModConfig
 
     public static bool EnableExtendedCombatVfx { get; set; } = true;
 
-    [ConfigSlider(0, 100, 5, Format = "{0:0}%")]
     public static int CutInTriggerChance { get; set; } = 100;
 
     public static bool EnableKillShow { get; set; } = true;
 
-    [ConfigSlider(2, 8, 1, Format = "{0:0}")]
     public static int ShivKillChainThreshold { get; set; } = 4;
 
-    [ConfigSlider(10, 120, 5, Format = "{0:0}")]
     public static int PoisonLethalDamageThreshold { get; set; } = 40;
 
     public static QualityPreset EffectQuality { get; set; } = QualityPreset.High;
 
-    [ConfigSlider(0.0, 2.0, 0.1, Format = "{0:0.0}x")]
     public static double CardFrameShimmerSpeed { get; set; } = 1.0;
 
-    [ConfigSection("Multiplayer")]
     public static bool ReplaceTeammateSilent { get; set; } = true;
 
     [ConfigIgnore]

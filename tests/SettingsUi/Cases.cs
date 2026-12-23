@@ -36,14 +36,37 @@ static class Cases
         P.RefreshActiveTable();
         Check(Matches(manager.Settings!.Data, zh), note ?? "refresh " + lang);
     }
-    static int Main()
+    internal static int Run()
     {
         var keys = new HashSet<string> { Sidebar };
-        var settings = typeof(GeminiSilentConfig).GetProperties(BindingFlags.Static | BindingFlags.Public)
-            .Where(p => !p.IsDefined(typeof(ConfigIgnore))).ToArray();
+        ModEntry.Initialize();
+        var reg = ModConfigRegistry.Registration;
+        Check(reg?.Id == ModEntry.ModId && reg.Value.Config.LoadCount == 1 && GD.Warnings.Count == 0 && GD.Errors.Count == 0, "panel registered and loaded");
+        if (reg == null) return 1;
+        var panel = reg.Value.Config;
+        var uiType = panel.GetType();
+        Check(uiType.FullName == typeof(GeminiSilentConfig).FullName && uiType.IsDefined(typeof(ConfigHoverTipsByDefaultAttribute)), "persistent identity and hover tips");
+        panel.SignalReload();
+        panel.SignalEdit();
+        Check(GeminiSilent.Patches.CardFramePatch.Calls == 2, "reload + edit refresh live modules");
+        var settings = uiType.GetProperties(BindingFlags.Static | BindingFlags.Public)
+            .Where(p => !p.IsDefined(typeof(ConfigIgnoreAttribute))).ToArray();
+        var speed = uiType.GetProperty(nameof(GeminiSilentConfig.CardFrameShimmerSpeed))!;
+        var slider = speed.GetCustomAttribute<ConfigSliderAttribute>();
+        Check(slider != null && slider.Range == (0.0,2.0,0.1) && slider.Format == "{0:0.0}x", "slider metadata preserved");
         foreach (var p in settings)
         {
-            if (p.GetCustomAttribute<ConfigSection>() is { } section) keys.Add(Key(section.Name) + ".title");
+            var state = typeof(GeminiSilentConfig).GetProperty(p.Name)!;
+            var original = state.GetValue(null);
+            object replacement = p.PropertyType == typeof(bool) ? false : p.PropertyType == typeof(int) ? 7 : p.PropertyType == typeof(double) ? 0.5d : QualityPreset.Low;
+            p.SetValue(null, replacement);
+            Check(Equals(state.GetValue(null), replacement), "panel setter updates runtime " + p.Name);
+            state.SetValue(null, original);
+            Check(Equals(p.GetValue(null), original), "panel getter follows runtime " + p.Name);
+        }
+        foreach (var p in settings)
+        {
+            if (p.GetCustomAttribute<ConfigSectionAttribute>() is { } section) keys.Add(Key(section.Name) + ".title");
             keys.Add(Key(p.Name) + ".title");
             keys.Add(Key(p.Name) + ".hover.desc");
         }

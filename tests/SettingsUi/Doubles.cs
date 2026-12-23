@@ -3,21 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 
-namespace GeminiSilent { static class ModEntry { public const string ModId = "GeminiSilent"; } }
-
-namespace BaseLib.Config
-{
-    public class SimpleModConfig {}
-    class ConfigHoverTipsByDefault : Attribute {}
-    class ConfigIgnore : Attribute {}
-    class ConfigSection(string name) : Attribute { public string Name => name; }
-    class ConfigSlider : Attribute
-    {
-        public ConfigSlider(double a, double b, double step) {}
-        public string Format { get; set; } = "";
-    }
-}
-
 namespace MegaCrit.Sts2.Core.Localization
 {
     public class LocManager
@@ -61,7 +46,10 @@ namespace Godot
     static class GD
     {
         public static void Print(string text) {}
-        public static void PushWarning(string text) => throw new Exception(text);
+        public static readonly List<string> Warnings = new();
+        public static readonly List<string> Errors = new();
+        public static void PushWarning(string text) => Warnings.Add(text);
+        public static void PushError(string text) => Errors.Add(text);
     }
 }
 namespace HarmonyLib

@@ -7,6 +7,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="FakeBaseLib/**/*.cs" />
+    <ProjectReference Include="FakeBaseLib/FakeBaseLib.csproj" />
+    <Compile Include="../../src/GeminiSilent.Mod/ModEntry.cs" Link="ModEntry.cs" />
+    <Compile Include="../../src/GeminiSilent.Mod/BaseLibConfigBridge.cs" Link="BaseLibConfigBridge.cs" />
     <Compile Include="../../src/GeminiSilent.Mod/Patches/LocalizationPatch.cs" Link="LocalizationPatch.cs" />
     <Compile Include="../../src/GeminiSilent.Mod/GeminiSilentConfig.cs" Link="GeminiSilentConfig.cs" />
   </ItemGroup>
