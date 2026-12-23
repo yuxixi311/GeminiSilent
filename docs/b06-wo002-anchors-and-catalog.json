@@ -82,8 +82,8 @@
       "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_flame.png",
       "extra_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_embers.png",
       "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_kindle.wav",
-      "bubble_zhs": "愿太阳常伴！",
-      "bubble_eng": "Long may the sun shine!"
+      "bubble_zhs": "BONFIRE LIT",
+      "bubble_eng": "BONFIRE LIT"
     },
     "LIFT": {
       "homage": "Anime Power-Up x Stronk Catgirl Star-Orb Balance",
