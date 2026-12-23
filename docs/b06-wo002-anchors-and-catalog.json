@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "root_res": "res://gemini_silent_icons/",
+  "performance_budget": {
+    "realtime_2d_only": true,
+    "no_video_insert": true,
+    "lazy_load_on_trigger": true,
+    "max_one_shot_particles": 16,
+    "bubble_timings_sec": {
+      "pop_in": 0.18,
+      "hold": 1.9,
+      "fade_out": 0.28
+    },
+    "bubble_style": {
+      "bg_hex": "#18132BE6",
+      "border_hex": "#F6E2B3",
+      "inner_accent_hex": "#9B7CFF",
+      "text_hex": "#FFF7E6",
+      "counter_flip_on_negative_parent_scale_x": true
+    }
+  },
+  "measured_anchors_1024": {
+    "kindle_body_bbox": [
+      197,
+      52,
+      826,
+      970
+    ],
+    "kindle_flame_center_in_1024": [
+      512,
+      35
+    ],
+    "lift_body_bbox": [
+      219,
+      52,
+      805,
+      970
+    ],
+    "lift_fingertip_px": [
+      724,
+      221
+    ],
+    "smith_body_bbox": [
+      205,
+      52,
+      818,
+      970
+    ],
+    "smith_card_anchor_px": [
+      745,
+      365
+    ],
+    "mend_body_bbox": [
+      116,
+      52,
+      907,
+      970
+    ],
+    "mend_palm_px": [
+      906,
+      262
+    ],
+    "mend_healring_anchor_px": [
+      940,
+      252
+    ],
+    "dig_body_bbox": [
+      228,
+      52,
+      795,
+      970
+    ],
+    "dig_chest_center_in_1024": [
+      512,
+      30
+    ]
+  },
+  "options": {
+    "KINDLE": {
+      "homage": "Dark Souls Praise the Sun / Link the Fire",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_flame.png",
+      "extra_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_embers.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_kindle.wav",
+      "bubble_zhs": "愿太阳常伴！Long may the sun shine!",
+      "bubble_eng": "Long may the sun shine!"
+    },
+    "LIFT": {
+      "homage": "Anime Power-Up x Stronk Catgirl Star-Orb Balance",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_lift_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_lift_starorb.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_lift.wav",
+      "bubble_zhs": "力量 +1！这颗星星才十吨重～",
+      "bubble_eng": "STR +1! Just ten tons of starlight~"
+    },
+    "SMITH": {
+      "homage": "Persona 5 Phantom Thief Awakening Card Upgrade",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_smith_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_smith_card.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_smith.wav",
+      "bubble_zhs": "让我看看你真正的样子吧！",
+      "bubble_eng": "Show me your true form!"
+    },
+    "MEND": {
+      "homage": "Redo of Healer Comedy 'Heal!' Spell (100% SFW Wholesome Co-op Meme)",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_mend_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_mend_healring.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_mend.wav",
+      "bubble_zhs": "Heal! 治愈术～（放心，这次绝对是正经回血！）",
+      "bubble_eng": "Heal! (100% wholesome healing, promise~)"
+    },
+    "DIG": {
+      "homage": "Zelda Iconic Overhead Treasure Chest Reveal + Spotlight",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_dig_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_dig_chest.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_dig.wav",
+      "bubble_zhs": "哒呐呐呐——！本喵挖到宝贝啦！",
+      "bubble_eng": "Da-na-na-naa! Shiny treasure!"
+    },
+    "HEAL": {
+      "homage": "Hollow Knight Bench Cozy Nap (Reuses existing 50/50 sleep poses)",
+      "body_tex": null,
+      "prop_tex": null,
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_heal.wav",
+      "bubble_zhs": "再睡五分钟就去爬塔……呼喵～",
+      "bubble_eng": "Five more minutes, then we climb... zzz"
+    },
+    "COOK": {
+      "homage": "Monster Hunter / Zelda Campfire Cooking",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_kindle_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_cook_pot.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_cook.wav",
+      "bubble_zhs": "烤得刚刚好！猫猫特制星辉大餐～",
+      "bubble_eng": "So tasty! Chef Hakimi's special~"
+    },
+    "HATCH": {
+      "homage": "Classic Monster-Tamer Egg Hatching",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_dig_body.png",
+      "prop_tex": "res://gemini_silent_icons/scenes/b06_camp_hatch_egg.png",
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_hatch.wav",
+      "bubble_zhs": "咦？蛋的样子好像……！",
+      "bubble_eng": "Oh? The egg is hatching!"
+    },
+    "CLONE": {
+      "homage": "Ninja Shadow Clone (0 KB live ghost sprite clone + starlight poof)",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_lift_body.png",
+      "prop_tex": null,
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_clone.wav",
+      "bubble_zhs": "影分身之术！一张变两张～",
+      "bubble_eng": "Shadow Clone! Now there's two of us~"
+    },
+    "EVOLVE": {
+      "homage": "Classic Handheld Evolution Flash (0 KB white silhouette pulse + spiral sparkles)",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_smith_body.png",
+      "prop_tex": null,
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_evolve.wav",
+      "bubble_zhs": "进化之光！快看它在发光～",
+      "bubble_eng": "Evolution light! Something's changing~"
+    },
+    "RESTORE": {
+      "homage": "Zelda Recall / Celestial Time-Rewind Clock Ring (0 KB procedural _draw())",
+      "body_tex": "res://gemini_silent_icons/scenes/b06_camp_mend_body.png",
+      "prop_tex": null,
+      "sfx": "res://gemini_silent_icons/sfx/b06_sfx_camp_restore.wav",
+      "bubble_zhs": "时光倒流～完好如初啦！",
+      "bubble_eng": "Rewind the stars~ Good as new!"
+    }
+  }
+}
