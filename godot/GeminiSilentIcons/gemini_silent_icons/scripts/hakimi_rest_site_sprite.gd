@@ -440,6 +440,23 @@ var _opt := ""
 var _rt := 0.0
 var _manual := false
 var _reaction: Node2D
+var _stage: Node2D
+var _stage_scale := 1.0
+var _seat_number := 0
+var _caption_natural := 0.0
+var _layout_busy := false
+var _native_ui_scanned := false
+var _native_header: WeakRef
+var _native_description: WeakRef
+var _header_metric_key: Array = []
+var _header_local_ink := Rect2()
+var _native_rail_key: Array = []
+var _native_rail_wide := false
+var _caption_width_limit := 680.0
+var _ground_shadow: Sprite2D
+var _light_materials: Array[ShaderMaterial] = []
+var _mask_materials: Array[ShaderMaterial] = []
+var _fire_color := Vector3(1.0,0.66,0.30)
 var _rig: Node2D
 var _actor: Sprite2D
 var _prop: Sprite2D
@@ -475,7 +492,7 @@ var _hatch_parts := {}
 func _layer(title:String) -> Node2D:
 	var group := Node2D.new()
 	group.name = title
-	_reaction.add_child(group)
+	(_reaction if title=="ReactionBubble" else _stage).add_child(group)
 	return group
 
 func _plate_texture(key:String) -> Texture2D:
@@ -526,12 +543,143 @@ func _event(t:float, start:float, finish:float) -> float:
 
 # Shield foreground ink in the selected pose’s source coordinates. The signed
 # DIG and HATCH art have different ear silhouettes; backlighting stays intact.
+const EXCLUSION_GLSL := """
+uniform int u_exclude_count=0;
+uniform vec4 u_exclude[13];
+uniform float u_exclude_feather=12.0;
+uniform vec4 u_own_face;
+uniform float u_own_face_enabled=0.0;
+varying vec2 v_world;
+float rect_gap(vec4 rect) {
+	vec2 d=max(rect.xy-v_world,v_world-rect.zw);
+	return length(max(vec2(0.0),d))+min(max(d.x,d.y),0.0);
+}
+float exclusion_alpha() {
+	float keep=mix(1.0,smoothstep(u_exclude_feather*0.22,u_exclude_feather,rect_gap(u_own_face)),u_own_face_enabled);
+	for(int i=0;i<13;i++){
+		if(i>=u_exclude_count) break;
+		keep=min(keep,smoothstep(u_exclude_feather*0.22,u_exclude_feather,rect_gap(u_exclude[i])));
+	}
+	return keep;
+}
+"""
+func _plain_mask_material(additive:bool, protect_own:bool=false) -> ShaderMaterial:
+	var sh:=Shader.new()
+	sh.code="""
+shader_type canvas_item;
+render_mode BLEND_HINT;
+EXCLUSION_GLSL
+varying vec4 v_modulate;
+void vertex(){
+	v_world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
+	v_modulate=COLOR;
+}
+void fragment(){
+	vec4 painted=texture(TEXTURE,UV)*v_modulate;
+	painted.a*=exclusion_alpha();
+	COLOR=painted;
+}
+""".replace("BLEND_HINT","blend_add" if additive else "blend_mix").replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
+	var mat:=ShaderMaterial.new()
+	mat.shader=sh
+	mat.set_shader_parameter("u_own_face_enabled",1.0 if protect_own else 0.0)
+	_mask_materials.append(mat)
+	return mat
+
+func _configure_plain_plate_masks() -> void:
+	var add_mat:=_plain_mask_material(true)
+	var mix_mat:=_plain_mask_material(false)
+	var front_add:=_plain_mask_material(true,true)
+	var front_mix:=_plain_mask_material(false,true)
+	for role:String in _marks_by_role:
+		for plate:Sprite2D in _marks_by_role[role]:
+			if not is_instance_valid(plate): continue
+			var is_front:=plate.get_parent()==_vfx_front
+			if plate.material is ShaderMaterial:
+				plate.material.set_shader_parameter("u_own_face_enabled",1.0 if is_front else 0.0)
+				if not _mask_materials.has(plate.material): _mask_materials.append(plate.material)
+			else:
+				var add:bool=plate.material is CanvasItemMaterial and plate.material.blend_mode==CanvasItemMaterial.BLEND_MODE_ADD
+				plate.material=(front_add if add else front_mix) if is_front else (add_mat if add else mix_mat)
+
+# All screen-space avoidance is visual-only. Read each live teammate's current
+# caption and head bounds without retaining scene references or touching controls.
+const CAMP_FACE_RECTS := {
+	"KINDLE":Rect2(415,52,200,230),"LIFT":Rect2(407,95,200,215),
+	"SMITH":Rect2(470,150,250,220),"MEND":Rect2(365,87,225,228),
+	"DIG":Rect2(370,100,270,250),"COOK":Rect2(462,330,225,230),
+	"HATCH":Rect2(430,175,220,245),"CLONE":Rect2(310,185,215,215),
+	"RESTORE":Rect2(410,85,218,240),"EVOLVE":Rect2(380,158,245,225)
+}
+func _sync_stage_exclusions() -> void:
+	if _mask_materials.is_empty(): return
+	var rects:Array[Rect2]=[]
+	var world_to_px:=_display_basis()*get_canvas_transform()
+	if is_zero_approx(world_to_px.determinant()): return
+	var world_from_px:=world_to_px.affine_inverse()
+	var choice:=_choice_rect()
+	if choice.has_area(): rects.append(world_from_px*choice)
+	# Back- and foreground effects also leave the HUD strip clear.
+	var screen:=_screen_rect()
+	var safe:=_safe_screen_rect()
+	if safe.has_area(): rects.append(world_from_px*Rect2(screen.position,Vector2(screen.size.x,safe.position.y-screen.position.y)))
+	for visual in _seat_visuals():
+		if not is_instance_valid(visual): continue
+		var speech:=visual.get_node_or_null("RestOptionReaction/ReactionBubble/Speech") as Node2D
+		if is_instance_valid(speech):
+			var panel:=speech.get_node_or_null("Panel") as PanelContainer
+			if is_instance_valid(panel):
+				rects.append(panel.get_global_transform()*Rect2(Vector2.ZERO,panel.size))
+				var tail:=speech.get_child(0) as Polygon2D
+				if is_instance_valid(tail):
+					var poly:=tail.get_global_transform()*tail.polygon
+					if not poly.is_empty():
+						var tail_box:=Rect2(poly[0],Vector2.ZERO)
+						for pt in poly: tail_box=tail_box.expand(pt)
+						rects.append(tail_box)
+			else: rects.append(speech.get_global_transform()*_caption_bounds(speech))
+		if visual==self: continue
+		var body:=visual.get_node_or_null("RestOptionReaction/ReactionStage/ContactRig/Body") as Sprite2D
+		if is_instance_valid(body) and is_instance_valid(body.texture):
+			for id in CAMP_FACE_RECTS:
+				if body.texture.resource_path.ends_with("b06_camp_"+String(id).to_lower()+"_body.png"):
+					rects.append(body.get_global_transform()*CAMP_FACE_RECTS[id])
+					break
+		else:
+			var sleeper:=visual.get_node_or_null("RestOptionReaction/ReactionStage/ContactRig/DreamSleeper") as Sprite2D
+			if not is_instance_valid(sleeper): sleeper=visual.get_node_or_null("HakimiSittingSprite") as Sprite2D
+			if is_instance_valid(sleeper) and is_instance_valid(sleeper.texture):
+				var head:=Rect2(120,187,260,245) if sleeper.texture.resource_path.ends_with("sleep3.png") else Rect2(510,52,260,250)
+				if sleeper.centered: head.position-=sleeper.texture.get_size()*0.5
+				rects.append(sleeper.get_global_transform()*head)
+	var values:=PackedVector4Array()
+	values.resize(13)
+	for i in mini(rects.size(),13):
+		var rect:Rect2=rects[i]
+		values[i]=Vector4(rect.position.x,rect.position.y,rect.end.x,rect.end.y)
+	var px_world:=maxf(world_to_px.x.length(),0.01)
+	var own:=Rect2()
+	if is_instance_valid(_actor):
+		own=_actor.get_global_transform()*CAMP_FACE_RECTS.get(_opt,Rect2())
+	elif is_instance_valid(_sleep_copy) and is_instance_valid(_sleep_copy.texture):
+		var head:=Rect2(120,187,260,245) if _pose_idx==1 else Rect2(510,52,260,250)
+		if _sleep_copy.centered: head.position-=_sleep_copy.texture.get_size()*0.5
+		own=_sleep_copy.get_global_transform()*head
+	var own_bounds:=Vector4(own.position.x,own.position.y,own.end.x,own.end.y)
+	for mat in _mask_materials:
+		if not is_instance_valid(mat): continue
+		mat.set_shader_parameter("u_exclude",values)
+		mat.set_shader_parameter("u_exclude_count",mini(rects.size(),13))
+		mat.set_shader_parameter("u_exclude_feather",12.0/px_world)
+		mat.set_shader_parameter("u_own_face",own_bounds)
+
 func _guard_camp_head(roles:Array) -> void:
 	if not is_instance_valid(_vfx_front): return
 	var shader:=Shader.new()
 	shader.code="""
 shader_type canvas_item;
 render_mode blend_add;
+EXCLUSION_GLSL
 uniform vec3 source_x;
 uniform vec3 source_y;
 uniform vec2 head_center;
@@ -539,14 +687,15 @@ uniform vec2 head_extent;
 varying vec2 ink_position;
 void vertex() {
 	vec2 world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
+	v_world=world;
 	ink_position=vec2(dot(world,source_x.xy)+source_x.z,dot(world,source_y.xy)+source_y.z);
 }
 void fragment() {
 	vec2 d=abs(ink_position-head_center)-head_extent;
 	float edge=length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-30.0;
-	COLOR.a*=smoothstep(0.0,26.0,edge);
+	COLOR.a*=smoothstep(0.0,26.0,edge)*exclusion_alpha();
 }
-"""
+""".replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
 	var guard:=ShaderMaterial.new()
 	guard.shader=shader
 	guard.set_shader_parameter("head_center",Vector2(540,290) if _opt=="HATCH" else Vector2(505,225))
@@ -572,6 +721,7 @@ func _configure_painted_framing(awakening:bool=false) -> void:
 	var ink := """
 shader_type canvas_item;
 render_mode BLEND_HINT;
+EXCLUSION_GLSL
 uniform float awakening = 0.0;
 uniform float plane_spin = 0.0;
 uniform vec3 stage_x;
@@ -584,6 +734,7 @@ void vertex() {
 	// Rotate the painted ring in its own plane, BEFORE the fixed ground foreshortening.
 	float cs=cos(plane_spin), sn=sin(plane_spin);
 	VERTEX=mat2(vec2(cs,sn),vec2(-sn,cs))*VERTEX;
+	v_world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
 	stage = vec2(dot(stage_x.xy,VERTEX)+stage_x.z,dot(stage_y.xy,VERTEX)+stage_y.z);
 }
 void fragment() {
@@ -594,14 +745,14 @@ void fragment() {
 	float ceiling = (1.0-with_caption*max(panel,tail))*smoothstep(-437.0,-397.0,stage.y);
 	if (awakening > 0.5) ceiling = mix(1.0,smoothstep(-292.0,-261.0,stage.y),with_caption);
 	float distance_from_face = length((stage-face_center)/mix(vec2(123.0,113.0),vec2(111.0,91.0),awakening));
-	painted.a *= ceiling * mix(1.0,smoothstep(0.85,1.17,distance_from_face),protect_face);
+	painted.a *= ceiling * mix(1.0,smoothstep(0.85,1.17,distance_from_face),protect_face)*exclusion_alpha();
 	COLOR = painted;
 }
 """
 	var mix_paint:=Shader.new()
-	mix_paint.code=ink.replace("BLEND_HINT","blend_mix")
+	mix_paint.code=ink.replace("BLEND_HINT","blend_mix").replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
 	var add_paint:=Shader.new()
-	add_paint.code=ink.replace("BLEND_HINT","blend_add")
+	add_paint.code=ink.replace("BLEND_HINT","blend_add").replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
 	for role:String in _marks_by_role:
 		for plate:Sprite2D in _marks_by_role[role]:
 			if not is_instance_valid(plate): continue
@@ -618,6 +769,7 @@ func _configure_mend_framing() -> void:
 	var ink:="""
 shader_type canvas_item;
 render_mode BLEND_HINT;
+EXCLUSION_GLSL
 uniform vec3 stage_x;
 uniform vec3 stage_y;
 uniform vec3 source_x;
@@ -628,6 +780,7 @@ uniform float with_caption = 0.0;
 varying vec2 stage;
 varying vec4 tint;
 void vertex() {
+	v_world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
 	stage=vec2(dot(stage_x.xy,VERTEX)+stage_x.z,dot(stage_y.xy,VERTEX)+stage_y.z);
 	tint=COLOR;
 }
@@ -640,14 +793,14 @@ void fragment() {
 	float lettering=min(box_gap(stage,panel_bounds),box_gap(stage,tail_bounds));
 	vec2 src=vec2(dot(stage,source_x.xy)+source_x.z,dot(stage,source_y.xy)+source_y.z);
 	float head=box_gap(src,vec4(365.0,87.0,590.0,315.0));
-	painted.a*=mix(1.0,smoothstep(4.0,21.0,lettering),with_caption)*smoothstep(8.0,55.0,head);
+	painted.a*=mix(1.0,smoothstep(4.0,21.0,lettering),with_caption)*smoothstep(8.0,55.0,head)*exclusion_alpha();
 	COLOR=painted;
 }
 """
 	var mix_paint:=Shader.new()
-	mix_paint.code=ink.replace("BLEND_HINT","blend_mix")
+	mix_paint.code=ink.replace("BLEND_HINT","blend_mix").replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
 	var add_paint:=Shader.new()
-	add_paint.code=ink.replace("BLEND_HINT","blend_add")
+	add_paint.code=ink.replace("BLEND_HINT","blend_add").replace("EXCLUSION_GLSL",EXCLUSION_GLSL)
 	for role:String in _marks_by_role:
 		for plate:Sprite2D in _marks_by_role[role]:
 			if not is_instance_valid(plate): continue
@@ -667,9 +820,7 @@ func _sync_mend_framing() -> void:
 		var panel:=_speech.get_node_or_null("Panel") as PanelContainer
 		var tail:=_speech.get_child(0) as Polygon2D
 		if is_instance_valid(panel) and is_instance_valid(tail):
-			var side:=1.0 if global_transform.x.x>=0.0 else -1.0
-			panel.position.x=-panel.size.x*0.5+side*panel.size.x*0.37
-			var speech_to_stage:=_bubble.transform*_speech.transform
+			var speech_to_stage:=_stage.transform.affine_inverse()*_bubble.transform*_speech.transform
 			var box:=speech_to_stage*panel.get_transform()*Rect2(Vector2.ZERO,panel.size)
 			panel_bounds=Vector4(box.position.x,box.position.y,box.end.x,box.end.y)
 			var tri:=speech_to_stage*tail.transform*tail.polygon
@@ -693,9 +844,9 @@ func _sync_mend_framing() -> void:
 # its signed dimensions at the normal stage; translate only the minimum needed.
 func _keep_mend_cutin_inside(s:Sprite2D) -> void:
 	if not is_instance_valid(s) or not is_instance_valid(_reaction): return
-	var stage:=_reaction.get_global_transform_with_canvas()
+	var stage:=_pixel_transform(_stage)
 	if is_zero_approx(stage.determinant()): return
-	var safe:=get_viewport_rect().grow(-8.0)
+	var safe:=_safe_screen_rect()
 	if safe.size.x<=0.0 or safe.size.y<=0.0: return
 	var box:=stage*(s.transform*s.get_rect())
 	if box.size.x<=0.0 or box.size.y<=0.0: return
@@ -746,7 +897,7 @@ func _configure_plates() -> void:
 			# This preserves the four-note envelope and the original gold/white hues.
 			if _marks_by_role.has("Shaft"):
 				var beam_shader:=Shader.new()
-				beam_shader.code="shader_type canvas_item; render_mode blend_add; uniform float radiant_gain=1.45; void fragment(){COLOR.a=min(1.0,COLOR.a*radiant_gain);}"
+				beam_shader.code=("shader_type canvas_item; render_mode blend_add; uniform float radiant_gain=1.45;"+EXCLUSION_GLSL+"void vertex(){v_world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;} void fragment(){COLOR.a=min(1.0,COLOR.a*radiant_gain)*exclusion_alpha();}")
 				var beam_material:=ShaderMaterial.new()
 				beam_material.shader=beam_shader
 				_marks_by_role["Shaft"][0].material=beam_material
@@ -833,6 +984,96 @@ void fragment() {
 	sprite.material = mat
 	return mat
 
+const REACTION_SHADER_PATH := "res://gemini_silent_icons/shaders/hakimi_campfire_reaction.gdshader"
+func _seat_anchor() -> Node:
+	var n:=get_parent()
+	while is_instance_valid(n):
+		if String(n.name) in ["Character_1","Character_2","Character_3","Character_4"]: return n
+		n=n.get_parent()
+	return null
+
+func _named_seat() -> int:
+	var n:=_seat_anchor()
+	return int(String(n.name).right(1)) if is_instance_valid(n) else 0
+
+func _refresh_stage() -> void:
+	if not is_instance_valid(_stage): return
+	var base_stage_scale:=1.0 if _opt=="HEAL" else (1.40 if _opt=="COOK" else 1.345)
+	var depth:=0.93 if _seat_number in [3,4] else 1.0
+	_stage_scale=base_stage_scale*depth
+	var ground:=Vector2(CONTACT.x,267.0 if _pose_idx==0 else 284.0)
+	_stage.position=ground*(1.0-_stage_scale)
+	_stage.scale=Vector2.ONE*_stage_scale
+
+func _build_ground_shadow() -> void:
+	var tex:=_plate_texture("ground_shadow")
+	if not tex: return
+	_ground_shadow=_new_sprite(_vfx_back,tex,"GroundShadow")
+	_ground_shadow.scale=Vector2(1.38,0.42) if _opt=="COOK" else (Vector2(1.80,0.48) if _opt=="HEAL" else Vector2(0.90,0.38))
+	_ground_shadow.modulate.a=0.78
+
+# Read only the room's authored colour, never the user's global light or game state.
+func _read_fire_color() -> Vector3:
+	var natural:=Vector3(1.0,0.66,0.30)
+	var seat:=_seat_anchor()
+	if not is_instance_valid(seat): return natural
+	var group:=seat.get_parent()
+	var room:=group.get_parent() if is_instance_valid(group) else null
+	for parent in [group,room]:
+		if not is_instance_valid(parent): continue
+		var fire:Node=parent.find_child("FireLight",true,false)
+		if not is_instance_valid(fire): continue
+		var hue:=Color.WHITE
+		if fire is Light2D: hue=fire.color
+		elif fire is CanvasItem: hue=fire.self_modulate
+		else: continue
+		return natural.lerp(Vector3(clampf(hue.r,0.0,1.0),clampf(hue.g,0.0,1.0),clampf(hue.b,0.0,1.0)),0.25)
+	return natural
+
+func _lit_sprite(sprite:Sprite2D, sh:Shader, strength:float, mask_peers:bool=false) -> ShaderMaterial:
+	if not is_instance_valid(sprite) or not is_instance_valid(sh): return null
+	var mat:=ShaderMaterial.new()
+	mat.shader=sh
+	mat.set_shader_parameter("u_fire_color",_fire_color)
+	mat.set_shader_parameter("u_light_strength",strength)
+	mat.set_shader_parameter("u_time",_elapsed)
+	sprite.material=mat
+	_light_materials.append(mat)
+	if mask_peers:
+		mat.set_shader_parameter("u_mask_enabled",1.0)
+		_mask_materials.append(mat)
+	return mat
+
+func _configure_reaction_lighting() -> void:
+	var sh:=_load_opt(REACTION_SHADER_PATH) as Shader
+	_fire_color=_read_fire_color()
+	if sh:
+		var body_light:=_lit_sprite(_actor,sh,1.0)
+		if _opt=="EVOLVE": _flash=body_light
+		if _opt=="CLONE": _lit_sprite(_ghost,sh,0.62,true)
+		if _opt in ["DIG","COOK","HATCH","SMITH"]:
+			var prop_light:=_lit_sprite(_prop,sh,0.28 if _opt=="SMITH" else 0.82,true)
+			if _opt=="SMITH": _flash=prop_light
+		if _opt=="HATCH":
+			for key in ["shell_top","shell_bottom"]:
+				_lit_sprite(_hatch_parts.get(key) as Sprite2D,sh,0.82,true)
+	else:
+		if _opt=="EVOLVE" and is_instance_valid(_actor): _flash=_flash_material(_actor)
+		elif _opt=="SMITH" and is_instance_valid(_prop): _flash=_flash_material(_prop)
+	# Emissive objects keep their painted brightness and animation; only the
+	# overlapping pixels of a teammate's face or UI are gently occluded.
+	if _opt in ["KINDLE","LIFT","MEND"] and is_instance_valid(_prop):
+		_prop.material=_plain_mask_material(false,_opt=="KINDLE")
+	if _opt=="HATCH":
+		var emissive:=_plain_mask_material(false)
+		for key in ["egg_crack","spirit"]:
+			var part:=_hatch_parts.get(key) as Sprite2D
+			if is_instance_valid(part):part.material=emissive
+
+func _step_reaction_lighting() -> void:
+	for mat in _light_materials:
+		if is_instance_valid(mat): mat.set_shader_parameter("u_time",_elapsed)
+
 func _idle_parts() -> Array:
 	return [_sprite, _bg_fx, _fg_fx, _dagger_motes, _ember_motes, _dream_motes]
 
@@ -855,12 +1096,19 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 	_reaction = Node2D.new()
 	_reaction.name = "RestOptionReaction"
 	add_child(_reaction)
+	_seat_number=_named_seat()
+	_stage=Node2D.new()
+	_stage.name="ReactionStage"
+	_reaction.add_child(_stage)
+	_refresh_stage()
 	_vfx_back = _layer("PaintedBackdrop")
 	_rig = Node2D.new()
 	_rig.name = "ContactRig"
-	_reaction.add_child(_rig)
+	_stage.add_child(_rig)
 	_vfx_front = _layer("PaintedForeground")
+	_build_ground_shadow()
 	_configure_plates()
+	_configure_plain_plate_masks()
 	if id == "HEAL":
 		# Keep the signed-off sleep picture between the new atmosphere and butterfly layers.
 		_sleep_copy = _new_sprite(_rig, _sprite.texture, "DreamSleeper")
@@ -868,7 +1116,7 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 	if body:
 		if id == "CLONE":
 			_ghost = _new_sprite(_vfx_back, body, "Echo")
-			_vfx_back.move_child(_ghost,mini(2,_vfx_back.get_child_count()-1))
+			_vfx_back.move_child(_ghost,mini(3 if is_instance_valid(_ground_shadow) else 2,_vfx_back.get_child_count()-1))
 		_actor = _new_sprite(_rig, body, "Body")
 		_actor.centered = false
 		_actor.position = -FOOT
@@ -879,12 +1127,10 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 		# Steam rises from behind the cast-iron lip; keep the dish legible at the jump.
 		if id=="COOK": _prop.z_index=1
 		if id=="HATCH": _build_hatch_parts()
-	if id == "EVOLVE" and is_instance_valid(_actor):
-		_flash = _flash_material(_actor)
-	elif id == "SMITH" and is_instance_valid(_prop):
-		_flash = _flash_material(_prop)
+	_configure_reaction_lighting()
 	if accent:
 		_accent = _new_sprite(_vfx_front, accent, "Accent")
+		_accent.material=_plain_mask_material(false,true)
 	if allow_bubble:
 		var lang := locale.strip_edges().to_lower().replace("_", "-")
 		var chinese := lang in ["zhs","zht","zh","chinese","schinese","tchinese"] or lang.begins_with("zh-")
@@ -966,8 +1212,383 @@ func _step_hatch_parts(t:float) -> void:
 	spirit.modulate.a=smoothstep(0.925,1.065,t)
 	_hatch_ceiling(spirit,Rect2(-114,-83,228,166),-298.0)
 
+# Captions are independent of the reaction stage. Work in physical canvas pixels
+# for lane widths/gutters, then convert only the correction back to the visual root.
+func _display_basis() -> Transform2D:
+	var screen:=get_viewport().get_screen_transform()
+	screen.origin=Vector2.ZERO
+	return screen
+
+func _pixel_transform(item:CanvasItem) -> Transform2D:
+	return _display_basis()*item.get_global_transform_with_canvas()
+
+func _screen_rect() -> Rect2:
+	return _display_basis()*get_viewport_rect()
+
+func _safe_screen_rect() -> Rect2:
+	var screen:=_screen_rect()
+	var k:=minf(screen.size.x/1920.0,screen.size.y/1080.0)
+	var letterbox:=maxf(0.0,(screen.size.y-1080.0*k)*0.5)
+	var top:=maxf(12.0,maxf(screen.size.y*0.085,letterbox+100.0*k+8.0))
+	return Rect2(screen.position+Vector2(12,top),screen.size-Vector2(24,top+12))
+
+func _choice_rect() -> Rect2:
+	var seat:=_seat_anchor()
+	if not is_instance_valid(seat): return Rect2()
+	var group:=seat.get_parent()
+	var room:=group.get_parent() if is_instance_valid(group) else null
+	for parent in [room,group]:
+		if not is_instance_valid(parent): continue
+		var node:=parent.find_child("ChoicesContainer",true,false) as Control
+		if is_instance_valid(node):
+			var box:=_pixel_transform(node)*Rect2(Vector2.ZERO,node.size)
+			if box.has_area(): return box
+	var screen:=_screen_rect()
+	var k:=minf(screen.size.x/1920.0,screen.size.y/1080.0)
+	var origin:=screen.position+Vector2((screen.size.x-1920.0*k)*0.5,(screen.size.y-1080.0*k)*0.5)
+	return Rect2(origin+Vector2(561,255)*k,Vector2(799,162.879)*k)
+
+# Header and Description are siblings of ChoicesContainer in ChoicesScreen.
+# Cache weak references for this short reaction; no outer-tree scan per frame.
+func _find_native_ink_labels() -> void:
+	if _native_ui_scanned: return
+	_native_ui_scanned=true
+	var seat:=_seat_anchor()
+	if not is_instance_valid(seat): return
+	var group:=seat.get_parent()
+	var room:=group.get_parent() if is_instance_valid(group) else null
+	if not is_instance_valid(room): return
+	var choices:=room.find_child("ChoicesScreen",true,false)
+	if not is_instance_valid(choices): return
+	var header:=choices.find_child("Header",true,false) as Label
+	if is_instance_valid(header): _native_header=weakref(header)
+	var description:=choices.find_child("Description",true,false)
+	if description is Label or description is RichTextLabel: _native_description=weakref(description)
+
+func _native_label_visible(item:CanvasItem) -> bool:
+	if not is_instance_valid(item) or not item.is_visible_in_tree(): return false
+	var a:=item.self_modulate.a
+	var parent:Node=item
+	while parent is CanvasItem:
+		a*=parent.modulate.a
+		if a<=0.001: return false
+		parent=parent.get_parent()
+	return a>0.001
+
+func _label_local_ink(label:Label) -> Rect2:
+	var font:=label.get_theme_font("font")
+	var font_size:=label.get_theme_font_size("font_size")
+	var outline:=label.get_theme_constant("outline_size")
+	var line_spacing:=label.get_theme_constant("line_spacing")
+	var settings:=label.label_settings
+	if is_instance_valid(settings):
+		if is_instance_valid(settings.font): font=settings.font
+		font_size=settings.font_size
+		outline=settings.outline_size+settings.shadow_size+ceili(maxf(absf(settings.shadow_offset.x),absf(settings.shadow_offset.y)))
+		line_spacing=roundi(settings.line_spacing)
+	if not is_instance_valid(font) or font_size<=0 or label.text.strip_edges().is_empty() or label.visible_characters==0: return Rect2()
+	var line_count:=maxi(1,label.get_line_count())
+	var key:Array=[label.text.hash(),label.visible_characters,font.get_instance_id(),font_size,outline,line_spacing,label.size,line_count,label.horizontal_alignment,label.vertical_alignment,label.uppercase]
+	if label==(_native_header.get_ref() if is_instance_valid(_native_header) else null) and key==_header_metric_key: return _header_local_ink
+	var measured:=label.text if label.visible_characters<0 else label.text.left(label.visible_characters)
+	if label.uppercase: measured=measured.to_upper()
+	var width:=0.0
+	for line in measured.split(String.chr(10)):
+		width=maxf(width,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1.0,font_size).x)
+	width=minf(label.size.x,width)
+	var height:=minf(label.size.y,font.get_height(font_size)*line_count+line_spacing*(line_count-1))
+	var offset:=Vector2.ZERO
+	if label.horizontal_alignment==HORIZONTAL_ALIGNMENT_CENTER:offset.x=(label.size.x-width)*0.5
+	elif label.horizontal_alignment==HORIZONTAL_ALIGNMENT_RIGHT:offset.x=label.size.x-width
+	if label.vertical_alignment==VERTICAL_ALIGNMENT_CENTER:offset.y=(label.size.y-height)*0.5
+	elif label.vertical_alignment==VERTICAL_ALIGNMENT_BOTTOM:offset.y=label.size.y-height
+	var ink:=Rect2(offset,Vector2(width,height)).grow(maxf(2.0,float(outline)+2.0))
+	if label==(_native_header.get_ref() if is_instance_valid(_native_header) else null):
+		_header_metric_key=key
+		_header_local_ink=ink
+	return ink
+
+func _native_ink_rects() -> Array[Rect2]:
+	_find_native_ink_labels()
+	var result:Array[Rect2]=[]
+	var header:=_native_header.get_ref() as Label if is_instance_valid(_native_header) else null
+	if _native_label_visible(header):
+		var ink:=_label_local_ink(header)
+		if ink.has_area():result.append(_pixel_transform(header)*ink)
+	var desc:=_native_description.get_ref() as CanvasItem if is_instance_valid(_native_description) else null
+	if not _native_label_visible(desc):return result
+	if desc is Label:
+		var ink:=_label_local_ink(desc)
+		if ink.has_area():result.append(_pixel_transform(desc)*ink)
+	elif desc is RichTextLabel:
+		# Native rich text is centered, top-aligned and may have a tall empty
+		# container. Its laid-out lines, not that container, are the obstacle.
+		var width:=minf(desc.size.x,float(desc.get_content_width()))
+		var height:=minf(desc.size.y,float(desc.get_content_height()))
+		# Deferred rich-text shaping can briefly report zero while a focused
+		# description is visible. Reserve a conservative text-line estimate,
+		# never the entire empty Description rectangle.
+		if (width<=0.0 or height<=0.0) and desc.get_total_character_count()>0:
+			var font_size:int=desc.get_theme_font_size("normal_font_size")
+			var font:Font=desc.get_theme_font("normal_font")
+			if is_instance_valid(font) and font_size>0:
+				var estimate:float=float(desc.get_total_character_count())*font_size
+				width=minf(desc.size.x,estimate)
+				height=minf(desc.size.y,ceilf(estimate/maxf(desc.size.x,1.0))*font.get_height(font_size))
+		if width>0.0 and height>0.0:
+			var ink:=Rect2(Vector2((desc.size.x-width)*0.5,0.0),Vector2(width,height))
+			result.append(_pixel_transform(desc)*ink.grow(float(desc.get_theme_constant("outline_size"))+2.0))
+	return result
+
+func _seat_visuals() -> Array:
+	var seat:=_seat_anchor()
+	if not is_instance_valid(seat): return [self]
+	var group:=seat.get_parent()
+	if not is_instance_valid(group): return [self]
+	var visuals:Array=[]
+	for i in range(1,5):
+		var anchor:=group.get_node_or_null(NodePath("Character_%d"%i))
+		if not is_instance_valid(anchor): continue
+		var visual:=anchor.find_child("HakimiRestSiteVisual",true,false)
+		if is_instance_valid(visual): visuals.append(visual)
+	return visuals if not visuals.is_empty() else [self]
+
+func _bubble_comp() -> float:
+	var world_scale:=maxf(global_transform.x.length(),0.01)
+	var bubble_comp:=clampf(0.42/world_scale,0.42,1.18)
+	# The logical 1920x1200 canvas can be presented at 1280x800. A second
+	# physical-pixel correction prevents the logical clamp from shrinking glyphs.
+	var px_world:=maxf(_pixel_transform(self).x.length(),0.01)
+	return bubble_comp*clampf(0.42/(px_world*bubble_comp),0.5,2.0)
+
+func _caption_lane(choice:Rect2, safe:Rect2) -> Rect2:
+	if _seat_number==0 or _seat_visuals().size()<2 or not choice.has_area(): return safe
+	var center:=safe.get_center().x
+	var left:=clampf(choice.position.x,safe.position.x+safe.size.x*0.22,center-safe.size.x*0.16)
+	var right:=clampf(choice.end.x,center+safe.size.x*0.16,safe.end.x-safe.size.x*0.22)
+	var xs:Vector2
+	match _seat_number:
+		1: xs=Vector2(safe.position.x,left-7.0)
+		3: xs=Vector2(left+7.0,center-7.0)
+		4: xs=Vector2(center+7.0,right-7.0)
+		_: xs=Vector2(right+7.0,safe.end.x)
+	var top:=maxf(safe.position.y,choice.position.y+8.0) if _seat_number in [1,2] else safe.position.y
+	return Rect2(Vector2(xs.x,top),Vector2(maxf(1.0,xs.y-xs.x),maxf(1.0,safe.end.y-top)))
+
+# Search only a handful of rectangle edges; the chosen move stays inside its
+# reserved lane and never moves lower than the prior head-safe caption position.
+func _clear_caption_position(wanted:Vector2, size:Vector2, lane:Rect2, blockers:Array[Rect2], bottom_limit:float) -> Vector2:
+	var lo:=lane.position
+	var hi:=Vector2(lane.end.x-size.x,minf(lane.end.y,bottom_limit)-size.y)
+	if hi.x<lo.x or hi.y<lo.y:return Vector2(INF,INF)
+	var xs:Array[float]=[clampf(wanted.x,lo.x,hi.x),lo.x,hi.x]
+	var ys:Array[float]=[clampf(wanted.y,lo.y,hi.y),lo.y,hi.y]
+	for block in blockers:
+		xs.append(clampf(block.position.x-size.x-2.0,lo.x,hi.x))
+		xs.append(clampf(block.end.x+2.0,lo.x,hi.x))
+		ys.append(clampf(block.position.y-size.y-2.0,lo.y,hi.y))
+		ys.append(clampf(block.end.y+2.0,lo.y,hi.y))
+	var best:=Vector2(INF,INF)
+	var best_cost:=INF
+	for x in xs:
+		for y in ys:
+			var pos:=Vector2(x,y)
+			var box:=Rect2(pos,size)
+			var clear:=true
+			for block in blockers:
+				if box.intersects(block):
+					clear=false
+					break
+			if clear:
+				var cost:=pos.distance_squared_to(wanted)
+				if cost<best_cost:
+					best_cost=cost
+					best=pos
+	return best
+
+func _upper_caption_rail(choice:Rect2,safe:Rect2) -> Rect2:
+	if _seat_number not in [3,4] or not choice.has_area():return Rect2()
+	var center:=safe.get_center().x
+	var left:=clampf(choice.position.x,safe.position.x+safe.size.x*0.22,center-safe.size.x*0.16)
+	var right:=clampf(choice.end.x,center+safe.size.x*0.16,safe.end.x-safe.size.x*0.22)
+	var xs:=Vector2(safe.position.x,left-7.0) if _seat_number==3 else Vector2(right+7.0,safe.end.x)
+	return Rect2(Vector2(xs.x,safe.position.y),Vector2(xs.y-xs.x,choice.position.y-8.0-safe.position.y))
+
+func _native_caption_blocks(choice:Rect2,ink:Array[Rect2]) -> Array[Rect2]:
+	var blocks:Array[Rect2]=[]
+	if choice.has_area():blocks.append(choice.grow(6.0))
+	for rect in ink:blocks.append(rect.grow(4.0))
+	return blocks
+
+func _caption_avoid_native_ink(target:Vector2,size:Vector2,lane:Rect2,safe:Rect2,choice:Rect2,ink:Array[Rect2]) -> Vector2:
+	if ink.is_empty():return target
+	var hit:=false
+	var blocks:=_native_caption_blocks(choice,ink)
+	for rect in ink:
+		if Rect2(target,size).intersects(rect.grow(4.0)):hit=true
+	if not hit:return target
+	var found:=_clear_caption_position(target,size,lane,blocks,target.y+size.y+0.01)
+	if found.is_finite():return found
+	# An inner two-line caption (or full-size banner on small screens)
+	# cannot always fit in the short strip between native title and buttons.
+	# Its own side's upper outside rail is disjoint from the front LOWER rail.
+	var upper:=_upper_caption_rail(choice,safe)
+	if upper.has_area():
+		found=_clear_caption_position(target,size,upper,blocks,upper.end.y)
+		if found.is_finite():return found
+	return Vector2(INF,INF)
+
+func _caption_bounds(speech:Node2D) -> Rect2:
+	var box:=Rect2()
+	var found:=false
+	for child in speech.get_children():
+		var rect:=Rect2()
+		if child is Sprite2D: rect=child.transform*child.get_rect()
+		elif child is Control: rect=child.get_transform()*Rect2(Vector2.ZERO,child.size)
+		elif child is Polygon2D:
+			var poly:PackedVector2Array=child.transform*child.polygon
+			if poly.is_empty(): continue
+			rect=Rect2(poly[0],Vector2.ZERO)
+			for point in poly: rect=rect.expand(point)
+		else: continue
+		box=box.merge(rect) if found else rect
+		found=true
+	return box
+
+func _orient_caption() -> void:
+	if is_instance_valid(_bubble):
+		var sign_x:=-1.0 if global_transform.x.x<0.0 else 1.0
+		_bubble.transform=Transform2D(Vector2(sign_x,0),Vector2.DOWN,_bubble.position)
+
+func _legacy_caption_anchor() -> Vector2:
+	if _opt=="HEAL": return Vector2(25,-328) if _pose_idx==0 else Vector2(-214,-238)
+	match _opt:
+		"KINDLE": return Vector2(-46,-378)
+		"LIFT","DIG": return Vector2(-46,-372)
+		"COOK": return Vector2(-46,-215)
+		"HATCH": return Vector2(-46,-305)
+		"MEND": return Vector2(-46,-321)
+	return Vector2(-46,-310)
+
+func _fit_caption_width(lane:Rect2, immediate:bool=false) -> void:
+	var px_base:=maxf(_pixel_transform(self).x.length()*_bubble_comp(),0.01)
+	var available:=maxf(100.0,(lane.size.x-8.0)/(px_base*1.065))
+	if _opt=="KINDLE":
+		var band:=_speech.get_node_or_null("Band") as Sprite2D
+		var w:=minf(1000.0,available)
+		if is_instance_valid(band): band.scale.x=w/band.texture.get_width()
+		for key in ["Glow","Caption"]:
+			var lbl:=_speech.get_node_or_null(key) as Label
+			if not is_instance_valid(lbl): continue
+			var target:=Vector2(minf(760.0,w-12.0),96)
+			target.x=maxf(target.x,lbl.get_minimum_size().x)
+			lbl.size=target
+			lbl.pivot_offset=lbl.size*0.5
+			lbl.position=-lbl.pivot_offset
+	else:
+		var panel:=_speech.get_node_or_null("Panel") as PanelContainer
+		if not is_instance_valid(panel): return
+		var lbl:=panel.get_node_or_null("Caption") as Label
+		if not is_instance_valid(lbl): return
+		var cap:=maxf(120.0,minf(_caption_width_limit,available-48.0))
+		if _caption_natural>cap and _caption_natural<cap*1.18: cap=minf(cap,_caption_natural*0.73)
+		var want:=minf(cap,maxf(240.0,_caption_natural))
+		if absf(lbl.custom_minimum_size.x-want)>0.5:
+			lbl.custom_minimum_size.x=want
+			panel.reset_size()
+		if immediate:
+			# A three-line inner caption may become two lines when the wider
+			# outside rail is needed. Reflow before this frame is drawn.
+			lbl.size.x=want
+			var height:=lbl.get_minimum_size().y+24.0
+			panel.size=Vector2(want+48.0,height)
+		var side:=1.0 if global_transform.x.x>=0.0 else -1.0
+		var shift:=side*panel.size.x*0.37 if _opt=="MEND" else 0.0
+		panel.position=Vector2(-panel.size.x*0.5+shift,-panel.size.y-6.0)
+
+func _layout_caption() -> void:
+	if _layout_busy or not is_instance_valid(_bubble) or not is_instance_valid(_speech) or not is_instance_valid(_stage): return
+	var safe:=_safe_screen_rect()
+	if not safe.has_area(): return
+	var choice:=_choice_rect()
+	var lane:=_caption_lane(choice,safe)
+	var ink:=_native_ink_rects()
+	var upper:=_upper_caption_rail(choice,safe)
+	var rail_key:Array=[choice,safe,ink]
+	var cached_rail:=upper.has_area() and not ink.is_empty() and _native_rail_key==rail_key
+	if not cached_rail:
+		_native_rail_key.clear()
+		_native_rail_wide=false
+	_layout_busy=true
+	_fit_caption_width(upper if cached_rail and _native_rail_wide else lane)
+	var base:=_stage.transform*_legacy_caption_anchor()
+	if _seat_number in [1,2]: base+=Vector2(-42,0)
+	elif _seat_number in [3,4]: base+=Vector2(52,-24)
+	_bubble.position=base
+	var root_pixels:=_pixel_transform(_reaction)
+	if is_zero_approx(root_pixels.determinant()):
+		_layout_busy=false
+		return
+	var bounds:=_pixel_transform(_speech)*_caption_bounds(_speech)
+	var size:=bounds.size
+	if not bounds.has_area():
+		_layout_busy=false
+		return
+	var target:=bounds.position.clamp(lane.position,Vector2(maxf(lane.position.x,lane.end.x-size.x),maxf(lane.position.y,lane.end.y-size.y)))
+	if choice.has_area() and Rect2(target,size).intersects(choice.grow(6.0)):
+		# Keep the caption at its preferred head height when possible by using
+		# the reserved outside track. Inner tracks lift above persistent options.
+		var above:=choice.position.y-8.0-size.y
+		var below:=choice.end.y+8.0
+		var ink_limit:=bounds.end.y+2.0
+		# The kneeling cook has ample headroom below the native choices:
+		# use it instead of sending that caption to the distant upper row.
+		if _opt=="COOK":
+			var top_ink:=Vector2(CONTACT.x,(267.0 if _pose_idx==0 else 284.0)+ACTOR_SCALE*(330.0-FOOT.y)-20.0)
+			ink_limit=maxf(ink_limit,(root_pixels*(_stage.transform*top_ink)).y-10.0)
+		var outside:=choice.position.x-8.0-size.x if _seat_number in [1,3] else choice.end.x+8.0
+		if below+size.y<=ink_limit and below+size.y<=lane.end.y: target.y=below
+		elif lane.size.x==safe.size.x and _seat_number>0 and outside>=lane.position.x and outside+size.x<=lane.end.x:
+			target.x=outside
+		elif above>=lane.position.y: target.y=above
+		elif below+size.y<=lane.end.y: target.y=below
+	var adjusted:=_clear_caption_position(target,size,upper,_native_caption_blocks(choice,ink),upper.end.y) if cached_rail else _caption_avoid_native_ink(target,size,lane,safe,choice,ink)
+	if adjusted.is_finite():
+		target=adjusted
+		if upper.has_area() and upper.encloses(Rect2(target,size)) and not lane.encloses(Rect2(target,size)):
+			_native_rail_key=rail_key
+	else:
+		if upper.has_area():
+			_fit_caption_width(upper,true)
+			bounds=_pixel_transform(_speech)*_caption_bounds(_speech)
+			size=bounds.size
+			var found:=_clear_caption_position(target,size,upper,_native_caption_blocks(choice,ink),upper.end.y)
+			if found.is_finite():
+				target=found
+				_native_rail_key=rail_key
+				_native_rail_wide=true
+			else:
+				# Do not leave a widened panel stranded in the narrow inner lane.
+				_fit_caption_width(lane,true)
+				bounds=_pixel_transform(_speech)*_caption_bounds(_speech)
+				_native_rail_key.clear()
+				_native_rail_wide=false
+	_bubble.position+=root_pixels.affine_inverse().basis_xform(target-bounds.position)
+	if _opt!="KINDLE":
+		var panel:=_speech.get_node_or_null("Panel") as PanelContainer
+		var tail:=_speech.get_child(0) as Polygon2D
+		if is_instance_valid(panel) and is_instance_valid(tail):
+			var px:=_pixel_transform(_speech)
+			if not is_zero_approx(px.determinant()):
+				# A shifted frame still points toward its own character, not the
+				# adjacent player. Keep the triangle attached to the panel.
+				var aim:=px.affine_inverse()*(root_pixels*(_stage.transform*_legacy_caption_anchor()))
+				tail.position.x=clampf(aim.x,panel.position.x+32.0,panel.position.x+maxf(32.0,panel.size.x-32.0))
+	_layout_busy=false
+
 func _new_caption_root() -> void:
 	_bubble = _layer("ReactionBubble")
+	_bubble.z_index=20
 	_speech = Node2D.new()
 	_speech.name = "Speech"
 	_bubble.add_child(_speech)
@@ -977,13 +1598,13 @@ func _build_bonfire_lit_banner() -> void:
 	var band := _plate_texture("bonfire_banner")
 	if band:
 		var ground := _new_sprite(_speech,band,"Band")
-		ground.scale = Vector2(0.62*1.18,0.42)
+		ground.scale = Vector2(1000.0/640.0,118.0/128.0)
 	var sys := SystemFont.new()
 	sys.font_names = PackedStringArray(["Cinzel","Trajan Pro","Palatino Linotype","Book Antiqua","Georgia","Times New Roman","serif"])
 	sys.allow_system_fallback = true
 	var roman := FontVariation.new()
 	roman.base_font = sys
-	roman.spacing_glyph = 3
+	roman.spacing_glyph = 7
 	for i in 2:
 		var l := Label.new()
 		l.name = "Glow" if i==0 else "Caption"
@@ -991,13 +1612,13 @@ func _build_bonfire_lit_banner() -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.size = Vector2(352,46)
+		l.size = Vector2(760,96)
 		l.pivot_offset = l.size*0.5
 		l.position = -l.pivot_offset
 		l.add_theme_font_override("font",roman)
-		l.add_theme_font_size_override("font_size",32)
+		l.add_theme_font_size_override("font_size",72)
 		l.add_theme_color_override("font_color",Color("#e88a2e") if i==0 else Color("#f8d488"))
-		l.add_theme_constant_override("outline_size",5 if i==0 else 2)
+		l.add_theme_constant_override("outline_size",10 if i==0 else 4)
 		l.add_theme_color_override("font_outline_color",Color("#90430d99") if i==0 else Color("#32180dec"))
 		if i==0:
 			l.material = _add_light
@@ -1006,13 +1627,11 @@ func _build_bonfire_lit_banner() -> void:
 	sync_mirror_state()
 
 func _step_banner(t:float) -> void:
-	_bubble.position=Vector2(-46,-378)
-	# The band has height. Center the artwork above its nominal attachment so that
-	# the entire feathered plate, not only the type, clears the flame and the crop.
-	_speech.position=Vector2(0,-36)
+	# Clear the flame. The final screen-space lane is resolved after the pulse.
+	_speech.position=Vector2(0,-36*_stage_scale)
 	var up:=smoothstep(0.0,0.28,t)
 	var hold:=smoothstep(0.28,1.98,t)
-	_speech.scale=Vector2.ONE*(0.90+0.10*up+0.05*hold)
+	_speech.scale=Vector2.ONE*_bubble_comp()*(0.90+0.10*up+0.05*hold)
 	_speech.modulate.a=up*(1.0-smoothstep(1.98,2.36,t))
 	if is_instance_valid(_banner_glow):
 		var ember:=0.5+0.5*sin(t*4.3)
@@ -1051,7 +1670,7 @@ func _build_bubble(line: String) -> void:
 	_new_caption_root()
 	var tail := Polygon2D.new()
 	tail.color = Color("#f6e2b3")
-	tail.polygon = PackedVector2Array([Vector2(-10,-5),Vector2(5,11),Vector2(11,-5)])
+	tail.polygon = PackedVector2Array([Vector2(-23,-11),Vector2(11,24),Vector2(24,-11)])
 	_speech.add_child(tail)
 	var box := PanelContainer.new()
 	box.name = "Panel"
@@ -1059,14 +1678,14 @@ func _build_bubble(line: String) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#18132be6")
 	style.border_color = Color("#f6e2b3")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(11)
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(22)
 	style.shadow_color = Color("#0b071cca")
-	style.shadow_size = 3
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.shadow_size = 6
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
 	box.add_theme_stylebox_override("panel", style)
 	_speech.add_child(box)
 	var caption := Label.new()
@@ -1076,21 +1695,25 @@ func _build_bubble(line: String) -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Arial", "sans-serif"])
 	font.allow_system_fallback = true
 	caption.add_theme_font_override("font", font)
-	caption.add_theme_font_size_override("font_size", 19)
+	caption.add_theme_font_size_override("font_size", 44)
 	caption.add_theme_color_override("font_color", Color("#fff7e6"))
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caption.custom_minimum_size.x = clampf(font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x + 2.0, 115.0, 308.0)
-	if _opt=="MEND": caption.custom_minimum_size.x=minf(caption.custom_minimum_size.x,260.0)
+	_caption_natural=font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,44).x+4.0
+	_caption_width_limit=620.0 if _opt=="MEND" else 680.0
+	caption.custom_minimum_size.x=clampf(_caption_natural,240.0,_caption_width_limit)
 	caption.text = line
 	box.add_child(caption)
 	box.reset_size()
 	# Container layout can wrap CJK after this frame: keep the tail below the panel.
 	box.resized.connect(func() -> void:
 		if is_instance_valid(box):
-			box.position = Vector2(-box.size.x * 0.5, -box.size.y - 3.0)
-			if _opt=="MEND": _sync_mend_framing())
-	box.position = Vector2(-box.size.x * 0.5, -box.size.y - 3.0)
+			box.position = Vector2(-box.size.x * 0.5, -box.size.y - 6.0)
+			if not _layout_busy and is_instance_valid(_speech):
+				_layout_caption()
+				if _opt=="MEND": _sync_mend_framing()
+				_sync_stage_exclusions())
+	box.position = Vector2(-box.size.x * 0.5, -box.size.y - 6.0)
 	sync_mirror_state()
 
 func hide_reaction_bubble() -> void:
@@ -1103,16 +1726,16 @@ func hide_reaction_bubble() -> void:
 	_speech = null
 	_banner_glow = null
 	if _opt=="MEND": _sync_mend_framing()
+	_sync_stage_exclusions()
 
 func sync_mirror_state() -> void:
 	if _opt in ["DIG","HATCH"]: _sync_dig_face_guard()
-	if is_instance_valid(_bubble):
-		# Basis test also works when Godot decomposes a negative X into rotation PI and negative Y.
-		var sign_x := -1.0 if global_transform.x.x < 0.0 else 1.0
-		_bubble.transform = Transform2D(Vector2(sign_x,0), Vector2.DOWN, _bubble.position)
+	_orient_caption()
+	if is_instance_valid(_bubble): _layout_caption()
 	if _opt=="MEND":
 		if _marks_by_role.has("Cutin"): _keep_mend_cutin_inside(_marks_by_role["Cutin"][0])
 		_sync_mend_framing()
+	_sync_stage_exclusions()
 
 func set_manual_step_mode(enabled: bool) -> void:
 	_manual = enabled
@@ -1136,6 +1759,21 @@ func clear_reaction() -> void:
 		_reaction.queue_free()
 	_opt = ""
 	_reaction = null
+	_stage = null
+	_ground_shadow = null
+	_stage_scale=1.0
+	_seat_number=0
+	_caption_natural=0.0
+	_layout_busy=false
+	_native_ui_scanned=false
+	_native_header=null
+	_native_description=null
+	_header_metric_key.clear()
+	_header_local_ink=Rect2()
+	_native_rail_key.clear()
+	_native_rail_wide=false
+	_light_materials.clear()
+	_mask_materials.clear()
 	_rig = null
 	_actor = null
 	_prop = null
@@ -1169,6 +1807,7 @@ func step_reaction(delta: float) -> void:
 	var bounce := sin(PI*clampf(t/0.52,0.0,1.0))
 	var contact_y := 267.0 if _pose_idx == 0 else 284.0
 	# Scale and lean around the authored foot; the ground contact never slides during the bounce.
+	_refresh_stage()
 	_rig.position = Vector2(CONTACT.x, contact_y)
 	var bend:=0.035*bounce
 	var lean:=0.0
@@ -1290,25 +1929,21 @@ func step_reaction(delta: float) -> void:
 		if is_instance_valid(_flash):
 			_flash.set_shader_parameter("flash",minf(0.95,pulse))
 	_step_plates(t,a)
+	_step_reaction_lighting()
+	if is_instance_valid(_ground_shadow):
+		_ground_shadow.position=_rig.position+Vector2(44.0 if _opt=="COOK" else 0.0,-5.0)
 	if is_instance_valid(_bubble) and is_instance_valid(_speech):
-		sync_mirror_state()
-		if _opt == "KINDLE":
+		_orient_caption()
+		if _opt=="KINDLE":
 			_step_banner(t)
-			return
-		if _opt == "HEAL":
-			# The two sleeping poses face opposite ways. Aim the tail above each ear tip (637,53) / (253,188) in the source art.
-			_bubble.position = Vector2(25,-328) if _pose_idx == 0 else Vector2(-214,-238)
 		else:
-			match _opt:
-				"LIFT","DIG": _bubble.position=Vector2(-46,-372)
-				"COOK": _bubble.position=Vector2(-46,-215)
-				"HATCH": _bubble.position=Vector2(-46,-305)
-				"MEND": _bubble.position=Vector2(-46,-321)
-				_: _bubble.position=Vector2(-46,-310)
-		var progress := 1.0-pow(1.0-clampf(t/POP,0.0,1.0),3.0)
-		_speech.scale = Vector2.ONE*(0.78+0.22*progress+0.09*sin(PI*progress))
-		_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
+			var progress := 1.0-pow(1.0-clampf(t/POP,0.0,1.0),3.0)
+			_speech.scale = Vector2.ONE*_bubble_comp()*(0.78+0.22*progress+0.09*sin(PI*progress))
+			_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
+		_layout_caption()
 	if _opt=="MEND": _sync_mend_framing()
+	if _opt in ["DIG","HATCH"]: _sync_dig_face_guard()
+	_sync_stage_exclusions()
 
 # All offsets below are visual-root pixels. Follow the live prop/hand rather than
 # redrawing a static decal at an old sprite coordinate. No timers or per-frame spawns.
