@@ -160,7 +160,9 @@ internal static class Program
             Check(en != banner,entry.Name+" may not reuse the KINDLE banner");
         }
         int captionChecks=passed-policyChecks-bindingChecks;
-        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks} including locale={localeChecks}, compiled adapter contracts={bindingChecks}, catalog caption contracts={captionChecks}; no running game)");
+        int beforePose=passed;
+        PoseAssetContracts.Verify(Check);
+        Console.WriteLine($"CampfireMapRoutes PASS {passed}/{passed} (production policies={policyChecks} including locale={localeChecks}, compiled adapter contracts={bindingChecks}, catalog caption contracts={captionChecks}, pose/plate contracts={passed-beforePose}; no running game)");
     }
 
     static bool IsHan(Rune r) => r.Value is >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF

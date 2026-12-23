@@ -384,7 +384,7 @@ const REACTIONS := {
 		"Five more minutes, then we climb... zzz"
 	],
 	"COOK": [
-		"res://gemini_silent_icons/scenes/b06_camp_kindle_body.png",
+		"res://gemini_silent_icons/scenes/b06_camp_cook_body.png",
 		"res://gemini_silent_icons/scenes/b06_camp_cook_pot.png",
 		"",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_cook.wav",
@@ -392,7 +392,7 @@ const REACTIONS := {
 		"So tasty! Chef Hakimi's special~"
 	],
 	"HATCH": [
-		"res://gemini_silent_icons/scenes/b06_camp_dig_body.png",
+		"res://gemini_silent_icons/scenes/b06_camp_hatch_body.png",
 		"res://gemini_silent_icons/scenes/b06_camp_hatch_egg.png",
 		"",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_hatch.wav",
@@ -400,7 +400,7 @@ const REACTIONS := {
 		"Oh? The egg is hatching!"
 	],
 	"CLONE": [
-		"res://gemini_silent_icons/scenes/b06_camp_lift_body.png",
+		"res://gemini_silent_icons/scenes/b06_camp_clone_body.png",
 		"",
 		"",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_clone.wav",
@@ -408,7 +408,7 @@ const REACTIONS := {
 		"Shadow Clone! Now there's two of us~"
 	],
 	"EVOLVE": [
-		"res://gemini_silent_icons/scenes/b06_camp_smith_body.png",
+		"res://gemini_silent_icons/scenes/b06_camp_evolve_body.png",
 		"",
 		"",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_evolve.wav",
@@ -416,7 +416,7 @@ const REACTIONS := {
 		"Evolution light! Something's changing~"
 	],
 	"RESTORE": [
-		"res://gemini_silent_icons/scenes/b06_camp_mend_body.png",
+		"res://gemini_silent_icons/scenes/b06_camp_restore_body.png",
 		"",
 		"",
 		"res://gemini_silent_icons/sfx/b06_sfx_camp_restore.wav",
@@ -432,8 +432,9 @@ const POP := 0.18
 const HOLD := 1.90
 const FADE := 0.28
 const ATTACH := {
-	"KINDLE": Vector2(512,-16), "LIFT": Vector2(762,86), "SMITH": Vector2(825,160),
-	"MEND": Vector2(941,252), "DIG": Vector2(512,-28), "COOK": Vector2(805,815), "HATCH": Vector2(512,-16)
+	"KINDLE": Vector2(512,-16), "LIFT": Vector2(705,50), "SMITH": Vector2(905,388),
+	"MEND": Vector2(875,415), "DIG": Vector2(515,24), "COOK": Vector2(805,855), "HATCH": Vector2(688,395),
+	"CLONE": Vector2(330,415), "RESTORE": Vector2(878,255), "EVOLVE": Vector2(515,490)
 }
 var _opt := ""
 var _rt := 0.0
@@ -504,12 +505,13 @@ func _paint(role:String, i:int, pos:Vector2, size:Vector2, angle:float, alpha:fl
 	s.modulate.a = clampf(alpha,0.0,1.0)
 	s.visible = alpha > 0.001
 	if _opt == "KINDLE": _above_caption_clearance(s,-381.0)
-	elif _opt in ["DIG","HATCH"]: _above_caption_clearance(s,-354.0)
+	elif _opt=="DIG": _above_caption_clearance(s,-354.0)
+	elif _opt=="HATCH": _above_caption_clearance(s,-287.0)
 	elif _opt=="LIFT": _above_caption_clearance(s,-343.0)
 	elif _opt=="SMITH" and s.material is ShaderMaterial:
 		s.material.set_shader_parameter("stage_y",Vector3(s.transform.x.y,s.transform.y.y,s.position.y))
 		s.material.set_shader_parameter("stage_x",Vector3(s.transform.x.x,s.transform.y.x,s.position.x))
-		s.material.set_shader_parameter("face_center",_rig.transform*(Vector2(552,155)-FOOT))
+		s.material.set_shader_parameter("face_center",_rig.transform*(Vector2(575,255)-FOOT))
 		s.material.set_shader_parameter("with_caption",1.0 if is_instance_valid(_bubble) else 0.0)
 
 func _stamp(role:String, i:int, pos:Vector2, size:float, angle:float, alpha:float) -> void:
@@ -518,8 +520,8 @@ func _stamp(role:String, i:int, pos:Vector2, size:float, angle:float, alpha:floa
 func _event(t:float, start:float, finish:float) -> float:
 	return sin(PI*clampf((t-start)/(finish-start),0.0,1.0))
 
-# Dig's signed standing art has tall ears. Keep only its foreground glints off
-# the head in source-pixel space. The backlight and the four-note chest are untouched.
+# Shield foreground ink in the selected pose’s source coordinates. The signed
+# DIG and HATCH art have different ear silhouettes; backlighting stays intact.
 func _guard_camp_head(roles:Array) -> void:
 	if not is_instance_valid(_vfx_front): return
 	var shader:=Shader.new()
@@ -528,19 +530,23 @@ shader_type canvas_item;
 render_mode blend_add;
 uniform vec3 source_x;
 uniform vec3 source_y;
+uniform vec2 head_center;
+uniform vec2 head_extent;
 varying vec2 ink_position;
 void vertex() {
 	vec2 world=(MODEL_MATRIX*vec4(VERTEX,0.0,1.0)).xy;
 	ink_position=vec2(dot(world,source_x.xy)+source_x.z,dot(world,source_y.xy)+source_y.z);
 }
 void fragment() {
-	vec2 d=abs(ink_position-vec2(523.0,166.0))-vec2(98.0,101.0);
+	vec2 d=abs(ink_position-head_center)-head_extent;
 	float edge=length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-30.0;
 	COLOR.a*=smoothstep(0.0,26.0,edge);
 }
 """
 	var guard:=ShaderMaterial.new()
 	guard.shader=shader
+	guard.set_shader_parameter("head_center",Vector2(540,290) if _opt=="HATCH" else Vector2(505,225))
+	guard.set_shader_parameter("head_extent",Vector2(84,100) if _opt=="HATCH" else Vector2(105,96))
 	_vfx_front.material=guard
 	for role in roles:
 		for plate in _marks_by_role.get(role,[]):
@@ -577,7 +583,7 @@ void fragment() {
 	float panel = (1.0-smoothstep(-307.0,-248.0,stage.y)) * (1.0-smoothstep(146.0,205.0,dx));
 	float tail = (1.0-smoothstep(-295.0,-249.0,stage.y)) * (1.0-smoothstep(15.0,44.0,dx));
 	float ceiling = (1.0-with_caption*max(panel,tail))*smoothstep(-437.0,-397.0,stage.y);
-	float distance_from_face = length((stage-face_center)/vec2(88.0,85.0));
+	float distance_from_face = length((stage-face_center)/vec2(123.0,113.0));
 	painted.a *= ceiling * mix(1.0,smoothstep(0.85,1.17,distance_from_face),protect_face);
 	COLOR = painted;
 }
@@ -658,9 +664,11 @@ func _configure_plates() -> void:
 		"CLONE":
 			_plates(back,"Aura","heal_orb",1,LILAC)
 			_plates(back,"EchoLight","heal_orb",1,Color("#84bfff"))
-			_plates(front,"Vapor","cloud_puff",4,LILAC,ICE)
-			_plates(front,"Flare","starburst",1,ICE)
-			_plates(front,"Shard","crystal_spark",4,LILAC,ICE)
+			# Put the drifting smoke between the echo and the primary silhouette, so
+			# the closer hand-sign anchor cannot wash out the over-the-shoulder eyes.
+			_plates(back,"Vapor","cloud_puff",4,LILAC,ICE)
+			_plates(back,"Flare","starburst",1,ICE)
+			_plates(back,"Shard","crystal_spark",4,LILAC,ICE)
 		"RESTORE":
 			_plates(back,"Aura","heal_orb",1,HONEY)
 			_plates(back,"Silk","wind_ribbon",1,HONEY)
@@ -750,9 +758,12 @@ func play_rest_option_reaction(option_id: String, locale: String = "zhs", allow_
 	if body:
 		if id == "CLONE":
 			_ghost = _new_sprite(_vfx_back, body, "Echo")
+			_vfx_back.move_child(_ghost,mini(2,_vfx_back.get_child_count()-1))
 		_actor = _new_sprite(_rig, body, "Body")
 		_actor.centered = false
 		_actor.position = -FOOT
+		# The broad rotating rings pass behind the raised index, not over its paint.
+		if id=="LIFT": _actor.z_index=1
 	if prop:
 		_prop = _new_sprite(_rig, prop, "Prop")
 		if id=="HATCH": _build_hatch_parts()
@@ -810,9 +821,8 @@ func _step_hatch_parts(t:float) -> void:
 	var spirit:Sprite2D=_hatch_parts["spirit"]
 	var cup:Sprite2D=_hatch_parts["shell_bottom"]
 	if not (is_instance_valid(crack) and is_instance_valid(lid) and is_instance_valid(spirit) and is_instance_valid(cup)): return
-	# Carry the egg above the raised palm from the first rock, outside both ears.
-	_prop.position+=Vector2(212,11)
-	_hatch_ceiling(_prop,Rect2(-87,-116,173,232))
+	# The R7 cupped hands support the bottom of the shell at the signed anchor.
+	_hatch_ceiling(_prop,Rect2(-87,-116,173,232),-286.0)
 	var opening:=smoothstep(0.92,0.991,t)
 	var released:=maxf(0.0,t-0.92)
 	var shake:=smoothstep(0.78,0.82,t)*(1.0-smoothstep(0.885,0.92,t))
@@ -835,12 +845,12 @@ func _step_hatch_parts(t:float) -> void:
 	var back:=1.0+2.21*pow(rise-1.0,3.0)+1.21*pow(rise-1.0,2.0)
 	var wing:=smoothstep(1.09,1.39,t)
 	var mew:=_strike(t,1.33,0.25,0.10)
-	spirit.position=cup.position+Vector2(-9*back+3.0*wing*sin(released*4.8),11.0-88*back-wing*(5.0*sin(released*6.3)+2.4*mew))
+	spirit.position=cup.position+Vector2(39*back+3.0*wing*sin(released*4.8),11.0-88*back-wing*(5.0*sin(released*6.3)+2.4*mew))
 	var size:=lerpf(0.18,0.56,back)
 	spirit.scale=size*Vector2(1.0+0.04*wing*sin(released*9.5),1.0-0.026*wing*sin(released*9.5))
 	spirit.rotation=wing*(0.055*sin(released*5.05)+0.028*mew)
 	spirit.modulate.a=smoothstep(0.925,1.065,t)
-	_hatch_ceiling(spirit,Rect2(-114,-83,228,166),-366.0)
+	_hatch_ceiling(spirit,Rect2(-114,-83,228,166),-298.0)
 
 func _new_caption_root() -> void:
 	_bubble = _layer("ReactionBubble")
@@ -1096,7 +1106,7 @@ func step_reaction(delta: float) -> void:
 			"LIFT":
 				var gyro:=0.5+0.5*sin(6.4*t)
 				_prop.scale=0.48*Vector2(1.0-0.034*gyro,1.0+0.021*gyro)
-				_prop.position+=Vector2(2.2*sin(5.4*t),-64.0-5.2*gyro-3.0*_event(t,0.40,0.74))
+				_prop.position+=Vector2(2.2*sin(5.4*t),-5.2*gyro-3.0*_event(t,0.40,0.74))
 				_prop.rotation=2.0*t+0.105*sin(5.8*t)
 			"SMITH":
 				var snap:=_strike(t,0.05,0.17)
@@ -1161,7 +1171,11 @@ func step_reaction(delta: float) -> void:
 			# The two sleeping poses face opposite ways. Aim the tail above each ear tip (637,53) / (253,188) in the source art.
 			_bubble.position = Vector2(25,-328) if _pose_idx == 0 else Vector2(-214,-238)
 		else:
-			_bubble.position = Vector2(-46.0,-372.0) if _opt in ["LIFT","DIG","HATCH"] else Vector2(-46.0,-310.0)
+			match _opt:
+				"LIFT","DIG": _bubble.position=Vector2(-46,-372)
+				"COOK": _bubble.position=Vector2(-46,-215)
+				"HATCH": _bubble.position=Vector2(-46,-305)
+				_: _bubble.position=Vector2(-46,-310)
 		var progress := 1.0-pow(1.0-clampf(t/POP,0.0,1.0),3.0)
 		_speech.scale = Vector2.ONE*(0.78+0.22*progress+0.09*sin(PI*progress))
 		_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
@@ -1298,7 +1312,7 @@ func _step_plates(t:float, envelope:float) -> void:
 				var u:=fposmod(t*0.71+i*0.5,1.0)
 				_stamp("Flare",i,at+Vector2(-23+50*i,-23-59*u),0.11+0.055*sin(PI*u)+0.236*_strike(t,0.88,0.26),u*0.5,maxf(sin(PI*u)*0.66,_strike(t,0.88,0.26)))
 		"CLONE":
-			var base:=_rig.transform*(Vector2(415,633)-FOOT)
+			var base:=_rig.transform*(ATTACH["CLONE"]-FOOT)
 			var haze:=smoothstep(0.30,0.72,t)*(1.0-smoothstep(1.91,2.23,t))
 			var puff:=_strike(t,0.19,0.80,0.06)
 			var echo:=base+Vector2(-115*smoothstep(0.13,0.40,t),-66)
@@ -1313,7 +1327,7 @@ func _step_plates(t:float, envelope:float) -> void:
 				var u:=clampf((t-0.16-i*0.025)/0.97,0.0,1.0)
 				_stamp("Shard",i,base+Vector2.from_angle(i*1.57-1.12)*(24+104*u),0.09+0.10*sin(PI*u),2.1*u+i,sin(PI*u))
 		"RESTORE":
-			at=_rig.transform*(Vector2(915,256)-FOOT)
+			at=_rig.transform*(ATTACH["RESTORE"]-FOOT)
 			var bell:=_strike(t,1.52,0.58,0.13)
 			var ticks:=clampf((t-0.145)/0.19,0.0,8.0)
 			var fraction:=fposmod(ticks,1.0)
@@ -1340,7 +1354,7 @@ func _step_plates(t:float, envelope:float) -> void:
 				var q:=at+Vector2.from_angle(ang)*(24+93*u)+Vector2(10*newborn*sin(t*4+i),92*u*u+6*newborn*cos(t*5+i))
 				_stamp("Shard",i,q,0.13+0.127*pop,ang+u*2+0.24*newborn*t,pop)
 		"EVOLVE":
-			var focus:=_rig.transform*(Vector2(512,460)-FOOT)
+			var focus:=_rig.transform*(ATTACH["EVOLVE"]-FOOT)
 			var hit:=_evolution(t)
 			var winding:=0.41*t+0.27*t*t
 			_paint("Shaft",0,focus+Vector2(0,-20),Vector2(1.42,1.02),0,0.51+0.37*hit)
