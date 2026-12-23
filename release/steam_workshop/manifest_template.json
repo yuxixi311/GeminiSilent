@@ -11,10 +11,6 @@
     "GeminiSilentIcons.pck",
     "GeminiSilentText.pck"
   ],
-  "dependencies": [
-    {
-      "id": "BaseLib"
-    }
-  ],
+  "dependencies": [],
   "affects_gameplay": false
 }

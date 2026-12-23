@@ -1,6 +1,6 @@
 using System;
 using System.Reflection;
-using System.IO;
+using System.Threading;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Modding;
@@ -17,43 +17,89 @@ public static class ModEntry
 {
     public const string ModId = "GeminiSilent";
     private static Harmony? _harmony;
-    private static bool _initialized;
+    private static int _initialized;
+    private static int _initializerThread;
+    private static int _assemblySeen;
+    // 0 = waiting, 1 = claimed/queued, 2 = registered, 3 = terminal optional-UI failure.
+    private static int _settingsState;
+
+    private static bool IsBaseLib(Assembly assembly) =>
+        string.Equals(assembly.GetName().Name, "BaseLib", StringComparison.OrdinalIgnoreCase);
+
+    private static void AssemblySeen(object? sender, AssemblyLoadEventArgs args)
+    {
+        // The CLR may call this under the loader lock, before the game invokes BaseLib's
+        // initializer (and possibly off the game thread). Do not touch Godot or the registry.
+        if (IsBaseLib(args.LoadedAssembly)) Volatile.Write(ref _assemblySeen, 1);
+    }
+
+    private static void ObserveLoadedMod(Mod mod)
+    {
+        if (mod.state != ModLoadState.Loaded ||
+            !string.Equals(mod.manifest?.id, "BaseLib", StringComparison.OrdinalIgnoreCase) ||
+            Volatile.Read(ref _assemblySeen) == 0 || mod.assemblies?.Any(IsBaseLib) != true) return;
+
+        if (Interlocked.CompareExchange(ref _settingsState, 1, 0) != 0) return;
+        if (System.Environment.CurrentManagedThreadId == _initializerThread)
+            RegisterReadySettings();
+        else
+            Callable.From(RegisterReadySettings).CallDeferred();
+    }
+
+    private static void RegisterReadySettings()
+    {
+        try
+        {
+            // The only call site that can resolve the optional assembly.
+            BaseLibConfigBridge.Register(RefreshLiveModules);
+            Volatile.Write(ref _settingsState, 2);
+        }
+        catch (Exception ex)
+        {
+            // Registration may already have inserted the panel before a later step failed.
+            // Do not retry a partial registration or interrupt any visual patch.
+            Volatile.Write(ref _settingsState, 3);
+            GD.PushWarning($"[{ModId}] Optional settings initialization failed: {ex.GetBaseException().Message}");
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.AssemblyLoad -= AssemblySeen;
+            ModManager.OnModDetected -= ObserveLoadedMod;
+        }
+    }
+
+    private static void StartOptionalSettings()
+    {
+        _initializerThread = System.Environment.CurrentManagedThreadId;
+        // Subscribe before snapshotting so an assembly or host completion cannot slip
+        // between checking and listening. Detection is also delivered for failed/disabled mods.
+        AppDomain.CurrentDomain.AssemblyLoad += AssemblySeen;
+        ModManager.OnModDetected += ObserveLoadedMod;
+        if (Array.Exists(AppDomain.CurrentDomain.GetAssemblies(), IsBaseLib))
+            Volatile.Write(ref _assemblySeen, 1);
+        foreach (var mod in ModManager.Mods)
+            ObserveLoadedMod(mod);
+        if (Volatile.Read(ref _settingsState) == 0)
+            GD.PushWarning("[GeminiSilent] BaseLib not loaded; running with default visual config (settings UI disabled).");
+    }
+
+    private static void RefreshLiveModules()
+    {
+        Patches.CardFramePatch.RefreshShaderParameters();
+        Patches.CreatureVisualsPatch.RefreshQualityTier();
+        Patches.CreatureVisualsPatch.RefreshCinemaOptions();
+        Patches.CharacterUiPatch.RefreshActivePortraits();
+        Patches.RelicIconPatch.RefreshRelicIconCache();
+        Patches.EnergyOrbPatch.RefreshActiveCounters();
+        Patches.LocalizationPatch.RefreshActiveTable();
+    }
 
     public static void Initialize()
     {
-        if (_initialized) return;
-        _initialized = true;
-
+        if (Interlocked.Exchange(ref _initialized, 1) != 0) return;
         try
         {
-            void RefreshLiveModules()
-            {
-                Patches.CardFramePatch.RefreshShaderParameters();
-                Patches.CreatureVisualsPatch.RefreshQualityTier();
-                Patches.CreatureVisualsPatch.RefreshCinemaOptions();
-                Patches.CharacterUiPatch.RefreshActivePortraits();
-                Patches.RelicIconPatch.RefreshRelicIconCache();
-                Patches.EnergyOrbPatch.RefreshActiveCounters();
-                Patches.LocalizationPatch.RefreshActiveTable();
-            }
-
-            // Never probe the disk for a disabled optional mod.
-            bool settingsReady = false;
-            if (Array.Exists(AppDomain.CurrentDomain.GetAssemblies(),
-                    a => string.Equals(a.GetName().Name, "BaseLib", StringComparison.OrdinalIgnoreCase)))
-            {
-                try
-                {
-                    BaseLibConfigBridge.Register(RefreshLiveModules);
-                    settingsReady = true;
-                }
-                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or TypeLoadException)
-                {
-                    // Missing or incompatible optional settings assembly. Continue installing visuals.
-                }
-            }
-            if (!settingsReady)
-                GD.PushWarning("[GeminiSilent] BaseLib not loaded; running with default visual config (settings UI disabled).");
+            StartOptionalSettings();
 
             _harmony = new Harmony("com.yuxixi311.geminisilent");
             // These patches decorate cards in flight. A conflicting cosmetic

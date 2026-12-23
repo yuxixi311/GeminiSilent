@@ -7,6 +7,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../godot/GeminiSilent/GeminiSilent.json" Link="TestManifests/dev.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../release/steam_workshop/manifest_template.json" Link="TestManifests/workshop.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Remove="FakeBaseLib/**/*.cs" />
     <ProjectReference Include="FakeBaseLib/FakeBaseLib.csproj" />
     <Compile Include="../../src/GeminiSilent.Mod/ModEntry.cs" Link="ModEntry.cs" />

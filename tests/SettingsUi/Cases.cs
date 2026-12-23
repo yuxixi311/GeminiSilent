@@ -7,6 +7,7 @@ using BaseLib.Config;
 using GeminiSilent;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Modding;
 using P = GeminiSilent.Patches.LocalizationPatch;
 
 static class Cases
@@ -39,18 +40,37 @@ static class Cases
     internal static int Run()
     {
         var keys = new HashSet<string> { Sidebar };
+        using var legacy = new LegacyFixture();
+        var ready = ModManager.Entry("BaseLib", ModLoadState.Loaded, typeof(ModConfigRegistry).Assembly);
+        ModManager.Mods.Add(ready);
         ModEntry.Initialize();
+        ModEntry.Initialize();
+        ModManager.Notify(ready);
         var reg = ModConfigRegistry.Registration;
         Check(reg?.Id == ModEntry.ModId && reg.Value.Config.LoadCount == 1 && GD.Warnings.Count == 0 && GD.Errors.Count == 0, "panel registered and loaded");
         if (reg == null) return 1;
+        Check(ModConfigRegistry.Count == 1 && ModManager.Subscribers == 0, "A: hook detached; one immediate panel");
+        Check(reg.Value.Config.FileRead == legacy.ExpectedPath && GeminiSilentConfig.CutInTriggerChance == 35
+            && !GeminiSilentConfig.ReplaceTeammateSilent, "D: prior file path and property names preserved");
+        Check(GeminiSilent.Patches.CardFramePatch.Calls == 1, "A: loading persisted values immediately refreshes visuals");
         var panel = reg.Value.Config;
         var uiType = panel.GetType();
         Check(uiType.FullName == typeof(GeminiSilentConfig).FullName && uiType.IsDefined(typeof(ConfigHoverTipsByDefaultAttribute)), "persistent identity and hover tips");
         panel.SignalReload();
         panel.SignalEdit();
-        Check(GeminiSilent.Patches.CardFramePatch.Calls == 2, "reload + edit refresh live modules");
+        Check(GeminiSilent.Patches.CardFramePatch.Calls == 3, "reload + edit refresh live modules");
         var settings = uiType.GetProperties(BindingFlags.Static | BindingFlags.Public)
             .Where(p => !p.IsDefined(typeof(ConfigIgnoreAttribute))).ToArray();
+        // Literal persisted property names from the pre-bridge v1.0.9 schema, independent
+        // of current runtime property names and UI translation key generation.
+        var legacyKeys = new HashSet<string>(StringComparer.Ordinal) {
+            "EnableMod", "EnableSkeleton", "EnableCardFrame", "EnableCardArt", "EnableIcons",
+            "EnableTextOverride", "EnableCardDirector", "EnableFullScreenFinisherEffects",
+            "EnablePersistentStatusAuras", "EnableExtendedCombatVfx", "CutInTriggerChance",
+            "EnableKillShow", "ShivKillChainThreshold", "PoisonLethalDamageThreshold",
+            "EffectQuality", "CardFrameShimmerSpeed", "ReplaceTeammateSilent"
+        };
+        Check(legacyKeys.SetEquals(settings.Select(p => p.Name)), "D: all 17 original persistence keys");
         var speed = uiType.GetProperty(nameof(GeminiSilentConfig.CardFrameShimmerSpeed))!;
         var slider = speed.GetCustomAttribute<ConfigSliderAttribute>();
         Check(slider != null && slider.Range == (0.0,2.0,0.1) && slider.Format == "{0:0.0}x", "slider metadata preserved");

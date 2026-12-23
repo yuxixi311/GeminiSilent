@@ -12,10 +12,12 @@ static class StartupCases
     static int Main(string[] args)
     {
         if (args.SequenceEqual(new[] { "--no-baselib" })) return CheckRealAbsence();
-        return RunIsolated() == 0 ? Cases.Run() : 1;
+        if (args.SequenceEqual(new[] { "--late-baselib" })) return LateCases.Run();
+        if (LegacyFixture.CheckManifests() != 0 || RunIsolated(false) != 0 || RunIsolated(true) != 0) return 1;
+        return Cases.Run();
     }
 
-    static int RunIsolated()
+    static int RunIsolated(bool late)
     {
         var root = Directory.CreateTempSubdirectory("GeminiSilent-settings-");
         try
@@ -26,11 +28,12 @@ static class StartupCases
                 var src = Path.ChangeExtension(assembly, suffix);
                 File.Copy(src, Path.Combine(root.FullName, Path.GetFileName(src)));
             }
+            if (late) File.Copy(Path.Combine(AppContext.BaseDirectory, "BaseLib.dll"), Path.Combine(root.FullName, "BaseLib.dll"));
             var dotnet = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(),
                 "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"));
             var cmd = new ProcessStartInfo(dotnet) { WorkingDirectory = root.FullName, UseShellExecute = false };
             cmd.ArgumentList.Add(Path.GetFileName(assembly));
-            cmd.ArgumentList.Add("--no-baselib");
+            cmd.ArgumentList.Add(late ? "--late-baselib" : "--no-baselib");
             using var child = Process.Start(cmd) ?? throw new InvalidOperationException("Could not start isolation process.");
             child.WaitForExit();
             return child.ExitCode;

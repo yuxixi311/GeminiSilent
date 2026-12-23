@@ -23,6 +23,7 @@ internal static class BaseLibConfigBridge
         catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Non-fatal config reload skipped: {ex.Message}"); }
         config.ConfigChanged += (_, _) => refresh();
         config.OnConfigReloaded += refresh;
+        refresh(); // Apply already-loaded saved values, including when the host loaded BaseLib late.
     }
 
     private static Type BuildSettingsType()
@@ -30,8 +31,8 @@ internal static class BaseLibConfigBridge
         var assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName("GeminiSilent.OptionalSettings"), AssemblyBuilderAccess.Run);
         var module = assembly.DefineDynamicModule("Settings");
-        // Keep the former type's root namespace and name: BaseLib derives its settings
-        // prefix and persistence ID from this identity. The mod registry key is unchanged.
+        // BaseLib ModConfig derives mod_configs/GeminiSilent.cfg and GEMINISILENT- from
+        // the first namespace segment, not the dynamic assembly name or later Register key.
         var type = module.DefineType(typeof(GeminiSilentConfig).FullName!,
             TypeAttributes.Public | TypeAttributes.Sealed, typeof(SimpleModConfig));
         type.SetCustomAttribute(new CustomAttributeBuilder(
