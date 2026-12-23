@@ -436,8 +436,8 @@ const GOLD := Color("#ffdc86")
 const AQUA := Color("#aaf8ff")
 const ORCHID := Color("#cba2ff")
 const ATTACH := {
-	"KINDLE": Vector2(512,-10), "LIFT": Vector2(724,221), "SMITH": Vector2(745,365),
-	"MEND": Vector2(940,252), "DIG": Vector2(512,-28), "COOK": Vector2(805,815), "HATCH": Vector2(512,-16)
+	"KINDLE": Vector2(512,-16), "LIFT": Vector2(762,86), "SMITH": Vector2(825,160),
+	"MEND": Vector2(941,252), "DIG": Vector2(512,-28), "COOK": Vector2(805,815), "HATCH": Vector2(512,-16)
 }
 var _opt := ""
 var _rt := 0.0
@@ -724,7 +724,7 @@ func step_reaction(delta: float) -> void:
 			# The two sleeping poses face opposite ways. Aim the tail above each ear tip (637,53) / (253,188) in the source art.
 			_bubble.position = Vector2(25,-328) if _pose_idx == 0 else Vector2(-214,-238)
 		else:
-			_bubble.position = Vector2(-46.0,-372.0) if _opt in ["KINDLE","DIG","HATCH"] else Vector2(-46.0,-310.0)
+			_bubble.position = Vector2(-46.0,-372.0) if _opt in ["KINDLE","LIFT","DIG","HATCH"] else Vector2(-46.0,-310.0)
 		var progress := clampf(t/POP,0.0,1.0)
 		_speech.scale = Vector2.ONE*(0.78+0.22*progress+0.09*sin(PI*progress))
 		_speech.modulate.a = progress*(1.0-smoothstep(POP+HOLD,end,t))
@@ -797,7 +797,7 @@ func _draw_reaction(c: Node2D) -> void:
 				var p := at+Vector2(cos(TAU*u+i*2.3)*64,-105*u)
 				_draw_star4(c,p,2+5*sin(PI*u),Color(AQUA if i%2==0 else GOLD,sin(PI*u)))
 		"RESTORE":
-			var center := _rig.transform*(Vector2(906,262)-FOOT)
+			var center := _rig.transform*(Vector2(915,256)-FOOT)
 			var u := clampf(t/1.8,0,1)
 			c.draw_arc(center,56,0,TAU,48,GOLD,4.0,true)
 			c.draw_arc(center,45,0,TAU,48,Color(GOLD,0.65),2.0,true)
