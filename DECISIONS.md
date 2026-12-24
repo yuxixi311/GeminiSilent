@@ -485,3 +485,32 @@
   8. **华丽度三档克制分级**：**Tier S**（先锋 5 卡 + 极少数标志金卡，仅 `华丽收场` 独享全屏暗场大招）/ **Tier A**（其余金卡与主力高频卡：复用精品 `vfx_hd/` + 1–2 层克制通透特效）/ **Tier B**（轻量高频与通用路由：极简流畅猫科身法 + 清脆短光弧与星芒）。
   9. **三分区常驻防遮脸 + 多 Buff 自动柔化**：单态或多态叠加严格保持 **`0.0%` 遮脸**，`≥ 4` 层并发自动平滑柔化次要光环亮度。
   10. **零侵入与双门禁闭环**：`"affects_gameplay": false`、0 负 `z_index`、0 `draw_rect`、0 `Viewport.canvas_transform` 改写、0 图集重排、`hurt`/`die` 单帧瞬时熔断、0 节点泄漏；Layer 1 逐卡自检 → Layer 3 Gate A → 沙盒实测与 60fps 内录 → Layer 3 Gate B 全绿后方可入库。
+
+---
+
+## Teamwork 4 新增持久决策（`2026-12-23 ~ 2026-12-24`）
+
+### D-035：Gemini × Codex Dot（Astra Ultra 子代理群）双代理协同架构 — `CONFIRMED (2026-12-23)`
+- **Decision**: 确立 **Gemini（Antigravity 总控/审美/原画与音效创作/独立视听质检/GitHub 备份与发版把关）× Codex Dot（纯调度层，永远称呼为 Dot，不直接写代码或跑分析，全程分派无限数量 `>= gpt-6.2-astra ultra` 独立子代理并行完成工程实现、Shader、冷缓存回归与实录）** 协同规范，详见 [docs/workflow/GEMINI_CODEX_DOT_WORKFLOW.md](docs/workflow/GEMINI_CODEX_DOT_WORKFLOW.md)。
+- **Rationale**: 结合 Gemini 的多模态审美、原画/音频创作与直觉质检优势，以及 Astra Ultra 多代理在复杂 C#/GDScript/数学网格与严苛自动化冷缓存验证上的工程稳定性。
+- **Consequences**: 所有 Dot 产出的工单回执须经 Gemini 亲自 `read_file` 审片并重跑核心编译/测试后，归档至 `docs/workflow/` 并实时推送备份至 GitHub `wip/*` 分支；未经用户显式签收严禁触碰 `origin/main` 或 Steam `mods/`。
+- **Alternatives considered**: 单一 Agent 兼任全部骨骼/Shader 工程与视觉创作（在 Teamwork 3 复杂动作与长回归链上返工成本过高）。
+
+### D-036：`WO-001R` BaseLib 清单软依赖与任意加载顺序弹性注册 — `CONFIRMED (2026-12-23)`
+- **Decision**: 移除 `godot/GeminiSilent/GeminiSilent.json` 与 `release/steam_workshop/manifest_template.json` 对 `BaseLib` 的硬依赖（`dependencies: []`）；重构 `ModEntry.cs` 与 `BaseLibConfigBridge.cs`，先监听宿主模组就绪通知再扫描已加载态，支持**物理无 BaseLib / BaseLib 先加载 / BaseLib 晚加载**三态安全运行并保留原 `mod_configs/GeminiSilent.cfg` 17 项旧键。
+- **Rationale**: 解决 Steam 评论区反馈的“未启用或排查冲突误关 BaseLib 时模组被宿主阻断导致全外观不生效”痛点；只读审计确认宿主 `ModDependency` 无 optional 字段。
+- **Consequences**: 缺失 BaseLib 时全外观/骨骼/音效以默认配置照常加载，仅跳过设置页注册；`tests/SettingsUi` 扩至 `140/140 PASS`（回执 [docs/workflow/WO-001R-receipt.md](docs/workflow/WO-001R-receipt.md)）。真机三态回归纳入轨 4 `WO-006`。
+
+### D-037：`WO-002R1–R10` 全部 11 项实时营火互动动画与真实 STS2 场景标定 — `CONFIRMED / USER SIGNED OFF (2026-12-24)`
+- **Decision**: 在 `hakimi_rest_site_sprite.gd`、`hakimi_campfire_reaction.gdshader` 与 `b06_camp_*` / `b06_sfx_camp_*` 资产中完成全 11 项实时渲染营火互动（10 套零复用大胆立绘姿势 + 2 套睡姿、多段破壳+翼猫 `HATCH`、三幕作画 `EVOLVE`、动漫漫画特写 `MEND`、双语统一黑魂 3 `BONFIRE LIT` 金字横幅、11 份 44.1kHz 真立体声重制 WAV），并按只读实测的真实 `NRestSiteRoom` 坐标系（`0.380003×` 实机倍率）落地接地 `ReactionStage` 缩放（站姿 `1.345×` 对齐原版静默 `264.1px` 标尺、`COOK` `1.40×`、后排 3/4 席 `0.93×` 景深）、高清原生 `44/72px` 世界补偿字号、四席防撞与视口/顶栏钳位、纯 `u_time` 篝火暖光闪烁着色器与落地阴影。
+- **Rationale**: 早期独立 `0.82×` 夹具掩盖了实机 `0.38×` 下站姿矮于蜷睡、气泡缩至 `7.2px` 不可读、4 席气泡撞车及缺少洞穴暖光融合的实机硬伤；统一接地舞台缩放兼顾零脚滑（`0.000px` 误差）与 R9 全部精调锚点零回归。
+- **Consequences**: 5 套测试 `2,347 / 2,347 PASS`、10 轮×11 动作 `0` 泄漏、51,120 对四席气泡 `0` 重叠、24 段立体声 `L/R ≥ 0.9969`（回执 [docs/workflow/WO-002R10-receipt.md](docs/workflow/WO-002R10-receipt.md)，提交 `309a403`）。已获用户正式签收，作为冻结基线保留。
+- **Alternatives considered**: 插入式预渲染播片动画（用户明确要求实时渲染，不走大招式播片路线）；逐项改写内部像素坐标（容易破坏 R9 精调锚点与护头遮罩）。
+
+### D-038：`v1.1.0` 返工主线排期（轨 1→2→3→4）、轨 1 精准返工边界与水彩卡面 `档 D` 全 92 张锁定 — `CONFIRMED (2026-12-24)`
+- **Decision**:
+  1. 跳过营火临时本地测试包，严格按 **轨 1（常驻能力 VFX `WO-003B`）→ 轨 2（水彩卡面 `WO-004`）→ 轨 3（常规无色卡演出 + 首帧长帧/退出资源债 `WO-005`）→ 轨 4（真机终验与 `v1.1.0` 合并发布 `WO-006`）** 推进；斩杀动画维持 `v4.7` 不替换（沿用 `D-033`）。
+  2. 基于 `WO-003A` 对 `v1.0.6` `hakimi_constellation.gd`（5,247 行）全 35 静默状态真实 GPU 实录，**保留 10 项高辨识度精品**，仅精准重塑紫布撞脸 5 项、蚂蚁微粒/叠加消失项与高价值脚底水洼态（先过 [docs/workflow/WO-003A-metaphor-gate.md](docs/workflow/WO-003A-metaphor-gate.md) 意象门），同步执行六模块零回归拆分、清理 `3.34 MB` 零引用死资产（4 PNG + 5 Shader）及补齐 2 项临时 Buff 别名。
+  3. 轨 2 水彩卡面范围正式拍板为 **`档 D`（全 92 张活跃卡分批重绘，10–12 张/批）**：复用 `E:\WorkSpace\GeminiSilent` 中已获认可的新版水彩《致命毒药 A》与《生存者》，首张优先返工《打击》（硬锁短匕 `1.0–1.3×` 前臂），全批严守 `P-004` 反正面锁死与冷压水彩去 AI 味规范。
+- **Rationale**: `WO-003A` 实拍证明 `v1.0.6` 已实现 `0.00%` 遮脸与 10 项优质绘本风常驻效果，推倒重做得不偿失；用户明确要求统一全 92 张卡面画风消除双画风割裂。
+- **Consequences**: Teamwork 5 首步先请用户拍板 `WO-003A-metaphor-gate.md` 后即启动 `WO-003B` 两切片实施；轨 2 需妥善保留 `E:\WorkSpace\GeminiSilent` 的 65 份 WIP 直到已认可水彩《致命毒药》《生存者》提取入库。

@@ -1,5 +1,9 @@
 # Project State
 
+## 2026-12-24 · Teamwork 4 封盘交接（`wip/b06-next`：`WO-001R` + `WO-002R1–R10` 已签收、`WO-003A` 完检、磁盘清理 `162.65 GB`）
+
+当前完整交接入口见 [HANDOFF.md](HANDOFF.md) 与轨 1 视觉意象确认门 [docs/workflow/WO-003A-metaphor-gate.md](docs/workflow/WO-003A-metaphor-gate.md)。线上公开基线维持 `v1.0.9`（`origin/main` `9cb1b4b`）；开发分支 `origin/wip/b06-next` 已通过 Gemini × Codex Dot（`gpt-6.2-astra / ultra` 独立子代理群）完成并签收：`WO-001R`（移除 BaseLib 硬依赖、支持任意加载顺序与旧配置继承，140/140 PASS）、`WO-002R1–R10`（全部 11 项实时营火互动、10 套零复用姿势、11 份 44.1kHz 真立体声 WAV、真实 `0.380003×` STS2 264px 身高标定、1080p & 1280×800 四人联机防撞与篝火暖光着色器/地影，5 套测试 2,347/2,347 PASS，用户已签收）、以及 `WO-003A`（全 35 项静默常驻能力真实 GPU 现状实录、6 组多态叠压测算、5,247 行 `hakimi_constellation.gd` 六模块拆解蓝图、`sts2.dll` 缺口与 `3.34 MB` 死资产清查）。本机硬盘已安全腾出 `162.65 GB`（`E:` 129.29 GB 可用，`C:` 226.32 GB 可用）。用户已拍板按 **轨 1（常驻能力 VFX 返工 `WO-003B`）→ 轨 2（水彩卡面 `档 D` 全 92 张分批重绘，首修《打击》）→ 轨 3（无色卡演出与长帧/退出债）→ 轨 4（终验发布）** 推进，斩杀维持 `v4.7`；Teamwork 5 首步等用户对 `WO-003A-metaphor-gate.md` 拍板后立即开工 `WO-003B`。
+
 ## 2026-12-22 · v1.0.9 零抽帧动作、联机队友同步与全路径死亡动画签收
 
 [发布与维护](docs/maintenance-1.0.9.md) · [中英文变更](release/steam_workshop/changelog-1.0.9.txt)。全 87 段动画统一 System 1 连续微骨骼表情并对齐 83 段返待机轮廓（0 处头/脸/裙摆抽动），补齐发束/颈头/手腕随动、全 74 动作右肘封口与双腿肤色一致；联机配置升级为默认开启 `ReplaceTeammateSilent = true`（队友战斗骨骼+导演光环+营火右侧镜像+真假商人+头像全同步，左侧 Cut-In 与全屏大招严格隔离本地）；修复 `NGameOverScreen` 跨层 `Reparent` 误触 `hakimi_death_visual.gd._exit_tree()` 导致的正常战败与建筑师结局跪地残留问题。下一批继续推进路线角标与营火互动。
