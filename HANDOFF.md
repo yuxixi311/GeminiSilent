@@ -1,8 +1,8 @@
 # Handoff: GeminiSilent Teamwork 3 → Teamwork 4（`v1.1.0` 返工主线）
 
 **Project root:** `C:\Users\13531\.codex\worktrees\gs-b06-next\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；主仓 `E:\WorkSpace\GeminiSilent` 处于 `main` 并保留 65 份早期水彩 WIP）
-**Checkpointed:** `2026-12-24 12:02 +08:00`
-**Git state:** 活动开发分支 `wip/b06-next`（基于 `origin/main` `v1.0.9` `9cb1b4b`），已完成 `WO-001R`、`WO-002R1–R10`、`WO-003A` 只读归档与本次交接文档更新；提交推送后与 `origin/wip/b06-next` 齐平、工作树 `0` 脏文件、`git ls-files work staging release/steam_workshop/content` == `0`。
+**Checkpointed:** `2026-12-25 01:50 +08:00`
+**Git state:** 活动开发分支 `wip/b06-next`（基于 `origin/main` `v1.0.9` `9cb1b4b`），已完成并由用户签收 `WO-001R`、`WO-002R1–R10`、`WO-003A` 与 **轨 1 `WO-003B`（S1 `bfd8d5a` / S2 `15c5391` / R2 `c45b919` / R3 `4898ab8`）**；提交推送后与 `origin/wip/b06-next` 齐平、工作树 `0` 脏文件、`git ls-files work staging release/steam_workshop/content` == `0`。
 
 > **防剧透说明**：本仓库公开。游戏内存在未在公开玩家文案中宣传的隐藏彩蛋斩杀演出；本文不写其名称与触发条件，查阅实现请看内部 `DECISIONS.md` 与 `src/GeminiSilent.Mod/Patches/KillShowPatch.cs`。
 
@@ -13,8 +13,8 @@
 推进 **`GeminiSilent v1.1.0` 大更新**（合并交付，不零散发版），用户已于 `2026-12-24` 明确拍板以下路线与边界：
 1. **已签收前序里程碑，跳过本地临时测试包**：`WO-002R10` 营火真实场景适配已获用户正式签收（`可以`），用户明确当前**不需要**先打本地测试包（`不需要`），直接推进后续返工。
 2. **严格执行顺序（`按轨123处理`）**：
-   - **轨 1（当前首项 · `WO-003B`）**：常驻能力 / 状态特效精准返工 + `hakimi_constellation.gd`（5,247 行）六模块无损拆分 + 清理 `3.34 MB` 零引用死资产 + 补齐 2 项临时 Buff 别名。**前置门**：等用户对 [docs/workflow/WO-003A-metaphor-gate.md](docs/workflow/WO-003A-metaphor-gate.md) 第四节 `A1–A5 / B1–B4 / C1` 拍板后立即开工。
-   - **轨 2（`WO-004` · 卡面范围已锁定为 `档 D` 全 92 张分批重绘）**：冷压水彩厚涂卡面与系统性“去 AI 味”。首张先修被驳回的《打击》（硬锁短匕刃长 `1.0–1.3×` 前臂，保留 `E:\WorkSpace\GeminiSilent` 中已获认可的新版水彩《致命毒药 A》与《生存者》），随后按 10–12 张/批完成全 92 张（每批必须过文字概念门 + `P-004` 四维姿态矩阵防正面锁死）。
+   - **轨 1（✅ 已签收 · `WO-003B` @ `4898ab8`，`D-039`）**：常驻能力 / 状态特效精准返工 + `hakimi_constellation.gd` 六模块单向 DAG 拆分 + 清理 `3.35 MB` 零引用死资产 + 补齐 2 项临时 Buff 别名，已通过全 35 项+6 组叠压与 10 动作 60Hz 双刃零丢失冷验并获用户签收（**注：用户明确将 `鬼祟 (sneaky)` 的进一步重塑记入下一版本 `v1.1.1+` 待办**）。
+   - **轨 2（🔥 当前首项 · `WO-004` · 锁定 `档 D` 全 92 张分 8 批重绘）**：冷压水彩厚涂卡面与系统性“去 AI 味”。迁入 `E:\WorkSpace\GeminiSilent` 中已获认可的水彩《致命毒药 A》与《生存者》（同步请用户确认是否采纳既有 RC2 水彩《防御》《中和》《小刀》），首修《打击》（硬锁短匕刃长 `1.0–1.3×` 前臂），按 8 批（10–12 张/批）完成全 92 张（每批先过文字概念门 + `P-004` 四维姿态矩阵）。
    - **轨 3（`WO-005`）**：补齐高抓取常规无色卡演出（基于 `docs/batch-04-seal-audit.md` 66 张无色池）+ 根治首次施毒/匕首雨/先制打击起手长帧与退出阶段非零资源计数/工作线程告警。
    - **轨 4（`WO-006`）**：真机 BaseLib 三态（缺库/先加载/晚加载）、1P + 2–4P 联机、1080p & 1280×800（Deck）实机回归，经用户显式签收后合并 `origin/main`、发布 GitHub Release `v1.1.0` 与 Steam 创意工坊 `3856169758`。
 3. **永久不变红线**：`"affects_gameplay": false`；零版本硬锁；免费非商业署名 **ZipZipPipe（胖次狐）** + 非 Google / 非 Mega Crit 官方声明；斩杀动画在 `v1.1.0` **维持 `v4.7` 不替换**；零剧透、零 `U+2726` 字形。
@@ -38,9 +38,15 @@
   - 补全 `sts2.dll` 只读缺口核查（61/61 核心已映射 + 2 项临时 Buff 别名 `TemporaryDexterityPower`/`TemporaryThornsPower`）与 `3.34 MB` 零引用死资产清单（4 PNG + 5 Shader，均 `prod=False, test=False`）。
 - **本机磁盘大清理完成**：安全清理旧已上线 worktree、退役 SDXL 模型/torch、历史录屏归档 `E:\WorkSpace\GeminiSilent-Media` 等共计 **`162.65 GB`**（`E:` 从 `1.47 GB` 升至 **`129.29 GB` 可用**，`C:` 升至 **`226.32 GB` 可用**）；全工具链与核心母版 100% 完好。
 
+- **`WO-003B`（S1 `bfd8d5a` → S2 `15c5391` → R2 `c45b919` → R3 `4898ab8`，回执 `docs/workflow/WO-003B-{S1,S2,R2,R3}-receipt.md`，用户已签收 `D-039`）**：
+  - 将 5,247 行 `hakimi_constellation.gd` 无损拆分为 6 个平铺单向 DAG 模块（保留原 `uid://bydel40rtbtvg`），清理 `3.35 MB` 9 份零引用死资产，新增 `TemporaryDexterityPower` / `TemporaryThornsPower` 别名。
+  - 新绘 6 份无黑晕绘本 `vfx_hd/` 贴图（含 `hakimi_wraith_lunar_dial.png`、`hakimi_status_motifs_{a,b}.png`、`hakimi_abrasive_briar_hd.png`、`hakimi_sneaky_shadow_cat.png`、`hakimi_corrosive_wave_hd.png`），扩展 `hakimi_rim_light.gdshader` 三相位本体着色，完成全 35 项常驻状态视觉返工与 R3 6 项精准构图收口（前层腰链怀表、86° 五刃新月刀扇、左翼次元刀隙+出鞘星刃、黑曜石脚底暗影池、双步 `Transform2D` 剑脊紧贴绯金烈焰鞘、贴腰触媒小瓶）。
+  - 全 5 组回归 **`2,356 / 2,356 PASS`**（`.NET 9 Release` `0W/0E`）、29 冻结态 174 对逐像素 `0 px` 漂移、10 动作 60Hz 双匕首 `2,082 / 2,082` 零丢失、全主矩阵绘层 `0.00%` 遮脸。
+  - **下一版本延后待办（`D-039`）**：用户对 `鬼祟 (sneaky)` 仍不满意，已明确登记至 `v1.1.1+` 下一版本继续重塑，不阻塞当前 `v1.1.0`。
+
 **In progress / unfinished**
-- **等待用户拍板** [docs/workflow/WO-003A-metaphor-gate.md](docs/workflow/WO-003A-metaphor-gate.md) 中的 `A1–A5 / B1–B4 / C1` 视觉意象表，拍板后立即启动 **`WO-003B`**（切片 1 纯架构拆分+死资产清理 → 切片 2 审定视觉返工）。
-- 轨 2（`WO-004` 档 D 全 92 卡水彩返工）、轨 3（`WO-005` 无色卡演出+性能/退出债）、轨 4（`WO-006` 实机三态/联机/Deck 终验与发版）尚未开工。
+- **当前执行中**：轨 2 `WO-004`（档 D 全 92 张冷压水彩卡面分 8 批重绘）——已进入 Batch 1 预生成文字概念与 `P-004` 四维矩阵确认门。
+- 轨 3（`WO-005` 无色卡演出+性能/退出债）、轨 4（`WO-006` 实机三态/联机/Deck 终验与发版）及下一版本 `v1.1.1+` 的 `鬼祟 (sneaky)` 特效继续重塑尚未开工。
 
 **Known issues and uncertainties**
 - **真机实装边界（Unverified）**：`WO-001R`（真机三态 BaseLib）与 `WO-002R10`（真机 4P 营火房间与原生 UI 字体）仅通过独立离线测试与精确数值重建 GPU mock 验证，按用户决策延至轨 4 `WO-006` 统一真机实测。
