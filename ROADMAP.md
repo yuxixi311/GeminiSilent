@@ -1,6 +1,6 @@
 # GeminiSilent 开发路线图（ROADMAP）
 
-## 2026-12-24 · Teamwork 4 → Teamwork 5 交接与 `v1.1.0` 四轨总排期
+## 2026-12-24 · Teamwork 3 → Teamwork 4 交接与 `v1.1.0` 四轨总排期
 
 线上稳定基线为 **`v1.0.9`**（`origin/main` `9cb1b4b`，已完成 Batch 3 状态辨识、Batch 4 92 张本职+小刀战斗演出、全 87 段零抽帧动画、联机队友静默默认同步与全路径死亡动画）。开发分支 **`origin/wip/b06-next`** 已完成并由用户签收 **`WO-001R`（BaseLib 软依赖）** 与 **`WO-002R1–R10`（11 项实时营火互动 + 真实场景尺寸/四席/光影适配）**，并完成轨 1 前置只读全检 **`WO-003A`**。详细接手快照见 [HANDOFF.md](HANDOFF.md)。
 

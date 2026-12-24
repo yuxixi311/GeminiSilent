@@ -488,7 +488,7 @@
 
 ---
 
-## Teamwork 4 新增持久决策（`2026-12-23 ~ 2026-12-24`）
+## Teamwork 3 后半程新增持久决策（`2026-12-23 ~ 2026-12-24`，交接至 Teamwork 4）
 
 ### D-035：Gemini × Codex Dot（Astra Ultra 子代理群）双代理协同架构 — `CONFIRMED (2026-12-23)`
 - **Decision**: 确立 **Gemini（Antigravity 总控/审美/原画与音效创作/独立视听质检/GitHub 备份与发版把关）× Codex Dot（纯调度层，永远称呼为 Dot，不直接写代码或跑分析，全程分派无限数量 `>= gpt-6.2-astra ultra` 独立子代理并行完成工程实现、Shader、冷缓存回归与实录）** 协同规范，详见 [docs/workflow/GEMINI_CODEX_DOT_WORKFLOW.md](docs/workflow/GEMINI_CODEX_DOT_WORKFLOW.md)。
@@ -513,4 +513,4 @@
   2. 基于 `WO-003A` 对 `v1.0.6` `hakimi_constellation.gd`（5,247 行）全 35 静默状态真实 GPU 实录，**保留 10 项高辨识度精品**，仅精准重塑紫布撞脸 5 项、蚂蚁微粒/叠加消失项与高价值脚底水洼态（先过 [docs/workflow/WO-003A-metaphor-gate.md](docs/workflow/WO-003A-metaphor-gate.md) 意象门），同步执行六模块零回归拆分、清理 `3.34 MB` 零引用死资产（4 PNG + 5 Shader）及补齐 2 项临时 Buff 别名。
   3. 轨 2 水彩卡面范围正式拍板为 **`档 D`（全 92 张活跃卡分批重绘，10–12 张/批）**：复用 `E:\WorkSpace\GeminiSilent` 中已获认可的新版水彩《致命毒药 A》与《生存者》，首张优先返工《打击》（硬锁短匕 `1.0–1.3×` 前臂），全批严守 `P-004` 反正面锁死与冷压水彩去 AI 味规范。
 - **Rationale**: `WO-003A` 实拍证明 `v1.0.6` 已实现 `0.00%` 遮脸与 10 项优质绘本风常驻效果，推倒重做得不偿失；用户明确要求统一全 92 张卡面画风消除双画风割裂。
-- **Consequences**: Teamwork 5 首步先请用户拍板 `WO-003A-metaphor-gate.md` 后即启动 `WO-003B` 两切片实施；轨 2 需妥善保留 `E:\WorkSpace\GeminiSilent` 的 65 份 WIP 直到已认可水彩《致命毒药》《生存者》提取入库。
+- **Consequences**: Teamwork 4 首步先请用户拍板 `WO-003A-metaphor-gate.md` 后即启动 `WO-003B` 两切片实施；轨 2 需妥善保留 `E:\WorkSpace\GeminiSilent` 的 65 份 WIP 直到已认可水彩《致命毒药》《生存者》提取入库。

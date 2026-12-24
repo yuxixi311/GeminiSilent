@@ -1,4 +1,4 @@
-# Handoff: GeminiSilent Teamwork 4 → Teamwork 5（`v1.1.0` 返工主线）
+# Handoff: GeminiSilent Teamwork 3 → Teamwork 4（`v1.1.0` 返工主线）
 
 **Project root:** `C:\Users\13531\.codex\worktrees\gs-b06-next\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；主仓 `E:\WorkSpace\GeminiSilent` 处于 `main` 并保留 65 份早期水彩 WIP）
 **Checkpointed:** `2026-12-24 12:02 +08:00`
@@ -53,7 +53,7 @@
 
 | Path | Role | Current relevance |
 | --- | --- | --- |
-| `docs/workflow/WO-003A-metaphor-gate.md` | 轨 1 视觉意象确认门 + 死资产/DLL 补全审计 | **Teamwork 5 第一顺位入口**，等用户拍板 A/B 即开干 `WO-003B` |
+| `docs/workflow/WO-003A-metaphor-gate.md` | 轨 1 视觉意象确认门 + 死资产/DLL 补全审计 | **Teamwork 4 第一顺位入口**，等用户拍板 A/B 即开干 `WO-003B` |
 | `docs/workflow/WO-003A-audit.md` | Dot 35 能力 GPU 量化表 + 5,247 行六模块拆解蓝图 | `WO-003B` 切片 1 拆分的逐行/逐函数/逐字段施工蓝图 |
 | `docs/workflow/WO-002R10-receipt.md` | 已签收营火实机适配完整验收回执 | `WO-002` 终版基线证据与资产 SHA-256 账本 |
 | `docs/workflow/GEMINI_CODEX_DOT_WORKFLOW.md` | Gemini × Codex Dot 双代理协作规范 | 派发 Dot（纯编排，`>= gpt-6.2-astra ultra`）的纪律基准 |

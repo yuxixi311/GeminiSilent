@@ -1,6 +1,6 @@
 # `WO-003A`｜轨 1（常驻能力 VFX 返工）补全审计 & 视觉意象确认门
 
-> **基线**：`wip/b06-next` @ `309a403`（`2026-12-24`）。本文件与 [WO-003A-audit.md](WO-003A-audit.md)（Dot 独立 GPU 35 能力单开/6 组多态叠压实录与 `hakimi_constellation.gd` 5,247 行六模块拆解蓝图）配对使用，作为 **Teamwork 5 启动 `WO-003B` 前的唯一前置确认门**。  
+> **基线**：`wip/b06-next` @ `309a403`（`2026-12-24`）。本文件与 [WO-003A-audit.md](WO-003A-audit.md)（Dot 独立 GPU 35 能力单开/6 组多态叠压实录与 `hakimi_constellation.gd` 5,247 行六模块拆解蓝图）配对使用，作为 **Teamwork 4 启动 `WO-003B` 前的唯一前置确认门**。
 > **本地审片图路径**（gitignored）：`work/dispatch/captures/wo003a_silent_powers_p1.png`、`wo003a_silent_powers_p2.png`、`wo003a_multibuff_combos.png`。
 
 ---
