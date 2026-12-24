@@ -28,6 +28,13 @@ uniform vec3 flash_color : source_color = vec3(1.00, 0.94, 1.00);
 uniform float prismatic_overdrive : hint_range(0.0, 1.0) = 0.0;
 uniform float prismatic_phase : hint_range(0.0, 6.283185) = 0.0;
 
+// Wraith, intangible and shadowmeld are costume-only pigments. The shared
+// clock is supplied by the character's deterministic advance, never by GLSL.
+uniform float wraith_phase : hint_range(0.0, 1.0) = 0.0;
+uniform float intangible_phase : hint_range(0.0, 1.0) = 0.0;
+uniform float shadowmeld_phase : hint_range(0.0, 1.0) = 0.0;
+uniform float phase_clock = 0.0;
+
 varying vec4 v_slot_color;
 uniform float lake_light = 0.;
 uniform float cue_power = 0.0;
@@ -77,6 +84,97 @@ vec3 brush_light(vec3 base, vec3 accent, float opacity) {
 	return paint;
 }
 
+
+// The page-one rectangles are the face/iris entries in the existing character
+// atlas. Keep expression attachments opaque even if the pose swings away from
+// the sampled eye bone; the cue-based soft mask also covers moving face art on
+// secondary costume pages and the neighbouring bangs.
+bool phase_atlas_rect(vec2 p, vec2 origin, vec2 extent) {
+	return all(greaterThanEqual(p, origin - vec2(1.0))) && all(lessThanEqual(p, origin + extent + vec2(1.0)));
+}
+
+float phase_face_atlas(vec2 p) {
+	bool covered = phase_atlas_rect(p, vec2(2581.,522.),vec2(323.,390.))
+		|| phase_atlas_rect(p,vec2(3766.,6.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3766.,198.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3745.,390.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3489.,739.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3678.,582.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3867.,582.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(3678.,774.),vec2(177.,180.))
+		|| phase_atlas_rect(p,vec2(701.,1739.),vec2(69.,52.))
+		|| phase_atlas_rect(p,vec2(658.,1991.),vec2(44.,51.))
+		|| phase_atlas_rect(p,vec2(2904.,924.),vec2(81.,62.))
+		|| phase_atlas_rect(p,vec2(3955.,333.),vec2(78.,45.))
+		|| phase_atlas_rect(p,vec2(4045.,333.),vec2(40.,45.))
+		|| phase_atlas_rect(p,vec2(658.,1869.),vec2(31.,43.))
+		|| phase_atlas_rect(p,vec2(3703.,64.),vec2(50.,50.))
+		|| phase_atlas_rect(p,vec2(2283.,2015.),vec2(40.,24.))
+		|| phase_atlas_rect(p,vec2(1377.,1803.),vec2(58.,30.))
+		|| phase_atlas_rect(p,vec2(3663.,503.),vec2(70.,46.))
+		|| phase_atlas_rect(p,vec2(3703.,6.),vec2(51.,46.))
+		|| phase_atlas_rect(p,vec2(2581.,1020.),vec2(32.,22.));
+	return covered ? 1.0 : 0.0;
+}
+
+vec4 costume_phase(vec4 base, vec2 uv, vec2 atlas_size, float outline) {
+	float ghost = clamp(wraith_phase,0.0,1.0);
+	float intangible = clamp(intangible_phase,0.0,1.0);
+	float shadow = clamp(shadowmeld_phase,0.0,1.0);
+	vec2 eye_delta = v_cue_pos - cue_face;
+	float face = 1.0 - smoothstep(0.90,1.48,length((eye_delta + vec2(26.0,-28.0))/vec2(170.0,182.0)));
+	float iris_rect = 0.0;
+	if (all(lessThan(abs(atlas_size-vec2(4096.,2048.)),vec2(.5)))) {
+		vec2 p = uv * atlas_size;
+		face = max(face,phase_face_atlas(p));
+		iris_rect = (phase_atlas_rect(p,vec2(658.,1991.),vec2(44.,51.))
+			|| phase_atlas_rect(p,vec2(658.,1869.),vec2(31.,43.))) ? 1.0 : 0.0;
+	}
+	float clear_cloth = 1.0-face;
+	float low = smoothstep(-520.0,-40.0,v_local_y);
+	float wave = 0.5 + 0.5*sin(v_local_y*0.023 - phase_clock*2.1 + v_cue_pos.x*.006);
+	float lum = dot(base.rgb,vec3(.299,.587,.114));
+	float pigment = smoothstep(.06,.31,lum);
+
+	// A low-key indigo veil darkens the cloth, not the expression or lashes.
+	vec3 shaded = base.rgb * vec3(.49,.47,.72);
+	shaded += (vec3(1.)-shaded)*vec3(.040,.026,.103)*(.34+.66*pigment);
+	vec3 paint = mix(base.rgb,shaded,shadow*clear_cloth);
+
+	// Blue moonlight and a silver-blue contour on the wraith's existing art.
+	// Modulate remaining headroom rather than adding an overexposed white rim.
+	float moon_edge = 0.08 + 0.22*outline;
+	vec3 moon = mix(paint*vec3(.68,.89,1.00),lum*vec3(.58,.85,1.00),.27);
+	moon += (vec3(1.)-moon)*vec3(.15,.49,.64)*moon_edge*pigment;
+	paint = mix(paint,moon,ghost*clear_cloth);
+
+	// The distinct intangible motif is frosted silver gauze with a shallow
+	// travelling phase ripple. Combining phases uses the softer transmission
+	// envelope, not multiplicative opacity loss.
+	vec3 frost = mix(paint,lum*vec3(.87,.96,1.00),.58);
+	float frost_light = .13+.065*wave+.10*outline;
+	frost += (vec3(1.)-frost)*vec3(.58,.77,.87)*frost_light*pigment;
+	paint = mix(paint,frost,intangible*clear_cloth);
+
+	// Preserve the original pink/gold hue. Only warm chromatic iris pixels
+	// (atlas cells or the immediate eye line in an alternative expression)
+	// receive a small brightness gain; keep black outlines and sclera intact.
+	float chroma = max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
+	float pink = smoothstep(.015,.14,base.r-base.g) * smoothstep(.025,.18,base.b-base.g);
+	float gold = smoothstep(.06,.21,base.r-base.b) * smoothstep(.025,.12,base.g-base.b);
+	float eye_line = 1.0-smoothstep(.60,1.0,length((eye_delta+vec2(42.,0.))/vec2(116.,45.)));
+	float iris = max(iris_rect,eye_line*face) * smoothstep(.09,.25,chroma) * max(pink,gold) * pigment;
+	paint = mix(paint,base.rgb*(1.0+.14*iris),shadow*iris);
+	// A new phase cannot lift any channel over the soft highlight ceiling
+	// unless the original art was already brighter there.
+	paint = clamp(min(paint,max(base.rgb,vec3(.94))),0.0,1.0);
+	float wraith_transmission = mix(.80,.74,low);
+	float intangible_transmission = mix(.705,.64,low) + .012*(wave-.5);
+	float transmission = min(mix(1.0,wraith_transmission,ghost),mix(1.0,intangible_transmission,intangible));
+	transmission = mix(transmission,1.0,face);
+	return vec4(paint,base.a*transmission);
+}
+
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
 	// R20. Only the old 520 x 112 projectile on page 2. Spine still supplies its
@@ -107,6 +205,14 @@ void fragment() {
 	} else if ((1.0 / max(TEXTURE_PIXEL_SIZE.x, 0.000001)) < 3000.0) {
 		// Page-2 VFX/Props Atlas (2048x2048): pure color passthrough, ZERO Page-1 normal bleed!
 		COLOR = albedo;
+		// Secondary costume pages share the phase, but the 2048 prop/VFX
+		// page must keep its original pure passthrough.
+		vec2 sheet = 1.0/TEXTURE_PIXEL_SIZE;
+		if (quality_tier > 0 && max(wraith_phase,max(intangible_phase,shadowmeld_phase)) > 0.0
+			&& !all(lessThan(abs(sheet-vec2(2048.)),vec2(.5)))) {
+			float edge = 1.0 - min(texture(TEXTURE,UV+vec2(4.,0.)*TEXTURE_PIXEL_SIZE).a,texture(TEXTURE,UV-vec2(4.,0.)*TEXTURE_PIXEL_SIZE).a);
+			COLOR = costume_phase(albedo,UV,sheet,edge);
+		}
 	} else if (quality_tier <= 0) {
 		vec3 low_rgb = mix(albedo.rgb, flash_color, clamp(impact_flash * 0.65, 0.0, 0.65));
 		COLOR = vec4(low_rgb, albedo.a);
@@ -174,5 +280,9 @@ void fragment() {
 		// Clean impact flash strictly clipped to opaque character pixels
 		out_rgb = mix(out_rgb, flash_color, clamp(impact_flash * 0.72, 0.0, 0.72));
 		COLOR = vec4(clamp(out_rgb, 0.0, 1.0), albedo.a);
+		if (max(wraith_phase,max(intangible_phase,shadowmeld_phase)) > 0.0) {
+			float edge = 1.0 - min(texture(TEXTURE,UV+vec2(4.,0.)*TEXTURE_PIXEL_SIZE).a,texture(TEXTURE,UV-vec2(4.,0.)*TEXTURE_PIXEL_SIZE).a);
+			COLOR = costume_phase(vec4(clamp(out_rgb,0.0,1.0),albedo.a), UV, 1.0/TEXTURE_PIXEL_SIZE, max(rim_mask,edge));
+		}
 	}
 }

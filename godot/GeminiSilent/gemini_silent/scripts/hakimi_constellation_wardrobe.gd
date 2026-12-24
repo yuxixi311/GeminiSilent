@@ -234,7 +234,7 @@ func _moon() -> void:
 	opacity*=1.-.29*quiet
 	if not _frame._packed_party():
 		# Keep the crescent on the upper hem, away from the planner's pages.
-		var occupied := maxf(_frame._lit(State.PLAN),_frame._lit("master_planner"))
+		var occupied := _frame._lit(State.PLAN)
 		cen+=Vector2(-7.,-17.)*occupied
 		r*=1.-.16*occupied
 	if opacity>0.005:
@@ -458,7 +458,7 @@ func _shore() -> void:
 	# Reflections are short horizontal brushstrokes, not a stack of rings.
 	for j in 14:
 		var a:=_frame._lit(_frame.families[1][j])
-		if a<.005 or j==1 or j==2:continue
+		if a<.005 or j==1 or j==2 or _frame.families[1][j] in ["wraith_form","abrasive","sneaky","speedster","master_planner","intangible","shadowmeld","double_damage"]:continue
 		var x:=-.67*reach+float(j)*(reach*.62+65.)/13.
 		var y:=-6.-(j%4)*5.+sin(_frame._clock*1.7+j)*1.45
 		var p:=Vector2(x,y)
@@ -771,20 +771,11 @@ func _blades() -> void:
 	if ghost>.005:
 		_painter._stroke(tip-Vector2(33,4),tip+Vector2(7,43),hilt+Vector2(14,15),5.,IRIS,ICE,ghost*.86)
 		_painter._stroke(tip-Vector2(44,4),tip+Vector2(4,46),hilt+Vector2(25,12),2.,ICE,IRIS,ghost*.85)
-	var fan:=_frame._lit("fan_of_knives")
-	if fan>.005 or glow>.005:
+	if glow>.005:
 		for j in 3:
 			var corner:=tip+Vector2(3.-4.*j,(float(j)-1.)*height*.132+3.)
-			_painter._stroke(corner-Vector2(27.+glow*12.,(1.-j)*9.),corner,hilt+Vector2(4.,11.*j-12.),2.6,ICE,Paint.PEARL,maxf(fan*.81,glow))
-			_painter._star(corner,4.+glow*3.,Paint.PEARL,maxf(fan*.78,glow),.18)
-	var blade:=_frame._lit("infinite_blades")
-	if blade>.005:
-		var n:=fposmod(_frame._clock*.55,1.)
-		var loc:=hilt.lerp(tip,n)+Vector2(-18.*n,4.-10.*n)
-		if not _painter._wet_points.is_empty(): _painter._flush_wash()
-		_painter._swatch(1,loc,Vector2(58.,52.),-2.67,blade*sin(PI*n)*.85)
-		_painter._star(loc-Vector2(12,3),6.4,ICE,blade*sin(PI*n))
-	_painter._star(clasp,8.,GOLD,_frame._lit("accuracy"),.17*sin(_frame._clock))
+			_painter._stroke(corner-Vector2(27.+glow*12.,(1.-j)*9.),corner,hilt+Vector2(4.,11.*j-12.),2.6,ICE,Paint.PEARL,glow)
+			_painter._star(corner,4.+glow*3.,Paint.PEARL,glow,.18)
 	var dart:=_frame._lit("helical_dart")
 	if dart>.005:
 		_painter._stroke(tip+Vector2(0,17),clasp+Vector2(12.,25.),hilt+Vector2(9,-13),3.1,ROSE,Paint.PEARL,dart)
@@ -814,25 +805,9 @@ func _vial() -> void:
 			var t:=fposmod(.55*_frame._clock+.25*j,1)
 			var bubble:=neck+Vector2(23*t+5*sin(t*7.3),-47*t)
 			_painter._disk(bubble,1.9+1.2*t,Color(EMERALD,fog*(1.0-t)))
-	var wave:=_frame._lit("corrosive_wave")
-	if wave>0:
-		_painter._stroke(c+Vector2(39,-32),cen+Vector2(44,18),cen+Vector2(-47,18),3.1,ICE,EMERALD,wave)
-	_painter._tex(FLASK,c,Vector2(71,78)*size,tilt,a,Color("e8e1fa"))
+	var amber:=_frame._lit("accelerant")
+	_painter._tex(FLASK,c,Vector2(71,78)*size,tilt,a*(1.-amber),Color("e8e1fa"))
 	_painter._star(neck+Vector2(6,-4),6.2,Paint.PEARL,_frame._lit("concoct"),.3)
-	var droplet:=_frame._lit("envenom")
-	if droplet>0:
-		var t:=fposmod(_frame._clock*.71,1.0)
-		var drop:=cen+Vector2(-.7,21*size+(ebb.y-cen.y-21*size)*t*t)
-		_painter._glow(drop,10,EMERALD,.54*droplet)
-		if not _painter._wet_points.is_empty(): _painter._flush_wash()
-		_painter._stamp(_painter.back_canvas,DROPLET,drop,Vector2(10,15),-.06,droplet*(1-smoothstep(.76,.99,t)))
-		var at:=1.0-smoothstep(.03,.45,t)
-		_painter._stroke(ebb-Vector2(16+22*t,1),ebb+Vector2(3,6),ebb+Vector2(14+22*t,0),1.8,EMERALD,ICE,at*droplet)
-		_painter._stroke(cen+Vector2(-19,-4),cen+Vector2(-5,4+3*sin(_frame._clock*2.65)),cen+Vector2(16,-6),2.56,IRIS,EMERALD,droplet*.95)
-	var active:=_frame._lit("accelerant")
-	if active>0:
-		_painter._stroke(cen+Vector2(-17,-7),cen+Vector2(10,6),cen+Vector2(16,-12),2.53,ICE,Paint.PEARL,active)
-		_painter._star(cen+Vector2(14,-6),5.9,EMERALD,active)
 
 
 func _focus(j:int) -> Vector2:
@@ -863,14 +838,9 @@ func _echo_notes() -> void:
 		var t:=float(e[0])
 		var proc:=bool(e[1])
 		if not proc and not _frame._cast.is_empty():continue
+		if str(e[2]) in REWORK_IDS:continue
 		if not _frame._packed_party() and (j==2 or str(e[2]) in ["serpent_form","abrasive","afterimage","footwork"]):continue
 		var at:=_focus(j)
-		if e[1] and str(e[2])=="wraith_form":
-			var fall:=sin(PI*t)*_frame._fade
-			var low:=at+Vector2(-16.,18.+29.*t)
-			_painter._stroke(at-Vector2(35.,8.),low+Vector2(-11.,4.),low+Vector2(33.,-3.),4.5,IRIS,INK,fall)
-			_painter._swatch(1,low,Vector2(82.,73.),2.3,fall*.64)
-			continue
 		var accent:=1. if _frame._last_note==j else (.78 if _frame._notes.size()==2 else .37)
 		var shade:=_frame._fade*accent*(.73 if not proc or not _frame._cast.is_empty() else .91)
 		var celadon:bool=j==2
@@ -911,8 +881,6 @@ func _echo_notes() -> void:
 		if proc and j==3:
 			# Shared shiv, independent evidence. Accuracy lights the clasp.
 			# Phantom leaves a second translucent cutting arc at the tip.
-			if "accuracy" in e[3]:
-				_painter._swatch(0,_pleat(.354),Vector2(74.,82.)*size,-t*.56,bloom)
 			if "phantom_blades" in e[3]:
 				_painter._swatch(1,_pleat(.607)+Vector2(-13,-19.*reach),Vector2(121.,92.)*size,-2.54-.35*t,bloom)
 				_painter._stroke(at+Vector2(30,12),at+Vector2(-49,44),at+Vector2(-81,-29.*reach),5.,ROSE,IRIS,bloom)
@@ -992,8 +960,8 @@ func _fleeting() -> void:
 		var point:=anchor.lerp(rest,between)+Vector2(0,-47*sin(PI*between))
 		var pulse:=sin(t*PI)
 		var power:=maxf(energy,pulse)*_frame._fade
-		var scale_mark:=1.21-.24*_frame._chart
-		_painter._glow(point,27+17*pulse,Color("f7b263"),power*.58)
+		var scale_mark:=1.62-.24*_frame._chart
+		_painter._glow(point,33+17*pulse,Color("eeb473"),power*.65)
 		var sail:=Vector2(21*scale_mark,-7)
 		_painter._stroke(point-sail,point+Vector2(4,9.5),point+sail,1.74,Color("f7ac60"),Paint.PEARL,power*.91)
 		_painter._stroke(point-sail*1.63,point+Vector2(-15,-6),point-Vector2(8,1),1.6,ROSE,Paint.LACE,power*.80)
@@ -1017,7 +985,7 @@ func _fleeting() -> void:
 			3: site=_pleat(.50)
 		var fired:=false
 		for id in _frame.families[g]:
-			if not id in State.BRIEF or id=="energy_next_turn" or id=="burst":
+			if not id in State.BRIEF or id=="energy_next_turn" or id in REWORK_IDS:
 				continue
 			var amount:=_frame._lit(id)
 			var age:=float(_frame._signals.get(id,0))
@@ -1053,17 +1021,6 @@ func _embroidery() -> void:
 	var airy:=1.-.47*_frame._crowd
 	var wave:=sin(_frame._clock*1.87)
 	var quiet_card:=Color("c6dbf8")
-	if _frame._chart>.008:
-		var shiver:=_frame._lit("wraith_form")
-		if shiver>.004:
-			_painter._stamp(_painter.back_canvas,MANTLE,_land(.288,.395),Vector2(-138.,119.)*airy,-.24+.12*wave,shiver*(.72-.54*_frame._crowd),Color("afa8ec"))
-		var eyes:=_frame._lit("sneaky")
-		if eyes>.004:
-			_painter._stamp(_painter.back_canvas,GAZE,_land(.404,.64),Vector2(121.,86.)*airy,.0,eyes*(.98-.70*_frame._crowd))
-	if _frame._lake>.005:
-		var swift:=_frame._lit("speedster")
-		if swift>.004:
-			_painter._swatch(1,Vector2(-88.*_frame._room,-23.),Vector2(108.,42.)*airy,.02,swift*(.82+.18*wave))
 	if _frame._packed_party() and _frame._show(3)>.004:
 		var ghost:=_frame._lit("phantom_blades")
 		if ghost>.004 and _frame._case_fold<.5:
@@ -1072,9 +1029,6 @@ func _embroidery() -> void:
 			var tilt:=-1.72+.13*wave+.045*_frame._angles[0]
 			var under:=.13 if _frame._cast in ["phantom_blades","fan_of_knives","infinite_blades"] else .73
 			_painter._silver_at(hilt,(79.+10.*draw)*airy,tilt,sin(_frame._clock*2.05),ghost*under)
-		var jewel:=_frame._lit("accuracy")
-		if jewel>.004 and _frame._case_fold<.5:
-			_painter._stamp(_painter.back_canvas,GLINT,_pleat(.438),Vector2(41.,42.)*airy,.25*wave,jewel*.91)
 	if _frame._boat>.004 and (_frame._chart<=.48 or _frame._packed_party()):
 		var mast:=_focus(4)
 		var plate:=_frame._lit("plating")
@@ -1133,18 +1087,10 @@ func _party_charms() -> void:
 		_painter._star(crest+Vector2(15.,-14.)*size,6.*size,Paint.PEARL,_frame._boat*.87)
 	if box>.004:
 		var tilt:=-.15+_frame._angles[0]*.16
-		var open:=_frame._lit("fan_of_knives")
 		_painter._rope(pin,fan+Vector2(36.,-8.)*size,box)
 		if not _painter._wet_points.is_empty():_painter._flush_wash()
 		# The pocket and fan move as one. Use existing atlas frames in a single
 		# contiguous pass, so the three readable silhouettes share a texture.
-		if open>.004:
-			var fold:=.53+.055*sin(_frame._clock*1.83)+.14*_frame._accent(3)
-			var shimmer:=sin(_frame._clock*2.23)
-			for k in 3:
-				var side:=float(k-1)
-				var point:=fan+Vector2(8.5*side,-6.+2.*absf(side))*size
-				_painter._silver_at(point,(74.-6.*absf(side))*size,tilt*.39+side*fold,.27*shimmer+.24*side,open)
 		var dims:=Vector2(111.,41.)*size
 		_painter.back_canvas.draw_set_transform(fan+Vector2(0.,6.)*size,tilt)
 		_painter.back_canvas.draw_texture_rect_region(Paint.WEFT,Rect2(-dims*.5,dims),Rect2(0.,5.,1536.,430.),Color(1.,1.,1.,box))
@@ -1154,9 +1100,7 @@ func _party_charms() -> void:
 		var tilt:=_frame._angles[1]-.15
 		_painter._rope(pin,flask+Vector2(4.,-17.).rotated(tilt)*size,glass)
 		_painter._glow(flask,32.*size,ICE,glass*.16)
-		_painter._tex(FLASK,flask,Vector2(60.,66.)*size,tilt,glass,Color("e2eafa"))
-		var fall:=fposmod(.74*_frame._clock,1.)
-		_painter._stamp(_painter.back_canvas,DROPLET,flask+Vector2(0.,21.+17.*fall*fall)*size,Vector2(9.,14.)*size,0.,_frame._lit("envenom")*(1.-smoothstep(.58,1.,fall)))
+		_painter._tex(FLASK,flask,Vector2(60.,66.)*size,tilt,glass*(1.-_frame._lit("accelerant")),Color("e2eafa"))
 
 
 # Close states show a short piece of the same sky. The left tip curves back,
@@ -1427,39 +1371,10 @@ func _wear_knives() -> void:
 			uv.append(Vector2(lerpf(.316,.738,u),lerpf(.142,.371,v)))
 			colors.append(c)
 	RenderingServer.canvas_item_add_triangle_array(_painter.front_canvas.get_canvas_item(),_painter._grid_index(8,1),pts,colors,uv,PackedInt32Array(),PackedFloat32Array(),Paint.WEFT.get_rid())
-	var split:=_frame._lit("fan_of_knives")
 	var ghost:=_frame._lit("phantom_blades")
 	var forge:=_frame._lit("infinite_blades")
-	var jewel:=_frame._lit("accuracy")
-	if forge>.004:
-		# Three short, parallel steel insets. Each slides back into the same stitched pocket.
-		for n in 3:
-			var slide:=.5+.5*cos(2.78*_frame._clock-n*1.48)
-			var root:=at+Vector2(7.-4.*slide,(n-1)*7.).rotated(angle)
-			var extent:=55.+15.*slide+lift*9.
-			var orient:=angle-PI*.5
-			var size:=Vector2(.4,1.)*extent
-			_painter.front_canvas.draw_set_transform(root,orient)
-			_painter.front_canvas.draw_texture_rect_region(Paint.SILVER_PROP,Rect2(-size*Vector2(.5,.634),size),Rect2(512.,640.,256.,640.),Color(.96,1.,1.09,a*forge))
-			_painter.front_canvas.draw_set_transform(Vector2.ZERO)
-		var gleam:=at+Vector2(-11.+9.*sin(_frame._clock*2.1),-2.).rotated(angle)
-		_painter._ink(_painter.front_canvas,7,gleam,12.+8.*lift,angle,a*forge*.82)
 	if ghost>.004:
 		_phantom25(at,a*ghost*(.17 if _frame._cast=="phantom_blades" else 1.),_frame._herald("phantom_blades"),forge)
-	if split>.004:
-		for n in 3:
-			var point:=at+Vector2(-14.-3.*split,5.*(n-1)).rotated(angle)
-			_painter._ink(_painter.front_canvas,7,point,8.+ghost*7.+3.*split,angle,clampf(split+ghost*(.6+.4*sin(3.*_frame._clock+n)),0.,1.)*a)
-	if jewel>.004:
-		var focus:=_frame._herald("accuracy")
-		var mount:=at+Vector2(21.,1.).rotated(angle)
-		_painter._ink(_painter.front_canvas,6,mount,25.+focus*12.,angle+.55,jewel*a)
-		var tip:Vector2=_frame._steel[1]
-		var grip:Vector2=_frame._steel[0]
-		if _frame._holds_edge[0] and Geometry2D.get_closest_point_to_segment(_frame._eyes,grip,tip).distance_to(_frame._eyes)>47. and tip.distance_to(grip)>5.:
-			var loc:=grip.lerp(tip,.82+.15*sin(_frame._clock*1.92))
-			_painter.front_canvas.draw_line(grip.lerp(tip,.23),tip,Color("ffe49a",a*jewel*.94),2.1,true)
-			_painter._ink(_painter.front_canvas,6,loc,23.+14.*focus,.13,jewel*a)
 
 
 # The clasp and the poison on the steel stay in front. The textile and
@@ -1467,7 +1382,7 @@ func _wear_knives() -> void:
 func _charge_glass() -> void:
 	var a:=_frame._flask_opacity()
 	if a<.005:return
-	_g24_cord(_frame._flask_clasp,a,_frame._tincture("envenom"))
+	_g24_cord(_frame._flask_clasp,a,0.)
 	_painter._cameo(_painter.front_canvas,0,_frame._flask_clasp,Vector2(13.,13.),_frame._flask_lean,a,Color("e2d7ff"))
 
 var _flask_fold_uv:=PackedVector2Array([Vector2(.157,.091),Vector2(.391,.166),Vector2(.322,.192),Vector2(.168,.228)])
@@ -1501,7 +1416,6 @@ func _hang_flask() -> void:
 	if amber<.996:
 		_painter._tex(FLASK,p+Vector2(-3.,-1.)*s,Vector2(38.,42.)*s,_frame._flask_lean,a*(1.-amber),Color("dde4ff"))
 		_painter._ink(_painter.back_canvas,7,p+Vector2(-6.,-2.)*s,12.*s,.13,a*(1.-amber)*.84,Color("dcfff7"))
-	_phial(p,a,amber,s)
 
 # A continuous waist seam. Above it the two stars stay free. Below it, the sky opens
 # only when the wearer has an enduring landscape, never just for one passing step.
@@ -1569,7 +1483,7 @@ func _mantle_fold(front:bool) -> void:
 	if gleam>.03:_painter._ink(canvas,6,pin,21.+6.*gleam,_frame._clock,gleam*a)
 
 
-func _g24_cord(p:Vector2,alpha:float,hot:float) -> void:
+func _g24_cord(p:Vector2,alpha:float,_hot:float) -> void:
 	# The guardians keep their own seam behind the belt. Nothing runs
 	# from the stopper across the costume to either hand.
 	var spirit:=_frame._lit("serpent_form")
@@ -1578,78 +1492,6 @@ func _g24_cord(p:Vector2,alpha:float,hot:float) -> void:
 		var tuck:=_frame._belt+Vector2(-30.,4.)
 		var spout:=p
 		_painter._g24_flow(_painter.front_canvas,spout,spout+Vector2(-10.,-6.),_frame._belt+Vector2(-4.,9.),tuck,3.7+1.7*surge,Color("58759d"),Color("9896df"),alpha*spirit*(.31+.49*surge),_frame._clock*.49)
-	if hot<.006:return
-	var release:=float(_frame._flashes.get("envenom",2.))
-	var pulse:=smoothstep(.0,.087,release)*(1.-smoothstep(.24,.58,release))
-	for i in range(0,4,2):
-		if not _frame._holds_edge[i>>1]:continue
-		var base:Vector2=_frame._steel[i]
-		var tip:Vector2=_frame._steel[i+1]
-		var length:=tip.distance_to(base)
-		if length<4. or length>110. or Geometry2D.get_closest_point_to_segment(_frame._eyes,base,tip).distance_to(_frame._eyes)<39.:continue
-		var metal:=tip-base
-		var normal:=metal.orthogonal().normalized()
-		var heel:=base+metal*.12
-		var edge:=heel.lerp(tip,.49)+normal*.91
-		var strength:=alpha*hot*(1.-.12*_frame._crowd)
-		# One soft film confined to the visible steel. Its quiet highlight
-		# stays put. A real application sends a pearl along that edge once.
-		_painter._g24_flow(_painter.front_canvas,heel,edge,tip-metal*.23,tip,5.7+1.6*pulse,Color("549481"),Color("b8f5a2"),strength*(.91+.09*pulse),.72)
-		var dew:=tip+Vector2(.7,3.4+.71*sin(2.6*_frame._clock+i))
-		_painter._stamp(_painter.front_canvas,DROPLET,dew,Vector2(12.,16.),.09,.86*strength,Color(.51,1.16,1.52))
-		if pulse<.004:continue
-		var t:=smoothstep(.0,.42,release)
-		var bead:=heel.lerp(tip,t)+normal*(1.43*sin(PI*t))
-		_painter._ink(_painter.front_canvas,7,bead,11.+10.*pulse,.18,strength*pulse,Color("e4ffcd"))
-		var fall:=smoothstep(.28,.575,release)
-		if fall>.003:
-			_painter._stamp(_painter.front_canvas,DROPLET,dew+Vector2(1.2*fall,18.*fall*fall),Vector2(18.,21.),.07,strength*pulse,Color(.55,1.15,1.22))
-
-
-func _g31_reflux(layer:Node2D,p:Vector2,a:float,s:float,rest:=0.) -> void:
-	if a<.004:return
-	var age:=float(_frame._flashes.get("accelerant",2.))
-	var lift:=smoothstep(.03,.465,age)
-	var kick:=smoothstep(.0,.072,age)*(1.-smoothstep(.44,.74,age))
-	var swing:=rest+.047*sin(2.34*_frame._clock)+.109*kick*sin(TAU*lift)
-	var axis:=Vector2(0.,1.).rotated(swing)*s
-	if _frame._gear_rest():
-		# Rock around the cork rather than pulling it off the belt.
-		p+=(axis-Vector2(0.,s).rotated(rest))*35.
-	var out:=Vector2(axis.y,-axis.x)
-	var low:=p+axis*19.+out*6.
-	var high:=p-axis*16.+out*5.
-	var arm:=out*(31.+24.*kick)
-	var a1:=low+arm+axis*(13.+6.*kick)
-	var a2:=high+arm-axis*(5.+11.*kick)
-	_painter._g24_flow(layer,low,a1,a2,high,(4.1+3.1*kick)*s,Color("74578c"),Color("c59891").lerp(Color("ffba62"),kick),a*(.49+.44*kick),.23+.04*sin(2.*_frame._clock)+lift)
-	_painter._g32_glass(layer,p-axis*1.8,Vector2(86.,78.)*s,swing,a,kick)
-	var pool:=p+axis*(15.+1.55*sin(2.7*_frame._clock))
-	var returned:=smoothstep(.26,.49,age)*(1.-smoothstep(.51,.79,age))
-	_painter._stamp(layer,DROPLET,pool,Vector2(37.,32.)*s,swing,a*(.74-.51*kick),Color("ecc19f"))
-	if kick<.004 and returned<.004:return
-	# A single bead pulls the thinner column behind it, then the upper
-	# chamber takes that light. No second silhouette or screen flash.
-	var bead:=low.bezier_interpolate(a1,a2,high,lift)
-	var tail:=low.bezier_interpolate(a1,a2,high,maxf(.0,lift-.28))
-	var mid:=low.bezier_interpolate(a1,a2,high,maxf(.0,lift-.14))
-	_painter._g24_flow(layer,tail,mid,mid,bead,7.*s,Color("d06239"),Color("ffbe67"),kick*a,lift)
-	_painter._stamp(layer,DROPLET,bead,Vector2(62.,43.)*s,PI+1.1*cos(PI*lift),a*kick,Color("ffc38a"))
-	_painter._stamp(layer,DROPLET,p-axis*10.,Vector2(43.,28.)*s,PI+swing,a*returned,Color("ffa25e"))
-
-
-func _phial(p:Vector2,alpha:float,amber:float,s:float) -> void:
-	var wave:=_frame._tincture("corrosive_wave")
-	var side:=.72+.28*_frame._side_span()
-	var drift:=sin(_frame._clock*2.43)
-	if amber>.004:
-		_g31_reflux(_painter.back_canvas,p,alpha*amber,s,_frame._flask_lean)
-	if wave>.004:
-		# A suspended blue bead at the bottle's foot names the current
-		# turn. No tube or permanent strand to the shore.
-		var tap:=p+Vector2((19.+6.*amber)*side,17.+6.*amber+1.7*drift)
-		_painter._stamp(_painter.back_canvas,DROPLET,tap,Vector2(36.,29.),-.16,alpha*wave,Color(.39,1.11,2.24))
-		_painter._ink(_painter.back_canvas,7,tap+Vector2(-2.,2.),7.8,.26,alpha*wave*.64,Color("ecfff5"))
 
 
 func _g25_mist(bank:Vector2,fog:float) -> void:
@@ -1716,48 +1558,12 @@ func _g25_mist(bank:Vector2,fog:float) -> void:
 func _prescription() -> void:
 	if _frame._show(2)<.004:return
 	var fog:=_frame._tincture("noxious_fumes")*(1.-.18*_frame._crowd*(1.-_frame._herald("noxious_fumes")))
-	var tide:=_frame._tincture("corrosive_wave")
-	var amber:=_frame._tincture("accelerant")
-	var side:=.52+.48*_frame._side_span()
 	# The wake stays on the ground while the cat turns upside down.
 	# Take off and rejoin the boot smoothly without dragging the fog across the eyes.
 	var shore:=_frame._instep.lerp(Vector2(36.,-28.),_frame._turn_fade)
 	var bank:=shore+Vector2(19.,-13.)
 	bank.y=minf(-25.,bank.y)
 	_g25_mist(bank,fog)
-	# _hang_flask owns the rear only in idle. Preserve a genuine tick
-	# through a main action, without placing a second glass on the belt.
-	if not _frame._gear_rest() and amber>.004 and _frame._answer("accelerant")>.004:
-		var p:=_frame._glass_socket
-		if p.distance_to(_frame._eyes)>86. and p.y< -41.:
-			_g31_reflux(_painter.back_canvas,p,amber,.74)
-	if tide<.005:return
-	# A low, broken reflection below the bottle. The main wave belongs to
-	# the target. Each confirmed draw sends just one short spray out.
-	var idle:=_frame._glass_socket
-	var source:=idle+Vector2((19.+6.*amber)*side,17.+6.*amber)
-	if not _frame._gear_rest():
-		source=_frame._g24_origin().lerp(bank+Vector2(-31.,-46.),_frame._turn_fade)+Vector2(31.*side,11.)
-	source.y=clampf(source.y,minf(-41.,_frame._eyes.y+53.),-41.)
-	var shoal:=bank+Vector2(29.*side,-3.+1.7*sin(_frame._clock*2.1))
-	var span:=(56.+7.*sin(_frame._clock*1.9))*side
-	_painter._tex(Paint.LAKE,shoal,Vector2(1.62*span,14.),-.068,tide*.53,Color("87d8f3"))
-	_painter._g24_flow(_painter.back_canvas,shoal-Vector2(span*.54,1.),shoal-Vector2(span*.37,-5.),shoal+Vector2(span*.26,4.),shoal+Vector2(span*.52,-2.),2.6,Color("5279ba"),Color("92e1d5"),tide*.65,.45)
-	for i in 4:
-		var age:float=_frame._drips28[i]-.017*i
-		if age<.0 or age>.45:continue
-		var t:=smoothstep(.0,.26,age)
-		var a:=tide*smoothstep(.0,.04,age)*(1.-smoothstep(.17,.44,age))
-		if a<.005:continue
-		var dest:=source+Vector2((89.+7.*i)*side,-8.+12.*(i%2))
-		var arc:=source+Vector2(22.*side,-19.-4.*i)
-		var turn:=dest+Vector2(-35.*side,-16.)
-		var bead:=source.bezier_interpolate(arc,turn,dest,t)
-		var tail:=source.bezier_interpolate(arc,turn,dest,maxf(0.,t-.52))
-		var mid:=source.bezier_interpolate(arc,turn,dest,maxf(0.,t-.26))
-		_painter._g24_flow(_painter.back_canvas,tail,mid,mid,bead,6.5,Color("465195"),Color("57ddd5"),a,.62)
-		_painter._stamp(_painter.back_canvas,DROPLET,bead,Vector2(51.,38.)*(1.-.42*t),-1.85+.78*t,a,Color(.33,1.12,2.17))
-		_painter._ink(_painter.back_canvas,7,bead,13.-3.*t,.38,a*.73,Color("fff4d9"))
 
 const VIPERS:=[SERP_L,SERP_M,SERP_R]
 const BOUNDS:=[Rect2(60.,135.,394.,682.),Rect2(355.,12.,366.,817.),Rect2(523.,174.,456.,556.)]
@@ -1918,7 +1724,6 @@ func _snake(index:int,root:Vector2,height:float,width:float,lean:float,flash:flo
 
 func _guardians() -> void:
 	var snakes:=_frame._lit("serpent_form")
-	var thorn:=_frame._lit("abrasive")
 	var opening:=_frame._cast=="serpent_form"
 	if opening:snakes=maxf(snakes,smoothstep(.14,.49,_frame._cast_age)*(1.-smoothstep(1.00,1.32,_frame._cast_age))*_frame._fade)
 	if snakes>.005:
@@ -1946,36 +1751,7 @@ func _guardians() -> void:
 		_snake(0,well+Vector2(-69.+11.*lift,-2.),(162.-27.*lift)*z,(96.-5.*lift)*z,(-30.+3.*lift)*z,surge,a*.94,raised)
 		_snake(1,well+Vector2(-7.+7.*lift,6.),216.*z,106.*z,-10.*z,surge,a,raised)
 		if not raised.is_empty():_viper_glint(raised,a)
-	if thorn>.005:_thorn_seam(thorn)
 
-
-func _thorn_seam(a:float) -> void:
-	var pulse:=_frame._herald("abrasive")
-	var width:=minf(_frame._length*.67,211.)
-	var pin:=_frame._pinbone+Vector2(-2.,3.)
-	var pts:=PackedVector2Array()
-	var tex:=PackedVector2Array()
-	var col:=PackedColorArray()
-	for i in 15:
-		var u:=i/14.
-		var d:=lerpf(.16,.88,u)
-		var arc:=sin(d*PI)
-		var y:=lerpf(pin.y,_frame._root.y-48.-_frame._dusk*37.,smoothstep(.04,1.,d))+arc*13.
-		y+=sin(2.86*d+1.69*_frame._clock)*9.*d+_frame._cloth[6]*.45*d
-		var at:=Vector2(pin.x-d*width-9.*arc,y+(.59+.12*arc)*(55.+41.*d+20.*_frame._dusk))
-		var fade:=smoothstep(.0,.16,u)*(1.-smoothstep(.77,1.,u))
-		var wave:=maxf(0.,cos(4.1*_frame._clock+9.2*u))
-		for k in 2:
-			var side:=float(k)
-			var r:=(-.84+side)*(32.+27.*pulse+4.*wave)
-			pts.append(at+Vector2(-.28+.69*d,1.)*r)
-			col.append(Color(1.+pulse*.27,.88+.1*wave,1.,fade*a*(.76+.24*pulse)))
-			tex.append(Vector2(1.-u,side))
-	RenderingServer.canvas_item_add_triangle_array(_painter.back_canvas.get_canvas_item(),_painter._grid_index(14,1),pts,col,tex,PackedInt32Array(),PackedFloat32Array(),BRIAR.get_rid())
-	if pulse>.01:
-		for i in [3,6,9]:
-			var pt:=pts[2*i]
-			_painter._stamp(_painter.back_canvas,THORN,pt+Vector2(0.,8.),Vector2(18.,51.),-.22,pulse*a)
 
 # The deck in the cloth: one spreading fan shares its binding at high density.
 const VEIL_RIBBON := preload("res://gemini_silent/vfx_hd/vfx_hd_15b_dodge_guard_ribbon.png")
@@ -1991,9 +1767,8 @@ func _library() -> void:
 	var tools:=_frame._lit("tools_of_the_trade") if _frame._packed_party() else 0.
 	var plan:=_frame._lit(State.PLAN)
 	var free:=_frame._lit("free_skill")
-	var thinker:=_frame._lit("master_planner")
 	var timewarp:=_frame._lit("bullet_time")
-	var book:=maxf(maxf(thinker,tools),maxf(dream,maxf(keep,maxf(page,free))))
+	var book:=maxf(tools,maxf(dream,maxf(keep,maxf(page,free))))
 	if plan>.004 and _frame._chart>.004 and _frame._packed_party():
 		var quill:=_land(.255,.239) if _frame._lit("serpent_form")>.03 and not _frame._packed_party() else _land(.486,.435)
 		_painter._ink(_painter.back_canvas,6,quill,17.+13.*_frame._answer(State.PLAN),.08,plan)
@@ -2002,16 +1777,19 @@ func _library() -> void:
 	var distance:=smoothstep(.05,.87,_frame._chart)
 	var base:=Vector2(-172.,-153.+5.*swing)
 	if distance>.006:base=base.lerp(_land(.42,.49),distance)
-	var focus:=maxf(_frame._herald("nightmare"),maxf(_frame._herald("tools_of_the_trade"),_frame._herald("master_planner")))
+	var focus:=maxf(_frame._herald("nightmare"),_frame._herald("tools_of_the_trade"))
 	var busy:=_frame._crowd
 	if _frame._lit("serpent_form")>.01:base=_land(.51,.508)
-	var coexist := minf(_frame._lit(State.TRACK),maxf(plan,thinker))
+	var coexist := minf(_frame._lit(State.TRACK),plan)
 	base+=Vector2(7.,15.)*coexist
 	if book>.004:
 		var a:=minf(1.,book*1.32)*(.72+.28*focus)*(1.-.64*busy*(1.-focus))
 		var scale0:=(.84-.34*busy)*(1.+.34*focus)*(1.-.12*coexist*(1.-focus))
 		var spread:=maxf(dream,maxf(page,keep))
 		var amount:=3 if spread>.01 else 2
+		var turn_mark:=maxf(page,free)*(1.-maxf(dream,maxf(keep,tools)))
+		scale0*=1.+.58*turn_mark
+		a=minf(1.,a*(1.+.31*turn_mark))
 		var shade:=Color("fff0fd")
 		if dream>.004:
 			_painter._stamp(_painter.back_canvas,GAZE,base+Vector2(0,-39.*scale0),Vector2(121.,84.)*scale0,.06*swing,dream*.97)
@@ -2024,8 +1802,8 @@ func _library() -> void:
 			if j==0:pos.y-=tools*12.*focus
 			if j==1:pos.y+=tools*15.*focus
 			_painter._stamp(_painter.back_canvas,LEAF,pos,Vector2(29.,43.)*scale0,tilt,a,shade)
-		if thinker+free+keep>.006:
-			_painter._ink(_painter.back_canvas,0,base+Vector2(0.,15.*scale0),37.*scale0,.07*swing,maxf(thinker,maxf(free,keep)))
+		if free+keep>.006:
+			_painter._ink(_painter.back_canvas,0,base+Vector2(0.,15.*scale0),37.*scale0,.07*swing,maxf(free,keep))
 		if page>.006:
 			var arc:=fposmod(_frame._clock*.55,1.)
 			_painter._ink(_painter.back_canvas,6,base+Vector2(0.,16.-42.*arc),15.,.2,page*sin(PI*arc))
@@ -2048,10 +1826,8 @@ func _footfalls() -> void:
 	var step:=_frame._lit("footwork")
 	var rest:=_frame._lit("dodge_and_roll")
 	var hold:=_frame._lit("blur")
-	var night:=_frame._lit("shadowmeld")
-	var move:=maxf(_frame._lit("shadow_step"),_frame._lit("double_damage"))
-	var pre:=maxf(_frame._lit("anticipate"),_frame._lit("fade"))
-	var inv:=_frame._lit("intangible")
+	var move:=_frame._lit("shadow_step")
+	var pre:=_frame._lit("fade")
 	var q:=1.-.51*_frame._crowd
 	var at:=_frame._instep.lerp(_frame._boot,.43)
 	at.y=clampf(at.y,-54.,-12.)
@@ -2084,13 +1860,11 @@ func _footfalls() -> void:
 		if flare>.015:
 			var guard:=at+Vector2(-67.-23.*flare,-32.-30.*flare)
 			_painter._stamp(_painter.back_canvas,WARD,guard,Vector2(43.,45.)*q*(1.+.37*flare),-.19,echo*flare,ICE)
-	if hold+night+inv>.004:
-		var val:=maxf(hold,maxf(night,inv))
+	if hold>.004:
+		var val:=hold
 		var shift:=Vector2(-130.+6.*breath,-51.+2.*_frame._air)
 		var eye:=at+shift
 		var tone:=Color("8fd9fe") if hold>.004 else Color("c995f7")
-		if night>.004:_painter._stamp(_painter.back_canvas,GAZE,eye+Vector2(-22.,-18.),Vector2(102.,68.)*q,.08,night)
-		if inv>.004:_painter._ink(_painter.back_canvas,6,eye+Vector2(8.,-25.),24.*q,.12,inv)
 		for k in 2:
 			var h:=Vector2(12.*k,-11.*k)
 			_painter._stamp(_painter.back_canvas,VEIL_RIBBON,eye+h,Vector2(105.,28.)*q,.32-.08*k,val*(.85-.45*k),tone)
@@ -2105,3 +1879,547 @@ func _footfalls() -> void:
 			var mult:=float(2*k-1)
 			_painter._stamp(_painter.back_canvas,ECHO_KNIFE,target+Vector2(11.*mult,4.*mult),Vector2(30.,77.)*q,mult*.64+.22,move,ROSE)
 		_painter._ink(_painter.back_canvas,6,target,19.*q,0.,move)
+
+# S2: Each signed-off watercolour is cut at the supplied alpha bounds. Static
+# regions are sampled directly; no copied textures or extra render nodes.
+const LUNAR_DIAL := preload("res://gemini_silent/vfx_hd/hakimi_wraith_lunar_dial.png")
+const STATUS_A := preload("res://gemini_silent/vfx_hd/hakimi_status_motifs_a.png")
+const STATUS_B := preload("res://gemini_silent/vfx_hd/hakimi_status_motifs_b.png")
+const LUNAR_REGION := Rect2(70, 71, 884, 883)
+const PLANNER_REGION := Rect2(71, 69, 496, 478)
+const SNEAKY_EYES_REGION := Rect2(675, 68, 532, 501)
+const SNEAKY_TAIL_REGION := Rect2(93, 672, 434, 528)
+const INFINITE_REGION := Rect2(787, 649, 407, 575)
+const THORN_REGION := Rect2(40, 80, 553, 483)
+const SPEEDSTER_REGION := Rect2(663, 44, 547, 546)
+const BURST_REGION := Rect2(39, 721, 547, 441)
+const DOUBLE_REGION := Rect2(678, 668, 517, 512)
+const REWORK_IDS := ["wraith_form","abrasive","sneaky","speedster","master_planner","burst","fan_of_knives","infinite_blades","accuracy","accelerant","corrosive_wave","envenom","anticipate","intangible","shadowmeld","double_damage","no_draw"]
+
+
+func _rw_power(id:String) -> float:
+	# Preserve the existing smooth ownership/response envelope. In a full
+	# party the signature remains strong; reduce only secondary washes.
+	return _frame._lit(id)*(1.-.13*_frame._crowd)*(1.-.20*_frame._clearance)
+
+
+func _rw_limits() -> Vector2:
+	# Same hard formation bounds as the facade's edge mask. Apply to both
+	# canvases, including front-layer geometry that follows a live hand.
+	return Vector2(-maxf(95.,_frame._rear-91.) if _frame._rear>0. else -2000.,
+		maxf(95.,_frame._ahead-91.) if _frame._ahead>0. else 2000.)
+
+
+func _rw_face() -> Rect2:
+	# Conservative live eye-line exclusion, wider than the visible face slots.
+	# It guards the whole primitive, not just its center or opaque pixels.
+	return Rect2(_frame._eyes-Vector2(49.,43.),Vector2(98.,86.))
+
+
+func _rw_half(size:Vector2,angle:float) -> Vector2:
+	var q:=size.abs()*.5
+	return Vector2(absf(cos(angle))*q.x+absf(sin(angle))*q.y,absf(sin(angle))*q.x+absf(cos(angle))*q.y)+Vector2.ONE*2.
+
+
+func _rw_box_ok(p:Vector2,half:Vector2) -> bool:
+	var edge:=_rw_limits()
+	return p.x-half.x>=edge.x and p.x+half.x<=edge.y and not Rect2(p-half,half*2.).intersects(_rw_face())
+
+
+func _rw_anchor(p:Vector2,size:Vector2,angle:float,side:float) -> Vector2:
+	var half:=_rw_half(size,angle)
+	var edge:=_rw_limits()+Vector2(2.,-2.)
+	var out:=p
+	out.y=maxf(out.y,-350.+half.y)
+	if edge.y-edge.x >= half.x*2.:
+		out.x=clampf(p.x,edge.x+half.x,edge.y-half.x)
+	if Rect2(out-half,half*2.).intersects(_rw_face()):
+		var face:=_rw_face()
+		var x:=face.position.x-half.x-2. if side<0. else face.end.x+half.x+2.
+		if x-half.x>=edge.x and x+half.x<=edge.y:
+			out.x=x
+		else:
+			# A narrow lane cannot fit an ornament at eye height. Slide below
+			# the face, or above if this is an already high floating emblem.
+			out.y=face.position.y-half.y-3. if p.y<_frame._eyes.y else face.end.y+half.y+3.
+	return out
+
+
+func _rw_scale(side:float) -> float:
+	return (.59+.41*_frame._room if side<0. else .61+.39*_frame._side_span())*(1.-.12*_frame._crowd)
+
+
+func _motif(layer:Node2D,tex:Texture2D,region:Rect2,p:Vector2,size:Vector2,angle:float,a:float,tint:Color) -> void:
+	if a<=.004 or not _rw_box_ok(p,_rw_half(size,angle)):return
+	layer.draw_set_transform(p,angle,Vector2(signf(size.x),signf(size.y)))
+	var extent:=size.abs()
+	layer.draw_texture_rect_region(tex,Rect2(-extent*.5,extent),region,Color(tint,clampf(a,0.,1.)),false,true)
+	layer.draw_set_transform(Vector2.ZERO)
+
+
+func _rw_stamp(layer:Node2D,tex:Texture2D,p:Vector2,size:Vector2,angle:float,a:float,tint:Color) -> void:
+	if a>.004 and _rw_box_ok(p,_rw_half(size,angle)):
+		_painter._stamp(layer,tex,p,size,angle,a,tint)
+
+
+func _rw_ink(layer:Node2D,cell:int,p:Vector2,diam:float,angle:float,a:float,tint:Color) -> void:
+	if a>.004 and _rw_box_ok(p,Vector2.ONE*(diam*.72+2.)):
+		_painter._ink(layer,cell,p,diam,angle,a,tint)
+
+
+func _rw_glow(layer:Node2D,p:Vector2,r:float,tint:Color,a:float) -> void:
+	if a>.004 and _rw_box_ok(p,Vector2.ONE*(r+2.)):
+		layer.draw_texture_rect(_painter._light,Rect2(p-Vector2.ONE*r,Vector2.ONE*r*2.),false,Color(tint,a))
+
+
+func _rw_dust(layer:Node2D,p:Vector2,r:float,tint:Color,a:float) -> void:
+	if a>.004 and _rw_box_ok(p,Vector2.ONE*(r+2.)):
+		_painter._disk(p,r,Color(tint,a))
+		_painter._flush_wash(layer.get_canvas_item())
+
+
+func _rw_flow(layer:Node2D,p:Vector2,m:Vector2,q:Vector2,w:float,ink:Color,light:Color,a:float) -> void:
+	if a<.004:return
+	var low:=p.min(m).min(q)-Vector2.ONE*(w*2.+3.)
+	var high:=p.max(m).max(q)+Vector2.ONE*(w*2.+3.)
+	if not _rw_box_ok((low+high)*.5,(high-low)*.5):return
+	if layer==_painter.back_canvas:
+		_painter._stroke(p,m,q,w,ink,light,a)
+	else:
+		_painter._g24_flow(layer,p,p.lerp(m,.75),q.lerp(m,.75),q,w,ink,light,a,fposmod(_frame._clock*.58,1.))
+
+
+func _wraith_dial(layer:Node2D,a:float) -> void:
+	# The planted plane has a constant y; rotate in its local plane FIRST,
+	# then compress the projected height. A different multiply order tilts
+	# the ellipse as it spins and causes an apparent skating foot contact.
+	var center:=Vector2(0.,-10.)
+	var spin:=_frame._clock*.23
+	var bounds:=_rw_limits()
+	var width:=minf(212.,minf(-bounds.x,bounds.y)*2.-8.)
+	width=maxf(100.,width)
+	var matrix:=Transform2D(0.,Vector2(1.,0.34),0.,center)*Transform2D(spin,Vector2.ZERO)
+	layer.draw_set_transform_matrix(matrix)
+	layer.draw_texture_rect_region(LUNAR_DIAL,Rect2(-Vector2.ONE*width*.5,Vector2.ONE*width),LUNAR_REGION,Color(.91,1.02,1.09,a*.96),false,true)
+	layer.draw_set_transform(Vector2.ZERO)
+
+
+func _rw_wraith(layer:Node2D,a:float,front:bool) -> void:
+	if a<.005:return
+	if not front:_wraith_dial(layer,a)
+	var clock:=_frame._clock
+	var cold:=Color("9acddd")
+	for i in (2 if front else 3):
+		var side:float= -1. if i%2==0 else 1.
+		var pos:=Vector2(side*(76.+8*cos(clock*.68+i)), -21.-float(i)*13.)
+		var dims:=Vector2(49.,39.)*_rw_scale(side)
+		pos=_rw_anchor(pos,dims,-.16*side,side)
+		_rw_stamp(layer,FOG,pos,dims,-.16*side,a*(.23 if front else .32),cold)
+	# Six total lights, four behind and two at the forward edge. Offset
+	# phases let each expire and restart invisibly, never moving the dial.
+	for i in (2 if front else 4):
+		var n:=i+(4 if front else 0)
+		var side:float=-1. if n%2==0 else 1.
+		var t:=fposmod(clock*(.31+.027*n)+.173*n,1.)
+		var p:=Vector2(side*(70.+11*sin(n*3.1+t*2.)), -12.-58.*t)
+		p.x*= _rw_scale(side)
+		var v:=a*sin(PI*t)
+		_rw_glow(layer,p,9.+4.*sin(PI*t),cold,.45*v)
+		_rw_dust(layer,p,1.4+1.2*sin(PI*t),Color("c6e7ed"),.78*v)
+
+
+func _rw_thorns(layer:Node2D,a:float,front:bool) -> void:
+	if a<.005:return
+	var response:=_frame._herald("abrasive")
+	var sway:=sin(_frame._clock*1.52)
+	var scale0:=minf(_rw_scale(-1.),_rw_scale(1.))
+	# The signed branch itself has a diagonal stem. Compressing its height
+	# and tipping it another six degrees gives the rear plane about -20 deg.
+	# The foreground is a shorter returning branch, not a symmetric ellipse.
+	var belt:=Vector2(clampf(_frame._belt.x,-15.,18.),clampf(_frame._belt.y,-142.,-116.))
+	var p:=belt+Vector2(5. if front else -18.,33. if front else 6.+2.*sway)
+	var extent:=Vector2(-155.,54.)*scale0 if front else Vector2(192.,82.)*scale0
+	var angle:=deg_to_rad(-20.)+.025*sway if front else deg_to_rad(-7.)+.025*sway
+	p=_rw_anchor(p,extent,angle,1. if front else -1.)
+	var tone:=Color("b79876").lerp(Color("eec58c"),.56*response) if front else Color(1.04,.98,.91).lerp(Color("f0dcad"),.42*response)
+	_motif(layer,STATUS_B,THORN_REGION,p,extent,angle,a*(.91 if front else .94),tone)
+	# Asymmetric quartz points catch the gold only on a confirmed benefit.
+	for i in (2 if front else 3):
+		var u:float= -.35+.32*i
+		var q:=p+Vector2(extent.x*u,-extent.y*.17+5.*sin(i*2.+sway)).rotated(angle)
+		var dims:=Vector2(15.+3.*response,31.+5.*response)*scale0
+		_rw_stamp(layer,THORN,q,dims,angle+(-.25 if i%2==0 else .43),a*(.64+.29*response),Color("b69a72") if front else Color("eccd93"))
+		if response>.005:
+			_rw_glow(layer,q,11.*scale0,Color("f2c873"),a*response*.58)
+			_rw_ink(layer,7,q,13.*scale0,angle,response*a,Color("f2d294"))
+
+
+func _rw_sneaky(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var scale0:=_rw_scale(-1.)
+	var clock:=_frame._clock
+	var response:=_frame._herald("sneaky")
+	var breath:=sin(clock*1.91)
+	var dims:=Vector2(119.,111.)*scale0
+	var p:=_rw_anchor(Vector2(-153.-4.*response,-151.+3.*breath),dims,.037*breath,-1.)
+	var blink:=1.-.15*pow(maxf(0.,cos(clock*1.89)),18.)
+	_motif(layer,STATUS_A,SNEAKY_EYES_REGION,p,dims,.037*breath,a*(.91+.09*response)*blink,Color(1.12,1.06,.95))
+	# Tail swings about its rooted lower edge; the center is transformed
+	# from that pivot, rather than translating an unattached cutout.
+	var pivot:=p+Vector2(-20.,47.)*scale0
+	var tail_size:=Vector2(80.,100.)*scale0
+	var roll:=.22*sin(clock*1.77)+.06*response
+	var tail:=pivot+(Vector2(-.22,.38)*tail_size).rotated(roll)
+	tail=_rw_anchor(tail,tail_size,roll,-1.)
+	_motif(layer,STATUS_A,SNEAKY_TAIL_REGION,tail,tail_size,roll,a*.88,Color(1.02,.98,.96))
+	var tip:=tail+Vector2(-24.,-34.)*scale0
+	_rw_ink(layer,7,tip,11.*scale0,roll,a*(.53+.37*response),Color("d6bdde"))
+
+
+func _rw_speedster(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var scale0:=_rw_scale(-1.)
+	var clock:=_frame._clock
+	for i in 3:
+		var wave:=sin(clock*(2.03+.13*i)+1.7*i)
+		var length:float=[154.,173.,131.][i]
+		var height:float=[44.,57.,38.][i]
+		var dims:=Vector2(length+8.*wave,height)*scale0
+		var y:float=[-188.,-126.,-69.][i]
+		var angle:float=[-.11,.07,-.23][i]
+		var p:=_rw_anchor(Vector2((-128.-13.*i-5.*wave)*scale0,y+4.*wave),dims,angle,-1.)
+		_motif(layer,STATUS_B,SPEEDSTER_REGION,p,dims,angle,a*(.94-.07*i),Color(.91,1.09,1.16) if i%2==0 else Color(1.04,.91,1.16))
+	var heel:=Vector2(minf(_frame._boot.x,_frame._instep.x)-26.*scale0,-14.)
+	for i in 3:
+		var phase:=fposmod(clock*.97+i*.33,1.)
+		var q:=heel+Vector2(-36.-61.*phase, -4.-3.*sin(PI*phase))*scale0
+		var start:=q-Vector2(31.,0.)*scale0
+		_rw_flow(layer,start,q+Vector2(-9.,-5.),q+Vector2(15.,1.),1.65,Color("7bbad7"),Color("b7def0"),a*sin(PI*phase))
+		_rw_dust(layer,q+Vector2(5.,-6.-5.*phase),2.1,Color("b0e5eb"),a*sin(PI*phase))
+
+
+func _rw_planner(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var z:=_rw_scale(-1.)
+	var clock:=_frame._clock
+	var phase:=sin(clock*1.34)
+	var coexist:=_frame._lit(State.PLAN)
+	var p:=Vector2(-154.-41.*coexist,-195.-65.*coexist+4.*phase)
+	if _frame._lit("infinite_blades")>.05:
+		p.x-=47.
+		p.y+=25.*coexist
+	if _frame._lit("nightmare")>.05:p.x-=22.
+	var dims:=Vector2(83.,80.)*z
+	var angle:=.095*phase
+	p=_rw_anchor(p,dims+Vector2(28.,18.)*z,angle,-1.)
+	_motif(layer,STATUS_A,PLANNER_REGION,p,dims,angle,a*.99,Color(1.08,1.04,.94))
+	# Two tilted elliptical brush-orbits, with one moving pearl per orbit.
+	for i in 2:
+		var turn:=clock*(.71+.13*i)+i*PI
+		var radius:=Vector2(48.+5.*i,20.+4.*i)*z
+		var tilt:=-.26+.61*i
+		for j in 6:
+			var t:=TAU*j/6.
+			var q0:=p+(Vector2(cos(t),sin(t))*radius).rotated(tilt)
+			var q1:=p+(Vector2(cos(t+TAU/12.),sin(t+TAU/12.))*radius*1.12).rotated(tilt)
+			var q2:=p+(Vector2(cos(t+TAU/6.),sin(t+TAU/6.))*radius).rotated(tilt)
+			_rw_flow(layer,q0,q1,q2,.78,Color("ae8660"),Color("d8bb83"),a*.52)
+		var star:=p+(Vector2(cos(turn),sin(turn))*radius).rotated(tilt)
+		_rw_ink(layer,7,star,10.*z,turn,a*.88,Color("efd2a1"))
+
+
+func _rw_blade_pair(i:int,allow_action:=false) -> PackedVector2Array:
+	if (_frame._gear_rest() or (allow_action and _frame._posed)) and _frame._holds_edge[i]:
+		var base:Vector2=_frame._steel[i*2]
+		var tip:Vector2=_frame._steel[i*2+1]
+		var length:=base.distance_to(tip)
+		if length>5. and length<130.:return PackedVector2Array([base,tip])
+	# No invented sword: only a live visible attachment can own a steel effect.
+	# The facade continuously samples the film/flame states during actions.
+	return PackedVector2Array()
+
+
+func _rw_burst(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var clock:=_frame._clock
+	for i in 2:
+		var side:float=-1. if i==0 else 1.
+		var phase:=sin(clock*2.31+i*PI)
+		var z:=_rw_scale(side)
+		var bone:=_frame._shoulder if i==0 else _frame._elbow
+		var rest:=Vector2(-7.,-199.) if i==0 else Vector2(37.,-180.)
+		var p:=Vector2(-104.,-192.) if i==0 else Vector2(103.,-185.)
+		p+=(bone-rest).limit_length(22.)*.45
+		var dims:=Vector2.ONE*(73.+3.*phase)*z
+		p=_rw_anchor(p,dims,side*clock*.32,side)
+		var tint:=Color(1.07,1.05,.91) if i==0 else Color(1.06,.98,1.03)
+		_motif(layer,STATUS_B,BURST_REGION,p,dims,side*clock*.32,a*(.96+.04*phase),tint)
+		var blade:=_rw_blade_pair(1-i)
+		var grip:=_frame._other if i==0 else _frame._hand
+		if blade.size()==2:grip=blade[0]
+		var q:=grip+Vector2(side*3.,6.)
+		# Pull the left-hand endpoint safely below the eye line when a pose
+		# brings it near the face. The visible arc still tends to the hilt.
+		if not _rw_box_ok(q,Vector2.ONE*7.):q.y=maxf(q.y,_rw_face().end.y+11.)
+		var start:=p+Vector2(side*3.,dims.y*.30)
+		var m:=start.lerp(q,.49)+Vector2(side*18.,14.)
+		var f:=fposmod(clock*.69+.5*i,1.)
+		_rw_flow(layer,start,m,q,2.45,Color("ad8852"),Color("ebc780"),a*.94)
+		var star:=start.lerp(m,f).lerp(m.lerp(q,f),f)
+		_rw_ink(layer,7,star,10.*z,side*phase,a*.88,Color("e8c87e"))
+
+
+func _rw_fan(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var clock:=_frame._clock
+	var z:=_rw_scale(1.)
+	var blade:=_rw_blade_pair(0)
+	var base:=_frame._hand+Vector2(33.,-14.)
+	if blade.size()==2:base=blade[0]+Vector2(32.,-10.)
+	base=Vector2(clampf(base.x-10.,95.,105.),clampf(base.y+34.,-133.,-100.))
+	# Three separate hilt roots, then project each blade along its own ray.
+	# Do not stagger centers along the same diagonal, which fuses their tips.
+	for i in 3:
+		var k:=float(i-1)
+		var pulse:=sin(clock*2.34+i*1.66)
+		var angle:=.60+k*deg_to_rad(24.)+.04*pulse
+		var root:=base+Vector2(17.*k,5.*k)*z
+		var pos:=root+Vector2.UP.rotated(angle)*(31.+2.*pulse)*z
+		var dims:=Vector2(59.,76.+3.*pulse)*z
+		pos=_rw_anchor(pos,dims,angle,1.)
+		_rw_stamp(layer,ECHO_KNIFE,pos,dims,angle,a*(1.03+.06*pulse),Color(.93,1.13,1.17))
+	var from:=_rw_anchor(base+Vector2(24.,10.),Vector2(76.,32.)*z,.0,1.)
+	_rw_flow(layer,from+Vector2(-32.,7.)*z,from+Vector2(9.,-8.)*z,from+Vector2(33.,-24.)*z,2.5,Color("69a1c6"),Color("c5ddeb"),a*.82)
+
+
+func _rw_infinite(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var clock:=_frame._clock
+	var z:=_rw_scale(-1.)
+	var breath:=sin(clock*1.82)
+	var coexist:=maxf(_frame._lit("master_planner"),_frame._lit("nightmare"))
+	var p:=Vector2(-151.-17.*coexist,-245.-25.*coexist+3.*breath)
+	var dims:=Vector2(74.+3.*breath,104.+4.*breath)*z
+	p=_rw_anchor(p,dims+Vector2(16.,12.),-.04*breath,-1.)
+	_motif(layer,STATUS_A,INFINITE_REGION,p,dims,-.04*breath,a*.99,Color(.96,1.10,1.17))
+	for i in 4:
+		var t:=fposmod(clock*.43+.25*i,1.)
+		var q:=p+Vector2(19.+29.*t,-4.-12.*t+8.*sin(i*2.7))*z
+		_rw_ink(layer,7,q,(8.+4.*sin(PI*t))*z,.18,a*sin(PI*t)*.9,Color("c6d7eb"))
+
+
+func _rw_accuracy(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var blade:=_rw_blade_pair(0)
+	if blade.size()!=2:return
+	var tip:=blade[1]
+	var axis:=(tip-blade[0]).normalized()
+	var p:=tip+axis*7.
+	var focus:=_frame._herald("accuracy")
+	var radius:=23.+3.*sin(_frame._clock*2.6)+6.*focus
+	var tint:=Color("ffd67a")
+	# The main right edge alone carries the sight; the bright left hair
+	# never becomes a second light source.
+	if p.x<_frame._eyes.x+46. or not _rw_box_ok(p,Vector2.ONE*(radius+3.)):return
+	_rw_stamp(layer,GLINT,p,Vector2.ONE*radius*1.73,.17*axis.angle(),a*.92,tint)
+	_rw_flow(layer,p-Vector2(radius,0.),p,p+Vector2(radius,0.),1.4,Color("ba8b49"),tint,a*.92)
+	_rw_flow(layer,p-Vector2(0.,radius),p,p+Vector2(0.,radius),1.4,Color("ba8b49"),tint,a*.92)
+	for i in 4:
+		var dir:=Vector2.RIGHT.rotated(i*PI*.5+PI*.25)
+		_rw_flow(layer,p+dir*radius*.91,p+dir*radius,p+dir*radius*1.09,1.05,Color("c49b69"),tint,a*.57)
+
+
+func _rw_steel(layer:Node2D,green:float,fire:float) -> void:
+	if maxf(green,fire)<.005:return
+	# These weights follow the director clock and native continuous turn
+	# envelope, not a gear-rest boolean reset. Live attachment remains the gate.
+	var ease:=(1.-.84*_frame._turn_fade)*(1.-.35*_frame._clearance)
+	green*=ease
+	fire*=ease
+	for i in 2:
+		var blade:=_rw_blade_pair(i,true)
+		if blade.size()!=2:continue
+		var hilt:=blade[0]
+		var tip:=blade[1]
+		var axis:=(tip-hilt).normalized()
+		var edge:=axis.orthogonal()
+		var side:float=1. if i==0 else -1.
+		if edge.x*side<0.:edge=-edge
+		var extent:=tip.distance_to(hilt)
+		var phase:=fposmod(_frame._clock*.96+i*.47,1.)
+		var heel:=hilt.lerp(tip,.13)
+		# Far end of the blade is clipped by the face guard, never shifted
+		# through the face. Segment drawing also avoids a lost all-or-none film.
+		if green>.004:
+			for j in 3:
+				var p:=heel.lerp(tip,j/3.)
+				var q:=heel.lerp(tip,(j+1)/3.)
+				var m:=p.lerp(q,.5)+edge*2.3
+				_rw_flow(layer,p,m,q,4.7,Color("387e5f"),Color("86d89b"),green*.96)
+			var dew:=tip+Vector2(1.,3.+21.*phase*phase)
+			var strength:=green*(.69+.31*sin(PI*phase))*(1.-smoothstep(.76,1.,phase))
+			_rw_glow(layer,tip,9.,Color("67d19c"),green*.53)
+			_rw_stamp(layer,DROPLET,dew,Vector2(14.+3.*phase,19.+6.*phase),.08, strength,Color("62ce90"))
+			var bead:=heel.lerp(tip,phase)
+			_rw_ink(layer,7,bead,10.,axis.angle(),green*sin(PI*phase),Color("a7e4ac"))
+		if fire>.004:
+			var beat:=sin(_frame._clock*2.71+i*.9)
+			var dims:=Vector2(extent*.83+6.,extent*.93+7.)*(1.+.045*beat)
+			var p:=heel.lerp(tip,.55)+edge*(14.+2.*beat)
+			var angle:=axis.angle()+PI*.25
+			_motif(layer,STATUS_B,DOUBLE_REGION,p,dims,angle,fire*(1.12+.09*beat),Color(1.08,1.02,.88))
+			for j in 3:
+				var t:=fposmod(_frame._clock*.68+.33*j+.19*i,1.)
+				var spark:=heel.lerp(tip,t)+edge*(14.+8.*sin(PI*t))
+				_rw_ink(layer,7,spark,9.+3.*sin(PI*t),t*TAU,fire*sin(PI*t),Color("f3c278"))
+
+
+func _rw_accelerant(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var p:=_frame._glass_socket
+	var tilt:=_frame._flask_lean
+	var active:=1.
+	var z:=smoothstep(.10,.95,_frame._vial_scale*.56)*.94*1.63
+	if _frame._packed_party():
+		p=_frame._pendant(2)
+		z=.76*1.58 if _frame._packed_above() else .72*1.63
+		tilt=_frame._angles[1]-.15
+	elif not _frame._gear_rest():
+		# The original equipment hand handles cast-time potion. Fade the
+		# permanent ornament during that transfer rather than duplicating it.
+		active=1.-.84*_frame._clearance
+	z*= _rw_scale(1.)
+	var dims:=Vector2(86.,78.)*z
+	p=_rw_anchor(p+Vector2(7.,2.),dims,tilt,1.)
+	# The enlarged bottle is the same painted glass silhouette as before.
+	# Its layer-local glints and two-tone effervescence make the cue readable.
+	_rw_stamp(layer,Paint.SAND,p,dims,tilt,a*active*.96,Color("aec6e4"))
+	_rw_glow(layer,p,25.*z,Color("8cbca5"),a*active*.25)
+	var cork:=p-Vector2(0.,dims.y*.34).rotated(tilt)
+	for i in (8 if _frame._high else 6):
+		var t:=fposmod(_frame._clock*(.43+.024*i)+float(i)/8.,1.)
+		var side:float=-1. if i%2==0 else 1.
+		var q:=cork+Vector2(side*(12.+6.*sin(_frame._clock*1.31+i)+10.*t),-47.*t+3.)*z
+		var r:=(2.9+.6*(i%3)+1.4*sin(PI*t))*z
+		var hue:=Color("a99bd4") if i%2==0 else Color("8bd5a5")
+		var val:=a*active*sin(PI*t)*.92
+		_rw_glow(layer,q,r*2.3,hue,val*.37)
+		if _rw_box_ok(q,Vector2.ONE*(r+3.)):
+			layer.draw_arc(q,r,0.,TAU,16,Color(hue,val),maxf(1.,z*1.15),true)
+			_rw_dust(layer,q+Vector2(-r*.34,-r*.41),r*.36,Color("d4d4ca"),val*.75)
+
+
+func _rw_corrosion(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var clock:=_frame._clock
+	var z:=_rw_scale(1.)
+	var p:=_rw_anchor(Vector2(82.*z,-17.),Vector2(115.,25.)*Vector2(z,1.),0.,1.)
+	var dims:=Vector2(112.*z,23.)
+	if _rw_box_ok(p,_rw_half(dims,0.)):
+		_painter._tex(Paint.LAKE,p,Vector2(112.*z,21.),0.,a*.82,Color("63bb9c"))
+	_rw_stamp(layer,FOG,p,dims,0.,a*.55,Color(.57,1.10,.87))
+	var edge:=_rw_limits()
+	var span:=minf(54.*z,maxf(12.,minf(p.x-edge.x,edge.y-p.x)-4.))
+	for i in 3:
+		var ph:=sin(clock*2.1+i*1.8)
+		var q:=p+Vector2(ph*6.,-6.+6.*i)
+		var reach:=span*(.79+.11*i)
+		_rw_flow(layer,q-Vector2(reach,0.),q+Vector2(5.*ph,-3.+2.*ph),q+Vector2(reach,0.),1.7,Color("348b67"),Color("89d9b1"),a*(.98-.13*i))
+	for i in 3:
+		var t:=fposmod(clock*.63+i*.32,1.)
+		var q:=p+Vector2((-34.+34.*i)*z,-5.-5.*sin(PI*t))
+		_rw_dust(layer,q,2.4+1.1*sin(PI*t),Color("8fdbaf"),a*sin(PI*t))
+
+
+func _rw_anticipate(layer:Node2D,a:float) -> void:
+	if a<.005:return
+	var z:=_rw_scale(1.)
+	var clock:=_frame._clock
+	var wave:=sin(clock*1.83)
+	var dims:=Vector2(76.,82.)*z
+	var angle:=deg_to_rad(12.)+.02*wave
+	var p:=_rw_anchor(Vector2(100.,-119.+3.*wave),dims,angle,1.)
+	_rw_stamp(layer,WARD,p,dims,angle,a*(.95+.05*wave),Color(.93,1.18,1.22))
+	_rw_ink(layer,7,p+Vector2(18.,-18.)*z,13.*z,-angle,a*.74,Color("b7e3ea"))
+	var ground:=_rw_anchor(Vector2(103.,-11.),Vector2(66.,18.)*Vector2(z,1.),0.,1.)
+	_rw_stamp(layer,WARD,ground,Vector2(70.*z,21.),0.,a*.94,Color(.93,1.20,1.23))
+	for i in 2:
+		var r:=Vector2(30.-8.*i,0.)*z
+		_rw_flow(layer,ground-r,ground+Vector2(0.,-7.+3.*i),ground+r,1.55,Color("569cba"),Color("b0dce4"),a*.8)
+
+
+func _rw_phase(layer:Node2D,inv:float,shadow:float) -> void:
+	if maxf(inv,shadow)<.004:return
+	var clock:=_frame._clock
+	for i in 2:
+		var side:float=-1. if i==0 else 1.
+		var z:=_rw_scale(side)
+		if inv>.004:
+			var dims:=Vector2(84.,111.)*z
+			var drift:=Vector2(side*5.2*sin(clock*2.31+i),5.6*cos(clock*1.87+i))
+			var p:=_rw_anchor(Vector2(side*91.,-116.)+drift,dims,-.12*side,side)
+			_rw_stamp(layer,MANTLE,p,dims,-.12*side+.035*sin(clock*1.7+i),inv*.64,Color(1.14,1.27,1.31))
+			for j in 3:
+				var t:=fposmod(clock*.37+.33*j+.2*i,1.)
+				var q:=p+Vector2(side*(31.+8.*t),27.-55.*t)*z
+				_rw_ink(layer,7,q,7.+3.*sin(PI*t),0.,inv*sin(PI*t)*.65,Color("bfe2ed"))
+		if shadow>.004:
+			for j in (2 if i==0 else 1):
+				var dims:=Vector2(81.,26.)*z
+				var p:=_rw_anchor(Vector2(side*(62.+14.*j),-18.-30.*j+2.*sin(clock*1.25+j)),dims,-.10*side,side)
+				_rw_stamp(layer,FOG,p,dims,-.10*side,shadow*.52,Color("50517f"))
+
+
+func _rw_turn(layer:Node2D) -> void:
+	var a:=_rw_power("no_draw")
+	var z:=_rw_scale(-1.)
+	if a>.004:
+		var clock:=_frame._clock
+		var angle:=.1*sin(clock*1.72)
+		var dims:=Vector2(61.,70.)*z
+		var p:=_rw_anchor(Vector2(-169.,-110.+3.*sin(clock*1.57)),dims,angle,-1.)
+		_rw_glow(layer,p,38.*z,Color("8c78b4"),a*.58)
+		_rw_stamp(layer,LEAF,p,dims,angle,a*1.16,Color(1.10,.98,1.16))
+		_rw_ink(layer,0,p,42.*z,angle,a*.97,Color("dec5f2"))
+		# Sealed star-card becomes visually legible without writing an icon
+		# over the face or introducing a textual gameplay promise.
+		var r:=Vector2(23.,0.)*z
+		_rw_flow(layer,p-r,p+Vector2(3.,2.),p+r,2.6,Color("56496f"),Color("bea4db"),a*.93)
+		_rw_ink(layer,7,p,14.*z,angle,a*.95,Color("c3a8e8"))
+	# The nonpacked library/fleeting pass retains its original timing.
+	# Tight formation uses compact badges in separate slots.
+	if _frame._packed_party():
+		var page:=_rw_power("draw_cards_next_turn")
+		var free:=_rw_power("free_skill")
+		var energy:=_rw_power("energy_next_turn")
+		for i in 3:
+			var value:float=[page,free,energy][i]
+			if value<.004:continue
+			var pos:=_rw_anchor(Vector2(-70.+65.*i,-333.-19.*i),Vector2(39.,46.),0.,-1. if i==0 else 1.)
+			if i==2:_rw_ink(layer,7,pos,29.,.12,value,Color("ebbd7b"))
+			else:
+				_rw_stamp(layer,LEAF,pos,Vector2(31.,43.),-.15 if i==0 else .15,value,Color("b5cbe7"))
+				_rw_ink(layer,0 if i==1 else 6,pos,24.,0.,value,Color("d7c4e4"))
+
+
+func _status_rework(front:bool) -> void:
+	var layer:=_painter.front_canvas if front else _painter.back_canvas
+	if not is_instance_valid(layer):return
+	if not _painter._wet_points.is_empty():_painter._flush_wash(layer.get_canvas_item())
+	_rw_wraith(layer,_rw_power("wraith_form"),front)
+	_rw_thorns(layer,_rw_power("abrasive"),front)
+	if front:
+		_rw_burst(layer,_rw_power("burst"))
+		_rw_fan(layer,_rw_power("fan_of_knives"))
+		_rw_steel(layer,_rw_power("envenom"),_rw_power("double_damage"))
+		_rw_accuracy(layer,_rw_power("accuracy"))
+		_rw_accelerant(layer,_rw_power("accelerant"))
+		_rw_anticipate(layer,_rw_power("anticipate"))
+	else:
+		_rw_sneaky(layer,_rw_power("sneaky"))
+		_rw_speedster(layer,_rw_power("speedster"))
+		_rw_planner(layer,_rw_power("master_planner"))
+		_rw_infinite(layer,_rw_power("infinite_blades"))
+		_rw_corrosion(layer,_rw_power("corrosive_wave"))
+		_rw_phase(layer,_rw_power("intangible"),_rw_power("shadowmeld"))
+		_rw_turn(layer)

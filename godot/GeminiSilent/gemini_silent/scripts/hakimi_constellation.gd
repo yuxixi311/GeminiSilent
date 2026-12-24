@@ -150,13 +150,22 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 	if native_cue:
 		visible = true
 	_frame._posed = false
+	# Sample moving steel only for the two motifs that ride actual daggers.
+	var action_blades := tier>0 and not _frame._cue_only and (_frame._alpha.has("envenom") or _frame._alpha.has("double_damage"))
+	if action_blades:
+		_frame._holds_edge.fill(false)
 	_frame._eyes=Vector2(23,-224)
 	if is_instance_valid(sprite) and sprite.has_method("get_skeleton"):
 		var face_rig=sprite.call("get_skeleton")
 		if is_instance_valid(face_rig):
 			_frame._eyes=_frame._bone(face_rig,"eye_r_lid",_frame._eyes)
 	if is_instance_valid(_trim):
-		_trim.visible = visible and (not _frame._cue_only or _frame._chapter=="card_backflip_star") and (_frame._on_hand38() or _frame._chart>.004 or _frame._show(2)>.004 or _frame._show(3)>.004 or _frame._lake>.005 or _frame._spot >= .005 or (_frame._chapter=="idle_loop" and _frame._alpha.has(Gesture.DOUBLE)))
+		# Front motifs share the rear canvas' formation bounds, even at small gaps.
+		# Keep the original foreground material for costumes with no new motif.
+		var trim_material: Material = material if _frame._motif_front else null
+		if _trim.material != trim_material:
+			_trim.material = trim_material
+		_trim.visible = visible and (not _frame._cue_only or _frame._chapter=="card_backflip_star") and (_frame._motif_front or _frame._on_hand38() or _frame._chart>.004 or _frame._show(2)>.004 or _frame._show(3)>.004 or _frame._lake>.005 or _frame._spot >= .005 or (_frame._chapter=="idle_loop" and _frame._alpha.has(Gesture.DOUBLE)))
 		if _trim.visible:
 			_trim.queue_redraw()
 	if not visible:
@@ -178,7 +187,7 @@ func advance(dt: float, clock: float, auras: Dictionary, tier: int, sprite: Node
 			_frame._elbow = _frame._bone(sk,"arm_l_forearm",_frame._elbow)
 			_frame._belt = _frame._bone(sk,"hip",_frame._belt)
 			_frame._pinbone=_frame._bone(sk,"coat_l_1",_frame._belt+Vector2(-15,-16))
-			if _frame._cast in ["accuracy","phantom_blades"] or ((_frame._alpha.has("envenom") or _frame._alpha.has("accuracy")) and _frame._gear_rest()):
+			if _frame._cast in ["accuracy","phantom_blades"] or (_frame._read_blades and _frame._gear_rest()) or action_blades:
 				_frame._read_silver(sk,"dagger_l",Vector2(27.,20.),Vector2(146.,110.),0)
 				_frame._read_silver(sk,"dagger_r",Vector2(-43.,-17.),Vector2(-191.,-70.),2)
 			if _frame._major[2]>.004 and not _frame._packed_party():
@@ -332,18 +341,9 @@ func _render_back() -> void:
 		if _frame._boat>.005 and _frame._chart>.48:_wardrobe._river()
 		_wardrobe._library()
 		_wardrobe._footfalls()
+	_wardrobe._status_rework(false)
 	_wardrobe._echo_notes()
 	_opening_fx._opening()
-	# on_benefit is called for a confirmed Sneaky gain, not on cast.
-	var guard := _frame._answer("sneaky")*_frame._lit("sneaky")
-	if guard>.004:
-		var side := -1. if _frame._rear>0. or _frame._ahead<=0. else 1.
-		var room := _frame._rear if side<0. else _frame._ahead
-		var size := clampf((room-79.)/145.,.55,1.) if room>0. else 1.
-		var fold := smoothstep(.02,.216,float(_frame._flashes["sneaky"]))
-		var edge := Vector2(side*(112.+23.*fold)*size,-37.-86.*fold)
-		_painter._stamp(self,Wardrobe.MANTLE,edge,Vector2(-side*124.,47.+106.*fold)*size,side*(.75-.48*fold),guard*.91,Color("adcded"))
-		_painter._stamp(self,Wardrobe.GAZE,edge,Vector2(107.,67.*fold)*size,-side*.16,guard*fold)
 	if _frame._decanting:_opening_fx._decant()
 	if _frame._chapter=="card_backflip_star" and _frame._spot>0.0:
 		_opening_fx._passage()
@@ -369,6 +369,8 @@ func _render_front() -> void:
 	if _frame._chart>.004 and not _frame._packed_party():_wardrobe._mantle_fold(true)
 	_wardrobe._wear_knives()
 	_wardrobe._charge_glass()
+	if _frame._motif_front:
+		_wardrobe._status_rework(true)
 	if _frame._on_hand38():_opening_fx._intro38(_trim)
 	var watch:=0.0
 	if _frame._chapter=="idle_loop":
@@ -423,6 +425,13 @@ func attach_rig(sprite: Node, front: Node2D = null) -> void:
 
 
 func light_costume(material: ShaderMaterial) -> void:
+	# These alphas already ease with the director's delta-driven costume clock.
+	# Also clear the material on native-only poses at tier 0 or when hidden.
+	var phase_live := visible and not _frame._cue_only
+	material.set_shader_parameter("wraith_phase",float(_frame._alpha.get("wraith_form",0.0)) if phase_live else 0.0)
+	material.set_shader_parameter("intangible_phase",float(_frame._alpha.get("intangible",0.0)) if phase_live else 0.0)
+	material.set_shader_parameter("shadowmeld_phase",float(_frame._alpha.get("shadowmeld",0.0)) if phase_live else 0.0)
+	material.set_shader_parameter("phase_clock",_frame._clock)
 	var heat := _frame._heat() if visible else 0.0
 	material.set_shader_parameter("cue_power",heat)
 	material.set_shader_parameter("lake_light",_frame._lake if visible else 0.0)

@@ -45,6 +45,15 @@ var _density := 0.0
 # weights, cues and the low-density arrangement independent of draw order.
 var _crowd := 0.0
 
+# These motifs own their silhouette. Keep family and crowd accounting intact,
+# but do not borrow the old landscape, its wave, or its pooled strip of water.
+const PRIVATE_LANDSCAPE := ["wraith_form","abrasive","sneaky","speedster","master_planner"]
+const PRIVATE_SHORE := ["intangible","shadowmeld","double_damage"]
+const FRONT_MOTIFS := ["wraith_form","abrasive","burst","fan_of_knives","accuracy","envenom","anticipate","double_damage","accelerant"]
+const BLADE_MOTIFS := ["envenom","accuracy","burst","fan_of_knives","double_damage","phantom_blades"]
+var _motif_front := false
+var _read_blades := false
+
 
 func cancel_emphasis() -> void:
 	_lead = ""
@@ -222,12 +231,16 @@ func _refresh_costume(auras:Dictionary) -> void:
 func _recount_costume(auras:Dictionary) -> void:
 	_chart_dirty=true
 	_alpha.clear()
+	_motif_front = false
+	_read_blades = false
 	_density = 0.0
 	for id in auras:
 		var amount := float(auras[id]["alpha"])
 		if amount>0.005:
 			_density+=amount
 			_alpha[id]=amount
+			_motif_front = _motif_front or id in FRONT_MOTIFS
+			_read_blades = _read_blades or id in BLADE_MOTIFS
 	_crowd = smoothstep(4.0,17.0,_density)
 
 
@@ -249,8 +262,10 @@ func _recount_chart() -> void:
 	for k in _alpha:
 		var t:=float(_alpha[k])
 		_lit_rest[k]=minf(t*1.36,1.0)*(.80 if k in BRIEF else 1.0)
-		if k in ["nightmare","draw_cards_next_turn","retain_hand","tools_of_the_trade",PLAN,"free_skill","master_planner","bullet_time"]:_folios+=t
-		if k in ["afterimage","footwork","dodge_and_roll","blur","shadowmeld","shadow_step","double_damage","anticipate","fade","intangible"]:_stride+=t
+		if k in ["nightmare","draw_cards_next_turn","retain_hand","tools_of_the_trade",PLAN,"free_skill","bullet_time"]:_folios+=t
+		if k in ["afterimage","footwork","dodge_and_roll","blur","shadow_step","fade"]:_stride+=t
+		if k in PRIVATE_LANDSCAPE:
+			continue
 		var presence:=t*(0.062 if k in BRIEF else (0.66 if k in VARIABLE else 1.0))
 		strength+=presence
 		if k in families[0] or k in families[1]:
@@ -258,7 +273,7 @@ func _recount_chart() -> void:
 			weight+=presence
 			if k!="footwork" and k!="afterimage" and k!="tools_of_the_trade" and k not in BRIEF:
 				landscape=maxf(landscape,t)
-			if k in families[1]:
+			if k in families[1] and k not in PRIVATE_SHORE:
 				wave=maxf(wave,t)
 		elif k in families[2]:
 			_glass_fill+=presence
@@ -482,6 +497,8 @@ func _read_silver(sk:Object,key:String,base:Vector2,tip:Vector2,i:int) -> void:
 	if is_instance_valid(bone):
 		_steel[i]=bone.call("local_to_world",base)/3.
 		_steel[i+1]=bone.call("local_to_world",tip)/3.
+	else:
+		_holds_edge[i>>1]=false
 
 
 func _tincture(k:String) -> float:

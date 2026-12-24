@@ -1,4 +1,5 @@
 """Read-only integration checks. Run with Python 3.10+; no game or editor needed."""
+import hashlib
 import json
 import math
 import os
@@ -1224,6 +1225,100 @@ class StatusEffects(unittest.TestCase):
                         match = pattern.search(joined)
                     if match:
                         self.fail(f"Retired asset reference {match[0]!r} in {path.relative_to(ROOT)}")
+
+    def test_s2_new_art_import_contract(self):
+        # The art director signed off these exact RGBA8 sources. Hashes protect
+        # pixels as well as dimensions; sidecars must retain lossless import.
+        assets = (
+            ("hakimi_wraith_lunar_dial.png", (1024, 1024),
+             "8025F6B737FC21F41CDC1089F3BAA21C51E88BAC3AE111EF4D987A9E3404655D"),
+            ("hakimi_status_motifs_a.png", (1254, 1254),
+             "F7E5F43B5893139E60803060C4745BCB5D06262A9A64F870ED7B98DF0ED86BE2"),
+            ("hakimi_status_motifs_b.png", (1254, 1254),
+             "8FA185CD7680B0F29B459B7184EB72B5E6C5DD900172FE67BB1BC4D0F762B340"),
+        )
+        folder = ART / "vfx_hd"
+        reference = text(folder / "hakimi_four_motifs.png.import")
+        uids = {re.search(r'(?m)^uid="(uid://[^"]+)"$', reference)[1]}
+        for filename, size, digest in assets:
+            with self.subTest(filename=filename):
+                data = (folder / filename).read_bytes()
+                self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(data[12:16], b"IHDR")
+                self.assertEqual(struct.unpack(">IIBB", data[16:26]), (*size, 8, 6))
+                self.assertEqual(hashlib.sha256(data).hexdigest().upper(), digest)
+                imported = text(folder / (filename + ".import"))
+                self.assertIn('importer="texture"', imported)
+                self.assertIn('type="CompressedTexture2D"', imported)
+                self.assertIn(f'source_file="res://gemini_silent/vfx_hd/{filename}"', imported)
+                self.assertRegex(imported, r'(?m)^path="res://\.godot/imported/'
+                                 + re.escape(filename) + r'-[a-f0-9]+\.ctex"$')
+                for param in ("compress/mode=0", "mipmaps/generate=true",
+                              "process/fix_alpha_border=true", "process/premult_alpha=false"):
+                    self.assertIn(param, reference.splitlines())
+                    self.assertIn(param, imported.splitlines())
+                uid = re.search(r'(?m)^uid="(uid://[^"]+)"$', imported)
+                self.assertIsNotNone(uid)
+                self.assertNotIn(uid[1], uids)
+                uids.add(uid[1])
+
+    def test_s2_art_region_contract(self):
+        # Test positive binding to the signed-off crop, not sampled appearance.
+        # The independent fixed-phase GPU render measures geometry and occlusion.
+        wardrobe = text(ART / "scripts/hakimi_constellation_wardrobe.gd")
+        code = "\n".join(line.partition("#")[0] for line in wardrobe.splitlines())
+        for binding, filename in (("LUNAR_DIAL", "hakimi_wraith_lunar_dial.png"),
+                                  ("STATUS_A", "hakimi_status_motifs_a.png"),
+                                  ("STATUS_B", "hakimi_status_motifs_b.png")):
+            self.assertRegex(code, r'(?m)^const\s+' + binding
+                             + r'\s*:?=\s*preload\("res://gemini_silent/vfx_hd/'
+                             + re.escape(filename) + r'"\)')
+        regions = (
+            ("LUNAR_DIAL", "LUNAR_REGION", (70, 71, 884, 883)),
+            ("STATUS_A", "PLANNER_REGION", (71, 69, 496, 478)),
+            ("STATUS_A", "SNEAKY_EYES_REGION", (675, 68, 532, 501)),
+            ("STATUS_A", "SNEAKY_TAIL_REGION", (93, 672, 434, 528)),
+            ("STATUS_A", "INFINITE_REGION", (787, 649, 407, 575)),
+            ("STATUS_B", "THORN_REGION", (40, 80, 553, 483)),
+            ("STATUS_B", "SPEEDSTER_REGION", (663, 44, 547, 546)),
+            ("STATUS_B", "BURST_REGION", (39, 721, 547, 441)),
+            ("STATUS_B", "DOUBLE_REGION", (678, 668, 517, 512)),
+        )
+        for texture, region, expected in regions:
+            with self.subTest(region=region):
+                found = re.search(r"(?m)^const\s+" + region
+                                  + r"\s*:?=\s*Rect2\(\s*([^()]+)\)", code)
+                self.assertIsNotNone(found)
+                self.assertEqual(tuple(float(n) for n in found[1].split(",")), expected)
+                # A spare declaration is not enough; pair the appropriate texture
+                # and region in the actual draw call or the region-drawing helper.
+                use = (r"\b_motif\(\s*[^,\n]+,\s*" + texture
+                       + r"\s*,\s*" + region + r"\b"
+                       + r"|\bdraw_texture_rect_region\(\s*" + texture
+                       + r"\s*,[^\n]*\b" + region + r"\b")
+                self.assertRegex(code, use)
+
+    def test_s2_phase_uniform_contract(self):
+        # Neutral defaults are required for the existing effects. Runtime A/B
+        # covers the actual three-way shader compositing and tier-zero behavior.
+        shader = text(ART / "shaders/hakimi_rim_light.gdshader")
+        shader = re.sub(r"/\*.*?\*/|//[^\n]*", "", shader, flags=re.S)
+        light = gd_function(self.sky, "light_costume")
+        uniform_names = ("wraith_phase", "intangible_phase", "shadowmeld_phase", "phase_clock")
+        for name in uniform_names:
+            with self.subTest(uniform=name):
+                hint = (r"\s*:\s*hint_range\(\s*0(?:\.0*)?\s*,\s*1(?:\.0*)?\s*\)"
+                        if name != "phase_clock" else "")
+                declaration = r"\buniform\s+float\s+" + name + hint + r"\s*=\s*0(?:\.0*)?\s*;"
+                self.assertRegex(shader, declaration)
+                self.assertRegex(re.sub(declaration, "", shader), r"\b" + name + r"\b")
+                self.assertRegex(light, r'\.set_shader_parameter\(\s*"' + name + r'"\s*,')
+        self.assertRegex(light, r'\.set_shader_parameter\(\s*"phase_clock"\s*,\s*(?:_frame\.)?_clock\b')
+        self.assertNotRegex(shader, r"\bTIME\b")
+        self.assertRegex(shader, r"\bv_slot_color\s*=\s*COLOR\s*;")
+        fragment = shader.split("void fragment()", 1)[1]
+        self.assertRegex(fragment, r"\bv_slot_color\b")
+        self.assertNotRegex(fragment, r"\*\s*COLOR\b|\bCOLOR\s*\*")
 
     def test_trail_factory_isolation(self):
         trail = text(PATCHES / "CardTrailPatch.cs")
