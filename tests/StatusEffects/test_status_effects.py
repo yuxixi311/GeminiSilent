@@ -1,6 +1,7 @@
 """Read-only integration checks. Run with Python 3.10+; no game or editor needed."""
 import json
 import math
+import os
 import re
 import struct
 import unittest
@@ -26,6 +27,30 @@ def constant(script, key):
         # The Godot constant allows a trailing comma before the closing brace.
         payload = re.sub(r",\s*}", "}", payload, count=1)
     return json.JSONDecoder().raw_decode(payload)[0]
+
+
+def gd_function(source, name):
+    """Top-level GDScript implementation, omitting comments and following declarations."""
+    match = re.search(r"^func " + re.escape(name) + r"\([^\n]*\)[^\n]*:\s*\n"
+                      r"((?:(?:[ \t]+[^\n]*|[ \t]*)\n)*)", source, re.M)
+    if not match:
+        raise AssertionError(f"Missing implementation: {name}")
+    return "\n".join(line.partition("#")[0] for line in match[1].splitlines())
+
+
+# Names and resource IDs are assembled deliberately: this denylist must not itself
+# look like a resource consumer, even to a separate repository-wide literal search.
+RETIRED_ART = (
+    ("vfx_hd", "png", ("hakimi", "celestial", "accessories"), "bsk2w82", "anxujm"),
+    ("vfx_hd", "png", ("vfx", "hd", "15", "sneaky", "barricade"), "dox3bk", "4n2330y"),
+    ("vfx_hd", "png", ("vfx", "hd", "14", "abrasive", "thorn", "arc"), "bd10g5", "oxmeec4"),
+    ("vfx_hd", "png", ("vfx", "hd", "14d", "crystal", "thorn", "b"), "b82sf65", "13e2pd"),
+    ("shaders", "gdshader", ("hakimi", "celestial"), "cyd6ec", "0hq5xd8"),
+    ("shaders", "gdshader", ("vfx", "glass", "serpent", "2d"), "bibd3o", "7jwcpao"),
+    ("shaders", "gdshader", ("vfx", "ribbon", "25d"), "cg4l2b", "vploo3w"),
+    ("shaders", "gdshader", ("vfx", "wraith", "outer", "ring"), "b8wg24", "ryg0l1m"),
+    ("shaders", "gdshader", ("vfx", "wraith", "prism", "clone"), "c8rh6i", "dlbhlth"),
+)
 
 
 class StatusEffects(unittest.TestCase):
@@ -351,7 +376,7 @@ class StatusEffects(unittest.TestCase):
                 self.assertLess(initial.index(star), initial.index("hair_back_lower_l"))
 
     def test_backflip_has_an_independent_sky(self):
-        gd = text(ART / "scripts/hakimi_constellation.gd")
+        gd = text(ART / "scripts/hakimi_constellation_opening.gd")
         sky = gd[gd.index("# R22 sky"):gd.index("func _passage()")]
         for required in ("_sky_reach()", "_sky_cloud(true)", "_sky_cloud(false)", "_sky_grains()"):
             self.assertIn(required, sky)
@@ -1067,6 +1092,138 @@ class StatusEffects(unittest.TestCase):
             self.assertIn("res://gemini_silent/scripts/" + script + ".gd", cs)
             self.assertIn('"' + method + '"', cs)
             self.assertIn("func " + method + "(", text(ART / "scripts" / (script + ".gd")))
+
+    def test_constellation_opening_delegation(self):
+        # Follow the production preload, its instance, and a call from the actual
+        # canvas callback. A comment, an unused helper, or an empty wrapper fails.
+        facade = self.sky
+        opening = text(ART / "scripts/hakimi_constellation_opening.gd")
+        binding = re.search(r"^const\s+(\w+)\s*:?=\s*preload\("
+                            r'["\']res://gemini_silent/scripts/hakimi_constellation_opening\.gd["\']'
+                            r"\)", facade, re.M)
+        self.assertIsNotNone(binding)
+        instance = re.search(r"^\s*(?:var\s+)?(\w+)(?:\s*:\s*\w+)?\s*:?=\s*"
+                             + re.escape(binding[1]) + r"\.new\(", facade, re.M)
+        self.assertIsNotNone(instance)
+        # A canvas callback can borrow/return the canvas around a separate local
+        # render function; only a path reachable from _draw is a real delegate.
+        local = set(re.findall(r"(?m)^func\s+(\w+)\(", facade))
+        reached, pending = {}, ["_draw"]
+        while pending:
+            fn = pending.pop()
+            if fn not in reached:
+                reached[fn] = gd_function(facade, fn)
+                pending.extend(local.intersection(re.findall(r"(?<![\w.])(\w+)\(", reached[fn])))
+        self.assertRegex("\n".join(reached.values()), r"(?m)^\s*"
+                         + re.escape(instance[1]) + r"\._passage\(\)")
+        self.assertNotRegex(facade, r"(?m)^(?:static )?func _(?:sky_cloud|sky_grains|passage)\(")
+        self.assertIn("_sky_reach()", gd_function(opening, "_passage"))
+
+    def test_constellation_module_graph(self):
+        # Check the direction of every local script edge, including UID loads
+        # and global class names. Top-level reachability rejects orphan helpers.
+        scripts = ART / "scripts"
+        allowed = {"facade": {"opening", "wardrobe", "gesture", "paint", "state"},
+                   "opening": {"wardrobe", "paint", "state"}, "wardrobe": {"paint", "state"},
+                   "gesture": {"state"}, "paint": {"state"}, "state": set()}
+        paths = {k: scripts / ("hakimi_constellation" + ("" if k == "facade" else "_" + k) + ".gd")
+                 for k in allowed}
+        self.assertEqual(set(scripts.glob("hakimi_constellation*.gd")), set(paths.values()))
+        self.assertEqual(text(paths["facade"].with_suffix(".gd.uid")).strip(), "uid://bydel40rtbtvg")
+        sources = {k: text(p) for k, p in paths.items()}
+        uid = {k: text(p.with_suffix(".gd.uid")).strip() for k, p in paths.items()}
+        self.assertEqual(len(set(uid.values())), len(paths))
+        graph = {}
+        for k, source in sources.items():
+            # Leave quoted paths intact, but ignore commented-out edges.
+            code = re.sub(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|#[^\n]*)',
+                          lambda m: "" if m[0].startswith("#") else m[0], source)
+            graph[k] = set()
+            for target, path in paths.items():
+                if re.search(r'["\'](?:[^"\'\n]*/)?' + re.escape(path.name) + r'["\']', code
+                             ) or uid[target] in code:
+                    graph[k].add(target)
+                name = re.search(r"(?m)^class_name\s+(\w+)", sources[target])
+                if name and target != k and re.search(r"\b" + name[1] + r"\b", code):
+                    graph[k].add(target)
+            self.assertLessEqual(graph[k], allowed[k], f"{k}: unexpected {graph[k] - allowed[k]}")
+        reachable, pending = set(), ["facade"]
+        while pending:
+            module = pending.pop()
+            if module not in reachable:
+                reachable.add(module)
+                pending.extend(graph[module])
+        self.assertEqual(reachable, set(allowed))
+        self.assertRegex(sources["facade"], r"(?m)^extends Node2D\b")
+        for k in allowed.keys() - {"facade"}:
+            self.assertNotRegex(sources[k], r"(?m)^extends\s+(?:Node\w*|CanvasItem)\b")
+        facade = sources["facade"]
+        for method in ("attach_rig", "observe", "advance", "on_benefit", "cast_card", "reset_opening",
+                       "set_party_layout", "reserve_cast_space", "light_costume", "current_lead",
+                       "cancel_emphasis", "scabbard_at", "allow_ward_echo", "ward_at_rest",
+                       "neutral_card_cast", "_forget_gesture"):
+            self.assertRegex(facade, r"(?m)^func\s+" + method + r"\(")
+        for field in ("_cast", "_rear", "_remaining", "_clearance"):
+            self.assertRegex(facade, r"(?m)^var\s+" + field + r"\b")
+        helper_bindings = re.findall(r"(?m)^const\s+(\w+)\s*:?=\s*preload\("
+                                     r'["\'][^"\']*/hakimi_constellation_\w+\.gd["\']\)', facade)
+        for callback in ("advance", "_draw", "_dress"):
+            body = gd_function(facade, callback)
+            self.assertNotRegex(body, r"\b(?:load|preload|ResourceLoader\.load)\s*\(")
+            for binding in helper_bindings:
+                self.assertNotRegex(body, r"\b" + re.escape(binding) + r"\.new\s*\(")
+        for name in ("PARTS", "CHARMS", "FAMILIES", "OPENINGS"):
+            self.assertTrue(constant(sources["facade"], name))
+            for k in allowed.keys() - {"facade"}:
+                self.assertNotRegex(sources[k], r"(?m)^const\s+" + name + r"\s*:?\s*=")
+
+    def test_temporary_power_aliases(self):
+        # Source/data contract (the adjacent Godot probe calls the actual methods).
+        aliases = constant(self.auras, "ALIASES")
+        normalizer = gd_function(self.auras, "normalize_power_key_to_aura_id")
+        for key, target in (("TemporaryDexterityPower", "footwork"),
+                            ("TemporaryThornsPower", "abrasive")):
+            compact = key.lower().removesuffix("power")
+            self.assertEqual(aliases[compact], target)
+            self.assertNotIn(compact, constant(self.auras, "IDS"))
+        self.assertIn("ALIASES.get(", normalizer)
+        self.assertIn('trim_prefix("visible.")', normalizer)
+        self.assertIn('trim_prefix("power.")', normalizer)
+        self.assertIn('replace("_","")', normalizer.replace(" ", ""))
+
+    def test_retired_assets_are_absent_and_unreferenced(self):
+        stems = []
+        uids = []
+        for folder, ext, words, uid_a, uid_b in RETIRED_ART:
+            stem = "_".join(words)
+            path = ART / folder / (stem + "." + ext)
+            self.assertFalse(path.exists(), path)
+            self.assertFalse(Path(str(path) + (".import" if ext == "png" else ".uid")).exists(), path)
+            stems.append(stem.encode("ascii"))
+            uids.append(("uid://" + uid_a + uid_b).encode("ascii"))
+        pattern = re.compile(rb"(?<![A-Za-z0-9_])(?:" + b"|".join(stems)
+                             + rb")(?![A-Za-z0-9_])|" + b"|".join(uids), re.I)
+        # Stable stems catch extension/path assembly, UIDs catch indirect loads.
+        # The second pass also joins adjacent string literals in source code.
+        generated = {".godot", ".git", "bin", "obj", "__pycache__", "node_modules"}
+        binary = {".png", ".wav", ".dll", ".exe", ".pdb", ".ctex", ".pck", ".zip",
+                  ".pyc", ".webp", ".mp4", ".jpg", ".jpeg", ".ico", ".so", ".dylib"}
+        for folder in ("godot", "src", "tests", "tools"):
+            for parent, dirs, files in os.walk(ROOT / folder):
+                dirs[:] = [d for d in dirs if d not in generated]
+                for filename in files:
+                    path = Path(parent) / filename
+                    if path.suffix.lower() in binary:
+                        continue
+                    data = path.read_bytes()
+                    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+                        data = data.decode("utf-16").encode("utf-8")
+                    match = pattern.search(data)
+                    if not match and path.suffix.lower() in {".gd", ".cs", ".py", ".ps1"}:
+                        joined = re.sub(rb"""(["'])\s*\+\s*["']""", b"", data)
+                        match = pattern.search(joined)
+                    if match:
+                        self.fail(f"Retired asset reference {match[0]!r} in {path.relative_to(ROOT)}")
 
     def test_trail_factory_isolation(self):
         trail = text(PATCHES / "CardTrailPatch.cs")

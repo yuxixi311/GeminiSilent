@@ -39,7 +39,10 @@ const IDS := {
 	"serpent_form": "serpent_form"
 }
 const OTHER := Costume.CHARMS
-const ALIASES := {"after_image":"afterimage", "catalyst":"accelerant"}
+const ALIASES := {
+	"after_image":"afterimage", "catalyst":"accelerant",
+	"temporarydexterity":"footwork", "temporarythorns":"abrasive"
+}
 var _phase_sec := 0.0
 var _quality_tier := 2
 var _active_count_cached := 0
@@ -79,9 +82,10 @@ func setup_auras(_floor: Node2D, front: Node2D, back: Node2D, _ghost: Node2D, sp
 
 
 func normalize_power_key_to_aura_id(raw_key: String) -> String:
-	var key := raw_key.strip_edges().to_lower().trim_prefix("power.")
+	var key := raw_key.strip_edges().to_lower().trim_prefix("visible.").trim_prefix("power.")
 	var name_only := key.trim_suffix("_power").trim_suffix("power")
-	return str(_lookup.get(name_only.replace("_",""),ALIASES.get(name_only,"")))
+	var compact := name_only.replace("_","")
+	return str(_lookup.get(compact,ALIASES.get(name_only,ALIASES.get(compact,""))))
 
 
 func sync_auras(active_dict: Dictionary) -> void:
