@@ -2105,33 +2105,28 @@ func _rw_planner(layer:Node2D,a:float) -> void:
 	if a<.005:return
 	var z:=_rw_scale(-1.)
 	var t:=_frame._clock
-	var coexist:=_frame._lit(State.PLAN)
-	var angle:=.055*sin(t*1.19)
-	var dims:=Vector2(66.,64.)*z
-	var key:=_rw_anchor(Vector2((-132.-28.*coexist)*z,-184.-33.*coexist+1.5*sin(t)),dims,angle,-1.)
-	var waist:=Vector2(-44.*z,-126.)
-	var shoulder:=Vector2(key.x+28.*z,key.y-30.*z)
+	var belt:=Vector2(clampf(_frame._belt.x,-16.,18.),clampf(_frame._belt.y,-142.,-116.))
+	var clip:=belt+Vector2(-15.*z,2.)
+	var swing:=sin(t*1.19)
+	var angle:=.075*swing
+	var dims:=Vector2(46.,44.)*z
+	var key:=_rw_anchor(clip+Vector2(-34.*z+2.4*swing,26.+1.2*cos(t*1.19)),dims,angle,-1.)
+	var crown:=key+Vector2(10.,-15.).rotated(angle)*z
+	# The clip and crown follow the same live belt: no density-dependent jump
+	# into the hair. A fine suspended gold chain is part of the front ornament.
 	for i in 2:
-		var sep:=float(i)*6.*z
-		var knot:=key+Vector2(3.,11.-sep)*z
-		_rw_flow(layer,waist+Vector2(0.,sep),waist+Vector2(-60.*z,-9.-sep),knot,1.55-.46*i,Color("9b7048"),Color("e4bd82"),a*(.87-.22*i))
-		_rw_flow(layer,knot,key+Vector2(-22.*z,-31.-sep),shoulder+Vector2(0.,-sep),1.2-.26*i,Color("bc945c"),Color("f0d7a5"),a*.72)
-	var nodes:=[waist.lerp(key,.28)+Vector2(-9.,5.),waist.lerp(key,.64)+Vector2(-8.,4.),shoulder]
-	for i in 3:
-		var node:Vector2=nodes[i]
-		_rw_glow(layer,node,8.*z,Color("e6b76d"),a*.26)
-		_rw_ink(layer,7,node,(6.+2.*i)*z,.2,a*.86,Color("f3d99e"))
-	_rw_glow(layer,key,33.*z,Color("d1a368"),a*.32)
+		var d:=Vector2(0.,1.7*float(i)*z)
+		_rw_flow(layer,clip+d,clip.lerp(crown,.47)+Vector2(0.,10.*z)+d,crown+d,.85-.24*i,Color("967045"),Color("f4d499"),a*(.94-.26*i))
+	_rw_ink(layer,7,clip,7.*z,.12,a*.97,Color("edc782"))
+	_rw_glow(layer,key,22.*z,Color("d1a368"),a*.24)
+	var rad:=Vector2(26.,9.)*z
+	for j in 12:
+		var f:=TAU*j/12.+t*.28
+		var p:=key+Vector2(cos(f),sin(f))*rad
+		var m:=key+Vector2(cos(f+PI/24.),sin(f+PI/24.))*rad*1.01
+		var q:=key+Vector2(cos(f+PI/12.),sin(f+PI/12.))*rad
+		_rw_flow(layer,p,m,q,.58,Color("b39465"),Color("e7cb94"),a*.54)
 	_motif(layer,STATUS_A,PLANNER_REGION,key,dims,angle,a,Color(1.06,1.02,.94))
-	for i in 2:
-		var rad:=Vector2(36.+4.*i,10.+4.*i)*z
-		var tilt:=-.36+.6*i
-		for j in 6:
-			var f:=TAU*j/6.+t*(.19-.29*i)
-			var p:=key+(Vector2(cos(f),sin(f))*rad).rotated(tilt)
-			var m:=key+(Vector2(cos(f+PI/6.),sin(f+PI/6.))*rad*1.13).rotated(tilt)
-			var q:=key+(Vector2(cos(f+PI/3.),sin(f+PI/3.))*rad).rotated(tilt)
-			_rw_flow(layer,p,m,q,.65,Color("aa8053"),Color("e9cb8e"),a*.61)
 
 
 func _rw_blade_pair(i:int,allow_action:=false) -> PackedVector2Array:
@@ -2179,48 +2174,54 @@ func _rw_fan(layer:Node2D,a:float) -> void:
 	if a<.005:return
 	var t:=_frame._clock
 	var z:=_rw_scale(1.)
-	var pivot:=Vector2(92.*z,-168.)
-	# Preserve all five blades as one composition in a compressed lane. Use
-	# the rotated rectangles for the whole fan, including the swept pommels.
+	var center:=Vector2(88.*z,-186.)
+	# Keep the inner crescent clear of the real held tip; under Accuracy
+	# leave additional room for its immutable sight without moving that cue.
+	center.x+=(12.+19.*_frame._lit("accuracy"))*z
+	var arc_r:=45.*z
 	var tops:=Vector2(INF,INF)
 	var ends:=Vector2(-INF,-INF)
 	var angles:=PackedFloat32Array()
 	var sizes:=PackedVector2Array()
+	var roots:=PackedVector2Array()
+	# Guard-to-guard separation is set by the crescent, not blade aspect.
+	# Clamp the coherent constellation as a whole, including all pommels.
 	for i in 5:
 		var k:=float(i-2)
-		var angle:=deg_to_rad(18.+15.*i)+.013*sin(t*1.2+i*.9)
-		var length:=(58.-3.5*absf(k))*z
-		# The guard lies at 63.4% of the tile: scale blade, not total tile height.
-		var size:=Vector2(.40,1.)*(length/.61)
-		var center:=Vector2(k*1.8,k*1.2)*z+Vector2.UP.rotated(angle)*(size.y*.134)
+		var angle:=deg_to_rad(8.+21.5*i)+.014*sin(t*1.55+i*.85)
+		var dir:=Vector2.UP.rotated(angle)
+		var length:=(55.-2.6*absf(k))*z
+		var size:=Vector2(.28,1.)*(length/.61)
+		var root:=dir*(arc_r+2.2*z*sin(t*1.55+i*.85))
+		var mid:=root+dir*(size.y*.134)
 		var half:=_rw_half(size,angle)
-		tops=tops.min(center-half)
-		ends=ends.max(center+half)
+		tops=tops.min(mid-half)
+		ends=ends.max(mid+half)
 		angles.append(angle)
 		sizes.append(size)
+		roots.append(root)
 	var offset:=(tops+ends)*.5
-	pivot=_rw_anchor(pivot+offset,ends-tops,0.,1.)-offset
-	var lo:=Vector2.ZERO
-	var mid:=Vector2.ZERO
-	var hi:=Vector2.ZERO
+	center=_rw_anchor(center+offset,ends-tops,0.,1.)-offset
+	for j in 2:
+		var radius:=arc_r*(.86-.14*j)
+		for i in 4:
+			var u:=angles[i]
+			var v:=angles[i+1]
+			var p:=center+Vector2.UP.rotated(u)*radius
+			var m:=center+Vector2.UP.rotated((u+v)*.5)*radius*1.02
+			var q:=center+Vector2.UP.rotated(v)*radius
+			_rw_flow(layer,p,m,q,.85-.18*j,Color("827baa") if j==0 else Color("7298ba"),Color("dcd2ea") if j==0 else Color("c0e1f2"),a*(.85-.18*j))
+	for i in [0,2,4]:
+		var p:=center+Vector2.UP.rotated(angles[i])*(arc_r*.71)
+		_rw_ink(layer,7,p,(5.+1.4*sin(t*1.8+i))*z,angles[i],a*.79,Color("cfcbe9"))
 	for i in 5:
-		var k:=float(i-2)
 		var ang:=angles[i]
 		var dir:=Vector2.UP.rotated(ang)
-		var root:=pivot+Vector2(k*1.8,k*1.2)*z
 		var rect:=sizes[i]
-		var length:=rect.y*.61
 		var cell:=posmod(floori(t*6.)+3*i,16)
 		var tile:=Rect2((cell%4)*256.,floorf(cell*.25)*640.,256.,640.)
-		var p:=root+dir*(rect.y*.134)
+		var p:=center+roots[i]+dir*(rect.y*.134)
 		_motif(layer,Paint.SILVER_PROP,tile,p,rect,ang,a,Color(.98,1.03,1.09))
-		var arc:=root+dir*(length*.36)
-		if i==0:lo=arc
-		if i==2:mid=arc
-		if i==4:hi=arc
-	for j in 2:
-		var v:=Vector2(1.,-3.)*float(j)*z
-		_rw_flow(layer,lo+v,mid*2.-lo.lerp(hi,.5)+v,hi+v,.83-.2*j,Color("a99978"),Color("e0dce1"),a*(.78-.16*j))
 
 
 func _rw_infinite(layer:Node2D,a:float) -> void:
@@ -2228,14 +2229,24 @@ func _rw_infinite(layer:Node2D,a:float) -> void:
 	var t:=_frame._clock
 	var z:=_rw_scale(-1.)
 	var c:=clampf(maxf(_frame._crowd,maxf(_frame._lit("serpent_form"),_frame._lit("sneaky"))),0.,1.)
-	var angle:=deg_to_rad(-18.)+.021*sin(t*1.61)
-	var size:=Vector2(68.,96.)*z*(1.+.015*sin(t*1.82))
-	var p:=_rw_anchor(Vector2(lerpf(-116.,-124.,c)*z,lerpf(-136.,-212.,c)+1.6*sin(t*1.61)),size,angle,-1.)
+	var angle:=deg_to_rad(-14.)+.018*sin(t*1.55)
+	var size:=Vector2(76.,108.)*z*(1.+.018*sin(t*1.82))
+	var p:=_rw_anchor(Vector2(lerpf(-172.,-166.,c)*z,lerpf(-162.,-220.,c)+2.*sin(t*1.55)),size,angle,-1.)
+	_rw_glow(layer,p,42.*z,Color("7d71ca"),a*.30)
 	_motif(layer,STATUS_A,INFINITE_REGION,p,size,angle,a,Color(.98,1.06,1.12))
+	var dir:=Vector2.RIGHT.rotated(-.46+angle)
+	var roll:=dir.angle()+PI*.5
+	var f:=fposmod(t*.56,1.)
+	var root:=p+Vector2(-5.,4.).rotated(angle)*z+dir*((8.+30.*f)*z)
+	var blade:=Vector2(.27,1.)*(42.*z/.61)
+	var cell:=posmod(floori(t*6.)+4,16)
+	var tile:=Rect2((cell%4)*256.,floorf(cell*.25)*640.,256.,640.)
+	var visible_blade:=smoothstep(0.,.18,f)*(1.-smoothstep(.70,1.,f))
+	_motif(layer,Paint.SILVER_PROP,tile,root+dir*(blade.y*.134),blade,roll,a*visible_blade,Color(.94,1.03,1.14))
 	for i in 4:
-		var f:=fposmod(t*.41+i*.25,1.)
-		var q:=p+Vector2(3.+29.*f,-15.-30.*f+3.*sin(i*2.7))*z
-		_rw_ink(layer,7,q,(5.+4.*sin(PI*f))*z,angle,a*sin(PI*f)*.87,Color("d4e4f6"))
+		var u:=fposmod(t*.41+i*.25,1.)
+		var q:=p+dir*((14.+53.*u)*z)+dir.orthogonal()*sin(i*2.7+u*2.)*8.*z
+		_rw_ink(layer,7,q,(5.+4.*sin(PI*u))*z,roll,a*sin(PI*u)*.87,Color("d4e4f6"))
 
 
 func _rw_accuracy(layer:Node2D,a:float) -> void:
@@ -2337,17 +2348,31 @@ func _rw_steel(layer:Node2D,green:float,fire:float) -> void:
 		var beat:=sin(_frame._clock*2.58+i*.98)
 		var phase:=fposmod(_frame._clock*.91+i*.47,1.)
 		if fire>.004:
-			var size:=Vector2(.68,.75)*clampf(hilt.distance_to(tip),22.,72.)*(1.+.035*beat)
-			var angle:=axis.angle()+PI*.25
-			var p:=center+away*(10.+1.8*beat)
+			var length:=clampf(hilt.distance_to(tip),22.,72.)
+			var size:=Vector2(length*1.12,length*.34)*(1.+.03*beat)
+			var angle:=axis.angle()
+			var p:=center+away*(1.6+.7*beat)
 			var half:=_rw_half(size,angle)
 			var f:=_rw_blade_face()
 			var closest:=Vector2(clampf(p.x,f.position.x,f.end.x),clampf(p.y,f.position.y,f.end.y))
 			var shrink:=lerpf(.62,1.,smoothstep(0.,maxf(half.x,half.y)+9.,p.distance_to(closest)))
 			size*=shrink
 			p=_rw_blade_slide(p,_rw_half(size,angle),away)
-			layer.draw_set_transform(p,angle)
-			layer.draw_texture_rect_region(STATUS_B,Rect2(-size*.5,size),DOUBLE_REGION,Color(1.06,1.01,.91,minf(1.,fire*(.94+.05*beat))),false,true)
+			# Straighten the original diagonal chord first, compress the bow
+			# perpendicular to the chord SECOND, then align to the live steel.
+			# Cross-fade mirror orientations when the face crosses the axis so
+			# the narrow burning sheath never collapses at a zero scale.
+			var orient:=Transform2D(angle,p)
+			var mix:=smoothstep(-.28,.28,orient.y.dot(away))
+			var norm:=(DOUBLE_REGION.size.x+DOUBLE_REGION.size.y)/sqrt(2.)
+			for side_index in 2:
+				var sy_sign:=1. if side_index==0 else -1.
+				var weight:=mix if side_index==0 else 1.-mix
+				if weight<=.004:continue
+				var squeeze:=Transform2D(Vector2(size.x/norm,0.),Vector2(0.,sy_sign*size.y/norm),Vector2.ZERO)
+				var tx:=orient*squeeze*Transform2D(PI*.25,Vector2.ZERO)
+				layer.draw_set_transform_matrix(tx)
+				layer.draw_texture_rect_region(STATUS_B,Rect2(-DOUBLE_REGION.size*.5,DOUBLE_REGION.size),DOUBLE_REGION,Color(1.06,1.01,.91,minf(1.,fire*(.94+.05*beat)*weight)),false,true)
 			layer.draw_set_transform(Vector2.ZERO)
 		# Each mounted blade owns three independently face-clipped wet strokes.
 		# Short overlap between spans keeps a continuous root-to-tip film.
@@ -2356,7 +2381,13 @@ func _rw_steel(layer:Node2D,green:float,fire:float) -> void:
 			var v:=minf(1.,(j+1.14)/3.)
 			var p:=heel.lerp(tip,u)
 			var q:=heel.lerp(tip,v)
-			if fire>.004:_rw_blade_flow(layer,p,away*1.0,q,3.25,Color("c93c34"),Color("ffd073"),fire)
+			if fire>.004:
+				var root:=hilt.lerp(tip,.06)
+				var tip_ext:=tip+axis*5.
+				var start:=root.lerp(tip_ext,u)
+				var end:=root.lerp(tip_ext,v)
+				_rw_blade_flow(layer,start+away*.6,away*.6,end+away*.6,4.3,Color("c42820"),Color("ff6a28"),fire)
+				_rw_blade_flow(layer,start,Vector2.ZERO,end,2.,Color("ff9e36"),Color("ffe58a"),fire)
 			if green>.004:_rw_blade_flow(layer,p-away*1.6,-away*1.3,q-away*1.6,3.25,Color("337953"),Color("8ee6a2"),green)
 		if green>.004:
 			var dew:=tip+Vector2(1.,2.+16.*phase*phase)
@@ -2364,9 +2395,11 @@ func _rw_steel(layer:Node2D,green:float,fire:float) -> void:
 			dew=_rw_blade_slide(dew,_rw_half(size,.06),away)
 			_painter._stamp(layer,DROPLET,dew,size,.06,green*(.90-.34*phase)*(1.-smoothstep(.81,1.,phase)),Color("71d699"))
 		if fire>.004:
-			var glint:=heel.lerp(tip,phase)+away*(4.+2.*sin(PI*phase))
-			glint=_rw_blade_slide(glint,Vector2.ONE*4.,away)
-			_painter._ink(layer,7,glint,5.4,.09,fire*sin(PI*phase)*.85,Color("fbd39a"))
+			for star in 3:
+				var f:=fposmod(phase+star/3.,1.)
+				var glint:=heel.lerp(tip+axis*5.,f)+away*(2.+3.*sin(PI*f))
+				glint=_rw_blade_slide(glint,Vector2.ONE*4.,away)
+				_painter._ink(layer,7,glint,4.5+.9*sin(PI*f),.09,fire*sin(PI*f)*.85,Color("fbd39a"))
 
 
 func _rw_accelerant(layer:Node2D,a:float) -> void:
@@ -2384,8 +2417,9 @@ func _rw_accelerant(layer:Node2D,a:float) -> void:
 		# permanent ornament during that transfer rather than duplicating it.
 		active=1.-.84*_frame._clearance
 	z*= _rw_scale(1.)
-	var dims:=Vector2(54.,50.)*z
-	p=_rw_anchor(p+Vector2(7.,2.),dims,tilt,1.)
+	var dims:=Vector2(50.,46.)*z
+	var offset:=Vector2(-8.,-10.) if _frame._gear_rest() and not _frame._packed_party() else Vector2(7.,2.)
+	p=_rw_anchor(p+offset,dims,tilt,1.)
 	# Keep the bottle a waist charm, not a second prop in front of the leg.
 	_rw_stamp(layer,Paint.SAND,p,dims,tilt,a*active*.96,Color("aec6e4"))
 	_rw_glow(layer,p,25.*z,Color("8cbca5"),a*active*.25)
@@ -2476,17 +2510,39 @@ func _rw_phase(layer:Node2D,inv:float,shadow:float,front:bool) -> void:
 	if shadow<.004:return
 	var z:=minf(_rw_scale(-1.),_rw_scale(1.))
 	if not front:
-		var p:=_rw_anchor(Vector2(0.,-4.),Vector2(194.,46.)*z,0.,1.)
-		_rw_stamp(layer,_painter._light,p,Vector2(194.,46.)*z,0.,shadow*.68,Color("47397d"))
-		_rw_stamp(layer,_painter._light,p,Vector2(174.,39.)*z,0.,shadow*.86,Color("0e0920"))
+		var p:=_rw_anchor(Vector2(0.,-5.),Vector2(220.,52.)*z,0.,1.)
+		_rw_stamp(layer,_painter._light,p,Vector2(224.,54.)*z,0.,shadow*.72,Color("5e4aa8"))
+		if _rw_box_ok(p,Vector2(96.,21.)*z+Vector2.ONE*2.):
+			# Keep the exact 96x21 and 66x13 semiaxes. Draw at real radius
+			# and compress only Y: scaling a unit circle stretches its AA fringe.
+			layer.draw_set_transform(p,0.,Vector2(1.,21./96.))
+			layer.draw_circle(Vector2.ZERO,96.*z,Color(.025,.015,.065,shadow*.90),true,-1.,true)
+			layer.draw_set_transform(p,0.,Vector2(1.,13./66.))
+			layer.draw_circle(Vector2.ZERO,66.*z,Color(.01,.005,.03,shadow*.95),true,-1.,true)
+			layer.draw_set_transform(Vector2.ZERO)
+		for i in 2:
+			var rad:=Vector2(98.+7.*i,19.+4.*i)*z
+			var shift:=t*.28+.7*i
+			for j in 4:
+				var u:=shift+TAU*j/4.
+				var v:=u+PI*.39
+				var q0:=p+Vector2(cos(u),sin(u))*rad
+				var mid:=p+Vector2(cos((u+v)*.5),sin((u+v)*.5))*rad*1.08
+				var q1:=p+Vector2(cos(v),sin(v))*rad
+				_rw_flow(layer,q0,mid,q1,1.37-.38*i,Color("513f91"),Color("9a85e2"),shadow*.78)
 	for j in (2 if front else 3):
 		var s:=(-1. if j%2==0 else 1.)
 		var k:=j+(3 if front else 0)
-		var p:=Vector2(s*(26.+11.*j+6.*cos(t*.8+k))*z,-9.-(5. if front else 8.)*j+3.*sin(t*1.1+k))
+		var p:=Vector2(s*(26.+11.*j+6.*cos(t*.8+k))*z,-8.-(5. if front else 8.)*j+2.*sin(t*1.1+k))
 		var size:=Vector2(66.-5.*j,22.+4.*j)*z
 		var rot:=.13*s+.025*sin(t+k)
 		p=_rw_anchor(p,size,rot,s)
-		_rw_stamp(layer,FOG,p,size,rot,shadow*(.43 if front else .63),Color("675785") if front else Color("51426f"))
+		_rw_stamp(layer,FOG,p,size,rot,shadow*(.56 if front else .74),Color("745fb0") if front else Color("3d2d6b"))
+	if front:
+		for i in 3:
+			var f:=fposmod(t*(.38+.04*i)+i/3.,1.)
+			var pos:=Vector2((-44.+44.*i+5.*sin(t+i))*z,-6.-19.*f)
+			_rw_dust(layer,pos,(1.5+.8*sin(PI*f))*z,Color("836bb8"),shadow*sin(PI*f)*.65)
 
 
 func _rw_turn(layer:Node2D) -> void:
@@ -2533,12 +2589,12 @@ func _status_rework(front:bool) -> void:
 		_rw_fan(layer,_rw_power("fan_of_knives"))
 		_rw_steel(layer,_rw_power("envenom"),_rw_power("double_damage"))
 		_rw_accuracy(layer,_rw_power("accuracy"))
+		_rw_planner(layer,_rw_power("master_planner"))
 		_rw_accelerant(layer,_rw_power("accelerant"))
 		_rw_anticipate(layer,_rw_power("anticipate"))
 	else:
 		_rw_sneaky(layer,_rw_power("sneaky"))
 		_rw_speedster(layer,_rw_power("speedster"))
-		_rw_planner(layer,_rw_power("master_planner"))
 		_rw_infinite(layer,_rw_power("infinite_blades"))
 		_rw_corrosion(layer,_rw_power("corrosive_wave"))
 		_rw_phase(layer,_rw_power("intangible"),_rw_power("shadowmeld"),false)

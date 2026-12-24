@@ -49,7 +49,7 @@ var _crowd := 0.0
 # but do not borrow the old landscape, its wave, or its pooled strip of water.
 const PRIVATE_LANDSCAPE := ["wraith_form","abrasive","sneaky","speedster","master_planner"]
 const PRIVATE_SHORE := ["intangible","shadowmeld","double_damage"]
-const FRONT_MOTIFS := ["wraith_form","abrasive","burst","fan_of_knives","accuracy","envenom","anticipate","double_damage","accelerant","shadowmeld"]
+const FRONT_MOTIFS := ["wraith_form","abrasive","burst","fan_of_knives","accuracy","envenom","anticipate","double_damage","accelerant","shadowmeld","master_planner"]
 const BLADE_MOTIFS := ["envenom","accuracy","burst","fan_of_knives","double_damage","phantom_blades"]
 var _motif_front := false
 var _read_blades := false
