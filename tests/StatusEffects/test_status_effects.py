@@ -54,6 +54,21 @@ RETIRED_ART = (
 )
 
 
+# Signed R2 inputs and their effective source-space crops (alpha >= 10). Render
+# probes, not these source contracts, check footprint, grounding and occlusion.
+R2_HD_ART = (
+    ("hakimi_abrasive_briar_hd.png", (1024, 384),
+     "1366D1446C8D041EB05373B258137DC5119BA8E757B7A4471C8551B1085442B5",
+     "abrasive", "_rw_thorns", "BRIAR_HD", "BRIAR_REGION", (20, 54, 984, 275)),
+    ("hakimi_sneaky_shadow_cat.png", (1024, 768),
+     "77065E677A2C9A7E5D4E37D025A89F5BB44C311F25500C4E7A9C3C27D662805A",
+     "sneaky", "_rw_sneaky", "SHADOW_CAT", "CAT_REGION", (20, 71, 984, 625)),
+    ("hakimi_corrosive_wave_hd.png", (1024, 320),
+     "5C0520DA85DA6CDEF865A329EBA3DF6F9E247F5FD3C999BA83A4A2654622C97C",
+     "corrosive_wave", "_rw_corrosion", "CORROSIVE_HD", "WAVE_REGION", (20, 70, 984, 179)),
+)
+
+
 class StatusEffects(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1276,10 +1291,7 @@ class StatusEffects(unittest.TestCase):
         regions = (
             ("LUNAR_DIAL", "LUNAR_REGION", (70, 71, 884, 883)),
             ("STATUS_A", "PLANNER_REGION", (71, 69, 496, 478)),
-            ("STATUS_A", "SNEAKY_EYES_REGION", (675, 68, 532, 501)),
-            ("STATUS_A", "SNEAKY_TAIL_REGION", (93, 672, 434, 528)),
             ("STATUS_A", "INFINITE_REGION", (787, 649, 407, 575)),
-            ("STATUS_B", "THORN_REGION", (40, 80, 553, 483)),
             ("STATUS_B", "SPEEDSTER_REGION", (663, 44, 547, 546)),
             ("STATUS_B", "BURST_REGION", (39, 721, 547, 441)),
             ("STATUS_B", "DOUBLE_REGION", (678, 668, 517, 512)),
@@ -1297,6 +1309,66 @@ class StatusEffects(unittest.TestCase):
                        + r"|\bdraw_texture_rect_region\(\s*" + texture
                        + r"\s*,[^\n]*\b" + region + r"\b")
                 self.assertRegex(code, use)
+
+    def test_r2_signed_hd_imports(self):
+        folder = ART / "vfx_hd"
+        reference = text(folder / "hakimi_four_motifs.png.import")
+        # Normalize whitespace/order, but keep every importer setting and value.
+        def params(imported):
+            return sorted(line.strip() for line in imported.split("[params]", 1)[1].splitlines()
+                          if line.strip() and not line.lstrip().startswith(";"))
+
+        wanted = params(reference)
+        for setting in ("compress/mode=0", "mipmaps/generate=true",
+                        "process/fix_alpha_border=true", "process/premult_alpha=false"):
+            self.assertIn(setting, wanted)
+        uid_owners = {}
+        for sidecar in folder.glob("*.png.import"):
+            uid = re.search(r'(?m)^uid="(uid://[^"]+)"$', text(sidecar))
+            if uid:
+                uid_owners.setdefault(uid[1], []).append(sidecar.name)
+        for filename, size, digest, *_ in R2_HD_ART:
+            with self.subTest(filename=filename):
+                raw = (folder / filename).read_bytes()
+                self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(raw[12:16], b"IHDR")
+                self.assertEqual(struct.unpack(">IIBB", raw[16:26]), (*size, 8, 6))
+                self.assertEqual(hashlib.sha256(raw).hexdigest().upper(), digest)
+                imported = text(folder / (filename + ".import"))
+                self.assertIn('importer="texture"', imported.splitlines())
+                self.assertIn('type="CompressedTexture2D"', imported.splitlines())
+                self.assertIn(f'source_file="res://gemini_silent/vfx_hd/{filename}"', imported.splitlines())
+                cache = re.search(r'(?m)^path="(res://\.godot/imported/' + re.escape(filename)
+                                  + r'-[a-f0-9]+\.ctex)"$', imported)
+                self.assertIsNotNone(cache)
+                self.assertIn(f'dest_files=["{cache[1]}"]', imported.splitlines())
+                uid = re.search(r'(?m)^uid="(uid://[^"]+)"$', imported)
+                self.assertIsNotNone(uid)
+                self.assertEqual(uid_owners[uid[1]], [filename + ".import"])
+                self.assertEqual(params(imported), wanted)
+
+    def test_r2_active_hd_crops(self):
+        wardrobe = text(ART / "scripts/hakimi_constellation_wardrobe.gd")
+        code = "\n".join(line.partition("#")[0] for line in wardrobe.splitlines())
+        dispatch = gd_function(code, "_status_rework")
+        motif_draw = gd_function(code, "_motif")
+        self.assertRegex(motif_draw, r"\bdraw_texture_rect_region\(\s*tex\s*,[^\n]*,\s*region\s*,")
+        for filename, _, _, power, handler, texture, region, crop in R2_HD_ART:
+            with self.subTest(power=power):
+                self.assertRegex(code, r"(?m)^const\s+" + texture + r'\s*:?=\s*preload\("'
+                                 + re.escape("res://gemini_silent/vfx_hd/" + filename) + r'"\)')
+                found = re.search(r"(?m)^const\s+" + region + r"\s*:?=\s*Rect2\(([^()]+)\)", code)
+                self.assertIsNotNone(found)
+                self.assertEqual(tuple(float(n) for n in found[1].split(",")), crop)
+                self.assertRegex(dispatch, r"\b" + handler + r"\(\s*[^,]+,\s*_rw_power\(\s*"
+                                 + re.escape('"' + power + '"') + r"\s*\)")
+                # A spare preload, a standalone demo, or a draw under another
+                # status cannot substitute for the approved live power handler.
+                body = gd_function(code, handler)
+                self.assertRegex(body, r"\b_motif\(\s*[^,\n]+,\s*" + texture
+                                 + r"\s*,\s*" + region + r"\s*,")
+                if power in {"abrasive", "sneaky"}:
+                    self.assertNotRegex(body, r"\b(?:SNEAKY_EYES_REGION|SNEAKY_TAIL_REGION|THORN_REGION)\b")
 
     def test_s2_phase_uniform_contract(self):
         # Neutral defaults are required for the existing effects. Runtime A/B
