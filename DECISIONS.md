@@ -547,3 +547,12 @@
 - **Decision**: Batch 2 全部 12 张新卡面（`dagger_spray`、`flick_flack`、`leading_strike`、`predator`、`ricochet`、`slice`、`sucker_punch`、`anticipate`、`deflect`、`dodge_and_roll`、`piercing_wail` [按用户建议重绘为可爱「圆头耄耋飞机耳哈气」v2]、`prepared`）获用户正式签收（`approve`），全部以 32-bit 浮点线性光 Lanczos 无损导出至 `1000×760` HD + `500×380` Atlas（`24` 枚 RGB PNG，`0` Alpha，`0` `.import` 改动），并备份至 `origin/wip/b06-next`。
 - **Rationale**: 全批达成 `0 / 12` 敌方躯甲、`0%` 正面朝屏、`100%` 手性/5 指/短匕尺幅校验与六大传统媒材丰富色域，`#23 尖啸 v2` 精准融合社区热梗“圆头耄耋飞机耳哈气”大幅提升角色萌点与 0.05 秒辨识度。
 - **Consequences**: 轨 2 累计封版 `24 / 92`（Batch 1 + Batch 2），立即进入 Batch 3（`#25–#36`，12 卡）预生成构思确认门。
+
+### D-043：轨 2 `WO-004` 唯一人物水彩标尺（`#34 猛扑`）、`gpt-image-2.6-sunburst` 轻降噪管线与 Batch 3（`36 / 92`）封版 — `CONFIRMED / USER SIGNED OFF (2026-12-25)`
+- **Decision**:
+  1. **永久锁定唯一人物与水彩墨韵标尺**：以 **`#34 猛扑 (pounce)`**（及微提亮 +10% 的 `#29 回响斩击`）确立为全套 92 卡唯一人物设计、细墨线、手绘冷压水彩与飞白干笔标尺；后续不再摇摆于六种互搏画风，**多样性完全靠各卡独立场景、丰富配色、动态动作与表情实现**；
+  2. **接入用户提供的 OpenAI `gpt-image-2.6-sunburst`（硬预算上限 `\$50`，本地仓外 `.openai_local.env` 只读零入库）+ 轻度保边微降噪管线**：原生 `1408×1072`（`quality=high, complexity=high`）生成，并以经 1:1 像素实测标定的 **5×5 轻度保边双边滤波（`sigma_s=1.45, sigma_r=0.078, blend=0.72`）** 仅温和柔化人物皮肤/发丝上的高频 GPT 噪点（100% 保留墨线与水彩纸韵、零失真发糊），随后做 32-bit 浮点线性光 Lanczos 导出；
+  3. **取消预生成纯文字确认门**：按用户指示此后直接出图并呈上拼板检阅，提升迭代效率；
+  4. **Batch 3（`#25–#36`，累计 `36 / 92`）正式签收入库**，并获用户批准立即将 **Batch 1 + Batch 2** 中此前已入库的 14 张人物卡保留原构图/梗与丰富背景、统一拉齐至 `#34 猛扑` 画风，随后一口气按此标尺画完 **Batch 4–8（余下 56 卡）**。
+- **Rationale**: 彻底根治多画风混搭导致的割裂感、道具卡“过华丽 AI 味 vs 过灰哑光脱节”的两极摇摆以及 GPT 原生微噪点；全 92 卡总 API 支出预计低于 \$8（远低于 \$50 上限）。
+- **Consequences**: `scratch/style_master_pounce_clean.png` 作为全套剩余批次与 Batch 1+2 人物拉齐的唯一画风母版；每批均公开累计 API 实测费用并实时备份至 `origin/wip/b06-next`。
