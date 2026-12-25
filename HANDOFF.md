@@ -1,7 +1,7 @@
 # Handoff: GeminiSilent Teamwork 3 → Teamwork 4（`v1.1.0` 返工主线）
 
 **Project root:** `C:\Users\13531\.codex\worktrees\gs-b06-next\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；主仓 `E:\WorkSpace\GeminiSilent` 处于 `main` 并保留 65 份早期水彩 WIP）
-**Checkpointed:** `2026-12-26 01:06 +08:00`
+**Checkpointed:** `2026-12-26 02:02 +08:00`
 **Git state:** 活动开发分支 `wip/b06-next`（基于 `origin/main` `v1.0.9` `9cb1b4b`），已完成并由用户签收 `WO-001R`、`WO-002R1–R10`、`WO-003A` 与 **轨 1 `WO-003B`（S1 `bfd8d5a` / S2 `15c5391` / R2 `c45b919` / R3 `4898ab8`）**；提交推送后与 `origin/wip/b06-next` 齐平、工作树 `0` 脏文件、`git ls-files work staging release/steam_workshop/content` == `0`。
 
 > **防剧透说明**：本仓库公开。游戏内存在未在公开玩家文案中宣传的隐藏彩蛋斩杀演出；本文不写其名称与触发条件，查阅实现请看内部 `DECISIONS.md` 与 `src/GeminiSilent.Mod/Patches/KillShowPatch.cs`。
@@ -14,7 +14,7 @@
 1. **已签收前序里程碑，跳过本地临时测试包**：`WO-002R10` 营火真实场景适配已获用户正式签收（`可以`），用户明确当前**不需要**先打本地测试包（`不需要`），直接推进后续返工。
 2. **严格执行顺序（`按轨123处理`）**：
    - **轨 1（✅ 已签收 · `WO-003B` @ `4898ab8`，`D-039`）**：常驻能力 / 状态特效精准返工 + `hakimi_constellation.gd` 六模块单向 DAG 拆分 + 清理 `3.35 MB` 零引用死资产 + 补齐 2 项临时 Buff 别名，已通过全 35 项+6 组叠压与 10 动作 60Hz 双刃零丢失冷验并获用户签收（**注：用户明确将 `鬼祟 (sneaky)` 的进一步重塑记入下一版本 `v1.1.1+` 待办**）。
-   - **轨 2（✅ 已封版 · `WO-004` · 全 92/92 + 47 卡大主体克制精修与最终自审收口，`D-040`–`D-045`）**：已完成全部 `92 / 92` 张活跃静默卡（`91` 静默池 + `1` `token/shiv`，`184 / 184` 无损 RGB PNG、`0` `.import` 改动），含 42 卡精修 + 自审终极收口 5 卡（`#43 幻影之刃 / #44 速行者 / #64 刺杀 / #66 谋杀 / #92 幽魂形态`），全套均值 `Score 11.17 / Quiet 39.3% / Bg/Ctr 0.78 / Glit 5.9%`，经 `5×5` 温和双边微去噪 + 32-bit 线性光 Lanczos 导出并完整备份 `origin/wip/b06-next`；OpenAI `gpt-image-2.6-sunburst` 累计实测总支出 **`\$10.59 / \$50.00`（`21.2%`）**。轨 2 正式封存，可立即转入轨 3 `WO-005`。
+   - **轨 2（✅ 终极精修完工待最后签收 · `WO-004` · 全 92/92 + 对标 `#49` 极净 19 卡精修 + 全套 `M1` 边缘保护净肤降噪，`D-040`–`D-046`）**：已完成全部 `92 / 92` 张活跃静默卡（`91` 静默池 + `1` `token/shiv`，`184 / 184` 无损 RGB PNG、`0` `.import` 改动），含最新 19 卡解剖/头身比/去撞姿/2色极净重绘（修 `#52/#87/#60` 扭曲、拆 `#37/#38` 等 6 组撞姿、精简 `#88/#69/#79/#84/#46`）与全套 92 卡 `M1` Sobel 边缘保护双边净肤降噪（全套均值 `Score 9.50 / Quiet 47.1% / Bg/Ctr 0.73 / Glit 5.2% / MedianNoise 2.88`），完整备份 `origin/wip/b06-next`；OpenAI `gpt-image-2.6-sunburst` 累计总支出 **`\$12.22 / \$50.00`（`24.4%`）**。待用户确认即正式转入轨 3 `WO-005`。
    - **轨 3（`WO-005`）**：补齐高抓取常规无色卡演出（基于 `docs/batch-04-seal-audit.md` 66 张无色池）+ 根治首次施毒/匕首雨/先制打击起手长帧与退出阶段非零资源计数/工作线程告警 + **手牌快速辨识辅助「方案 B3 · 克制融合（100% 统一星夜紫底 + 最外圈极细微光 + 深宝石牌匾 + 按原画框轮廓像素贴合的 `4px` 下沿细光带）+ 保留原版 3 类字标（`攻击/技能/能力`）」（BaseLib 开关，`D-041`）** + **纳入 2026-12-25 Steam 创意工坊社区巡检 3 项实机高优修复**：① 正式版 `v0.111.1` 与 Beta `v0.115.0` 跨版本兼容（`ModEntry` 逐补丁 `try/catch` + `ReflectionTypeLoadException` 隔离 + 评估 4 子目录分清单替代 `extra_pcks`）；② 主流皮肤管理器适配（`皮肤切换器-Skin Changer 3787302680` / `Sts2SkinManager`，解决被覆盖及列表不可见问题）；③ 每次战斗进场加载卡顿优化（强引用缓存 `43.5 MB` `hakimi_skel_data.tres` 与静态贴图/路由、开局预热、`GhostClone` 懒加载与骨架瘦身评估）。
    - **轨 4（`WO-006`）**：真机 BaseLib 三态（缺库/先加载/晚加载）、1P + 2–4P 联机、1080p & 1280×800（Deck）实机回归，经用户显式签收后合并 `origin/main`、发布 GitHub Release `v1.1.0` 与 Steam 创意工坊 `3856169758`。
 3. **永久不变红线**：`"affects_gameplay": false`；零版本硬锁；免费非商业署名 **ZipZipPipe（胖次狐）** + 非 Google / 非 Mega Crit 官方声明；斩杀动画在 `v1.1.0` **维持 `v4.7` 不替换**；零剧透、零 `U+2726` 字形。
