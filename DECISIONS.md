@@ -530,3 +530,20 @@
   4. **Batch 1（12 / 92 卡）正式签收入库**：`strike_silent`、`defend_silent`、`neutralize`、`survivor`、`deadly_poison`、`shiv`、`blade_dance`、`backflip`、`dagger_throw`、`poisoned_stab`（v2 无敌甲）、`cloak_and_dagger`、`acrobatics` 全部以 32-bit 浮点线性光 Lanczos 无损导出至 `1000×760` HD + `500×380` Atlas（0 `.import` 改动），备份至 `origin/wip/b06-next`。
 - **Rationale**: 兼顾 92 张收藏级手作插画的丰富观赏性与高难实战 0.15 秒极速算牌需求；将辅助辨识放在运行时卡框着色而非焊死在原画里，既零噪音又可自由开关。
 - **Consequences**: 轨 2 剩余 7 批（Batch 2–8，80 卡）全部强制执行「一魂六媒 + 零敌方部位 + 机制焦点直击 + `P-004` 正面 ≤ 25% + 短匕 `1.0–1.3×` 前臂」；轨 3 `WO-005` 增加「方案 B 实战 5 类星夜卡框着色器与 BaseLib 开关」工程任务。
+
+### D-041：轨 3 `WO-005` 实战 5 类卡框辅助视觉最终拍板 — **方案 B3（克制融合，100% 统一星夜紫底）+ 保留原版 3 类牌匾文字** — `CONFIRMED / USER SIGNED OFF (2026-12-25)`
+- **Decision**: 经 Godot 4.5.1 GPU 挂载官方 `SlayTheSpire2.pck` 真实 `card.tscn`（`300×422`）对比实录（`wo004_real_game_hand_fan_compare.png` 与 `wo004_cohesive_frame_options_b1_b2_b3.png`），用户正式否决“整张卡面底色 5 色染色”方案（手牌花花绿绿杂乱），正式锁定 **方案 B3 + 原版 3 类文字** 作为轨 3 `WO-005` 的工程实现规格：
+  1. **100% 统一星夜蓝紫卡面底色**：整张卡牌主体框架与说明底板严格维持统一优雅的星夜蓝紫收藏套牌质感，零杂色污染；
+  2. **三处同色克制呼应（覆盖实战 5 类：攻击=暖绯玫红 / 格挡=清透冰蓝 / 剧毒=翡翠幽绿 / 通用技能=星夜紫罗兰 / 能力=典雅鎏金）**：
+     - 最外圈 `5px` 浮雕边极细微光（约 B1 强度的 60%）；
+     - 正中 `TypePlaque` 升级为对应色系深宝石质感底色；
+     - `PortraitBorder` 原画下沿 `4px` 细光带（正式 Shader 按贴图 Alpha 轮廓像素级贴合：攻击 V 字斜边 / 技能平直边 / 能力弧形边，零穿帮）；
+  3. **保留原版 3 类牌匾文字（`攻击 / 技能 / 能力`）**：零文字覆写、零多语言词条篡改风险，仅靠深宝石牌匾底色与外沿/下沿细光带区分格挡（冰蓝）与剧毒（翠绿）；
+  4. **纯视觉可选开关**：在 BaseLib 中提供独立开关，严格保持 `"affects_gameplay": false`。
+- **Rationale**: 在不破坏整手星夜套牌高级统一感的前提下，在扇形叠压手牌中仍能凭正中宝石牌匾与 `4px` 原画下沿细光带实现 0.1 秒余光分清攻/防/毒/过牌/能力，且不增任何多余图标与文字复杂度。
+- **Consequences**: 轨 3 `WO-005` 派单给 Dot 时严格按 B3 + 原版 3 类文字规格实现，取代此前 `D-040` 中“整卡框变色”的草案实现细节。
+
+### D-042：轨 2 `WO-004` Batch 2（12 卡，累计 `24 / 92`）正式签收入库 — `CONFIRMED / USER SIGNED OFF (2026-12-25)`
+- **Decision**: Batch 2 全部 12 张新卡面（`dagger_spray`、`flick_flack`、`leading_strike`、`predator`、`ricochet`、`slice`、`sucker_punch`、`anticipate`、`deflect`、`dodge_and_roll`、`piercing_wail` [按用户建议重绘为可爱「圆头耄耋飞机耳哈气」v2]、`prepared`）获用户正式签收（`approve`），全部以 32-bit 浮点线性光 Lanczos 无损导出至 `1000×760` HD + `500×380` Atlas（`24` 枚 RGB PNG，`0` Alpha，`0` `.import` 改动），并备份至 `origin/wip/b06-next`。
+- **Rationale**: 全批达成 `0 / 12` 敌方躯甲、`0%` 正面朝屏、`100%` 手性/5 指/短匕尺幅校验与六大传统媒材丰富色域，`#23 尖啸 v2` 精准融合社区热梗“圆头耄耋飞机耳哈气”大幅提升角色萌点与 0.05 秒辨识度。
+- **Consequences**: 轨 2 累计封版 `24 / 92`（Batch 1 + Batch 2），立即进入 Batch 3（`#25–#36`，12 卡）预生成构思确认门。
