@@ -17,7 +17,7 @@ internal static class StrangleCue
 {
     private static readonly ConditionalWeakTable<StranglePower, Node> Marks = new();
 
-    private static bool Visible => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
+    private static bool Visible => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton
         && GeminiSilentConfig.EnableCardDirector && GeminiSilentConfig.EnablePersistentStatusAuras
         && GeminiSilentConfig.EnableExtendedCombatVfx && (int)GeminiSilentConfig.EffectQuality > 0;
 

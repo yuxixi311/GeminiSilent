@@ -420,7 +420,7 @@ public static class KillShowPatch
         _damageWindowClosed = true;
         if (_firedThisCombat || _pendingKind == KillShowKind.None) return;
 
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableKillShow)
+        if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableKillShow)
         {
             ClearPending();
             return;

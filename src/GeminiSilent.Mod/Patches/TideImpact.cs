@@ -35,7 +35,7 @@ internal static class TideImpact
             !ReferenceEquals(owner.CombatState, state) || !state.Enemies.Any(c => ReferenceEquals(c, target)) ||
             !owner.Powers.Any(p => ReferenceEquals(p, source))) return false;
         return GeminiSilentConfig.EnablePersistentStatusAuras &&
-            PoisonImpactPatch.CanArrange(GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableSkeleton,
+            PoisonImpactPatch.CanArrange(GeminiSilentConfig.PresentationEnabled, GeminiSilentConfig.EnableSkeleton,
                 GeminiSilentConfig.EnableCardDirector, GeminiSilentConfig.EnableExtendedCombatVfx,
                 CreatureVisualsPatch.IsLocalSilentOwner(player), (int)GeminiSilentConfig.EffectQuality) &&
             Live(CreatureVisualsPatch.TryFindLocalSilentDirector(owner));

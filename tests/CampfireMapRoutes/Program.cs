@@ -122,12 +122,14 @@ internal static class Program
         Ordered(scene,"React","TryRoute","GetCharacterForPlayer","get_Player","play_rest_option_reaction","get_EnableTextOverride","Call");
         Ordered(scene,"React","get_Language","GetLocale","BubbleLocale","get_EnableTextOverride","Call");
         Requires(scene,"Live","IsInstanceValid","IsQueuedForDeletion","IsInsideTree");
-        Requires(scene,"ApplyRestSiteHakimi","Eligible","get_EnableMod","get_EnableIcons","get_ReplaceTeammateSilent",
+        Requires("GeminiSilentConfig","get_PresentationEnabled","get_EnableMod","get_ManagerAllowsSkin");
+        Requires(scene,"ApplyRestSiteHakimi","Eligible","get_PresentationEnabled","get_EnableIcons","get_ReplaceTeammateSilent",
             "clear_reaction","hide_reaction_bubble","CanInstantiate","GetMeta","RemoveMeta","set_Visible");
         Ordered(scene,"ApplyRestSiteHakimi","clear_reaction","RemoveChild","QueueFree","GetMeta","set_Visible","RemoveMeta");
         Ordered(scene,"FlipRestSiteHakimi","SetMeta","FlipX","set_Scale","set_Position","sync_mirror_state","Call");
         Requires(scene,"RefreshRestSiteVisuals","get_Characters","Live","ApplyRestSiteHakimi");
-        Requires(ui,"RefreshActivePortraits","RefreshRestSiteVisuals","RefreshActive");
+        Requires(scene,"RefreshActiveScenes","RefreshRestSiteVisuals");
+        Requires(ui,"RefreshActivePortraits","RefreshActive");
         Requires(votes,"IsMapVote","Live","GetParent","get_VoteContainer");
         Requires(votes,".cctor","VoteIcon","_votes","_iconsAnimatingOut","player","node");
         var rowType=il.MethodNames(votes).Single(m=>m.Contains("g__ApplyRows"));

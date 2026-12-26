@@ -21,6 +21,7 @@ public static class CardClassHintPatch
     private const string Tracked = "gemini_silent_b3_cards";
     private const string VisibleHints = "gemini_silent_b3_hinted";
     private const string Inlay = "GeminiSilentB3Inlay";
+    private const string InlayOwner = "_gs_hint_overlay";
     private const string Original = "gemini_silent_b3_prior_plaque";
     private const string LabelTinted = "gemini_silent_b3_label_tinted";
     private const string PriorLabelColor = "gemini_silent_b3_prior_font_color";
@@ -87,6 +88,11 @@ public static class CardClassHintPatch
     private static bool IsShiv(CardModel model) =>
         string.Equals(model.Id?.Entry, "SHIV", StringComparison.OrdinalIgnoreCase);
 
+    internal static void AttachIfMissing(NCard card)
+    {
+        if (!card.IsInGroup(Tracked)) Sync(card, true, true, true);
+    }
+
     private static void Sync(NCard card, bool refreshFrame, bool refreshArt = false, bool refreshIcons = false)
     {
         try
@@ -104,12 +110,24 @@ public static class CardClassHintPatch
             lastArtEnabled ??= CardPortraitPatch.Enabled;
             lastIconsEnabled ??= EnergyOrbPatch.IsEnabled();
             var frame = card.GetNodeOrNull<TextureRect>("%Frame");
-            bool hintEnabled = GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardFrame
+            bool hintEnabled = GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableCardFrame
                 && GeminiSilentConfig.EnableCardClassHint && card.Visibility == ModelVisibility.Visible
                 && model.Rarity != CardRarity.Ancient;
             if (!hintEnabled) Present(card, default, false, model.Rarity == CardRarity.Ancient);
-            if (frame != null && refreshFrame && model.VisualCardPool is SilentCardPool)
-                frame.Material = model.FrameMaterial; // resolved again through the host/optional frame getter
+            if (frame != null && refreshFrame && model.VisualCardPool is SilentCardPool &&
+                (CardFramePatch.Owns(frame.Material) || CardFramePatch.Stock(frame.Material)))
+            {
+                var shown = frame.Material;
+                var next = model.FrameMaterial;
+                if (Live(frame) && frame.Material == shown && Live(card) && ReferenceEquals(card.Model, model))
+                    frame.Material = next;
+            }
+            if (frame?.Material is { } existing && !CardFramePatch.Owns(existing) &&
+                !CardFramePatch.Stock(existing, IsShiv(model)))
+            {
+                Remove(card);
+                hintEnabled = false;
+            }
             if (refreshArt) CardPortraitPatch.Refresh(card, model);
             if (refreshIcons) EnergyOrbPatch.RefreshCardIcon(card, model);
             if (!hintEnabled) return;
@@ -140,6 +158,7 @@ public static class CardClassHintPatch
         ApplyInlay(frame, Part.Outer, hint);
         ApplyInlay(border, Part.Portrait, hint);
         if (plaque?.Visible == true && plaque.Texture != null &&
+            (plaque.Material == null || IsOwned(plaque.Material)) &&
             MaterialFor(Part.Plaque, hint, default, Vector2.One) is {} material)
         {
             if (!IsOwned(plaque.Material)) Remember(plaque, Original, plaque.Material);
@@ -164,11 +183,14 @@ public static class CardClassHintPatch
             ? atlas.Region : new Rect2(Vector2.Zero, tex.GetSize());
         var scale = TexelsPerUnit(tex.GetSize(), slot.Size, slot.StretchMode);
         if (MaterialFor(part, hint, rect, scale) is not {} material) return;
-        var overlay = slot.GetNodeOrNull<TextureRect>(Inlay);
+        var occupant = slot.GetNodeOrNull<Node>(Inlay);
+        if (occupant != null && !OurInlay(occupant)) return;
+        var overlay = occupant as TextureRect;
         if (overlay == null)
         {
             overlay = new TextureRect { Name = Inlay, MouseFilter = Control.MouseFilterEnum.Ignore,
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, FocusMode = Control.FocusModeEnum.None };
+            overlay.SetMeta(InlayOwner, overlay.GetInstanceId());
             slot.AddChild(overlay);
             overlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             slot.MoveChild(overlay, 0);
@@ -234,9 +256,12 @@ public static class CardClassHintPatch
     }
     private static Material? Prior(Node owner, string key) =>
         owner.HasMeta(key) ? owner.GetMeta(key).AsGodotObject() as Material : null;
+    private static bool OurInlay(Node node) => node is TextureRect && node.HasMeta(InlayOwner) &&
+        node.GetMeta(InlayOwner).AsUInt64() == node.GetInstanceId();
+
     private static void RemoveInlay(Node? slot)
     {
-        if (slot?.GetNodeOrNull<TextureRect>(Inlay) is not {} overlay) return;
+        if (slot?.GetNodeOrNull<TextureRect>(Inlay) is not {} overlay || !OurInlay(overlay)) return;
         slot.RemoveChild(overlay);
         overlay.Material = null;
         overlay.Texture = null;
@@ -254,7 +279,8 @@ public static class CardClassHintPatch
             && target.GetThemeColor(FontColor) == ReadableLabelColor;
         if (enabled)
         {
-            if (owned) return; // Avoid saving our own color again on model updates.
+            // Never repaint a label retinted by another mod while the hint is active.
+            if (owned || target.HasMeta(LabelTinted)) return;
             if (hadOverride) target.SetMeta(PriorLabelColor, target.GetThemeColor(FontColor));
             else if (target.HasMeta(PriorLabelColor)) target.RemoveMeta(PriorLabelColor);
             target.SetMeta(LabelTinted, true);
@@ -291,6 +317,14 @@ public static class CardClassHintPatch
             frame.RemoveMeta(BorrowedFrame);
         }
         Leave(card, VisibleHints);
+    }
+
+    internal static void RefreshManagedCards()
+    {
+        // Re-query stock slots after a manager restores our callbacks, even when
+        // the user's card-art switch and the selected skin have not changed.
+        lastArtEnabled = lastIconsEnabled = null;
+        RefreshActiveCards();
     }
 
     public static void RefreshActiveCards()

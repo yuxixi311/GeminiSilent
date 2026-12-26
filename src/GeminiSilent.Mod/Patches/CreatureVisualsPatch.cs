@@ -71,7 +71,7 @@ public static class CreatureVisualsPatch
 
     public static void PrewarmSkeletonResource()
     {
-        if (_closing || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
+        if (_closing || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton) return;
         Request(SkelDataResPath, ref _skeletonRequested, ref _cachedSkeleton);
         Request(DirectorScriptPath, ref _directorRequested, ref _cachedDirector);
         if (_nextStage < StagePaths.Length && GodotObject.IsInstanceValid(_cachedDirector))
@@ -382,6 +382,14 @@ public static class CreatureVisualsPatch
         }
     }
 
+    internal static void ObserveManagedActor(NCreature actor)
+    {
+        if (_closing || !IsSilentCreature(actor)) return;
+        TrackActor(actor);
+        if (actor.Visuals?.GetNodeOrNull<Node>("Visuals") is { } spine) WatchSkin(actor, spine);
+        ReconcileSkin(actor, validateBinding: true);
+    }
+
     private static void TrackActor(NCreature actor)
     {
         if (!actor.IsInsideTree() || actor.IsQueuedForDeletion()) return;
@@ -434,10 +442,14 @@ public static class CreatureVisualsPatch
             if (node is NCreature creature) ReconcileSkin(creature);
     }
 
-    private static bool CanUseSkin(NCreatureVisuals visuals, Node spine, bool remote)
+    private static bool CanUseSkin(NCreature creature, NCreatureVisuals visuals, Node spine, bool remote)
     {
         if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
-            (remote && GeminiSilentConfig.LocalPlayerOnly) || SkinCompatGuard.ShouldYield(spine)) return false;
+            (!remote && !GeminiSilentConfig.PresentationEnabled) ||
+            (remote && (GeminiSilentConfig.LocalPlayerOnly ||
+                (creature.Entity?.Player ?? creature.Entity?.PetOwner) is not { } player ||
+                !SkinCompatGuard.AllowsTeammate(player.Character, player)))) return false;
+        if (SkinCompatGuard.ShouldYield(spine, remoteOwner: remote)) return false;
         var existing = visuals.GetNodeOrNull<Node>("HakimiDirector");
         return existing == null || existing.HasMeta(OwnedDirectorMeta);
     }
@@ -453,7 +465,7 @@ public static class CreatureVisualsPatch
             if (visuals == null || !GodotObject.IsInstanceValid(visuals) || visuals.IsQueuedForDeletion()) return null;
             var body = visuals.GetNodeOrNull<Node>("Visuals");
             if (body == null || !body.IsInsideTree() || body.IsQueuedForDeletion()) return null;
-            if (!CanUseSkin(visuals, body, IsRemoteTeammate(creature))) { YieldSkin(visuals, body); return null; }
+            if (!CanUseSkin(creature, visuals, body, IsRemoteTeammate(creature))) { YieldSkin(visuals, body); return null; }
             var director = TryFindDirector(creature);
             if (validateBinding && director != null)
             {
@@ -559,7 +571,7 @@ public static class CreatureVisualsPatch
             if (spineNode == null || !GodotObject.IsInstanceValid(spineNode)) return false;
 
             WatchSkin(creature, spineNode);
-            if (!CanUseSkin(visuals, spineNode, isRemote)) { YieldSkin(visuals, spineNode); return false; }
+            if (!CanUseSkin(creature, visuals, spineNode, isRemote)) { YieldSkin(visuals, spineNode); return false; }
             // Wait for the host's real rig. WatchSkin will retry on assignment.
             // Taking over an empty slot would leave nothing to restore on disable.
             using var prior = spineNode.Get("skeleton_data_res");
@@ -642,7 +654,7 @@ public static class CreatureVisualsPatch
         if (body == null || !GodotObject.IsInstanceValid(body)) return;
         TrackActor(__instance);
         WatchSkin(__instance, body);
-        if (!CanUseSkin(visuals, body, isRemote)) { YieldSkin(visuals, body); return; }
+        if (!CanUseSkin(__instance, visuals, body, isRemote)) { YieldSkin(visuals, body); return; }
 
         // Postfix fallback if Visuals was not yet ready during Prefix
         if (GeminiSilentConfig.EnableSkeleton && !__state)

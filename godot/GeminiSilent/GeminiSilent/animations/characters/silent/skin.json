@@ -1,0 +1,7 @@
+{
+  "id": "res://GeminiSilent/animations/characters/silent/skin.json",
+  "provider": "GeminiSilent",
+  "character": "silent",
+  "skeleton": "res://gemini_silent/skeleton/hakimi_skel_data.tres",
+  "director": "res://gemini_silent/scripts/hakimi_director.gd"
+}

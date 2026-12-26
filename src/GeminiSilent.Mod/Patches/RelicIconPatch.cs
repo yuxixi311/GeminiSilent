@@ -47,7 +47,7 @@ public static class RelicIconPatch
     {
         stem = string.Empty;
 
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableIcons) return false;
+        if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableIcons) return false;
 
         if (ExclusiveRelicStems.TryGetValue(relic.GetType(), out var mapped))
         {
@@ -180,12 +180,32 @@ public static class RelicIconPatch
         }
     }
 
+    internal static void RefreshStarter(RingOfTheSnake relic, TextureRect? icon, TextureRect? outline)
+    {
+        bool enabled = TryResolveStem(relic, out _);
+        CharacterUiPatch.SyncTexture(icon, "res://images/atlases/relic_atlas.sprites/ring_of_the_snake.tres",
+            IconRoot + "ring_of_the_snake.png", enabled, relic.Icon);
+        CharacterUiPatch.SyncTexture(outline, "res://images/atlases/relic_outline_atlas.sprites/ring_of_the_snake.tres",
+            OutlineRoot + "ring_of_the_snake_outline.png", enabled, relic.IconOutline);
+    }
+
+    private static string OriginalPath(string stem, string layer)
+    {
+        string file = stem == "yummy_cookie_silent" ? "yummy_cookie" : stem;
+        return layer switch
+        {
+            "big" => $"res://images/relics/{file}.png",
+            "outline" => $"res://images/atlases/relic_outline_atlas.sprites/{file}.tres",
+            _ => $"res://images/atlases/relic_atlas.sprites/{file}.tres"
+        };
+    }
+
     private static bool Matches(Texture2D? icon, Texture2D? outline, string stem, bool custom)
     {
         if (icon == null || outline == null ||
             !GodotObject.IsInstanceValid(icon) || !GodotObject.IsInstanceValid(outline)) return false;
-        string a = custom ? $"{IconRoot}{stem}.png" : $"res://images/atlases/relic_atlas.sprites/{stem}.tres";
-        string b = custom ? $"{OutlineRoot}{stem}_outline.png" : $"res://images/atlases/relic_outline_atlas.sprites/{stem}.tres";
+        string a = custom ? $"{IconRoot}{stem}.png" : OriginalPath(stem, "icon");
+        string b = custom ? $"{OutlineRoot}{stem}_outline.png" : OriginalPath(stem, "outline");
         return icon.ResourcePath == a && outline.ResourcePath == b &&
                ResourceLoader.Load<Texture2D>(a) == icon && ResourceLoader.Load<Texture2D>(b) == outline;
     }
@@ -198,6 +218,7 @@ public static class RelicIconPatch
     {
         try
         {
+            if (!TryResolveStem(__instance, out var stem) || __result != OriginalPath(stem, "icon")) return;
             if (TryResolveIconPath(__instance, out var customPath))
             {
                 __result = customPath;
@@ -215,6 +236,7 @@ public static class RelicIconPatch
     {
         try
         {
+            if (!TryResolveStem(__instance, out var stem) || __result != OriginalPath(stem, "outline")) return;
             if (TryResolveOutlinePath(__instance, out var customPath))
             {
                 __result = customPath;
@@ -232,6 +254,7 @@ public static class RelicIconPatch
     {
         try
         {
+            if (!TryResolveStem(__instance, out var stem) || __result != OriginalPath(stem, "big")) return;
             if (TryResolveBigIconPath(__instance, out var customPath))
             {
                 __result = customPath;
@@ -249,6 +272,7 @@ public static class RelicIconPatch
     {
         try
         {
+            if (!TryResolveStem(__instance, out var stem) || __result != OriginalPath(stem, "big")) return;
             if (TryResolveBigIconPath(__instance, out var customPath))
             {
                 __result = customPath;
@@ -269,6 +293,7 @@ public static class RelicIconPatch
         try
         {
             if (!TryResolveStem(__instance, out var stem)) return;
+            if (!CharacterUiPatch.IsTexture(__result, OriginalPath(stem, "big"))) return;
             var custom = CharacterUiPatch.TryLoadTexture2D($"{BigRoot}{stem}.png");
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -285,6 +310,7 @@ public static class RelicIconPatch
         try
         {
             if (!TryResolveStem(__instance, out var stem)) return;
+            if (!CharacterUiPatch.IsTexture(__result, OriginalPath(stem, "icon"))) return;
             var custom = CharacterUiPatch.TryLoadTexture2D($"{IconRoot}{stem}.png");
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -301,6 +327,7 @@ public static class RelicIconPatch
         try
         {
             if (!TryResolveStem(__instance, out var stem)) return;
+            if (!CharacterUiPatch.IsTexture(__result, OriginalPath(stem, "outline"))) return;
             var custom = CharacterUiPatch.TryLoadTexture2D($"{OutlineRoot}{stem}_outline.png");
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }

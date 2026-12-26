@@ -215,7 +215,9 @@ class StatusEffects(unittest.TestCase):
 
     def test_active_block_overlay_scope(self):
         patch = text(PATCHES / "PowerBadgePatch.cs").split("class BlurBlockVfxPatch", 1)[1]
-        for condition in ('path != "vfx/vfx_block"', "!GeminiSilentConfig.EnableMod",
+        self.assertIn("PresentationEnabled => EnableMod && ManagerAllowsSkin",
+                      text(PATCHES.parent / "GeminiSilentConfig.cs"))
+        for condition in ('path != "vfx/vfx_block"', "!GeminiSilentConfig.PresentationEnabled",
                           "!GeminiSilentConfig.EnableCardDirector", "!GeminiSilentConfig.EnableSkeleton",
                           "!CreatureVisualsPatch.IsLocalSilentOwner(target.Player)",
                           '!director.Call("is_card_action_locked")', 'animation != "card_deflect"',

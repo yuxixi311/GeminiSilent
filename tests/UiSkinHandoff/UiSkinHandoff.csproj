@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Sts2ManagedDir Condition="'$(Sts2ManagedDir)' == '' and '$(Sts2GameDir)' != ''">$(Sts2GameDir)/data_sts2_windows_x86_64</Sts2ManagedDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/GeminiSilent.Mod/GeminiSilent.Mod.csproj" />
+    <Reference Include="sts2" HintPath="$(Sts2ManagedDir)/sts2.dll" />
+    <Reference Include="GodotSharp" HintPath="$(Sts2ManagedDir)/GodotSharp.dll" />
+    <Reference Include="0Harmony" HintPath="$(Sts2ManagedDir)/0Harmony.dll" />
+  </ItemGroup>
+</Project>

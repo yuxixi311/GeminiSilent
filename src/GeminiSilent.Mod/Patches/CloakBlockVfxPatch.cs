@@ -38,7 +38,7 @@ internal static class CloakBlockVfxPatch
         && node.IsInsideTree() && !node.IsQueuedForDeletion();
 
     private static bool Enabled() =>
-        GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton &&
+        GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton &&
         GeminiSilentConfig.EnableCardDirector && GeminiSilentConfig.EnableExtendedCombatVfx &&
         GeminiSilentConfig.EffectQuality is QualityPreset.Medium or QualityPreset.High;
 

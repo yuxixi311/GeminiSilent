@@ -19,7 +19,7 @@ internal static class ShivFlightPatch
         {
             if (__result == null || !GodotObject.IsInstanceValid(__result) ||
                 __result.SceneFilePath != "res://scenes/vfx/vfx_shiv_throw.tscn" ||
-                __0 == null || __1 == null || !GeminiSilentConfig.EnableMod ||
+                __0 == null || __1 == null || !GeminiSilentConfig.PresentationEnabled ||
                 !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector ||
                 !CreatureVisualsPatch.IsLocalSilentOwner(__0.Player)) return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(__0);

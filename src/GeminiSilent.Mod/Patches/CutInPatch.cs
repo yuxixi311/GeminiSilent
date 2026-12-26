@@ -87,7 +87,7 @@ public static class CutInPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod) return;
+            if (!GeminiSilentConfig.PresentationEnabled) return;
             var triggerChance = Math.Clamp(GeminiSilentConfig.CutInTriggerChance, 0, 100);
             if (triggerChance <= 0) return;
             if (!ResourceLoader.Exists(OverlayScriptPath)) return;
@@ -219,7 +219,7 @@ public static class CutInPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GeminiSilentConfig.EnableExtendedCombatVfx) return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);
             if (director == null || !GodotObject.IsInstanceValid(director) || director.IsQueuedForDeletion()) return;

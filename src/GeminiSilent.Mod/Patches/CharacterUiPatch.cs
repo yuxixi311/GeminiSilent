@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
@@ -44,7 +45,11 @@ public static class CharacterUiPatch
     private const string CharSelectIconPath = UiIconsRoot + "char_select_silent.png";
     private const string CharSelectLockedIconPath = UiIconsRoot + "char_select_silent_locked.png";
 
-    private static readonly StringName OriginalTextureMeta = new("_gemini_silent_orig_icon_tex");
+    internal const string StockIcon = "res://images/ui/top_panel/character_icon_silent.png";
+    internal const string StockOutline = "res://images/ui/top_panel/character_icon_silent_outline.png";
+    private const string StockMapMarker = "res://images/packed/map/icons/map_marker_silent.png";
+    private const string StockSelect = "res://images/packed/character_select/char_select_silent.png";
+    private const string StockLocked = "res://images/packed/character_select/char_select_silent_locked.png";
 
     private static readonly Dictionary<string, Texture2D?> TextureCache =
         new(StringComparer.OrdinalIgnoreCase);
@@ -60,7 +65,27 @@ public static class CharacterUiPatch
 
     private static bool IsEnabled()
     {
-        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons;
+        return GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableIcons;
+    }
+
+    // Only a positively identified remote seat can differ from the local
+    // selection. Never carry that permission into a global character getter.
+    internal static bool AllowsPlayerSkin(Player player, bool local, out bool remoteOwner)
+    {
+        remoteOwner = false;
+        if (local || !LocalContext.NetId.HasValue) return GeminiSilentConfig.PresentationEnabled;
+        remoteOwner = SkinCompatGuard.AllowsTeammate(player.Character, player);
+        return remoteOwner;
+    }
+
+    internal static bool UsePlayerIcons(Player player, out bool remoteOwner)
+    {
+        remoteOwner = false;
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableIcons || player.Character is not Silent)
+            return false;
+        bool local = LocalContext.IsMe(player);
+        return (local || GeminiSilentConfig.ReplaceTeammateSilent) &&
+               AllowsPlayerSkin(player, local, out remoteOwner);
     }
 
     internal static bool IsCachedTexture(string path, Texture2D? texture) =>
@@ -134,49 +159,81 @@ public static class CharacterUiPatch
         return null;
     }
 
-    private static void ApplyIconToTextureRect(TextureRect? tr, bool useCustom, Texture2D? customTex)
+    // A portrait container may also contain foreign badges, outlines and hover
+    // layers. Never adopt an arbitrary texture as the original Silent icon.
+    internal static bool IsTexture(Texture2D? texture, string path, bool remoteOwner = false)
     {
-        if (tr == null || !GodotObject.IsInstanceValid(tr)) return;
+        if (texture == null || !GodotObject.IsInstanceValid(texture) || string.IsNullOrEmpty(path)) return false;
+        string current = texture.ResourcePath;
+        if (current == path && ResourceLoader.GetCachedRef(path) == texture) return true;
 
-        if (!tr.HasMeta(OriginalTextureMeta) && tr.Texture != null && GodotObject.IsInstanceValid(tr.Texture))
-        {
-            tr.SetMeta(OriginalTextureMeta, tr.Texture);
-        }
-
-        if (useCustom && customTex != null && GodotObject.IsInstanceValid(customTex))
-        {
-            tr.Texture = customTex;
-        }
-        else if (!useCustom && tr.HasMeta(OriginalTextureMeta))
-        {
-            var orig = tr.GetMeta(OriginalTextureMeta).AsGodotObject() as Texture2D;
-            if (orig != null && GodotObject.IsInstanceValid(orig))
-            {
-                tr.Texture = orig;
-            }
-        }
+        // Gurio loads isolated icon packs with CacheMode.IgnoreDeep. The
+        // displayed texture can be absent from the global cache and its path
+        // can be empty. Accept only a selected provider's exact stock alias,
+        // including its imported texture, never arbitrary in-memory images.
+        if (!SkinCompatGuard.UsesManagedScenes) return false;
+        if (path == EnergyOrbPatch.OriginalCardIcon && texture is AtlasTexture)
+            return current != path && SkinCompatGuard.MatchesStock(current, path, remoteOwner);
+        if (path is not (StockIcon or StockOutline or StockSelect or StockLocked) ||
+            texture is not CompressedTexture2D shown) return false;
+        if (current != path && SkinCompatGuard.MatchesStock(current, path, remoteOwner)) return true;
+        if (current != "" && current != path) return false;
+        if (!shown.LoadPath.StartsWith("res://sts2_skin_runtime/", StringComparison.Ordinal) ||
+            TryLoadCompressedTexture2D(path) is not { } stock ||
+            !stock.LoadPath.StartsWith("res://.godot/imported/", StringComparison.Ordinal)) return false;
+        return SkinCompatGuard.MatchesStock(shown.LoadPath, stock.LoadPath, remoteOwner);
     }
 
-    private static void ApplyIconToControlTree(Node? root, bool useCustom)
+    internal static void SyncTexture(TextureRect? slot, string stock, string own, bool enabled, Texture2D? next = null, bool remoteOwner = false)
+    {
+        if (slot == null || !GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion() ||
+            slot.Texture is not { } old || !IsTexture(old, enabled ? stock : own, remoteOwner)) return;
+        // A filtered getter may give us the canonical stock texture while
+        // the screen still shows Gurio's isolated copy (or vice versa).
+        if (next == null || !GodotObject.IsInstanceValid(next) || next == old ||
+            (enabled && IsTexture(next, stock, remoteOwner)))
+            next = TryLoadTexture2D(enabled ? own : stock);
+        if (next != null && GodotObject.IsInstanceValid(next) && GodotObject.IsInstanceValid(slot) &&
+            !slot.IsQueuedForDeletion() && slot.Texture == old) slot.Texture = next;
+    }
+
+    internal static void RefreshSelectIcon(TextureRect? slot, Silent model, bool locked)
+    {
+        bool enabled = IsEnabled();
+        string stock = locked ? StockLocked : StockSelect;
+        string own = locked ? CharSelectLockedIconPath : CharSelectIconPath;
+        if (slot == null || !GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion() ||
+            !IsTexture(slot.Texture, enabled ? stock : own)) return;
+        var next = locked ? model.CharacterSelectLockedIcon : model.CharacterSelectIcon;
+        SyncTexture(slot, stock, own, enabled, next);
+    }
+
+    private static void ApplyIconToTextureRect(TextureRect? tr, bool useCustom, bool remoteOwner = false)
+    {
+        SyncTexture(tr, StockIcon, TopBarIconPath, useCustom, remoteOwner: remoteOwner);
+        SyncTexture(tr, StockOutline, TopBarOutlinePath, useCustom, remoteOwner: remoteOwner);
+    }
+
+    private static void ApplyIconToControlTree(Node? root, Player player)
     {
         if (root == null || !GodotObject.IsInstanceValid(root)) return;
 
-        var customTex = useCustom ? TryLoadTexture2D(TopBarIconPath) : null;
-        ApplyIconRecursive(root, useCustom, customTex);
+        bool use = UsePlayerIcons(player, out bool remoteOwner);
+        ApplyIconRecursive(root, use, remoteOwner);
     }
 
-    private static void ApplyIconRecursive(Node node, bool useCustom, Texture2D? customTex)
+    private static void ApplyIconRecursive(Node node, bool useCustom, bool remoteOwner)
     {
         if (!GodotObject.IsInstanceValid(node)) return;
 
         if (node is TextureRect tr)
         {
-            ApplyIconToTextureRect(tr, useCustom, customTex);
+            ApplyIconToTextureRect(tr, useCustom, remoteOwner);
         }
 
         foreach (var child in node.GetChildren())
         {
-            ApplyIconRecursive(child, useCustom, customTex);
+            ApplyIconRecursive(child, useCustom, remoteOwner);
         }
     }
 
@@ -184,10 +241,9 @@ public static class CharacterUiPatch
     {
         if (silentFilter == null || !GodotObject.IsInstanceValid(silentFilter)) return;
 
-        var customTex = useCustom ? TryLoadTexture2D(TopBarIconPath) : null;
         // Target ONLY Image & Image/Shadow baked in card_library.tscn (never touch SelectionReticle!)
-        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image"), useCustom, customTex);
-        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image/Shadow"), useCustom, customTex);
+        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image"), useCustom);
+        ApplyIconToTextureRect(silentFilter.GetNodeOrNull<TextureRect>("Image/Shadow"), useCustom);
     }
 
     internal static void TrackAndSyncCardLibraryFilter(NCardLibrary cardLibrary)
@@ -199,7 +255,7 @@ public static class CharacterUiPatch
                            ?? cardLibrary.GetNodeOrNull<Control>("Sidebar/MarginContainer/TopVBox/PoolFilters/SilentPool");
         if (silentFilter == null || !GodotObject.IsInstanceValid(silentFilter)) return;
 
-        TrackedCardLibraryFilters.RemoveAll(r => !r.TryGetTarget(out var f) || !GodotObject.IsInstanceValid(f));
+        TrackedCardLibraryFilters.RemoveAll(r => !r.TryGetTarget(out var f) || !GodotObject.IsInstanceValid(f) || f == silentFilter);
         TrackedCardLibraryFilters.Add(new WeakReference<Control>(silentFilter));
 
         ApplyIconToCardLibraryFilter(silentFilter, IsEnabled());
@@ -207,15 +263,12 @@ public static class CharacterUiPatch
 
     internal static void TrackAndSyncTopBarPortrait(NTopBarPortrait portrait, Player? player)
     {
-        if (!GodotObject.IsInstanceValid(portrait) || player?.Character is not Silent) return;
-
-        TrackedPortraits.RemoveAll(entry => !entry.PortraitRef.TryGetTarget(out var p) || !GodotObject.IsInstanceValid(p));
+        if (!GodotObject.IsInstanceValid(portrait)) return;
+        TrackedPortraits.RemoveAll(entry => !entry.PortraitRef.TryGetTarget(out var p) || !GodotObject.IsInstanceValid(p) || p == portrait);
+        if (player?.Character is not Silent) return;
         TrackedPortraits.Add((new WeakReference<NTopBarPortrait>(portrait), new WeakReference<Player>(player)));
 
-        var shouldUseCustom = GeminiSilentConfig.EnableMod
-                              && GeminiSilentConfig.EnableIcons
-                              && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
-        ApplyIconToControlTree(portrait, shouldUseCustom);
+        ApplyIconToControlTree(portrait, player);
     }
 
     /// <summary>
@@ -237,16 +290,12 @@ public static class CharacterUiPatch
                 playerRef.TryGetTarget(out var player);
                 if (player?.Character is not Silent) continue;
 
-                var shouldUseCustom = GeminiSilentConfig.EnableMod
-                                      && GeminiSilentConfig.EnableIcons
-                                      && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
-                ApplyIconToControlTree(portrait, shouldUseCustom);
+                ApplyIconToControlTree(portrait, player);
             }
 
             MultiplayerPortraitPatch.RefreshRows();
 
             // Keep optional map/rest UI independent of the established portrait/filter refresh.
-            try { SceneCharacterPatch.RefreshRestSiteVisuals(); } catch (Exception) { }
             try { MapVoteSkin.RefreshActive(); } catch (Exception) { }
             var useCardLibCustom = IsEnabled();
             for (var i = TrackedCardLibraryFilters.Count - 1; i >= 0; i--)
@@ -275,6 +324,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, "res://images/ui/hands/multiplayer_hand_silent_paper.png")) return;
             var custom = TryLoadTexture2D(HandPaperPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -291,6 +341,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, "res://images/ui/hands/multiplayer_hand_silent_point.png")) return;
             var custom = TryLoadTexture2D(HandPointPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -307,6 +358,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, "res://images/ui/hands/multiplayer_hand_silent_rock.png")) return;
             var custom = TryLoadTexture2D(HandRockPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -323,6 +375,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, "res://images/ui/hands/multiplayer_hand_silent_scissors.png")) return;
             var custom = TryLoadTexture2D(HandScissorsPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -341,6 +394,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (__result != StockIcon) return;
             if (ResourceLoader.Exists(TopBarIconPath)) __result = TopBarIconPath;
         }
         catch (Exception ex)
@@ -356,6 +410,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (__result != StockOutline) return;
             if (ResourceLoader.Exists(TopBarOutlinePath)) __result = TopBarOutlinePath;
         }
         catch (Exception ex)
@@ -371,6 +426,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, StockIcon)) return;
             var custom = TryLoadTexture2D(TopBarIconPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -387,6 +443,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, StockOutline)) return;
             var custom = TryLoadTexture2D(TopBarOutlinePath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -403,7 +460,7 @@ public static class CharacterUiPatch
         try
         {
             if (__instance is not Silent || __result == null || !GodotObject.IsInstanceValid(__result)) return;
-            ApplyIconToControlTree(__result, IsEnabled());
+            ApplyIconRecursive(__result, IsEnabled(), remoteOwner: false);
         }
         catch (Exception ex)
         {
@@ -420,6 +477,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (__result != StockMapMarker) return;
             if (ResourceLoader.Exists(MapMarkerPrimaryPath)) __result = MapMarkerPrimaryPath;
             else if (ResourceLoader.Exists(MapMarkerFallbackPath)) __result = MapMarkerFallbackPath;
         }
@@ -436,6 +494,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, StockMapMarker)) return;
             var custom = TryLoadCompressedTexture2D(MapMarkerPrimaryPath)
                          ?? TryLoadCompressedTexture2D(MapMarkerFallbackPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
@@ -455,6 +514,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (__result != StockSelect) return;
             if (ResourceLoader.Exists(CharSelectIconPath)) __result = CharSelectIconPath;
         }
         catch (Exception ex)
@@ -470,6 +530,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (__result != StockLocked) return;
             if (ResourceLoader.Exists(CharSelectLockedIconPath)) __result = CharSelectLockedIconPath;
         }
         catch (Exception ex)
@@ -485,6 +546,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, StockSelect)) return;
             var custom = TryLoadCompressedTexture2D(CharSelectIconPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -501,6 +563,7 @@ public static class CharacterUiPatch
         try
         {
             if (!IsEnabled() || __instance is not Silent) return;
+            if (!IsTexture(__result, StockLocked)) return;
             var custom = TryLoadCompressedTexture2D(CharSelectLockedIconPath);
             if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
         }
@@ -511,13 +574,44 @@ public static class CharacterUiPatch
     }
 }
 
+// Gurio queues one more icon write after Ready and after player selection
+// messages. Check only the affected slot after drawing, never inside Draw.
+// The signal belongs to the icon, and the weak table does not keep a row alive.
+internal sealed class ManagedIconWatch
+{
+    private static readonly ConditionalWeakTable<TextureRect, ManagedIconWatch> Bound = new();
+    private readonly TextureRect _icon;
+
+    internal static void Track(TextureRect? icon)
+    {
+        if (SkinCompatGuard.UsesManagedScenes && icon != null && GodotObject.IsInstanceValid(icon) &&
+            !icon.IsQueuedForDeletion())
+            Bound.GetValue(icon, static slot => new ManagedIconWatch(slot));
+    }
+
+    private ManagedIconWatch(TextureRect icon)
+    {
+        _icon = icon;
+        icon.Connect(CanvasItem.SignalName.Draw, Callable.From(AfterDraw),
+            (uint)GodotObject.ConnectFlags.Deferred);
+    }
+
+    private void AfterDraw()
+    {
+        if (!SkinCompatGuard.UsesManagedScenes || !GodotObject.IsInstanceValid(_icon) ||
+            !_icon.IsInsideTree() || _icon.IsQueuedForDeletion()) return;
+        if (_icon.GetParent() is NMultiplayerPlayerState row) MultiplayerPortraitPatch.Sync(row);
+        else if (_icon.GetParent() is NMultiplayerVoteContainer votes) MapVoteSkin.Observe(votes);
+    }
+}
+
 // Co-op rows own their own textures. A top bar refresh does not change
 // them, and one Silent can be local while another uses the stock visuals.
 [HarmonyPatch(typeof(NMultiplayerPlayerState))]
 internal static class MultiplayerPortraitPatch
 {
-    private const string StockIcon = "res://images/ui/top_panel/character_icon_silent.png";
-    private const string StockOutline = "res://images/ui/top_panel/character_icon_silent_outline.png";
+    private const string StockIcon = CharacterUiPatch.StockIcon;
+    private const string StockOutline = CharacterUiPatch.StockOutline;
     private const string Energy = "TopInfoContainer/EnergyCountContainer/";
     private static readonly StringName FontOutline = new("font_outline_color");
 
@@ -538,39 +632,38 @@ internal static class MultiplayerPortraitPatch
     [HarmonyPostfix, HarmonyPatch("RefreshCombatValues")]
     private static void OnValues(NMultiplayerPlayerState __instance, bool __runOriginal)
     {
-        // The native energy label uses the global character color on every
-        // energy change. Only a remote, opted-out row needs correction here.
-        if (__runOriginal && GeminiSilentConfig.LocalPlayerOnly && EnergyOrbPatch.IsEnabled())
-            Sync(__instance, labelOnly: true);
+        // A remote manager selection may change without a local settings
+        // signal. Re-evaluate that row when the host updates its energy.
+        if (!__runOriginal || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableIcons) return;
+        if (SkinCompatGuard.UsesManagedScenes) Sync(__instance);
+        else if (GeminiSilentConfig.LocalPlayerOnly) Sync(__instance, labelOnly: true);
     }
 
-    private static void Sync(NMultiplayerPlayerState row, bool labelOnly = false)
+    internal static void Sync(NMultiplayerPlayerState row, bool labelOnly = false)
     {
         try
         {
             if (!GodotObject.IsInstanceValid(row) || !row.IsInsideTree() || row.IsQueuedForDeletion() ||
                 row.Player is not { Character: Silent } player) return;
-            bool custom = EnergyOrbPatch.IsEnabled() &&
-                          (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
+            bool custom = CharacterUiPatch.UsePlayerIcons(player, out bool remoteOwner);
             if (labelOnly && custom) return;
             if (!labelOnly)
             {
                 var icon = row.GetNodeOrNull<TextureRect>("CharacterIcon");
+                ManagedIconWatch.Track(icon);
                 var outline = icon?.GetNodeOrNull<TextureRect>("CharacterOutline");
-                // Public has no separate outline. Protect both slots if another
-                // skin supplies either half of the Beta portrait.
-                if (Known(icon, StockIcon, CharacterUiPatch.TopBarIconPath) &&
-                    (outline == null || Known(outline, StockOutline, CharacterUiPatch.TopBarOutlinePath)))
-                {
-                    Set(icon!, custom ? CharacterUiPatch.TopBarIconPath : StockIcon);
-                    if (outline != null) Set(outline, custom ? CharacterUiPatch.TopBarOutlinePath : StockOutline);
-                }
+                // Public has no outline. Apply only to an intact stock/owned
+                // pair, but always relinquish our half if the other is foreign.
+                bool pair = custom && Known(icon, StockIcon, CharacterUiPatch.TopBarIconPath, remoteOwner) &&
+                            (outline == null || Known(outline, StockOutline, CharacterUiPatch.TopBarOutlinePath, remoteOwner));
+                CharacterUiPatch.SyncTexture(icon, StockIcon, CharacterUiPatch.TopBarIconPath, pair, remoteOwner: remoteOwner);
+                CharacterUiPatch.SyncTexture(outline, StockOutline, CharacterUiPatch.TopBarOutlinePath, pair, remoteOwner: remoteOwner);
             }
 
             var orb = row.GetNodeOrNull<TextureRect>(Energy + "Image");
-            if (!Known(orb, EnergyOrbPatch.OriginalCardIcon, EnergyOrbPatch.CardEnergyIconPath)) return;
+            if (!Known(orb, EnergyOrbPatch.OriginalCardIcon, EnergyOrbPatch.CardEnergyIconPath, remoteOwner)) return;
             if (!labelOnly)
-                Set(orb!, custom ? EnergyOrbPatch.CardEnergyIconPath : EnergyOrbPatch.OriginalCardIcon);
+                CharacterUiPatch.SyncTexture(orb, EnergyOrbPatch.OriginalCardIcon, EnergyOrbPatch.CardEnergyIconPath, custom, remoteOwner: remoteOwner);
             var label = row.GetNodeOrNull<Control>(Energy + "EnergyCount");
             if (label == null || !label.HasThemeColorOverride(FontOutline)) return;
             var prior = custom ? EnergyOrbPatch.VanillaLabelOutlineColor : EnergyOrbPatch.HakimiOutlineColor;
@@ -581,18 +674,9 @@ internal static class MultiplayerPortraitPatch
         catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Co-op portrait refresh skipped: {ex.Message}"); }
     }
 
-    private static bool Known(TextureRect? slot, string stock, string own) =>
-        slot != null && !slot.IsQueuedForDeletion() && slot.Texture is { } t &&
-        GodotObject.IsInstanceValid(t) && (t.ResourcePath == stock || t.ResourcePath == own);
-
-    private static void Set(TextureRect slot, string path)
-    {
-        if (slot.Texture is not { } shown || shown.ResourcePath == path ||
-            ResourceLoader.Load<Texture2D>(shown.ResourcePath) != shown || !ResourceLoader.Exists(path)) return;
-        var target = ResourceLoader.Load<Texture2D>(path);
-        if (target != null && GodotObject.IsInstanceValid(slot) && slot.IsInsideTree() && slot.Texture == shown)
-            slot.Texture = target;
-    }
+    private static bool Known(TextureRect? slot, string stock, string own, bool remoteOwner) =>
+        slot != null && GodotObject.IsInstanceValid(slot) && !slot.IsQueuedForDeletion() &&
+        (CharacterUiPatch.IsTexture(slot.Texture, stock, remoteOwner) || CharacterUiPatch.IsTexture(slot.Texture, own));
 }
 
 /// <summary>
@@ -653,7 +737,7 @@ public static class SilentThemeColorPatches
     [HarmonyPostfix]
     public static void MapDrawingColorPostfix(ref Color __result)
     {
-        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        if (GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableIcons)
         {
             __result = HakimiMapDrawingColor;
         }
@@ -663,7 +747,7 @@ public static class SilentThemeColorPatches
     [HarmonyPostfix]
     public static void NameColorPostfix(ref Color __result)
     {
-        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        if (GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableIcons)
         {
             __result = HakimiNameColor;
         }
@@ -673,7 +757,7 @@ public static class SilentThemeColorPatches
     [HarmonyPostfix]
     public static void RemoteTargetingLineColorPostfix(ref Color __result)
     {
-        if (GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons)
+        if (GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableIcons)
         {
             __result = HakimiRemoteTargetingLineColor;
         }
@@ -709,6 +793,8 @@ internal static class MapVoteSkin
 
     [HarmonyPrepare] static bool Prepare() => Hook?.ReturnType == typeof(void) && Rows != null && Owner != null && Icon != null;
     [HarmonyTargetMethod] static MethodBase? TargetMethod() => Hook;
+    internal static void Observe(NMultiplayerVoteContainer container) => Postfix(container);
+
     [HarmonyPostfix] static void Postfix(NMultiplayerVoteContainer __instance)
     {
         try
@@ -755,26 +841,58 @@ internal static class MapVoteSkin
             {
                 if (row == null || !RowType!.IsInstanceOfType(row) || Owner?.GetValue(row) is not Player player
                     || Icon?.GetValue(row) is not TextureRect face || !Live(face) || face.GetParent() != c) continue;
+                if (player.Character is not Silent) continue;
+                ManagedIconWatch.Track(face);
                 var outline = face.GetNodeOrNull<TextureRect>("Outline");
                 if (!Live(outline)) continue;
+                bool local = LocalContext.IsMe(player), remoteOwner = false;
                 var use = RestSiteReactionPolicy.Eligible(GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableIcons,
-                    player.Character is Silent, LocalContext.IsMe(player), GeminiSilentConfig.ReplaceTeammateSilent);
+                    player.Character is Silent, local, GeminiSilentConfig.ReplaceTeammateSilent) &&
+                    CharacterUiPatch.AllowsPlayerSkin(player, local, out remoteOwner);
                 var faceArt = use ? CharacterUiPatch.TryLoadTexture2D(Face) : null;
                 var outlineArt = use ? CharacterUiPatch.TryLoadTexture2D(Outline) : null;
-                var both = faceArt != null && outlineArt != null;
-                // Never restore a foreign or a vanilla layer. Query the host's current icon on
-                // restoration, not a stale portrait cached under different settings.
-                switch (VoteLayerPolicy.Decide(use, both, CharacterUiPatch.IsCachedTexture(Face, face.Texture)))
+                var oldFace = face.Texture;
+                var oldOutline = outline!.Texture;
+                bool ours = CharacterUiPatch.IsCachedTexture(Face, oldFace);
+                bool ourOutline = CharacterUiPatch.IsCachedTexture(Outline, oldOutline);
+                // The host can initialise a remote row from our global Silent
+                // getter, even before the first vote animation has started.
+                bool top = CharacterUiPatch.IsTexture(oldFace, CharacterUiPatch.TopBarIconPath);
+                bool topOutline = CharacterUiPatch.IsTexture(oldOutline, CharacterUiPatch.TopBarOutlinePath);
+                bool both = faceArt != null && outlineArt != null &&
+                            (ours || top || CharacterUiPatch.IsTexture(oldFace, CharacterUiPatch.StockIcon, remoteOwner)) &&
+                            (ourOutline || topOutline || CharacterUiPatch.IsTexture(oldOutline, CharacterUiPatch.StockOutline, remoteOwner));
+                switch (VoteLayerPolicy.Decide(use, both, ours || top))
                 {
-                    case VoteLayerAction.Apply: face.Texture = faceArt; break;
-                    case VoteLayerAction.Restore: face.Texture = player.Character.IconTexture; break;
+                    case VoteLayerAction.Apply:
+                        if (!ours) face.Texture = faceArt;
+                        break;
+                    case VoteLayerAction.Restore:
+                        Restore(face, oldFace, player.Character.IconTexture, CharacterUiPatch.TopBarIconPath, CharacterUiPatch.StockIcon);
+                        break;
                 }
-                switch (VoteLayerPolicy.Decide(use, both, CharacterUiPatch.IsCachedTexture(Outline, outline!.Texture)))
+                if (!Live(outline) || outline.Texture != oldOutline) continue;
+                switch (VoteLayerPolicy.Decide(use, both, ourOutline || topOutline))
                 {
-                    case VoteLayerAction.Apply: outline.Texture = outlineArt; break;
-                    case VoteLayerAction.Restore: outline.Texture = player.Character.IconOutlineTexture; break;
+                    case VoteLayerAction.Apply:
+                        if (!ourOutline) outline.Texture = outlineArt;
+                        break;
+                    case VoteLayerAction.Restore:
+                        Restore(outline, oldOutline, player.Character.IconOutlineTexture, CharacterUiPatch.TopBarOutlinePath, CharacterUiPatch.StockOutline);
+                        break;
                 }
             }
         }
+    }
+
+    // The character getter is global. If it handed back our own top-bar
+    // artwork, use the stock resource directly. Keep any third-party result.
+    static void Restore(TextureRect slot, Texture2D? old, Texture2D? candidate, string own, string stock)
+    {
+        if (candidate == null || !GodotObject.IsInstanceValid(candidate) || candidate == old ||
+            CharacterUiPatch.IsTexture(candidate, own))
+            candidate = CharacterUiPatch.TryLoadTexture2D(stock);
+        if (GodotObject.IsInstanceValid(candidate) && Live(slot) && slot.Texture == old)
+            slot.Texture = candidate;
     }
 }

@@ -18,7 +18,7 @@ internal static class CastReadability
 
     internal static bool HasArt(Creature? actor, string? key = null)
     {
-        if (actor == null || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+        if (actor == null || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
             !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
             GeminiSilentConfig.EffectQuality is not (QualityPreset.Medium or QualityPreset.High) ||
             !CreatureVisualsPatch.IsLocalSilentOwner(actor.Player) ||

@@ -26,7 +26,7 @@ internal static partial class PrismProcPatch
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_PRISM_TRACE") == "1";
     private static readonly ConditionalWeakTable<InfiniteBladesPower, WeakReference<PlayerChoiceContext>> Draws = new();
 
-    private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
+    private static bool Enabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton
                                    && GeminiSilentConfig.EnablePersistentStatusAuras;
 
     private static bool IsLocal(PowerModel power, ICombatState? combat)

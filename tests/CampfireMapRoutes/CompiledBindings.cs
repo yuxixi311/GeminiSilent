@@ -18,7 +18,8 @@ internal sealed class CompiledBindings : IDisposable
     {
         stream = File.OpenRead(path); pe = new PEReader(stream); md = pe.GetMetadataReader();
         types = md.TypeDefinitions.Select(h => md.GetTypeDefinition(h))
-            .Where(t => md.GetString(t.Namespace) == "GeminiSilent.Patches")
+            .Where(t => md.GetString(t.Namespace) == "GeminiSilent.Patches" ||
+                (md.GetString(t.Namespace) == "GeminiSilent" && md.GetString(t.Name) == "GeminiSilentConfig"))
             .ToDictionary(t => md.GetString(t.Name));
     }
     internal string[] MethodNames(string type) => types[type].GetMethods()

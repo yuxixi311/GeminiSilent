@@ -117,7 +117,7 @@ public static class CardPortraitPatch
         }
 
         BindCacheLifetime();
-        TextureCache[fullPath] = loaded;
+        if (loaded != null) TextureCache[fullPath] = loaded;
         return loaded;
     }
 
@@ -151,7 +151,7 @@ public static class CardPortraitPatch
     private static readonly MethodInfo? SetTexture = typeof(NCard).GetMethod("SetPortraitTexture",
         BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Texture2D) }, null);
 
-    internal static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardArt;
+    internal static bool Enabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.CardArtEnabled;
 
     // An image from a different stock card can itself be another mod's overlay.
     // Check the exact slot and card, not just the texture directory.
@@ -175,7 +175,8 @@ public static class CardPortraitPatch
 
         bool enabled = Enabled, enlarged = BigGetter != null && card.GetParent() is NInspectCardScreen;
         if (enabled == OwnsPortrait(current) ||
-            !MatchesPortrait(current.ResourcePath, !enabled, key, fallback, enlarged)) return;
+            !MatchesPortrait(current.ResourcePath, !enabled, key, fallback, enlarged) ||
+            (enabled && !CharacterUiPatch.IsTexture(current, current.ResourcePath))) return;
 
         // Resolve through the host and its other patches. Never reassign the
         // model or reload the hand, selection, upgrade preview or card pool.
@@ -199,13 +200,19 @@ public static class CardPortraitPatch
     }
 
     [HarmonyPostfix]
-    public static void PortraitPostfix(CardModel __instance, MethodBase __originalMethod, ref Texture2D __result)
+    public static void PortraitPostfix(CardModel __instance, MethodBase __originalMethod, ref Texture2D __result, bool __runOriginal)
     {
-        if (!Enabled) return;
+        if (!__runOriginal || !Enabled || __result == null || !GodotObject.IsInstanceValid(__result)) return;
         if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
+        // Respect a provider's short-circuit, packed override or already-resolved
+        // result even when its Harmony priority places us after that provider.
+        bool big = BigGetter != null && __originalMethod.Equals(BigGetter);
+        if (!MatchesPortrait(__result.ResourcePath, false, primaryKey, fallbackKey, big) ||
+            !CharacterUiPatch.IsTexture(__result, __result.ResourcePath)) return;
+
         // Hosts with only one getter reuse it for enlarged previews.
-        var custom = BigGetter == null || __originalMethod.Equals(BigGetter)
+        var custom = BigGetter == null || big
             ? TryLoadForTier(HdRoot, AtlasRoot, primaryKey, fallbackKey)
             : TryLoadForTier(AtlasRoot, HdRoot, primaryKey, fallbackKey);
         if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;

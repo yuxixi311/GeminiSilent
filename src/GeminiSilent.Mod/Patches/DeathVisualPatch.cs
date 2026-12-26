@@ -54,7 +54,7 @@ public static class DeathVisualPatch
 
     private static bool IsEnabled()
     {
-        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton;
+        return GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton;
     }
 
     private static Node? TryFindSpineChild(Node parent)

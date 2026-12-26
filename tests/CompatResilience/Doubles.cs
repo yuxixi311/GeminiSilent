@@ -6,7 +6,13 @@ namespace Godot
     public class Resource : GodotObject { public string ResourcePath { get; set; } = ""; }
     public readonly struct Variant(Resource? r) : IDisposable { public Resource? AsGodotObject() => r; public void Dispose() { } }
     public class Node : GodotObject { public Resource? Rig; public Variant Get(string name) => new(Rig); public event Action? TreeExiting; public void Exit() => TreeExiting?.Invoke(); }
-    public class SceneTree { public Node Root { get; } = new(); }
+    public class SceneTree
+    {
+        public Node Root { get; } = new();
+        public event Action? ProcessFrame;
+        public void Step() => ProcessFrame?.Invoke();
+        public int Observers => ProcessFrame?.GetInvocationList().Length ?? 0;
+    }
     public static class Engine { public static readonly SceneTree Tree = new(); public static object GetMainLoop() => Tree; }
     public readonly struct Callable(Action a) { public static Callable From(Action a) => new(a); public void CallDeferred() => a(); }
     public static class GD { public static readonly List<string> Warnings = new(); public static void Print(string m) { } public static void PushWarning(string m) => Warnings.Add(m); public static void PushError(string m) => throw new Exception(m); }
@@ -30,6 +36,8 @@ namespace GeminiSilent
 }
 namespace GeminiSilent.Patches
 {
+    internal static class ManagedSceneObserver { internal static void Start() { } internal static void Stop() { } }
+    internal static class SceneCharacterPatch { internal static void RefreshActiveScenes() { } }
     internal static class CardFramePatch { public static int Releases; public static void RefreshShaderParameters() { } public static void DisposeCachedResources() => Releases++; }
     internal static class CardClassHintPatch { public static void RefreshActiveCards() { } public static void DisposeCachedResources() { } }
     internal static class CreatureVisualsPatch { public static void RefreshQualityTier() { } public static void RefreshCinemaOptions() { } public static void DisposeCachedResources() { } }

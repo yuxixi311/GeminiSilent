@@ -133,6 +133,7 @@ public static class ModEntry
         Isolate("relic refresh", () => Patches.RelicIconPatch.RefreshRelicIconCache());
         Isolate("orb refresh", () => Patches.EnergyOrbPatch.RefreshActiveCounters());
         Isolate("localization refresh", () => Patches.LocalizationPatch.RefreshActiveTable());
+        Isolate("scene refresh", () => Patches.SceneCharacterPatch.RefreshActiveScenes());
     }
 
     private static int _released;
@@ -158,6 +159,7 @@ public static class ModEntry
         Isolate("card hint release", () => Patches.CardClassHintPatch.DisposeCachedResources());
         Isolate("card frame release", () => Patches.CardFramePatch.DisposeCachedResources());
         Isolate("combat resource release", () => Patches.CreatureVisualsPatch.DisposeCachedResources());
+        Isolate("managed scene release", () => Patches.ManagedSceneObserver.Stop());
         Isolate("skin observer release", () => Patches.SkinCompatGuard.StopObserving());
         Isolate("trail shader release", () => ForgetLegacyCache(typeof(Patches.CardTrailPatch), "_trailShader"));
         Isolate("card portrait release", () => ForgetLegacyCache(typeof(Patches.CardPortraitPatch), "TextureCache"));
@@ -176,6 +178,18 @@ public static class ModEntry
         try
         {
             Isolate("companion packs", CompanionPacks.LoadMissing);
+            Isolate("skin selection", () =>
+            {
+                GeminiSilentConfig.ManagerAllowsSkin = Patches.SkinCompatGuard.StartObserving(allowed =>
+                {
+                    GeminiSilentConfig.ManagerAllowsSkin = allowed;
+                    GeminiSilentConfig.ManagerAllowsCardArt = !Patches.SkinCompatGuard.VanillaCards;
+                    Patches.ManagedSceneObserver.Start();
+                    RefreshLiveModules();
+                });
+                GeminiSilentConfig.ManagerAllowsCardArt = !Patches.SkinCompatGuard.VanillaCards;
+                Patches.ManagedSceneObserver.Start();
+            });
             Isolate("optional settings", StartOptionalSettings);
             Isolate("exit hook", HookExit);
             _harmony = new Harmony("com.yuxixi311.geminisilent");

@@ -211,6 +211,11 @@ namespace MegaCrit.Sts2.Core.Context
         public static bool IsMe(Creature c) => c.Player != null && IsMe(c.Player);
     }
 }
+namespace MegaCrit.Sts2.Core.Modding
+{
+    public class Mod { public ModManifest? manifest { get; set; } }
+    public class ModManifest { public string id { get; set; } = ""; }
+}
 namespace MegaCrit.Sts2.Core.Entities.Players
 {
     public class Player

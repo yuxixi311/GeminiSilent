@@ -63,7 +63,7 @@ public static class CardTrailPatch
     [HarmonyPatch(typeof(NCardTrailVfx), nameof(NCardTrailVfx._Ready))]
     public static void AfterTrailReady(NCardTrailVfx __instance)
     {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
+        if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableCardFrame) return;
         try
         {
             if (!Live(__instance) ||
@@ -116,7 +116,7 @@ public static class CardTrailPatch
     // small synthetic shapes in the isolated preload viewport.
     internal static void PrepareMask(SubViewport view, int pass)
     {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
+        if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableCardFrame) return;
         var mask = NewMask();
         if (pass == 0)
             view.AddChild(new Line2D {
@@ -233,7 +233,7 @@ public static class CardTrailPatch
     // A cancelled draw may skip NPlayerHand.Add. The pool keeps the key alive.
     internal static void ForgetPooledDraw(NCard card) => Drawing.Remove(card);
 
-    private static bool DrawEnabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardFrame &&
+    private static bool DrawEnabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableCardFrame &&
         GeminiSilentConfig.EnableExtendedCombatVfx && GeminiSilentConfig.EffectQuality != QualityPreset.Low;
 
     [HarmonyPostfix]

@@ -151,7 +151,7 @@ internal static class PoisonImpactPatch
     internal static bool Local(CardPlay play)
     {
         if (((int)GeminiSilentConfig.EffectQuality == 0 && !NativeTitle(play)) ||
-            !CanArrange(GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableSkeleton, GeminiSilentConfig.EnableCardDirector,
+            !CanArrange(GeminiSilentConfig.PresentationEnabled, GeminiSilentConfig.EnableSkeleton, GeminiSilentConfig.EnableCardDirector,
                 GeminiSilentConfig.EnableExtendedCombatVfx, CreatureVisualsPatch.IsLocalSilentOwner(play.Player),
                 (int)GeminiSilentConfig.EffectQuality) || !NGame.IsMainThread() || !CombatManager.Instance.IsInProgress) return false;
         var director = CreatureVisualsPatch.TryFindLocalSilentDirector(play.Player.Creature);

@@ -95,7 +95,7 @@ internal static class PassiveDosePatch
            !ReferenceEquals(state.Players[0].Creature,source.Owner)||source.Amount<=0||
            !source.Owner.Powers.Any(p=>ReferenceEquals(p,source)))return false;
         return GeminiSilentConfig.EnablePersistentStatusAuras &&
-            PoisonImpactPatch.CanArrange(GeminiSilentConfig.EnableMod,GeminiSilentConfig.EnableSkeleton,
+            PoisonImpactPatch.CanArrange(GeminiSilentConfig.PresentationEnabled,GeminiSilentConfig.EnableSkeleton,
               GeminiSilentConfig.EnableCardDirector,GeminiSilentConfig.EnableExtendedCombatVfx,
               CreatureVisualsPatch.IsLocalSilentOwner(source.Owner.Player),(int)GeminiSilentConfig.EffectQuality)
             && Live(CreatureVisualsPatch.TryFindLocalSilentDirector(source.Owner));
@@ -115,7 +115,7 @@ internal static class PassiveDosePatch
             !GeminiSilentConfig.EnablePersistentStatusAuras) return false;
         foreach (var local in state.Players)
             if (CreatureVisualsPatch.IsLocalSilentOwner(local))
-                return PoisonImpactPatch.CanArrange(GeminiSilentConfig.EnableMod,GeminiSilentConfig.EnableSkeleton,
+                return PoisonImpactPatch.CanArrange(GeminiSilentConfig.PresentationEnabled,GeminiSilentConfig.EnableSkeleton,
                     GeminiSilentConfig.EnableCardDirector,GeminiSilentConfig.EnableExtendedCombatVfx,
                     true,(int)GeminiSilentConfig.EffectQuality) &&
                     Live(CreatureVisualsPatch.TryFindLocalSilentDirector(local.Creature));

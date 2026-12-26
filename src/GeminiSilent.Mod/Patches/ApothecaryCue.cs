@@ -21,7 +21,7 @@ internal static class ApothecaryCue
         if (cardSource is not (BubbleBubble or Outbreak) || power is not PoisonPower || amount <= 0) return;
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
                 (int)GeminiSilentConfig.EffectQuality <= 0 || power.Amount <= 0 ||
                 power.Owner is not { IsEnemy: true, IsAlive: true } enemy ||

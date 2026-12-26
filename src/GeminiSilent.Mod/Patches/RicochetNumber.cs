@@ -24,7 +24,7 @@ internal static class RicochetNumber
     private static readonly ConditionalWeakTable<CardModel, Lane> Lanes = new();
     private static readonly bool Trace = System.Environment.GetEnvironmentVariable("GS_POISON_TRACE") == "1";
 
-    private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton &&
+    private static bool Enabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton &&
         GeminiSilentConfig.EnableCardDirector && GeminiSilentConfig.EnableExtendedCombatVfx &&
         RunManager.Instance.NetService?.Type is NetGameType.Host or NetGameType.Client;
 

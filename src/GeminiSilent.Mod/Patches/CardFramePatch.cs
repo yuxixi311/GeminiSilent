@@ -13,6 +13,13 @@ namespace GeminiSilent.Patches;
 public static class CardFramePatch
 {
     public const string FrameMaterialResPath = "res://gemini_silent/shaders/hakimi_card_frame.tres";
+    private const string Green = "res://materials/cards/frames/card_frame_green_mat.tres";
+    private const string Colorless = "res://materials/cards/frames/card_frame_colorless_mat.tres";
+
+    internal static bool Stock(Material? material, bool token = false) =>
+        material != null && GodotObject.IsInstanceValid(material) &&
+        (material.ResourcePath == Green || (token && material.ResourcePath == Colorless));
+
     private static ShaderMaterial? _cachedMaterial;
     private static bool _loadAttempted;
 
@@ -63,10 +70,10 @@ public static class CardFramePatch
 
     [HarmonyPatch(nameof(CardPoolModel.FrameMaterial), MethodType.Getter)]
     [HarmonyPostfix]
-    public static void FrameMaterialPostfix(CardPoolModel __instance, ref Material __result)
+    public static void FrameMaterialPostfix(CardPoolModel __instance, ref Material __result, bool __runOriginal)
     {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardFrame) return;
-        if (__instance is not SilentCardPool) return;
+        if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableCardFrame) return;
+        if (!__runOriginal || __instance is not SilentCardPool || !Stock(__result)) return;
 
         var mat = GetOrLoadMaterial();
         if (mat != null && GodotObject.IsInstanceValid(mat))

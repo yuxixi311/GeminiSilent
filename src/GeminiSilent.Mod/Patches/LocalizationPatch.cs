@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Godot;
 using HarmonyLib;
@@ -15,7 +16,7 @@ namespace GeminiSilent.Patches;
 /// <summary>
 /// 双语（简体中文 zhs「哈基米」 + 英文 eng「Hakimi」）全量 6 张文案表安全合并补丁：
 /// 1. 支持 characters / ancients / epochs / relics / achievements / events 共 6 张表（zhs 107 键 + eng 107 键）；
-/// 2. 每张表按 (locale, tableName) 独立缓存原版文本，支持游戏内实时切换中/英文与 BaseLib 开关热切零残留；
+/// 2. 按每次实际载入的表记录原文与缺省键，支持游戏内实时切换中/英文与 BaseLib 开关热切零残留；
 /// 3. 中文环境（zhs / zh*）显示中文 +「哈基米」，英文环境（eng / en*）显示英文 +「Hakimi」；
 /// 4. 配套 YummyCookieFlavorPatch 对 RelicModel.Flavor 做只读 Postfix，严格限定仅静默猎手在 zhs/eng 下返回
 ///    YUMMY_COOKIE.SILENT.flavor，绝不污染其他 4 名角色！
@@ -44,8 +45,19 @@ public static class LocalizationPatch
         "eng",
     };
 
-    private static readonly Dictionary<string, Dictionary<string, string>> OriginalEntries =
-        new(StringComparer.OrdinalIgnoreCase);
+    // Both hosts pass the dictionary returned by LoadTable directly to LocTable.
+    // Ownership belongs to this load, not to a locale string shared by later tables.
+    private sealed class TableOwnership
+    {
+        internal readonly Dictionary<string, string?> Original = new(StringComparer.Ordinal);
+        internal readonly Dictionary<string, string> Applied = new(StringComparer.Ordinal);
+    }
+
+    private static readonly ConditionalWeakTable<object, TableOwnership> Tables = new();
+    private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static readonly FieldInfo? Translations = typeof(LocTable).GetField("_translations", Fields);
+    private static readonly FieldInfo? Fallback = typeof(LocTable).GetField("_fallback", Fields);
+    private static bool _refreshing;
 
     /// <summary>
     /// BaseLib Mod Config (settings_ui) bilingual labels & hover tooltips under our own GEMINISILENT-* prefix.
@@ -291,15 +303,74 @@ public static class LocalizationPatch
         }
     }
 
-    private static Dictionary<string, string> GetOrCreateOriginalBucket(string locale, string tableName)
+    // Only write a known original, and only undo our exact value. User language
+    // overrides and mod tables merged later must survive both sides of a switch.
+    internal static bool SyncEntries(object identity, Dictionary<string, string> entries,
+        Dictionary<string, string> overrides, bool enabled)
     {
-        var bucketKey = $"{locale}:{tableName}";
-        if (!OriginalEntries.TryGetValue(bucketKey, out var bucket))
+        var state = Tables.GetOrCreateValue(identity);
+        var changed = false;
+        foreach (var (key, value) in overrides)
         {
-            bucket = new Dictionary<string, string>(StringComparer.Ordinal);
-            OriginalEntries[bucketKey] = bucket;
+            entries.TryGetValue(key, out var current);
+            if (!state.Original.TryGetValue(key, out var original))
+                state.Original[key] = original = current;
+            if (state.Applied.TryGetValue(key, out var last) && current != last)
+                state.Applied.Remove(key);
+            if (enabled && current == original && current != value)
+            {
+                entries[key] = value;
+                state.Applied[key] = value;
+                changed = true;
+            }
+            else if (!enabled && state.Applied.Remove(key))
+            {
+                if (original == null) entries.Remove(key);
+                else entries[key] = original;
+                changed = true;
+            }
         }
-        return bucket;
+        return changed;
+    }
+
+    internal static bool KnownCharacterText(string key, string displayed)
+    {
+        var manager = LocManager.Instance;
+        if (manager == null || ResolveSupportedLocale(manager.Language) is not { } locale) return false;
+        var table = manager.GetTable("characters");
+        if (Translations?.GetValue(table) is not Dictionary<string, string> entries ||
+            !Tables.TryGetValue(entries, out var known) || !known.Original.TryGetValue(key, out var stock)) return false;
+        return displayed == stock || (TryLoadOverrides(GetOverridePath(locale, "characters")) is { } custom &&
+            custom.TryGetValue(key, out var value) && value == displayed);
+    }
+
+    private static bool SyncTable(LocTable table, string locale, string tableName, bool enabled)
+    {
+        var overrides = TryLoadOverrides(GetOverridePath(locale, tableName));
+        if (overrides == null) return false;
+        if (Translations?.GetValue(table) is Dictionary<string, string> entries)
+        {
+            // A late mod can first see a table after user/other-mod overrides
+            // were merged. Seed from the unmerged host file when available.
+            if (!Tables.TryGetValue(entries, out _) &&
+                TryLoadOverrides($"res://localization/{locale}/{tableName}.json") is { } stock)
+            {
+                var state = Tables.GetOrCreateValue(entries);
+                foreach (var key in overrides.Keys)
+                    state.Original[key] = stock.GetValueOrDefault(key);
+            }
+            return SyncEntries(entries, entries, overrides, enabled);
+        }
+
+        // On an unknown host, the public API can restore existing keys only.
+        var present = new Dictionary<string, string>();
+        foreach (var key in overrides.Keys)
+            if (table.HasEntry(key)) present[key] = table.GetRawText(key);
+        var known = new Dictionary<string, string>();
+        foreach (var key in present.Keys) known[key] = overrides[key];
+        if (!SyncEntries(table, present, known, enabled)) return false;
+        table.MergeWith(present);
+        return true;
     }
 
     private static void TryTriggerLocaleChange(LocManager locManager)
@@ -322,88 +393,34 @@ public static class LocalizationPatch
     /// </summary>
     public static void RefreshActiveTable()
     {
+        if (_refreshing) return;
+        _refreshing = true;
         try
         {
             var locManager = LocManager.Instance;
             if (locManager == null) return;
-
-            // Always keep BaseLib Mod Config labels & hover tips localized under GEMINISILENT-* prefix
             EnsureSettingsUiEntries(locManager);
-
             var locale = ResolveSupportedLocale(locManager.Language);
-            if (locale == null) return;
-
-            var applyCustom = GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableTextOverride;
-            var totalUpdated = 0;
-            var totalRestored = 0;
-            var touchedTables = 0;
-
-            foreach (var tableName in SupportedTableNames)
+            var enabled = GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableTextOverride;
+            var changed = false;
+            foreach (var name in SupportedTableNames)
             {
                 LocTable? table;
-                try
-                {
-                    table = locManager.GetTable(tableName);
-                }
-                catch
-                {
-                    continue;
-                }
-
+                try { table = locManager.GetTable(name); }
+                catch { continue; }
                 if (table == null) continue;
-
-                var resPath = GetOverridePath(locale, tableName);
-                var overrides = TryLoadOverrides(resPath);
-                var originals = GetOrCreateOriginalBucket(locale, tableName);
-
-                if (overrides != null)
-                {
-                    // Snapshot original vanilla entries once before any overwrite
-                    foreach (var key in overrides.Keys)
-                    {
-                        if (!originals.ContainsKey(key) && table.HasEntry(key))
-                        {
-                            var raw = table.GetRawText(key);
-                            if (raw != null)
-                            {
-                                originals[key] = raw;
-                            }
-                        }
-                    }
-                }
-
-                if (applyCustom && overrides != null)
-                {
-                    table.MergeWith(overrides);
-                    totalUpdated += overrides.Count;
-                    touchedTables++;
-                }
-                else if (!applyCustom && originals.Count > 0)
-                {
-                    table.MergeWith(originals);
-                    totalRestored += originals.Count;
-                    touchedTables++;
-                }
+                if (locale != null) changed |= SyncTable(table, locale, name, enabled);
+                // Non-English locales also retain a separate English fallback.
+                if (Fallback?.GetValue(table) is LocTable fallback && fallback != table)
+                    changed |= SyncTable(fallback, "eng", name, enabled && locale != null);
             }
-
-            if (touchedTables > 0)
-            {
-                if (applyCustom)
-                {
-                    GD.Print($"[{ModEntry.ModId}] Active {locale} tables updated ({touchedTables} tables, {totalUpdated} Hakimi entries).");
-                }
-                else
-                {
-                    GD.Print($"[{ModEntry.ModId}] Active {locale} tables restored ({touchedTables} tables, {totalRestored} vanilla entries).");
-                }
-
-                TryTriggerLocaleChange(locManager);
-            }
+            if (changed) TryTriggerLocaleChange(locManager);
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] RefreshActiveTable skipped: {ex.Message}");
         }
+        finally { _refreshing = false; }
     }
 
     private static bool TryMatchSupportedTable(string normalizedPath, out string locale, out string tableName, out string resPath)
@@ -457,6 +474,10 @@ public static class LocalizationPatch
             return;
         }
 
+        // ModManager calls this same loader for third-party additions before
+        // merging them. Never rewrite their dictionaries or adopt their values.
+        if (norm.Contains("://", StringComparison.Ordinal) &&
+            !norm.StartsWith("res://localization/", StringComparison.OrdinalIgnoreCase)) return;
         if (!TryMatchSupportedTable(norm, out var locale, out var tableName, out var resPath)) return;
 
         try
@@ -464,25 +485,8 @@ public static class LocalizationPatch
             var overrides = TryLoadOverrides(resPath);
             if (overrides == null) return;
 
-            var originals = GetOrCreateOriginalBucket(locale, tableName);
-
-            // Always snapshot vanilla text before potentially overwriting
-            foreach (var key in overrides.Keys)
-            {
-                if (!originals.ContainsKey(key) && __result.TryGetValue(key, out var vanillaVal))
-                {
-                    originals[key] = vanillaVal;
-                }
-            }
-
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableTextOverride) return;
-
-            foreach (var kv in overrides)
-            {
-                __result[kv.Key] = kv.Value;
-            }
-
-            GD.Print($"[{ModEntry.ModId}] Applied {overrides.Count} {locale} Hakimi localization entries to '{tableName}' on LoadTable.");
+            SyncEntries(__result, __result, overrides,
+                GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableTextOverride);
         }
         catch (Exception ex)
         {
@@ -504,7 +508,7 @@ public static class YummyCookieFlavorPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableTextOverride) return;
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableTextOverride) return;
             if (__instance is not YummyCookie) return;
             // CRITICAL: RelicModel.Owner calls AssertMutable() which throws on canonical library instances!
             if (__instance.IsCanonical) return;

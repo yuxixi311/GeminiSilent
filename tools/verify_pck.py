@@ -1,4 +1,5 @@
 """Verify that all staged .pck files are valid Godot 4.5.1 PCK v3 archives."""
+import json
 import pathlib
 import struct
 import sys
@@ -24,6 +25,31 @@ def verify_kill_clips(f, clips, base, dir_off):
             raise ValueError(f"Missing Ogg signature: {name}")
 
 
+SKIN_DECLARATION = "GeminiSilent/animations/characters/silent/skin.json"
+
+
+def verify_skin(f, declaration, entries, base, dir_off):
+    """Sts2SkinManager indexes the character path and treats the mod-id root as private."""
+    if declaration is None:
+        raise ValueError("Missing Silent discovery declaration: " + SKIN_DECLARATION)
+    off, size = declaration
+    if not 0 < size <= 4096 or base + off + size > dir_off:
+        raise ValueError("Out-of-bounds skin declaration")
+    f.seek(base + off)
+    data = json.loads(f.read(size))
+    required = {
+        "id": "res://" + SKIN_DECLARATION,
+        "provider": "GeminiSilent", "character": "silent",
+        "skeleton": "res://gemini_silent/skeleton/hakimi_skel_data.tres",
+        "director": "res://gemini_silent/scripts/hakimi_director.gd",
+    }
+    if not isinstance(data, dict) or not required.items() <= data.items():
+        raise ValueError("Invalid provider, character, namespace or resources in " + SKIN_DECLARATION)
+    for key in ("skeleton", "director"):
+        if data[key].removeprefix("res://") not in entries:
+            raise ValueError("Missing declared resource: " + data[key])
+
+
 def verify_dir(stage_root: pathlib.Path) -> None:
     pcks = sorted(stage_root.rglob("*.pck"))
     assert pcks, f"No .pck files found in {stage_root}"
@@ -37,6 +63,7 @@ def verify_dir(stage_root: pathlib.Path) -> None:
             cnt = struct.unpack("<I", f.read(4))[0]
             entries = []
             clips = {}
+            declaration = None
             for _ in range(cnt):
                 plen = struct.unpack("<I", f.read(4))[0]
                 raw = f.read(plen).rstrip(b"\x00").decode("utf-8", "replace")
@@ -44,8 +71,14 @@ def verify_dir(stage_root: pathlib.Path) -> None:
                 f.read(16)
                 f.read(4)
                 entries.append(raw)
+                if raw == SKIN_DECLARATION:
+                    if declaration is not None:
+                        raise ValueError("Duplicate skin declaration")
+                    declaration = (off, sz)
                 if raw in KILL_CLIPS:
                     clips[raw] = (off, sz)
+            if pck.name.casefold() == "geminisilent.pck":
+                verify_skin(f, declaration, entries, base, dir_off)
             if pck.name.casefold() == "geminisilenticons.pck":
                 verify_kill_clips(f, clips, base, dir_off)
         print(f"  OK {pck.name:24s} magic={magic.decode()} PCK=v{ver} Godot={maj}.{min_}.{pat} files={cnt:3d} size={pck.stat().st_size/1024:.1f}KB")

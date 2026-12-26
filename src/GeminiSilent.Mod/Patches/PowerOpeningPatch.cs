@@ -33,7 +33,7 @@ internal static class PowerOpeningPatch
         "MAYHEM", "NOSTALGIA", "PANACHE", "PREP_TIME", "PROWESS", "ROLLING_BOULDER", "STRATAGEM"
     };
 
-    private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
+    private static bool Enabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton
         && GeminiSilentConfig.EnablePersistentStatusAuras && GeminiSilentConfig.EffectQuality > QualityPreset.Low;
 
     // OnPlayWrapper has validated the play, flown the power card and built CardPlay here.

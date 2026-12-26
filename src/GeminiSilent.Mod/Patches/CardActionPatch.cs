@@ -249,7 +249,7 @@ public static class CardActionPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return;
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return;
             if (cardPlay?.Player == null || cardPlay.Card == null) return;
             if (cardPlay.Player.Character is not Silent) return;
             if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(cardPlay.Player)) return;
@@ -461,7 +461,7 @@ public static class CardActionPatch
         Picks.Remove(play);
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GeminiSilentConfig.EnableCardDirector || !CombatManager.Instance.IsCurrentLiveCombat(pick.Combat))
                 return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(play.Player.Creature);
@@ -510,7 +510,7 @@ public static class CardActionPatch
                         number.Visible = true;
             }
 
-            if (cue == null || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (cue == null || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GeminiSilentConfig.EnableCardDirector || !GodotObject.IsInstanceValid(cue.Director) ||
                 !ReferenceEquals(cue.Director, CreatureVisualsPatch.TryFindLocalSilentDirector(cardPlay.Player.Creature)))
                 return;
@@ -694,7 +694,7 @@ public static class CardActionPatch
         if (!AttackCues.TryGetValue(play, out var cue) || cue.SkyKey != key ||
             !ReferenceEquals(play.Player.Creature.CombatState, state) ||
             !CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ||
-            !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
             !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
             !CreatureVisualsPatch.IsEligibleLocalSilent(play.Player.Creature) || !GodotObject.IsInstanceValid(cue.Director) ||
             !cue.Director.IsInsideTree() ||
@@ -775,7 +775,7 @@ public static class CardActionPatch
                 !ReferenceEquals(dealer, play.Player.Creature) || !ReferenceEquals(dealer?.CombatState, combatState) ||
                 !AttackCues.TryGetValue(play, out var current) || !ReferenceEquals(current, cue) ||
                 !CombatManager.Instance.IsCurrentLiveCombat(cue.Combat) ||
-                !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
                 !CreatureVisualsPatch.IsLocalSilentOwner(play.Player) ||
                 target?.IsEnemy != true || !ReferenceEquals(target.CombatState, combatState) ||
@@ -869,7 +869,7 @@ public static class CardActionPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return true;
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector) return true;
             if (string.IsNullOrEmpty(trigger)) return true;
 
             bool isGenericCardAnim = trigger.Equals("Attack", StringComparison.OrdinalIgnoreCase)

@@ -35,7 +35,7 @@ public static class PowerBadgePatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 !GodotObject.IsInstanceValid(__instance)
                 || __instance.IsQueuedForDeletion() || !__instance.IsInsideTree()
                 || !TryRead(__instance, out var power, out var amount, out var isBuff) || !isBuff) return;
@@ -134,7 +134,7 @@ public static class BlurBlockVfxPatch
         __state = default;
         try
         {
-            if (path != "vfx/vfx_block" || !GeminiSilentConfig.EnableMod ||
+            if (path != "vfx/vfx_block" || !GeminiSilentConfig.PresentationEnabled ||
                 !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnableCardDirector ||
                 !CreatureVisualsPatch.IsLocalSilentOwner(target.Player)) return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(target);

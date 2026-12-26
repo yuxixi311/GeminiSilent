@@ -46,14 +46,14 @@ public static class EnergyOrbPatch
 
     // Spec colors (module_c1_ui_coop_orb_relics_spec v1.1)
     internal static readonly Color HakimiOutlineColor = new(0x1A / 255f, 0x10 / 255f, 0x44 / 255f, 1.0f);
-    private static readonly Color VanillaCardOutlineColor = new("1A6625");
+    internal static readonly Color VanillaCardOutlineColor = new("1A6625");
     internal static readonly Color VanillaLabelOutlineColor = new("004F04");
     private static readonly Color HakimiBackVfxTint = new(0x72 / 255f, 0xD8 / 255f, 0xFF / 255f, 1.0f);
     private static readonly Color HakimiFrontVfxTint = new(0xC4 / 255f, 0x9E / 255f, 0xFF / 255f, 1.0f);
     private static readonly Color HakimiSpeckVfxTint = new(0xDA / 255f, 0x86 / 255f, 0xEC / 255f, 1.0f);
 
     private static readonly StringName FontOutlineColorName = new("font_outline_color");
-    private static readonly StringName OriginalTexMeta = new("_gemini_silent_orig_orb_tex");
+    private const string StockOrbRoot = "res://images/ui/combat/energy_counters/silent/";
     private static readonly StringName OriginalSelfModulateMeta = new("_gemini_silent_orig_vfx_selfmod");
     private static readonly StringName OriginalVisibleMeta = new("_gemini_silent_orig_vfx_vis");
     private static readonly StringName OriginalLabelOutlineMeta = new("_gemini_silent_orig_lbl_outline");
@@ -71,7 +71,7 @@ public static class EnergyOrbPatch
 
     internal static bool IsEnabled()
     {
-        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableIcons;
+        return GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableIcons;
     }
 
     internal static bool HasCardEnergyIcon()
@@ -109,7 +109,7 @@ public static class EnergyOrbPatch
         // Leave neutral tokens and independently supplied textures alone.
         if (current.ResourcePath != from || ResourceLoader.Load<Texture2D>(from) != current) return;
         var next = model.EnergyIcon;
-        if (next == null || !GodotObject.IsInstanceValid(next) || next.ResourcePath != to ||
+        if (next == null || !GodotObject.IsInstanceValid(next) || (enabled ? next.ResourcePath != to : next.ResourcePath == from) ||
             IsEnabled() != enabled || !GodotObject.IsInstanceValid(card) || !card.IsInsideTree() ||
             card.IsQueuedForDeletion() || !ReferenceEquals(card.Model, model) ||
             !GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion() || slot.Texture != current) return;
@@ -132,7 +132,7 @@ public static class EnergyOrbPatch
         var player = PlayerField?.GetValue(counter) as Player;
         if (player?.Character is not Silent) return;
 
-        var useCustom = GeminiSilentConfig.EnableMod
+        var useCustom = GeminiSilentConfig.PresentationEnabled
                         && GeminiSilentConfig.EnableIcons
                         && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
 
@@ -142,49 +142,31 @@ public static class EnergyOrbPatch
             var tr = counter.GetNodeOrNull<TextureRect>(nodePath);
             if (tr == null || !GodotObject.IsInstanceValid(tr)) continue;
 
-            if (!tr.HasMeta(OriginalTexMeta) && tr.Texture != null && GodotObject.IsInstanceValid(tr.Texture))
-            {
-                tr.SetMeta(OriginalTexMeta, tr.Texture);
-            }
-
-            if (useCustom)
-            {
-                var customTex = CharacterUiPatch.TryLoadTexture2D(resPath);
-                if (customTex != null && GodotObject.IsInstanceValid(customTex))
-                {
-                    tr.Texture = customTex;
-                    anyCustomLayerApplied = true;
-                }
-            }
-            else if (tr.HasMeta(OriginalTexMeta))
-            {
-                var orig = tr.GetMeta(OriginalTexMeta).AsGodotObject() as Texture2D;
-                if (orig != null && GodotObject.IsInstanceValid(orig))
-                {
-                    tr.Texture = orig;
-                }
-            }
+            string stock = StockOrbRoot + resPath[OrbRoot.Length..];
+            CharacterUiPatch.SyncTexture(tr, stock, resPath, useCustom);
+            anyCustomLayerApplied |= CharacterUiPatch.IsCachedTexture(resPath, tr.Texture);
         }
 
-        // Override baked .tscn Label font_outline_color directly (in addition to Silent.EnergyLabelOutlineColor)
+        // Only native and previously installed colours participate. In particular
+        // an externally tinted counter cannot become our "original" by accident.
         var label = LabelField?.GetValue(counter) as Control ?? counter.GetNodeOrNull<Control>("Label");
         if (label != null && GodotObject.IsInstanceValid(label))
         {
-            if (!label.HasMeta(OriginalLabelOutlineMeta))
+            var color = label.GetThemeColor(FontOutlineColorName);
+            if (useCustom && anyCustomLayerApplied && color.IsEqualApprox(VanillaLabelOutlineColor))
             {
-                var origColor = label.HasThemeColorOverride(FontOutlineColorName)
-                    ? label.GetThemeColor(FontOutlineColorName)
-                    : VanillaLabelOutlineColor;
-                label.SetMeta(OriginalLabelOutlineMeta, origColor);
-            }
-
-            if (useCustom)
-            {
+                label.SetMeta(OriginalLabelOutlineMeta, label.HasThemeColorOverride(FontOutlineColorName));
                 label.AddThemeColorOverride(FontOutlineColorName, HakimiOutlineColor);
             }
-            else if (label.HasMeta(OriginalLabelOutlineMeta))
+            else if (!useCustom && label.HasMeta(OriginalLabelOutlineMeta))
             {
-                label.AddThemeColorOverride(FontOutlineColorName, label.GetMeta(OriginalLabelOutlineMeta).AsColor());
+                if (color.IsEqualApprox(HakimiOutlineColor))
+                {
+                    if (label.GetMeta(OriginalLabelOutlineMeta).AsBool())
+                        label.AddThemeColorOverride(FontOutlineColorName, VanillaLabelOutlineColor);
+                    else label.RemoveThemeColorOverride(FontOutlineColorName);
+                }
+                label.RemoveMeta(OriginalLabelOutlineMeta);
             }
         }
 
@@ -219,30 +201,30 @@ public static class EnergyOrbPatch
                 var name = child.Name.ToString();
                 if (hideGreenRibbon && name.Contains("vfx_ribbon_flipbook", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!ci.HasMeta(OriginalVisibleMeta))
+                    if (applyCustom && !ci.HasMeta(OriginalVisibleMeta))
                     {
                         ci.SetMeta(OriginalVisibleMeta, ci.Visible);
+                        ci.Visible = false;
                     }
-                    ci.Visible = !applyCustom && ci.GetMeta(OriginalVisibleMeta).AsBool();
+                    else if (!applyCustom && ci.HasMeta(OriginalVisibleMeta))
+                    {
+                        if (!ci.Visible) ci.Visible = ci.GetMeta(OriginalVisibleMeta).AsBool();
+                        ci.RemoveMeta(OriginalVisibleMeta);
+                    }
                 }
                 else
                 {
-                    if (!ci.HasMeta(OriginalSelfModulateMeta))
+                    var tint = name.Contains("speck", StringComparison.OrdinalIgnoreCase) ? speckTint : primaryTint;
+                    if (applyCustom && !ci.HasMeta(OriginalSelfModulateMeta))
                     {
                         ci.SetMeta(OriginalSelfModulateMeta, ci.SelfModulate);
+                        ci.SelfModulate = new Color(tint, ci.SelfModulate.A);
                     }
-
-                    if (applyCustom)
+                    else if (!applyCustom && ci.HasMeta(OriginalSelfModulateMeta))
                     {
-                        var targetTint = name.Contains("speck", StringComparison.OrdinalIgnoreCase)
-                            ? speckTint
-                            : primaryTint;
-                        var origAlpha = ci.GetMeta(OriginalSelfModulateMeta).AsColor().A;
-                        ci.SelfModulate = new Color(targetTint.R, targetTint.G, targetTint.B, origAlpha);
-                    }
-                    else
-                    {
-                        ci.SelfModulate = ci.GetMeta(OriginalSelfModulateMeta).AsColor();
+                        var original = ci.GetMeta(OriginalSelfModulateMeta).AsColor();
+                        if (ci.SelfModulate.IsEqualApprox(new Color(tint, original.A))) ci.SelfModulate = original;
+                        ci.RemoveMeta(OriginalSelfModulateMeta);
                     }
                 }
             }
@@ -256,7 +238,7 @@ public static class EnergyOrbPatch
 
     internal static void TrackCounter(NEnergyCounter counter)
     {
-        TrackedCounters.RemoveAll(r => !r.TryGetTarget(out var c) || !GodotObject.IsInstanceValid(c));
+        TrackedCounters.RemoveAll(r => !r.TryGetTarget(out var c) || !GodotObject.IsInstanceValid(c) || c == counter);
         TrackedCounters.Add(new WeakReference<NEnergyCounter>(counter));
     }
 
@@ -311,6 +293,7 @@ public static class SilentEnergyLabelOutlineColorPatch
         try
         {
             if (!EnergyOrbPatch.IsEnabled()) return;
+            if (!__result.IsEqualApprox(EnergyOrbPatch.VanillaLabelOutlineColor)) return;
             __result = EnergyOrbPatch.HakimiOutlineColor;
         }
         catch (Exception ex)
@@ -329,7 +312,7 @@ public static class CardPoolEnergyIconPathPatch
         try
         {
             if (!EnergyOrbPatch.IsEnabled() || __instance is not SilentCardPool) return;
-            if (!EnergyOrbPatch.HasCardEnergyIcon()) return;
+            if (__result != EnergyOrbPatch.OriginalCardIcon || !EnergyOrbPatch.HasCardEnergyIcon()) return;
             __result = EnergyOrbPatch.CardEnergyIconPath;
         }
         catch (Exception ex)
@@ -348,6 +331,7 @@ public static class SilentCardPoolEnergyOutlineColorPatch
         try
         {
             if (!EnergyOrbPatch.IsEnabled()) return;
+            if (!__result.IsEqualApprox(EnergyOrbPatch.VanillaCardOutlineColor)) return;
             __result = EnergyOrbPatch.HakimiOutlineColor;
         }
         catch (Exception ex)
@@ -367,7 +351,7 @@ public static class EnergyIconHelperGetPathPatch
         {
             if (!EnergyOrbPatch.IsEnabled()) return;
             if (!string.Equals(prefix, "silent", StringComparison.OrdinalIgnoreCase)) return;
-            if (!EnergyOrbPatch.HasCardEnergyIcon()) return;
+            if (__result != EnergyOrbPatch.OriginalCardIcon || !EnergyOrbPatch.HasCardEnergyIcon()) return;
             __result = EnergyOrbPatch.CardEnergyIconPath;
         }
         catch (Exception ex)

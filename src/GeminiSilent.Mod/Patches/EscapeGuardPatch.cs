@@ -39,7 +39,7 @@ internal static class EscapeGuardPatch
             if (amount < 1 || cardPlay is null || !ReferenceEquals(Active.Value, cardPlay)
                 || cardPlay.Card is not EscapePlan card || receiver?.Player is not { } owner
                 || !ReferenceEquals(card.Owner, owner) || !ReferenceEquals(receiver.CombatState, combatState)
-                || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton
+                || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton
                 || !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx
                 || !CreatureVisualsPatch.IsLocalSilentOwner(owner)) return;
             var director = CreatureVisualsPatch.TryFindLocalSilentDirector(receiver);

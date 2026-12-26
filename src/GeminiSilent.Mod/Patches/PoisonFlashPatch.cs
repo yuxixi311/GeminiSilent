@@ -40,7 +40,7 @@ internal static class PoisonFlashPatch
             if (!Live(__instance) || Source?.GetValue(__instance) is not PowerModel power ||
                 power is not (CorrosiveWavePower or NoxiousFumesPower or NoDrawPower) || power.Amount <= 0 ||
                 !GeminiSilentConfig.EnablePersistentStatusAuras || !PoisonImpactPatch.CanArrange(
-                    GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableSkeleton,
+                    GeminiSilentConfig.PresentationEnabled, GeminiSilentConfig.EnableSkeleton,
                     GeminiSilentConfig.EnableCardDirector, GeminiSilentConfig.EnableExtendedCombatVfx,
                     CreatureVisualsPatch.IsLocalSilentOwner(power.Owner?.Player), (int)GeminiSilentConfig.EffectQuality) ||
                 !NGame.IsMainThread() || !CombatManager.Instance.IsInProgress ||

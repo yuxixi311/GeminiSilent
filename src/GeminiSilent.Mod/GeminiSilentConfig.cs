@@ -26,6 +26,12 @@ public sealed class GeminiSilentConfig
 
     public static bool EnableMod { get; set; } = true;
 
+    // Transient presentation ownership must never change the saved BaseLib switch.
+    internal static bool ManagerAllowsSkin { get; set; } = true;
+    internal static bool PresentationEnabled => EnableMod && ManagerAllowsSkin;
+    internal static bool ManagerAllowsCardArt { get; set; } = true;
+    internal static bool CardArtEnabled => EnableCardArt && ManagerAllowsCardArt;
+
     public static bool EnableSkeleton { get; set; } = true;
 
     public static bool EnableCardFrame { get; set; } = true;

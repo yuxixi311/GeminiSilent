@@ -32,7 +32,7 @@ public static class PowerStatusSyncPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton) return;
             if (!CreatureVisualsPatch.IsEligibleLocalSilent(creature)) return;
 
             var director = (preResolvedDirector != null && GodotObject.IsInstanceValid(preResolvedDirector))
@@ -135,7 +135,7 @@ public static class PowerStatusSyncPatch
                 var director = CreatureVisualsPatch.TryFindDirector(creatureNode);
                 if (director == null) continue;
 
-                if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras)
+                if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras)
                 {
                     ClearDirectorPowers(director);
                 }
@@ -313,7 +313,7 @@ public static class PowerStatusSyncPatch
     {
         try
         {
-            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras) return true;
+            if (!GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton || !GeminiSilentConfig.EnablePersistentStatusAuras) return true;
             // The local replacement is off at Low. Keep the game's original visible.
             if (GeminiSilentConfig.EffectQuality <= QualityPreset.Low) return true;
             // Only suppress vanilla green snake VFX when this Silent actually has a live HakimiCinemaAuras ready.

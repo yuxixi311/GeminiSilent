@@ -11,10 +11,17 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Events.Custom;
 using MegaCrit.Sts2.Core.Nodes.RestSite;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
+using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Screens.CardLibrary;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
+using MegaCrit.sts2.Core.Nodes.TopBar;
+using MegaCrit.Sts2.Core.Runs;
 
 namespace GeminiSilent.Patches;
 
@@ -27,7 +34,7 @@ namespace GeminiSilent.Patches;
 ///    silent_transition_mat.tres 的 transitionTex 为 res://gemini_silent_icons/scenes/silent_transition.png（支持开关还原）；
 /// 3. 营火休息点：保留原生 Spine、交互控件和网络流程，仅切换席位上的专属视觉根；
 /// 4. 商店地毯（[W2-A3]）：Hook NMerchantRoom._Ready（NMerchantCharacter 无 Player 字段），反射读取 _players 与
-///    PlayerVisuals 配对校验静默与 LocalPlayerOnly，替换 Spine 骨架、对齐 0.28 缩放并播放 relaxed_loop！
+///    PlayerVisuals 配对校验静默与 LocalPlayerOnly，保留原骨架，仅显示或撤回专属立绘。
 /// </summary>
 public static class SceneCharacterPatch
 {
@@ -45,8 +52,121 @@ public static class SceneCharacterPatch
     private static readonly StringName TransitionTexParam = new("transitionTex");
     private static readonly StringName OriginalTransitionTexMeta = new("_gemini_silent_orig_trans_tex");
 
-    // Merchant vanilla scale = 0.47 on ~480px rig (~226px) -> Hakimi 840px * 0.28 = 235px on shop carpet.
-    private static readonly Vector2 MerchantSpineScale = new(0.28f, 0.28f);
+    private const string OriginalTransitionPath = "res://materials/transitions/silent_transition_mat.tres";
+    private const string OriginalTransitionArt = "res://images/ui/transitions/silent_transition.png";
+    private const string ActiveScenes = "_gs_skin_scenes";
+    private const string OwnedVisual = "_gs_scene_visual";
+    private const string MerchantPrior = "_gs_merchant_visible";
+    private static ulong _transitionId;
+
+    private static readonly FieldInfo? CurrentRun = AccessTools.Field(typeof(NRun), "_state");
+
+    internal static bool LocalSilentInCoop() => NRun.Instance is { } run && Live(run) &&
+        LocalContext.NetId.HasValue && CurrentRun?.GetValue(run) is RunState state &&
+        state.Players.Count > 1 && LocalContext.GetMe(state)?.Character is Silent;
+
+    internal static bool IsManagedNode(Node node) => node is NCharacterSelectScreen or NMerchantRoom
+        or NMerchantCharacter or NFakeMerchant or NRestSiteCharacter or NTopBarPortrait or NCardLibrary
+        or NMultiplayerPlayerState or NEnergyCounter or NCard ||
+        node is TextureRect && node.GetParent() is NMultiplayerVoteContainer;
+
+    // A manager is allowed to filter provider Harmony callbacks or load the DLL
+    // after _Ready. The observer supplies existing nodes and newly readied nodes.
+    internal static void RefreshAddedNode(Node node)
+    {
+        if (!Live(node) || !node.IsNodeReady()) return;
+        try
+        {
+            switch (node)
+            {
+                case NCharacterSelectScreen screen:
+                    Track(screen);
+                    ActiveCharacterSelectPatch.Refresh(screen);
+                    break;
+                case NMerchantRoom room: ApplyMerchantRoomHakimi(room); break;
+                case NMerchantCharacter actor:
+                    for (var parent = actor.GetParent(); Live(parent); parent = parent!.GetParent())
+                        if (parent is NMerchantRoom shop) { ApplyMerchantRoomHakimi(shop); break; }
+                    break;
+                case NFakeMerchant fake: ApplyFakeMerchantHakimi(fake); break;
+                case NRestSiteCharacter seat: ApplyRestSiteHakimi(seat); break;
+                case NTopBarPortrait portrait:
+                    if (NRun.Instance is { } run && Live(run) && run.IsAncestorOf(portrait) &&
+                        LocalContext.NetId.HasValue && CurrentRun?.GetValue(run) is RunState state)
+                        CharacterUiPatch.TrackAndSyncTopBarPortrait(portrait, LocalContext.GetMe(state));
+                    break;
+                case NCardLibrary library: CharacterUiPatch.TrackAndSyncCardLibraryFilter(library); break;
+                case NMultiplayerPlayerState row: MultiplayerPortraitPatch.Sync(row); break;
+                case TextureRect icon when icon.GetParent() is NMultiplayerVoteContainer votes:
+                    MapVoteSkin.Observe(votes);
+                    break;
+                case NEnergyCounter counter:
+                    EnergyOrbPatch.TrackCounter(counter);
+                    EnergyOrbPatch.ApplyToCounter(counter);
+                    break;
+                case NCard card: CardClassHintPatch.AttachIfMissing(card); break;
+            }
+        }
+        catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Active UI refresh skipped: {ex.Message}"); }
+    }
+
+    internal static void Track(Node scene)
+    {
+        if (Live(scene) && !scene.IsInGroup(ActiveScenes)) scene.AddToGroup(ActiveScenes);
+    }
+
+    // Reconcile existing displays on the main thread, including ones created
+    // while disabled. Never replay SelectCharacter, a room's _Ready or gameplay.
+    internal static void RefreshActiveScenes()
+    {
+        if (Engine.GetMainLoop() is not SceneTree tree) return;
+        try
+        {
+            if (_transitionId != 0 && GodotObject.InstanceFromId(_transitionId) is ShaderMaterial mat)
+                ApplyTransition(mat);
+        }
+        catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Transition refresh skipped: {ex.Message}"); }
+        try { RefreshRestSiteVisuals(); }
+        catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Rest refresh skipped: {ex.Message}"); }
+        foreach (var scene in tree.GetNodesInGroup(ActiveScenes))
+        {
+            if (!Live(scene)) continue;
+            try
+            {
+                switch (scene)
+                {
+                    case NCharacterSelectScreen screen: ActiveCharacterSelectPatch.Refresh(screen); break;
+                    case NMerchantRoom room: ApplyMerchantRoomHakimi(room); break;
+                    case NFakeMerchant fake: ApplyFakeMerchantHakimi(fake); break;
+                }
+            }
+            catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Scene refresh skipped: {ex.Message}"); }
+        }
+    }
+
+    private static bool OurVisual(Node node) => node.HasMeta(OwnedVisual)
+        && node.GetMeta(OwnedVisual).AsUInt64() == node.GetInstanceId();
+
+    private static void ApplyTransition(ShaderMaterial mat)
+    {
+        if (!GodotObject.IsInstanceValid(mat) || mat.ResourcePath != OriginalTransitionPath) return;
+        using var value = mat.GetShaderParameter(TransitionTexParam);
+        if (value.AsGodotObject() is not Texture2D current || !GodotObject.IsInstanceValid(current)) return;
+        if (IsSceneReplacementEnabled())
+        {
+            if (!CharacterUiPatch.IsTexture(current, OriginalTransitionArt) ||
+                CharacterUiPatch.TryLoadTexture2D(CharSelectTransitionTexPath) is not { } custom) return;
+            mat.SetMeta(OriginalTransitionTexMeta, current);
+            mat.SetShaderParameter(TransitionTexParam, custom);
+        }
+        else if (mat.HasMeta(OriginalTransitionTexMeta))
+        {
+            if (CharacterUiPatch.IsCachedTexture(CharSelectTransitionTexPath, current) &&
+                mat.GetMeta(OriginalTransitionTexMeta).AsGodotObject() is Texture2D original &&
+                GodotObject.IsInstanceValid(original)) mat.SetShaderParameter(TransitionTexParam, original);
+            mat.RemoveMeta(OriginalTransitionTexMeta);
+        }
+    }
 
     private static readonly FieldInfo? MerchantRoomPlayersField =
         AccessTools.Field(typeof(NMerchantRoom), "_players");
@@ -62,43 +182,19 @@ public static class SceneCharacterPatch
 
     internal static bool IsSceneReplacementEnabled()
     {
-        return GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton;
+        return GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton;
     }
 
     internal static void SyncTransitionMaterialTexture(string? transitionPath)
     {
-        if (string.IsNullOrEmpty(transitionPath)) return;
-        if (!transitionPath.Contains("silent_transition_mat.tres", StringComparison.OrdinalIgnoreCase)) return;
-
+        if (transitionPath != OriginalTransitionPath) return;
         try
         {
             if (!ResourceLoader.Exists(transitionPath)) return;
             var mat = ResourceLoader.Load<ShaderMaterial>(transitionPath);
             if (mat == null || !GodotObject.IsInstanceValid(mat)) return;
-
-            if (!mat.HasMeta(OriginalTransitionTexMeta))
-            {
-                var orig = mat.GetShaderParameter(TransitionTexParam);
-                if (orig.VariantType != Variant.Type.Nil)
-                {
-                    mat.SetMeta(OriginalTransitionTexMeta, orig);
-                }
-            }
-
-            if (IsSceneReplacementEnabled() && ResourceLoader.Exists(CharSelectTransitionTexPath))
-            {
-                var customTex = CharacterUiPatch.TryLoadTexture2D(CharSelectTransitionTexPath);
-                if (customTex != null && GodotObject.IsInstanceValid(customTex))
-                {
-                    mat.SetShaderParameter(TransitionTexParam, customTex);
-                    return;
-                }
-            }
-
-            if (mat.HasMeta(OriginalTransitionTexMeta))
-            {
-                mat.SetShaderParameter(TransitionTexParam, mat.GetMeta(OriginalTransitionTexMeta));
-            }
+            _transitionId = mat.GetInstanceId();
+            ApplyTransition(mat);
         }
         catch (Exception ex)
         {
@@ -129,9 +225,18 @@ public static class SceneCharacterPatch
         if (!Live(restChar)) return;
         var player = restChar.Player;
         var visual = restChar.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
-        var enabled = player != null && RestSiteReactionPolicy.Eligible(GeminiSilentConfig.EnableMod,
-            GeminiSilentConfig.EnableIcons, player.Character is Silent, LocalContext.IsMe(player),
-            GeminiSilentConfig.ReplaceTeammateSilent);
+        if (Live(visual) && !OurVisual(visual!)) return;
+        bool local = player != null && LocalContext.IsMe(player);
+        bool enabled = player != null && player.Character is Silent &&
+            RestSiteReactionPolicy.Eligible(local ? GeminiSilentConfig.PresentationEnabled :
+                GeminiSilentConfig.EnableMod && SkinCompatGuard.AllowsTeammate(player.Character, player),
+                GeminiSilentConfig.EnableIcons, true, local, GeminiSilentConfig.ReplaceTeammateSilent);
+        // The manager may already have supplied its own resting Spine.
+        var spineNodes = CollectSpineSprites(restChar);
+        if (enabled && spineNodes.Exists(n => n.GetClass() == "SpineSprite" &&
+            n.Get("skeleton_data_res").AsGodotObject() is Resource data &&
+            !SkinCompatGuard.MatchesStock(data.ResourcePath, "res://animations/rest_site/silent/rest_site_silent_skel_data.tres", !local)))
+            enabled = false;
         if (!enabled)
         {
             if (Live(visual))
@@ -142,10 +247,10 @@ public static class SceneCharacterPatch
                 visual.QueueFree();
             }
             // Even if the visual was already removed, restore only nodes we previously hid.
-            foreach (var spine in CollectSpineSprites(restChar))
+            foreach (var spine in spineNodes)
                 if (spine is CanvasItem ci && ci.HasMeta(SpineVisibleMeta))
                 {
-                    ci.Visible = ci.GetMeta(SpineVisibleMeta).AsBool();
+                    if (!ci.Visible) ci.Visible = ci.GetMeta(SpineVisibleMeta).AsBool();
                     ci.RemoveMeta(SpineVisibleMeta);
                 }
             return;
@@ -160,9 +265,9 @@ public static class SceneCharacterPatch
         if (!ResourceLoader.Exists(RestSiteVisualScriptPath) || !ResourceLoader.Exists(RestSiteTexturePath)) return;
         var script = ResourceLoader.Load<Script>(RestSiteVisualScriptPath);
         if (script == null || !GodotObject.IsInstanceValid(script) || !script.CanInstantiate()) return;
-        var spineNodes = CollectSpineSprites(restChar);
         visual = new Node2D { Name = RestSiteVisualNodeName };
         visual.SetScript(script);
+        visual.SetMeta(OwnedVisual, visual.GetInstanceId());
         if (restChar.HasMeta(MirrorMeta) && restChar.GetMeta(MirrorMeta).AsBool())
             visual.Scale = new Vector2(RestSiteReactionPolicy.FlipX(1), 1);
         restChar.AddChild(visual);
@@ -183,13 +288,15 @@ public static class SceneCharacterPatch
             if (!success || !Live(room) || option is null || RoomExiting?.GetValue(room) is true) return;
             if (OptionOwner?.GetValue(option) is not Player owner) return;
             if (!RestSiteReactionPolicy.TryRoute(option.OptionId, owner.NetId, LocalContext.NetId, notifyingPlayer,
-                    remote, success, GeminiSilentConfig.EnableMod, GeminiSilentConfig.EnableIcons,
+                    remote, success, remote
+                        ? GeminiSilentConfig.EnableMod && SkinCompatGuard.AllowsTeammate(owner.Character, owner)
+                        : GeminiSilentConfig.PresentationEnabled, GeminiSilentConfig.EnableIcons,
                     owner.Character is Silent, GeminiSilentConfig.ReplaceTeammateSilent)) return;
 
             var seat = room.GetCharacterForPlayer(owner);
             if (!Live(seat) || !ReferenceEquals(seat!.Player, owner)) return;
             var visual = seat.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
-            if (!Live(visual) || !visual!.HasMethod("play_rest_option_reaction")) return;
+            if (!Live(visual) || !OurVisual(visual!) || !visual!.HasMethod("play_rest_option_reaction")) return;
             var locale = RestSiteReactionPolicy.BubbleLocale(LocManager.Instance?.Language, TranslationServer.GetLocale);
             visual.Call("play_rest_option_reaction", option.OptionId, locale, GeminiSilentConfig.EnableTextOverride, true);
         }
@@ -201,211 +308,85 @@ public static class SceneCharacterPatch
 
     internal static void ApplyMerchantRoomHakimi(NMerchantRoom room)
     {
-        if (!IsSceneReplacementEnabled()) return;
-        if (room == null || !GodotObject.IsInstanceValid(room)) return;
-
-        var players = MerchantRoomPlayersField?.GetValue(room) as List<Player>;
-        var visuals = room.PlayerVisuals;
-        if (players == null || visuals == null) return;
-
-        var useDedicatedMerchantVisual =
-            ResourceLoader.Exists(MerchantVisualScriptPath) && ResourceLoader.Exists(MerchantTexturePath);
-
-        Script? merchantVisualScript = null;
-        Resource? fallbackSkelData = null;
-
-        if (useDedicatedMerchantVisual)
+        if (!Live(room)) return;
+        Track(room);
+        if (MerchantRoomPlayersField?.GetValue(room) is not List<Player> players ||
+            room.PlayerVisuals is not { } visuals) return;
+        for (var i = 0; i < visuals.Count; ++i)
         {
-            merchantVisualScript = ResourceLoader.Load<Script>(MerchantVisualScriptPath);
-            if (merchantVisualScript == null || !GodotObject.IsInstanceValid(merchantVisualScript))
-            {
-                useDedicatedMerchantVisual = false;
-            }
-        }
-
-        if (!useDedicatedMerchantVisual)
-        {
-            if (!ResourceLoader.Exists(CreatureVisualsPatch.SkelDataResPath)) return;
-            fallbackSkelData = ResourceLoader.Load<Resource>(CreatureVisualsPatch.SkelDataResPath);
-            if (fallbackSkelData == null || !GodotObject.IsInstanceValid(fallbackSkelData)) return;
-        }
-
-        var count = Math.Min(players.Count, visuals.Count);
-        for (var i = 0; i < count; i++)
-        {
-            var player = players[i];
-            var merchantChar = visuals[i];
-            if (player?.Character is not Silent) continue;
-            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) continue;
-            if (merchantChar == null || !GodotObject.IsInstanceValid(merchantChar)) continue;
-            if (merchantChar.GetChildCount() <= 0) continue;
-
-            var spineNode = merchantChar.GetChild(0);
-            if (spineNode == null || !GodotObject.IsInstanceValid(spineNode)) continue;
-
-            // Primary Path: Dedicated 1024x1024 Shop/Merchant Hakimi sprite + living shader
-            if (useDedicatedMerchantVisual && merchantVisualScript != null)
-            {
-                if (spineNode is CanvasItem ci && GodotObject.IsInstanceValid(ci))
-                {
-                    // Hide (NEVER queue_free) so vanilla NMerchantCharacter.PlayAnimation(...) never throws!
-                    ci.Visible = false;
-                }
-
-                if (merchantChar.GetNodeOrNull(MerchantVisualNodeName) == null)
-                {
-                    var visual = new Node2D { Name = MerchantVisualNodeName };
-                    visual.SetScript(merchantVisualScript);
-                    merchantChar.AddChild(visual);
-                }
-                continue;
-            }
-
-            // Fallback Path: Only when dedicated merchant sprite/script is unavailable
-            spineNode.Set("skeleton_data_res", fallbackSkelData!);
-            if (spineNode is Node2D n2d)
-            {
-                n2d.Scale = MerchantSpineScale;
-            }
-
-            try
-            {
-                merchantChar.PlayAnimation("relaxed_loop", true);
-            }
-            catch
-            {
-                TryPlayRelaxedLoop(spineNode);
-            }
-
-            Callable.From(() =>
-            {
-                if (!GodotObject.IsInstanceValid(merchantChar)) return;
-                try
-                {
-                    merchantChar.PlayAnimation("relaxed_loop", true);
-                }
-                catch
-                {
-                    TryPlayRelaxedLoop(spineNode);
-                }
-            }).CallDeferred();
+            var host = visuals[i];
+            if (!Live(host) || host.GetChildCount() == 0) continue;
+            SyncMerchant(host, host.GetChild(0) as CanvasItem,
+                i < players.Count ? players[i] : null, false, Vector2.One);
         }
     }
 
-    /// <summary>
-    /// 假商人事件房间（NFakeMerchant，fake_merchant.tscn）：
-    /// 原版 NFakeMerchant 不继承 NMerchantRoom，且在 _characterContainer（scale=1.75, offset_top=276）中直接调用
-    /// Character.CreateVisuals() 并 MoveChildSafely(visuals, 0) 逆序挂载 NCreatureVisuals。
-    /// 此处统一复用与真商人完全一致的 HakimiMerchantVisual（hakimi_merchant_sprite.gd + merchant_hakimi.png + 双星特效），
-    /// 并动态按 1.0 / container.Scale（1 / 1.75 = 0.57143x）等比例逆缩放与 y=-20 贴地对齐，使假商人与真商人角色立绘同模同尺寸！
-    /// </summary>
     internal static void ApplyFakeMerchantHakimi(NFakeMerchant fakeMerchant)
     {
-        if (!IsSceneReplacementEnabled()) return;
-        if (fakeMerchant == null || !GodotObject.IsInstanceValid(fakeMerchant)) return;
-
-        var players = FakeMerchantPlayersField?.GetValue(fakeMerchant) as List<Player>;
-        var container = FakeMerchantCharacterContainerField?.GetValue(fakeMerchant) as Control;
-        if (players == null || players.Count == 0 || container == null || !GodotObject.IsInstanceValid(container)) return;
-
-        var useDedicatedMerchantVisual =
-            ResourceLoader.Exists(MerchantVisualScriptPath) && ResourceLoader.Exists(MerchantTexturePath);
-
-        Script? merchantVisualScript = null;
-        Resource? fallbackSkelData = null;
-
-        if (useDedicatedMerchantVisual)
-        {
-            merchantVisualScript = ResourceLoader.Load<Script>(MerchantVisualScriptPath);
-            if (merchantVisualScript == null || !GodotObject.IsInstanceValid(merchantVisualScript))
-            {
-                useDedicatedMerchantVisual = false;
-            }
-        }
-
-        if (!useDedicatedMerchantVisual)
-        {
-            if (!ResourceLoader.Exists(CreatureVisualsPatch.SkelDataResPath)) return;
-            fallbackSkelData = ResourceLoader.Load<Resource>(CreatureVisualsPatch.SkelDataResPath);
-            if (fallbackSkelData == null || !GodotObject.IsInstanceValid(fallbackSkelData)) return;
-        }
-
-        // Dynamic proportional inverse scale against NFakeMerchant's CharacterContainer (vanilla scale = 1.75x)
-        // so on-screen height matches Real Merchant (container scale = 1.0x) 1:1!
+        if (!Live(fakeMerchant)) return;
+        Track(fakeMerchant);
+        if (FakeMerchantPlayersField?.GetValue(fakeMerchant) is not List<Player> players ||
+            FakeMerchantCharacterContainerField?.GetValue(fakeMerchant) is not Control container ||
+            !Live(container)) return;
         var cs = container.Scale;
-        var invScale = new Vector2(
-            MathF.Abs(cs.X) > 0.01f ? (1.0f / cs.X) : (1.0f / 1.75f),
-            MathF.Abs(cs.Y) > 0.01f ? (1.0f / cs.Y) : (1.0f / 1.75f));
-
-        // NFakeMerchant inserts each player's NCreatureVisuals via MoveChildSafely(v, 0) in players[0..N-1] order,
-        // so players[k] resides at child index (visualChildren.Count - 1 - k).
-        var visualChildren = new List<NCreatureVisuals>();
-        foreach (var ch in container.GetChildren())
+        var inverse = new Vector2(MathF.Abs(cs.X) > 0.01f ? 1f / cs.X : 1f / 1.75f,
+            MathF.Abs(cs.Y) > 0.01f ? 1f / cs.Y : 1f / 1.75f);
+        // The host inserts each new player at index zero. Ignore unrelated children.
+        var hosts = new List<NCreatureVisuals>();
+        foreach (var node in container.GetChildren())
+            if (node is NCreatureVisuals actor && Live(actor)) hosts.Add(actor);
+        for (int i = 0; i < hosts.Count; ++i)
         {
-            if (ch is NCreatureVisuals cv && GodotObject.IsInstanceValid(cv))
-            {
-                visualChildren.Add(cv);
-            }
+            var host = hosts[hosts.Count - 1 - i];
+            var spine = host.GetNodeOrNull<CanvasItem>("Visuals");
+            if (spine == null)
+                foreach (var child in host.GetChildren())
+                    if (child is CanvasItem item && item.GetClass() == "SpineSprite") { spine = item; break; }
+            SyncMerchant(host, spine, i < players.Count ? players[i] : null, true, inverse);
         }
+    }
 
-        var count = Math.Min(players.Count, visualChildren.Count);
-        for (var k = 0; k < count; k++)
+    // Only hide the stock sprite after our visual has been attached. If the
+    // sprite script is missing, keep the original actor and its animation.
+    private static void SyncMerchant(Node host, CanvasItem? spine, Player? player, bool fake, Vector2 scale)
+    {
+        var visual = host.GetNodeOrNull<Node>(MerchantVisualNodeName);
+        if (visual != null && !OurVisual(visual)) return;
+        bool local = player != null && LocalContext.IsMe(player);
+        bool enabled = player?.Character is Silent && (local ? IsSceneReplacementEnabled() :
+            GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton &&
+            !GeminiSilentConfig.LocalPlayerOnly && SkinCompatGuard.AllowsTeammate(player.Character, player)) &&
+            Live(spine) &&
+            spine!.GetClass() == "SpineSprite" && spine.Get("skeleton_data_res").AsGodotObject() is Resource data &&
+            SkinCompatGuard.MatchesStock(data.ResourcePath, fake
+                ? "res://animations/characters/silent/silent_skel_data.tres"
+                : "res://animations/merchant/silent/silent_merchant_skel_data.tres", !local);
+        if (!enabled)
         {
-            var player = players[k];
-            if (player?.Character is not Silent) continue;
-            if (GeminiSilentConfig.LocalPlayerOnly && !LocalContext.IsMe(player)) continue;
-
-            var childIdx = visualChildren.Count - 1 - k;
-            if (childIdx < 0 || childIdx >= visualChildren.Count) continue;
-            var visuals = visualChildren[childIdx];
-            if (visuals == null || !GodotObject.IsInstanceValid(visuals)) continue;
-
-            Node? spineNode = visuals.GetNodeOrNull<Node>("Visuals");
-            if (spineNode == null || !GodotObject.IsInstanceValid(spineNode))
+            if (Live(visual))
             {
-                foreach (var ch in visuals.GetChildren())
-                {
-                    if (ch != null && GodotObject.IsInstanceValid(ch) && ch.GetClass() == "SpineSprite")
-                    {
-                        spineNode = ch;
-                        break;
-                    }
-                }
+                host.RemoveChild(visual!);
+                visual!.QueueFree();
             }
-
-            if (useDedicatedMerchantVisual && merchantVisualScript != null)
-            {
-                // Hide (NEVER queue_free) vanilla SpineSprite so NFakeMerchant animations never throw!
-                if (spineNode is CanvasItem sci && GodotObject.IsInstanceValid(sci))
+            foreach (var child in host.GetChildren())
+                if (child is CanvasItem item && item.HasMeta(MerchantPrior))
                 {
-                    sci.Visible = false;
+                    if (!item.Visible) item.Visible = item.GetMeta(MerchantPrior).AsBool();
+                    item.RemoveMeta(MerchantPrior);
                 }
-
-                if (visuals.GetNodeOrNull(MerchantVisualNodeName) == null)
-                {
-                    var visual = new Node2D
-                    {
-                        Name = MerchantVisualNodeName,
-                        Scale = invScale,
-                        Position = new Vector2(0f, -20f),
-                    };
-                    visual.SetScript(merchantVisualScript);
-                    visuals.AddChild(visual);
-                }
-                continue;
-            }
-
-            if (spineNode != null && GodotObject.IsInstanceValid(spineNode))
-            {
-                spineNode.Set("skeleton_data_res", fallbackSkelData!);
-                if (spineNode is Node2D s2d)
-                {
-                    s2d.Scale = s2d.Scale * CreatureVisualsPatch.CombatVisualScaleMultiplier;
-                }
-                TryPlayRelaxedLoop(spineNode);
-                Callable.From(() => TryPlayRelaxedLoop(spineNode)).CallDeferred();
-            }
+            return;
         }
+        if (visual != null || !spine!.Visible || !ResourceLoader.Exists(MerchantTexturePath) ||
+            !ResourceLoader.Exists(MerchantVisualScriptPath) ||
+            ResourceLoader.Load<Script>(MerchantVisualScriptPath) is not { } script || !script.CanInstantiate()) return;
+        var layer = new Node2D { Name = MerchantVisualNodeName, Scale = scale,
+            Position = fake ? new Vector2(0f, -20f) : Vector2.Zero };
+        layer.SetScript(script);
+        layer.SetMeta(OwnedVisual, layer.GetInstanceId());
+        host.AddChild(layer);
+        if (!Live(layer) || !Live(spine) || spine.GetParent() != host) return;
+        spine.SetMeta(MerchantPrior, spine.Visible);
+        spine.Visible = false;
     }
 
     internal static void FlipRestSiteHakimi(NRestSiteCharacter restChar)
@@ -415,7 +396,7 @@ public static class SceneCharacterPatch
         var mirrored = !(restChar.HasMeta(MirrorMeta) && restChar.GetMeta(MirrorMeta).AsBool());
         restChar.SetMeta(MirrorMeta, mirrored); // also remember flips while the skin is disabled
         var visual = restChar.GetNodeOrNull<Node2D>(RestSiteVisualNodeName);
-        if (!Live(visual)) return;
+        if (!Live(visual) || !OurVisual(visual!)) return;
         visual!.Scale = new Vector2(RestSiteReactionPolicy.FlipX(visual.Scale.X), visual.Scale.Y);
         visual.Position = new Vector2(-visual.Position.X, visual.Position.Y);
         if (visual.HasMethod("sync_mirror_state")) visual.Call("sync_mirror_state");
@@ -453,43 +434,7 @@ public static class SceneCharacterPatch
 
         return result;
     }
-
-    private static void TryPlayRelaxedLoop(Node spineNode)
-    {
-        try
-        {
-            if (!GodotObject.IsInstanceValid(spineNode)) return;
-            if (!spineNode.HasMethod("get_animation_state")) return;
-
-            var animState = spineNode.Call("get_animation_state").AsGodotObject();
-            if (animState == null || !GodotObject.IsInstanceValid(animState)) return;
-
-            var animName = "relaxed_loop";
-            if (spineNode.HasMethod("get_skeleton"))
-            {
-                var skel = spineNode.Call("get_skeleton").AsGodotObject();
-                var data = skel != null && GodotObject.IsInstanceValid(skel) && skel.HasMethod("get_data")
-                    ? skel.Call("get_data").AsGodotObject()
-                    : null;
-                if (data != null && GodotObject.IsInstanceValid(data) && data.HasMethod("find_animation"))
-                {
-                    var found = data.Call("find_animation", "relaxed_loop").AsGodotObject();
-                    if (found == null) animName = "idle_loop";
-                }
-            }
-
-            if (animState.HasMethod("set_animation"))
-            {
-                animState.Call("set_animation", animName, true, 0);
-            }
-        }
-        catch (Exception ex)
-        {
-            GD.PushWarning($"[{ModEntry.ModId}] TryPlayRelaxedLoop skipped: {ex.Message}");
-        }
-    }
 }
-
 
 internal static class RestSiteReactionPolicy
 {
@@ -551,7 +496,7 @@ public static class CharacterSelectScenePatch
         try
         {
             if (!SceneCharacterPatch.IsSceneReplacementEnabled() || __instance is not Silent) return;
-            if (!ResourceLoader.Exists(SceneCharacterPatch.CharSelectBgScenePath)) return;
+            if (!SkinCompatGuard.IsManagedStockPath(__result, ActiveCharacterSelectPatch.StockBackground) || !ResourceLoader.Exists(SceneCharacterPatch.CharSelectBgScenePath)) return;
             __result = SceneCharacterPatch.CharSelectBgScenePath;
         }
         catch (Exception ex)
@@ -570,7 +515,7 @@ public static class CharacterSelectScenePatch
             // CRITICAL: NTransition calls AssetCache.GetMaterial(transitionPath) expecting a ShaderMaterial .tres!
             // Only replace the path when a custom ShaderMaterial .tres exists; otherwise TransitionMaterialPatch
             // safely injects silent_transition.png into vanilla silent_transition_mat.tres's transitionTex uniform.
-            if (!ResourceLoader.Exists(SceneCharacterPatch.CharSelectTransitionMatPath)) return;
+            if (__result != "res://materials/transitions/silent_transition_mat.tres" || !ResourceLoader.Exists(SceneCharacterPatch.CharSelectTransitionMatPath)) return;
             __result = SceneCharacterPatch.CharSelectTransitionMatPath;
         }
         catch (Exception ex)

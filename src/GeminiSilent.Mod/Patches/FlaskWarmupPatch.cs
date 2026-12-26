@@ -71,7 +71,7 @@ internal static class FlaskWarmupPatch
     }
     private static Scope? prepared, peerPrepared;
     private static bool Prepared => prepared == Requested;
-    private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
+    private static bool Enabled => GeminiSilentConfig.PresentationEnabled && GeminiSilentConfig.EnableSkeleton
         && GeminiSilentConfig.EnableCardDirector;
     private static bool Covered(NGame game) => GodotObject.IsInstanceValid(game) && game.IsInsideTree()
         && game.Transition is { } mask && mask.IsVisibleInTree()
@@ -83,7 +83,7 @@ internal static class FlaskWarmupPatch
     {
         try
         {
-            if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            if (busy || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton ||
                 __0 is not (Silent or Player { Character: Silent }) ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
@@ -102,7 +102,7 @@ internal static class FlaskWarmupPatch
     // Only use the existing character load window. Never extend it or attach to combat.
     internal static void DuringCharacterLoad(Task load)
     {
-        if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || load == null || load.IsCompleted) return;
+        if (busy || !GeminiSilentConfig.PresentationEnabled || !GeminiSilentConfig.EnableSkeleton || load == null || load.IsCompleted) return;
         var game = NGame.Instance;
         // The runtime sets LocalContext.NetId only on Launch, after this load.
         // Inspect the existing service; never assign or override a network ID.

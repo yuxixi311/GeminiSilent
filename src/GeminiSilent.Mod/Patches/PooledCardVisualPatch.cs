@@ -27,13 +27,13 @@ internal static class PooledCardVisualPatch
             if (Frame?.GetValue(__instance) is TextureRect frame && GodotObject.IsInstanceValid(frame) &&
                 !frame.IsInsideTree() && __instance.IsAncestorOf(frame) &&
                 frame.Material is ShaderMaterial material && GodotObject.IsInstanceValid(material) &&
-                material.ResourcePath == CardFramePatch.FrameMaterialResPath)
+                CardFramePatch.Owns(material))
                 frame.Material = null;
 
             if (Energy?.GetValue(__instance) is TextureRect icon && GodotObject.IsInstanceValid(icon) &&
                 !icon.IsInsideTree() && __instance.IsAncestorOf(icon) &&
                 icon.Texture is { } texture && GodotObject.IsInstanceValid(texture) &&
-                texture.ResourcePath == EnergyOrbPatch.CardEnergyIconPath)
+                CharacterUiPatch.IsTexture(texture, EnergyOrbPatch.CardEnergyIconPath))
                 icon.Texture = null;
 
             // Native OnFreedToPool clears %Portrait only. Ancient cards use a separate slot.
