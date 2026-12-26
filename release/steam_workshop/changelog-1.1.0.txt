@@ -8,9 +8,14 @@ GeminiSilent v1.1.0  |  从手中的小刀到营火边
 
 两种睡姿都留在营火边。升级卡牌、生火、烹饪等 11 项原有营火互动各有实时动作与音效，实际选项随本局而定。
 
-BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。识别到其他皮肤接管静默猎手时，哈基米会让出战斗模型。
+BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。
 
-正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、同机 ENet 2–4 人及 1280×800 分辨率。未实测远程 Steam 联机、实体 Steam Deck、Skin Changer 或 Sts2SkinManager。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。
+正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、本地 2–4 人联机及 1280×800 分辨率。未测试远程 Steam 联机或实体 Steam Deck。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。从旧手装版升级，请先退出游戏，把原来的四个目录移出 mods 备份，勿合并目录。
+
+如用皮肤管理器，只启用一款，排在 GeminiSilent 前。
+两个分支都可用 Sts2SkinManager 0.28.0。选静默猎手，再选 GeminiSilent，保存并重启游戏。
+Gurio Skin Changer 1.0.19.11 可在正式版选人页切换。Beta 实测下拉框失效、首回合卡住，未装哈基米也能复现。Beta 请用 Sts2SkinManager 或单独启用哈基米。
+
 角色原案 ZipZipPipe（胖次狐）。美术使用 AI 辅助制作。免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。
 
 下一版预告与反馈
@@ -28,9 +33,14 @@ We revisited 35 persistent effects. Double damage sends fire along the spines of
 
 Both sleeping poses remain. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. The choices available still depend on your run.
 
-BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. If we detect another skin in control of the Silent, we leave its combat model in place.
+BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig.
 
-One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. We tested solo play, local 2–4 player ENet games on one PC and 1280×800 resolution. Remote Steam play, physical Steam Deck hardware, Skin Changer and Sts2SkinManager remain untested. Cosmetic only. Choose either Workshop or manual installation.
+One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. Tested solo, local 2–4 player co-op and 1280×800 resolution. Remote Steam play and Steam Deck hardware remain untested. Cosmetic only. Choose either Workshop or manual installation. Upgrading a manual install? Quit and move the four old folders out of mods as a backup. Do not merge folders.
+
+If you use a skin manager, load just one before GeminiSilent.
+With Sts2SkinManager 0.28.0 on either branch, pick the Silent, select GeminiSilent, save and restart the game.
+Gurio Skin Changer 1.0.19.11 lets you switch skins at character select on the public branch. On Beta, the dropdown failed and turn one stalled even without GeminiSilent. On Beta, use Sts2SkinManager or run GeminiSilent without a manager.
+
 Original character by ZipZipPipe（胖次狐）. AI-assisted art. Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
 
 Up next and feedback

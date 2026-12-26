@@ -109,6 +109,15 @@ internal static class WorkshopVdfTests
         Check(real.Description == blocks[0].Groups[1].Value, "description matches the complete BBCode block");
         Check(real.ChangeNote == File.ReadAllText(notes, utf8), "changenote matches the complete UTF-8 file");
         Check(real.ReviewedNote(File.ReadAllBytes(notes)) == real.ChangeNote, "reviewed note preserves quotes and line breaks");
+        foreach (var (label, text) in new[] { ("description", real.Description), ("changenote", real.ChangeNote) }) {
+            Check(utf8.GetByteCount(text.ReplaceLineEndings("\r\n")) < 8000, label + " fits Windows checkout");
+            Check(!text.Contains('\u2726') && !Regex.IsMatch(text, @"(?i)\bENet\b|可用版本以工坊页面为准|Check the Workshop for availability"),
+                label + " uses player-facing wording and supported glyphs");
+            Check(text.Contains("ZipZipPipe") && text.Contains("胖次狐") && text.Contains("免费") &&
+                text.Contains("非 Google") && text.Contains("非 Mega Crit") &&
+                text.Contains("Free, non-commercial") && text.Contains("Unaffiliated with Google or Mega Crit"),
+                label + " includes attribution and both fan-work notices");
+        }
         foreach (var wrong in new[] { "", real.ChangeNote.TrimEnd() + "x", real.ChangeNote + "\n" }) {
             try { real.ReviewedNote(utf8.GetBytes(wrong)); }
             catch (InvalidDataException) { Check(true, "reject modified changelog"); continue; }

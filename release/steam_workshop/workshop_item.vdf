@@ -10,14 +10,13 @@
 
 刚才她还把脸埋在手里打盹。现在，她伸手一点，牌面亮了起来。进了战斗，留意她脚下的涟漪和刀背上的火光。
 
-GeminiSilent 是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]，从手牌、战斗动作和表情，到地图、商店与营火。只改外观与演出，费用、伤害、抽牌与联机规则照旧。
-[i]以下内容适用于 v1.1.0。可用版本以工坊页面为准。[/i]
-[i]English below · Features shown for v1.1.0 · Check the Workshop for availability.[/i]
+GeminiSilent 是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]，覆盖手牌、战斗、地图、商店和营火。只改外观和演出，游戏规则照旧。
+[i]English below.[/i]
 
 [h2]v1.1.0 · 摊开手牌[/h2]
-91 张静默猎手卡牌，加上一张小刀，92 张插画用细墨线和水彩重新绘制。先古牌换上竖幅满画。在《压制》里，你从地面仰望她。在《幽魂形态》里，她闭眼升起。
+91 张本职牌和小刀共 92 张墨线水彩插画。两张先古牌采用竖幅满画。《压制》从地面仰望，《幽魂形态》里她闭眼升起。
 
-想从一手技能里找格挡？静默猎手本职牌和小刀的牌匾、卡框微光和插画下沿都有颜色提示。攻击是玫红，能力是金色。技能中，冰蓝标出格挡，翠绿标出施毒，紫色留给通用技能。原有牌型文字不变，先古牌不叠色。
+想找格挡？看本职牌和小刀的牌匾、卡框与插画下沿。攻击玫红、能力金色，技能分格挡冰蓝、施毒翠绿、通用紫色。保留牌型文字，先古牌不叠色。
 
 [h2]出牌之后[/h2]
 [list]
@@ -27,9 +26,15 @@ GeminiSilent 是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]，从手�
 [/list]
 
 [h2]开始游戏[/h2]
-订阅并启用 GeminiSilent，重启游戏，选择静默猎手。手动安装与工坊订阅只留一种。[b]v1.1.0 可选装 BaseLib[/b]。未安装时使用默认设置。安装后可沿用旧配置，在设置里单独关闭「启用五类手牌色彩提示」，保留星夜卡框。联机时可选择是否在自己屏幕上替换静默猎手队友的外观。
+旧手装用户请退出游戏，将旧版四个目录移出 mods 备份。手装和工坊二选一，勿合并。启用 GeminiSilent，重启后选静默猎手。[b]v1.1.0 可选装 BaseLib[/b]。不装时使用默认值，安装后可沿用配置、调整本机显示的队友外观，或关闭「启用五类手牌色彩提示」只留星夜框。
 
-快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。识别到其他皮肤接管静默猎手时，会让出战斗模型。正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、同机 ENet 2–4 人及 1280×800 分辨率。未实测远程 Steam 联机、实体 Steam Deck、Skin Changer 或 Sts2SkinManager。
+快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、本地 2–4 人联机及 1280×800 分辨率。未测试远程 Steam 联机或实体 Steam Deck。
+
+[b]如用皮肤管理器，只启用一款，排在 GeminiSilent 前。[/b]
+[list]
+[*]两个分支都可用 Sts2SkinManager 0.28.0。选静默猎手，再选 GeminiSilent，保存并重启游戏。
+[*]Gurio Skin Changer 1.0.19.11 可在正式版选人页切换。Beta 实测下拉框失效、首回合卡住，未装哈基米也能复现。Beta 请用 Sts2SkinManager 或单独启用哈基米。
+[/list]
 
 [h2]原作与致谢[/h2]
 角色原案 [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url]《大AI和小AI们》[url=https://www.pixiv.net/artworks/148186519]原作 P5[/url]。感谢原作者允许署名非商业再创作，原作者未参与模组制作。
@@ -46,24 +51,30 @@ Gemini（Antigravity · Google DeepMind） × yuxixi311。美术使用 AI 辅助
 
 A moment ago she was asleep with her face in her hands. Now she reaches out and the card lights up. In your next fight, watch for ripples at her feet and fire along her blades.
 
-GeminiSilent is a [b]full skin for the Silent in Slay the Spire 2[/b]. It covers cards, combat moves, expressions, the map, shops and rest sites. Costs, damage, draws and co-op rules stay the same.
+GeminiSilent is a [b]full skin for the Silent in Slay the Spire 2[/b], from cards and combat to maps, shops and rest sites. Gameplay stays the same.
 
 [h2]v1.1.0 · A closer look at your hand[/h2]
-All 92 illustrations are redrawn in ink and watercolor, covering 91 Silent cards and Shiv. Two Ancient cards get full-height art. In Suppress you look up from the ground. In Wraith Form she closes her eyes and rises.
+92 ink and watercolor illustrations cover 91 Silent cards and Shiv. Two Ancient cards get full-height art. Look up at Suppress from the ground and watch the Silent rise in Wraith Form.
 
-Looking for block in a handful of skills? Silent cards and Shiv carry color hints on the type plaque, the rim and the lower edge of the art. Rose marks attacks and gold marks powers. Skills use ice blue for block, emerald for poison and violet for utility. The original type labels stay in place. Ancient cards keep their full art without accents.
+Looking for block? Check the plaque, rim and lower art on Silent cards and Shiv. Rose marks attacks and gold marks powers. Skills use ice blue for block, emerald for poison and violet for utility. Type labels stay. Ancient cards skip accents.
 
 [h2]After you play a card[/h2]
 [list]
 [*]We revisited 35 persistent effects. Shadowmeld sends dark ripples across the ground. Double damage lights up the spines of both blades.
-[*]39 colorless cards have distinct on-play effects, including all 13 colorless powers. Some share character animations. Choose Medium or High and enable extended combat effects. Low disables stage effects. Watch the two ends of Bolas spin around each other, or see a blade slide out of its case in Secret Weapon.
-[*]Both sleeping poses return. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. Available choices depend on your run.
+[*]39 colorless cards, including all 13 powers, have distinct effects. Some share animations. Enable extended combat effects on Medium or High. Low hides stage effects. Watch Bolas spin or a blade slide from its case in Secret Weapon.
+[*]Both sleeping poses return. Hakimi animates 11 rest site actions with sound, from smithing to cooking. Options depend on your run.
 [/list]
 
 [h2]Getting started[/h2]
-Subscribe, enable GeminiSilent, restart the game and pick the Silent. Keep just one installation, Workshop or manual. [b]BaseLib is optional in v1.1.0.[/b] Without it, the skin uses defaults. With it, you can use saved settings, turn off Show Five Card Class Accents while keeping the starlit frame, or choose how other Silent players appear on your screen.
+Quit and move the four old manual folders out of mods for backup. Choose Workshop or manual install. Never merge them. Enable GeminiSilent, restart and pick the Silent. [b]BaseLib is optional in v1.1.0.[/b] Install it to reuse settings and choose teammate skins locally, or use defaults. Turn off Show Five Card Class Accents for a plain starlit frame.
 
-On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. If we detect another skin in control of the Silent, we leave its combat model in place. One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. We tested solo play, local 2–4 player ENet games on one PC and 1280×800 resolution. Remote Steam play, physical Steam Deck hardware, Skin Changer and Sts2SkinManager remain untested.
+On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. Tested solo, local 2–4 player co-op and 1280×800 resolution. Remote Steam play and Steam Deck hardware remain untested.
+
+[b]If you use a skin manager, load just one before GeminiSilent.[/b]
+[list]
+[*]With Sts2SkinManager 0.28.0 on either branch, pick the Silent, select GeminiSilent, save and restart the game.
+[*]Gurio Skin Changer 1.0.19.11 lets you switch skins at character select on the public branch. On Beta, the dropdown failed and turn one stalled even without GeminiSilent. On Beta, use Sts2SkinManager or run GeminiSilent without a manager.
+[/list]
 
 [h2]Credits[/h2]
 Original character by [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url] from [url=https://www.pixiv.net/artworks/148186519]大AI和小AI们, page 5[/url]. The creator allows credited, non-commercial fan work and did not work on this mod.
@@ -83,9 +94,14 @@ We plan to refine the persistent effect for Sneaky next. Which effect gets lost 
 
 两种睡姿都留在营火边。升级卡牌、生火、烹饪等 11 项原有营火互动各有实时动作与音效，实际选项随本局而定。
 
-BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。识别到其他皮肤接管静默猎手时，哈基米会让出战斗模型。
+BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。
 
-正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、同机 ENet 2–4 人及 1280×800 分辨率。未实测远程 Steam 联机、实体 Steam Deck、Skin Changer 或 Sts2SkinManager。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。
+正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、本地 2–4 人联机及 1280×800 分辨率。未测试远程 Steam 联机或实体 Steam Deck。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。从旧手装版升级，请先退出游戏，把原来的四个目录移出 mods 备份，勿合并目录。
+
+如用皮肤管理器，只启用一款，排在 GeminiSilent 前。
+两个分支都可用 Sts2SkinManager 0.28.0。选静默猎手，再选 GeminiSilent，保存并重启游戏。
+Gurio Skin Changer 1.0.19.11 可在正式版选人页切换。Beta 实测下拉框失效、首回合卡住，未装哈基米也能复现。Beta 请用 Sts2SkinManager 或单独启用哈基米。
+
 角色原案 ZipZipPipe（胖次狐）。美术使用 AI 辅助制作。免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。
 
 下一版预告与反馈
@@ -103,9 +119,14 @@ We revisited 35 persistent effects. Double damage sends fire along the spines of
 
 Both sleeping poses remain. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. The choices available still depend on your run.
 
-BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. If we detect another skin in control of the Silent, we leave its combat model in place.
+BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig.
 
-One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. We tested solo play, local 2–4 player ENet games on one PC and 1280×800 resolution. Remote Steam play, physical Steam Deck hardware, Skin Changer and Sts2SkinManager remain untested. Cosmetic only. Choose either Workshop or manual installation.
+One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. Tested solo, local 2–4 player co-op and 1280×800 resolution. Remote Steam play and Steam Deck hardware remain untested. Cosmetic only. Choose either Workshop or manual installation. Upgrading a manual install? Quit and move the four old folders out of mods as a backup. Do not merge folders.
+
+If you use a skin manager, load just one before GeminiSilent.
+With Sts2SkinManager 0.28.0 on either branch, pick the Silent, select GeminiSilent, save and restart the game.
+Gurio Skin Changer 1.0.19.11 lets you switch skins at character select on the public branch. On Beta, the dropdown failed and turn one stalled even without GeminiSilent. On Beta, use Sts2SkinManager or run GeminiSilent without a manager.
+
 Original character by ZipZipPipe（胖次狐）. AI-assisted art. Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
 
 Up next and feedback

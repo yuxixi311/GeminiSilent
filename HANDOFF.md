@@ -1,6 +1,10 @@
-# Handoff: GeminiSilent Teamwork 3 → Teamwork 4（`v1.1.0` 返工主线）
+# GeminiSilent v1.1.0 RC17 · [WO-007 皮肤管理器复验](docs/workflow/WO-007-skin-managers.md)
 
-> **2026-12-26 最新进度**　活动分支 `wip/b06-next` 已完成 [WO-005 复验](docs/workflow/WO-005-receipt.md) 与 [WO-006 候选验收](docs/workflow/WO-006-receipt.md)。v1.1.0 RC10 等待作者签收，正式渠道保持 v1.0.9。工坊仍列 BaseLib 为必需物品，发布时要单独处理。下文为前序快照，打包与兼容结论以本批回执为准。
+> **当前交接**　`wip/b06-next` 的 v1.1.0 RC17 已完成双宿主复验，待作者签收，Beta 原版 Gurio 有已知阻断。GitHub 手装 ZIP 和工坊统一采用 `GeminiSilent` 单目录 7 文件。旧四目录手装会使 Gurio 选人列表缺项，仅作内部回归对照。手装升级须先将旧目录移出 `mods` 备份，勿叠加解压或与订阅并用。正式渠道保持 v1.0.9，工坊仍列 BaseLib 为必需物品。签收并获发布授权后再解除该依赖并回读核实。
+
+> **前序记录**　[WO-006 双分支基线](docs/workflow/WO-006-dual-branch.md) 保留当时的四目录手装数据。当前安装方式见 [README](README.md)。另见 [WO-005 复验](docs/workflow/WO-005-receipt.md) 和 [WO-006 首轮验收](docs/workflow/WO-006-receipt.md)。
+
+> **管理器实测结果**　每次只加载一款管理器，置于 GeminiSilent 之前。Sts2SkinManager 0.28.0 在正式版与 Beta 均可选静默猎手 → GeminiSilent，保存后重启生效。Gurio Skin Changer 1.0.19.11 原版在正式版可于选人页切换，已进入第二回合。Beta 同版下拉失效、首回合卡住，未装哈基米也能复现。Beta 推荐 Sts2SkinManager 或单独启用哈基米。实验适配版与兼容桥不计入原版验收。以下为早期快照。
 
 **Project root:** `C:\Users\13531\.codex\worktrees\gs-b06-next\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；主仓 `E:\WorkSpace\GeminiSilent` 处于 `main` 并保留 65 份早期水彩 WIP）
 **Checkpointed:** `2026-12-26 15:05 +08:00`

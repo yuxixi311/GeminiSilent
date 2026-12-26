@@ -1,6 +1,6 @@
 # WO-005 · 宿主与皮肤兼容评估
 
-本页保留 WO-005 当时的静态评估。v1.1.0 已完成正式版 v0.111.1 与 Beta v0.115.0 同包实机复验，现行结论见[双分支记录](WO-006-dual-branch.md)。
+前两节保留 WO-005 的静态评估。宿主实测见 [WO-006](WO-006-dual-branch.md)，当前包布局与管理器复验见 [WO-007](WO-007-skin-managers.md)。
 
 ## 1. 数据、边界与复测
 
@@ -91,18 +91,15 @@ $hostManaged = (Resolve-Path -LiteralPath $env:Sts2ManagedDir).Path
 | `TransitionMaterialPatch` | `NTransition.FadeIn(Single,String,Nullable<CancellationToken>) [P]`<br>`NTransition.FadeOut(Single,String,Nullable<CancellationToken>) [P]` |
 | `YummyCookieFlavorPatch` | `RelicModel.get_Flavor() [P]` |
 
-## 3. extra_pcks 分版本发布判断
+## 3. 当前发行布局
 
-现装 DLL：`ModManifest.hasPck` 明确映射 `has_pck`，`ModManifest.extraPcks` 的 `JsonPropertyNameAttribute` 为 `extra_pcks`。解码调用链：`ModManager.HasValidExtraFileNames` 引用 `extraPcks`；`ModManager.TryLoadMod` 引用 `hasPck`、`LoadResourcePack` 与 `LoadExtraPcks`；`LoadExtraPcks` 引用 `extraPcks` 并调用 `LoadResourcePack`。这是 **0.115.0 确实识别并尝试载入附加包**的证据，不保证任何不合规文件名或缺失资源能载入。
-
-未获得合法独立的 0.111.1 DLL/宿主样本。不能把“旧宿主可能不识别该字段”说成事实，也不能用同一 DLL 的两个测试模式冒充双版本。建议轨 4 在隔离测试台用准确旧版本先跑相同挂点与装载器审计，再用可分发测试资源验证各资源路径确实可解析；若确证老版忽略附加包，另行评估合并资源包的向后兼容发行方案、冲突路径与包体增量。若不能验证，发布说明写清实测版本/未验证版本，不为推断擅改清单或强加最低版本。本单不打包、不安装、不发行。
+两个宿主都能按主清单的 `extra_pcks` 挂载四个包，参见 [WO-006 的宿主证据](WO-006-dual-branch.md)。RC17 的工坊内容和手装 ZIP 共用一个目录、七个文件。旧四目录可用于回归，但在 Gurio 下会导致选人列表缺项，升级请先移出旧目录。手装包由 `tools/pack_manual_release.py` 生成并回读校验。
 
 ## 4. 与第三方 Silent 皮肤共存
 
-1. **无管理器/无显式其他选择**：空路径、原版 `res://animations/characters/silent/` 与自家 `res://gemini_silent/` 可按原流程替换。任何其他非空资源路径先行退让；相似前缀不能冒充自家路径。
-2. **其他皮肤已接管**：现场资源证据优先，即使管理器仍报 vanilla 也不覆盖外部资源。仅扫描已加载、按名称匹配的管理器程序集；只读公开、明确指向 Silent 的选择字段/无参属性，或按 Silent 键读取已选择的角色映射；支持静态成员与公开 Instance 上的同类成员。不在扫描中装载管理器包、不改其配置、不订阅其 UI、不按单纯已安装推断接管。无法识别/字段异常时不猜，仍以现场骨架路径保护。
-3. **切回原版/哈基米**：读取当前选择，绝不缓存上次选中值。制作泳道在前置与挂导演前均检查守护；Spine 提供失效信号时 deferred 重评（即使最初已经退让亦监听）。只撤下自家导演/关联显示和自己仍持有的外观状态，不改外部资源。同场实际替换资源及新角色 Ready 可触发回切。**未承诺**拦截任意管理器的私有 UI，或管理器仅修改不公开的内部选项且不触发任何资源变更时立即同步。
-4. **证据区分**：20 项单测使用真实生产入口/守护、受控 Godot 替身与动态生成的命名管理器程序集；包含 null/原版/本模组/外部四类路径、明确显式选择、仅安装不接管、改选回切、多人其他角色键隔离、故障后续类可继续和根退出幂等。本机未取得两款指定管理器的真实 API 样本或 0.111.1 独立环境，不能据此宣称与任意第三方 UI、双版宿主或真实联机全部联调。未知 API 仍靠资源路径保护。
+WO-007 已用两款管理器的真实源码和 DLL 替换早期的名称猜测。Gurio 读取角色选择和玩家范围，Sts2SkinManager 读取本次启动的选择和独立卡面开关。仅在对应角色归本包显示时应用外观，不改用户保存的全局配置。切出时还原本包拥有的节点、材质和文字，保留其他皮肤正在使用的资源。
+
+两款管理器请任选其一，放在本包之前。Gurio 1.0.19.11 原版在 Beta v0.115.0 有独立的首回合异常。测试边界、外观切换路径和替代选择见 [WO-007 实机复验](WO-007-skin-managers.md)。
 
 ## 5. 退出所有权核查
 
