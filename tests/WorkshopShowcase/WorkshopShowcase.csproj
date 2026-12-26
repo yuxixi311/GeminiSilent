@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../tools/SteamWorkshopPublisher/ShowcaseImage.cs" />
     <Compile Include="../../tools/SteamWorkshopPublisher/WorkshopVdf.cs" />
+    <Compile Include="../../tools/SteamWorkshopPublisher/WorkshopDependency.cs" />
   </ItemGroup>
 </Project>

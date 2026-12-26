@@ -2,6 +2,11 @@
 // to decode every real image in the proposed release. The isolated fixtures below
 // exercise the multi-image planner even on older, single-GIF release branches.
 // --vdf-only works offline without a GIF, Steam client or Steamworks assembly.
+if (args is ["--dependency-only"]) {
+    WorkshopDependencyTests.Run();
+    return;
+}
+
 if (args is ["--vdf-only", var vdfPath, var descriptionPath, var notesPath]) {
     WorkshopVdfTests.Run(vdfPath, descriptionPath, notesPath);
     return;

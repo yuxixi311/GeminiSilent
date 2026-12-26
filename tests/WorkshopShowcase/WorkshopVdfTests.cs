@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 // parser test project never references Steamworks or an installed game.
 internal static class WorkshopVdfTests
 {
-    private const string Valid = """
+    internal const string Valid = """
         "workshopitem"
         {
             "appid" "2868840"

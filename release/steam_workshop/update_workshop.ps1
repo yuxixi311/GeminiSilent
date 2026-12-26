@@ -4,6 +4,7 @@ param(
   [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')][string]$Version,
   [Parameter(Mandatory=$true)][ValidatePattern('\A[a-zA-Z0-9-]{1,64}\z')][string]$RunId,
   [Parameter(Mandatory=$true)][ValidatePattern('\A[a-fA-F0-9]{64}\z')][string]$ReviewSha256,
+  [ValidatePattern('\A3737335127\z')][string]$RemoveDependency,
   [switch]$ConfirmUpload
 )
 
@@ -19,6 +20,20 @@ if ((Get-FileHash -LiteralPath $Receipt -Algorithm SHA256).Hash -ne $ReviewSha25
 $Review = Get-Content -LiteralPath $Receipt -Encoding UTF8 -Raw | ConvertFrom-Json
 if ($Review.version -cne $Version -or $Review.build -cne $RunId -or
     $Review.bundle -cnotmatch '\Aworkshop-[a-zA-Z0-9-]{1,64}\z') { throw 'Wrong version, build or bundle.' }
+# Bind the exact mutation to both the hashed review and this invocation.
+$RemoveBaseLib = $PSBoundParameters.ContainsKey('RemoveDependency')
+$HasRemovalPlan = $null -ne $Review.PSObject.Properties['workshop_remove_dependency']
+if ($HasRemovalPlan -ne $RemoveBaseLib) { throw 'The dependency plan and -RemoveDependency must be supplied together.' }
+if ($RemoveBaseLib) {
+    $plan = $Review.workshop_remove_dependency
+    if ($plan -isnot [pscustomobject] -or @($plan.PSObject.Properties).Count -ne 2 -or
+        $plan.item -isnot [string] -or $plan.item -cne '3856169758' -or
+        $plan.child -isnot [string] -or $plan.child -cne '3737335127' -or
+        $RemoveDependency -cne $plan.child) {
+        throw 'Unapproved Workshop dependency pair.'
+    }
+}
+
 $Bundle = Join-Path $Run $Review.bundle
 $Content = Join-Path $Bundle 'content'
 $Notes = "changelog-$Version.txt"
@@ -54,6 +69,9 @@ $FixedSlots = $true -eq $Review.workshop_fixed_slots
 if ($FixedSlots -and !$Showcases.Count) { throw 'Fixed slots require a reviewed showcase.' }
 
 function Assert-ReviewedPayload {
+    if ((Get-FileHash -LiteralPath $Receipt -Algorithm SHA256).Hash -ne $ReviewSha256) {
+        throw 'Review receipt changed during preflight.'
+    }
     foreach ($folder in @($Run, $Bundle, $Content)) {
         $item = Get-Item -LiteralPath $folder -Force
         if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -91,6 +109,9 @@ function Assert-ReviewedPayload {
     if ($meta.id -cne 'GeminiSilent' -or $meta.version -cne $Version -or $meta.affects_gameplay -isnot [bool] -or $meta.affects_gameplay) {
         throw 'Unexpected manifest.'
     }
+    if ($RemoveBaseLib -and ($meta.dependencies -isnot [array] -or $meta.dependencies.Count -ne 0)) {
+        throw 'The reviewed mod must explicitly declare an empty dependency list.'
+    }
     $vdf = Get-Content -LiteralPath (Join-Path $Bundle 'workshop_item.vdf') -Raw -Encoding UTF8
     foreach ($pair in @{appid='2868840'; publishedfileid='3856169758'; contentfolder='content'; previewfile='preview_cover.jpg'}.GetEnumerator()) {
         $fields = [regex]::Matches($vdf,'(?im)^[ \t]*"'+$pair.Key+'"[ \t]+"([^"]*)"[ \t]*\r?$')
@@ -121,6 +142,9 @@ Write-Host "Reviewed Workshop payload verified (7 files, version $Version)."
 if ($Showcases.Count) { Write-Host "Reviewed gallery previews verified ($($Showcases.Count))." }
 if ($UpdateDescription) { Write-Host 'Update the reviewed bilingual description and changelog. Preserve title, tags, cover and visibility.' }
 if ($FixedSlots) { Write-Host 'Replace existing gallery slots in order. No appends or reordering.' }
+if ($RemoveBaseLib) {
+    Write-Host 'Reviewed request: remove BaseLib (3737335127) from item 3856169758 after verified submission. Remote children not checked offline.'
+}
 if (!$ConfirmUpload) {
     Write-Host 'Offline preflight only. No upload.'
     return
@@ -151,6 +175,9 @@ Copy-Item (Join-Path $Sts2Dir "Steamworks.NET.dll") $binDir -Force
 # Keep the reviewed media read-locked from the final hash through submission.
 $leases = @()
 try {
+    if ($RemoveBaseLib) {
+        $leases += [IO.File]::Open($Receipt, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    }
     foreach ($name in @('workshop_item.vdf', $Notes)) {
         $leases += [IO.File]::Open((Join-Path $Bundle $name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     }
@@ -159,6 +186,9 @@ try {
     }
     Assert-ReviewedPayload
     $pubArgs = @("--confirm-upload", "--vdf", (Join-Path $Bundle "workshop_item.vdf"))
+    if ($RemoveBaseLib) {
+        $pubArgs += @("--remove-dependency", $RemoveDependency, "--review-receipt", $Receipt, "--review-sha256", $ReviewSha256)
+    }
     if ($UpdateDescription) {
         $pubArgs += @("--reviewed-text", (Join-Path $Bundle $Notes))
     } else {
@@ -177,6 +207,8 @@ try {
 } finally {
     foreach ($lease in $leases) { $lease.Dispose() }
 }
+if ($ec -eq 9) { throw 'Dependency preflight failed before content submission.' }
+if ($ec -eq 10) { throw 'Partial success. Content submitted but dependency removal unverified. Inspect the item before retrying.' }
 if ($ec -ne 0) { throw "SteamWorkshopPublisher failed with exit code $ec" }
 
 if ($Showcases.Count) {

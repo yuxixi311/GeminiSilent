@@ -13,9 +13,10 @@ using Steamworks;
 //      never churns description/links/preview unnecessarily, minimizing Steam automated re-moderation latency).
 //   3. Opt-in flags: --update-metadata, --update-preview, --replace-gallery (deletes old previews before adding new ones).
 //   4. --update-showcase <absolute path> adds or refreshes 07_update, or 2-4 consecutive GIFs with --showcase-count.
+//   5. Optional BaseLib removal requires the matching review receipt and a verified submission.
 
 if (!args.Contains("--confirm-upload")) {
-    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text> | --reviewed-text <changelog file>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path> [--showcase-count 2|3|4] [--fixed-showcase-slots]]");
+    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text> | --reviewed-text <changelog file>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path> [--showcase-count 2|3|4] [--fixed-showcase-slots]] [--remove-dependency 3737335127 --review-receipt <path> --review-sha256 <digest>]");
     Console.WriteLine("Default when updating existing item: content/ + changenote ONLY (fast SteamPipe delta, zero duplicate screenshots).");
     return 1;
 }
@@ -39,9 +40,13 @@ bool updatePreview = args.Contains("--update-preview");
 bool replaceGallery = args.Contains("--replace-gallery");
 
 WorkshopVdf manifest;
+bool removeDependency;
 try {
-    manifest = WorkshopVdf.Parse(File.ReadAllBytes(vdfPath));
-} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) {
+    var vdfBytes = File.ReadAllBytes(vdfPath);
+    manifest = WorkshopVdf.Parse(vdfBytes);
+    removeDependency = WorkshopDependency.Requested(args, vdfPath, vdfBytes);
+} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                           or System.Text.Json.JsonException or InvalidOperationException or ArgumentException) {
     Console.Error.WriteLine($"ERROR: {ex.Message}");
     return 2;
 }
@@ -99,6 +104,16 @@ try {
     Console.WriteLine($"Updating AppID={appIdNum} Item={pubIdNum}");
     Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} ReviewedText={reviewedText} Preview={updatePreview} ReplaceGallery={replaceGallery} Showcase={showcase != null}");
     Console.WriteLine($"Change note size: {Encoding.UTF8.GetByteCount(changenote)} bytes");
+
+    HashSet<ulong>? children = null;
+    if (removeDependency) {
+        try {
+            children = SteamDependency.Read();
+        } catch (Exception ex) {
+            Console.Error.WriteLine($"DEPENDENCY_PREFLIGHT_FAILED No update submitted. {ex.Message}");
+            return 9;
+        }
+    }
 
     // Default content updates do not issue a gallery query. Resolve any target
     // before creating the update handle so failures leave the item untouched.
@@ -205,8 +220,13 @@ try {
     Console.WriteLine("Submitting SteamPipe delta update...");
     bool subDone = false, submitIoFailure = false;
     SubmitItemUpdateResult_t subRes = default;
-    var subCb = CallResult<SubmitItemUpdateResult_t>.Create((r, io) => { subRes = r; submitIoFailure = io; subDone = true; });
-    subCb.Set(SteamUGC.SubmitItemUpdate(handle, changenote));
+    using var subCb = CallResult<SubmitItemUpdateResult_t>.Create((r, io) => { subRes = r; submitIoFailure = io; subDone = true; });
+    var submission = SteamUGC.SubmitItemUpdate(handle, changenote);
+    if (submission == SteamAPICall_t.Invalid) {
+        Console.Error.WriteLine("ERROR: SubmitItemUpdate did not start. No dependency removal attempted.");
+        return 8;
+    }
+    subCb.Set(submission);
 
     var deadline = DateTime.UtcNow.AddMinutes(15);
     EItemUpdateStatus lastStatus = EItemUpdateStatus.k_EItemUpdateStatusInvalid;
@@ -224,13 +244,23 @@ try {
     }
 
     if (!subDone || subRes.m_eResult != EResult.k_EResultOK ||
-        ((showcase != null || reviewedText) && (submitIoFailure || subRes.m_nPublishedFileId != itemId))) {
-        Console.Error.WriteLine($"ERROR: SubmitItemUpdate failed! done={subDone} result={subRes.m_eResult}");
+        submitIoFailure || subRes.m_nPublishedFileId != itemId) {
+        Console.Error.WriteLine($"ERROR: SubmitItemUpdate unverified. No dependency removal attempted. done={subDone} result={subRes.m_eResult}");
         return 8;
     }
 
     Console.WriteLine($"UPDATE_SUBMIT_OK! PublishedFileId={subRes.m_nPublishedFileId.m_PublishedFileId} needsLegal={subRes.m_bUserNeedsToAcceptWorkshopLegalAgreement}");
     Console.WriteLine($"URL=https://steamcommunity.com/sharedfiles/filedetails/?id={subRes.m_nPublishedFileId.m_PublishedFileId}");
+    if (children != null) {
+        try {
+            if (subRes.m_bUserNeedsToAcceptWorkshopLegalAgreement)
+                throw new InvalidOperationException("Workshop agreement pending. No removal attempted.");
+            Console.WriteLine(WorkshopDependency.Finish(children, SteamDependency.Read, SteamDependency.Remove));
+        } catch (Exception ex) {
+            Console.Error.WriteLine($"PARTIAL_SUCCESS Content submitted, dependency removal NOT verified. Inspect the item before any retry. {ex.Message}");
+            return 10;
+        }
+    }
     return 0;
 } finally {
     SteamAPI.Shutdown();
