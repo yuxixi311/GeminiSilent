@@ -1,9 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.UI;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Screens;
 
 namespace GeminiSilent.Patches;
 
@@ -11,9 +16,9 @@ namespace GeminiSilent.Patches;
 /// 按需双清晰度无损路由静默猎手及衍生小刀（Shiv）卡面至 GeminiSilentCards.pck：
 /// - CardModel.Portrait（手牌/卡组缩略图）优先加载 atlas/（500×380 2× 无损 VP8L，抗锯齿闪烁），缺失时回退 hd/；
 /// - CardModel.BigPortrait（右键放大检视）加载 hd/（1000×760 官方满血无损 VP8L），缺失时回退 atlas/；
-/// 关闭 EnableMod 或 EnableCardArt 即可瞬时回退原版卡面，未绘制卡牌自动保留原版不出错。
+/// 仅有一个取图入口时两种尺寸共用高清图。开关变化也会同步当前手牌和检视页。
 /// </summary>
-[HarmonyPatch(typeof(CardModel))]
+[HarmonyPatch]
 public static class CardPortraitPatch
 {
     private const string AtlasRoot = "res://gemini_silent/cards/atlas/";
@@ -141,31 +146,68 @@ public static class CardPortraitPatch
         return null;
     }
 
-    [HarmonyPatch(nameof(CardModel.Portrait), MethodType.Getter)]
-    [HarmonyPostfix]
-    public static void PortraitPostfix(CardModel __instance, ref Texture2D __result)
-    {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardArt) return;
-        if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
+    private static readonly MethodInfo? BigGetter = typeof(CardModel).GetProperty("BigPortrait")?.GetMethod;
 
-        var custom = TryLoadForTier(AtlasRoot, HdRoot, primaryKey, fallbackKey);
-        if (custom != null && GodotObject.IsInstanceValid(custom))
-        {
-            __result = custom;
-        }
+    private static readonly MethodInfo? SetTexture = typeof(NCard).GetMethod("SetPortraitTexture",
+        BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Texture2D) }, null);
+
+    internal static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardArt;
+
+    // An image from a different stock card can itself be another mod's overlay.
+    // Check the exact slot and card, not just the texture directory.
+    internal static bool MatchesPortrait(string path, bool owned, string primary, string? fallback, bool enlarged)
+    {
+        if (owned)
+            return path == AtlasRoot + primary || path == HdRoot + primary ||
+                   (fallback != null && (path == AtlasRoot + fallback || path == HdRoot + fallback));
+        return path == "res://images/atlases/card_atlas.sprites/" + primary[..^4] + ".tres" ||
+               (enlarged && path == "res://images/packed/card_portraits/" + primary);
     }
 
-    [HarmonyPatch(nameof(CardModel.BigPortrait), MethodType.Getter)]
-    [HarmonyPostfix]
-    public static void BigPortraitPostfix(CardModel __instance, ref Texture2D __result)
+    internal static void Refresh(NCard card, CardModel model)
     {
-        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableCardArt) return;
+        if (card.Visibility != ModelVisibility.Visible || !card.IsInsideTree() ||
+            !TryGetCandidateKeys(model, out var key, out var fallback)) return;
+        var slot = card.GetNodeOrNull<TextureRect>(
+            model.Rarity == CardRarity.Ancient ? "%AncientPortrait" : "%Portrait");
+        if (slot == null || !slot.Visible || slot.IsQueuedForDeletion() || !card.IsAncestorOf(slot) ||
+            slot.Texture is not { } current || !GodotObject.IsInstanceValid(current)) return;
+
+        bool enabled = Enabled, enlarged = BigGetter != null && card.GetParent() is NInspectCardScreen;
+        if (enabled == OwnsPortrait(current) ||
+            !MatchesPortrait(current.ResourcePath, !enabled, key, fallback, enlarged)) return;
+
+        // Resolve through the host and its other patches. Never reassign the
+        // model or reload the hand, selection, upgrade preview or card pool.
+        var next = enlarged ? BigGetter!.Invoke(model, null) as Texture2D : model.Portrait;
+        if (next == null || !GodotObject.IsInstanceValid(next) || enabled != OwnsPortrait(next) ||
+            (enabled && !MatchesPortrait(next.ResourcePath, true, key, fallback, enlarged)) ||
+            enabled != Enabled || !GodotObject.IsInstanceValid(card) || !card.IsInsideTree() ||
+            card.IsQueuedForDeletion() || !ReferenceEquals(card.Model, model) ||
+            !GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion() || slot.Texture != current) return;
+
+        // The host setter, where present, also updates the portrait blur.
+        if (SetTexture != null) SetTexture.Invoke(card, new object[] { next });
+        else slot.Texture = next;
+    }
+
+    [HarmonyTargetMethods]
+    private static IEnumerable<MethodBase> Targets()
+    {
+        yield return AccessTools.PropertyGetter(typeof(CardModel), nameof(CardModel.Portrait));
+        if (BigGetter != null) yield return BigGetter;
+    }
+
+    [HarmonyPostfix]
+    public static void PortraitPostfix(CardModel __instance, MethodBase __originalMethod, ref Texture2D __result)
+    {
+        if (!Enabled) return;
         if (!TryGetCandidateKeys(__instance, out var primaryKey, out var fallbackKey)) return;
 
-        var custom = TryLoadForTier(HdRoot, AtlasRoot, primaryKey, fallbackKey);
-        if (custom != null && GodotObject.IsInstanceValid(custom))
-        {
-            __result = custom;
-        }
+        // Hosts with only one getter reuse it for enlarged previews.
+        var custom = BigGetter == null || __originalMethod.Equals(BigGetter)
+            ? TryLoadForTier(HdRoot, AtlasRoot, primaryKey, fallbackKey)
+            : TryLoadForTier(AtlasRoot, HdRoot, primaryKey, fallbackKey);
+        if (custom != null && GodotObject.IsInstanceValid(custom)) __result = custom;
     }
 }

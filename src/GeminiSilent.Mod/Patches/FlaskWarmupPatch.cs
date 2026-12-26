@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading.Tasks;
 using Godot;
 using HarmonyLib;
@@ -12,6 +13,29 @@ using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace GeminiSilent.Patches;
+
+// The menu is interactive while the game still streams common assets. Observe
+// its existing task, without changing the queue or waiting on the game thread.
+[HarmonyPatch(typeof(NAssetLoader), nameof(NAssetLoader.LoadInTheBackground))]
+internal static class StartupAssetsPatch
+{
+    private static readonly FieldInfo? Name = typeof(AssetLoadingSession)
+        .GetField("_name", BindingFlags.NonPublic | BindingFlags.Instance);
+    private static volatile Task? common;
+
+    [HarmonyPostfix]
+    private static void Observe(AssetLoadingSession __0, Task<bool> __result)
+    {
+        try
+        {
+            if (Name?.GetValue(__0) is "Common") common = __result;
+        }
+        catch (Exception) { /* Optional observation. Leave the native loader untouched. */ }
+    }
+
+    internal static bool Busy => common is { IsCompleted: false };
+    internal static void Clear() => common = null;
+}
 
 // A single-player run has a covered interval while its character assets load.
 // Prime only resident, unmodified particle materials. Never load a card from
@@ -40,6 +64,7 @@ internal static class FlaskWarmupPatch
     private static Session? activeSession;
     internal static void DisposeCachedResources()
     {
+        StartupAssetsPatch.Clear();
         activeSession?.Stop();
         Session.ClearPaintCaches();
         prepared = peerPrepared = null;
@@ -54,16 +79,17 @@ internal static class FlaskWarmupPatch
         && cover.Modulate.A >= .999f;
 
     [HarmonyPostfix]
-    private static void OnStart(NGame __instance, Player player, Task<RunState> __result)
+    private static void OnStart(NGame __instance, object __0, Task<RunState> __result)
     {
         try
         {
-            if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || player?.Character is not Silent ||
+            if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                __0 is not (Silent or Player { Character: Silent }) ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
                 __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
                 cover.Modulate.A <= 0f) return;
-            CreatureVisualsPatch.PrewarmSkeletonResource();
+            if (!StartupAssetsPatch.Busy) CreatureVisualsPatch.PrewarmSkeletonResource();
             if (Prepared || !Enabled) return;
             var tree = __instance.GetTree();
             var session = new Session(tree, __instance, __result, Requested);
@@ -90,7 +116,7 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print("[GeminiSilent] No eligible local character load window.");
             return;
         }
-        CreatureVisualsPatch.PrewarmSkeletonResource();
+        if (!StartupAssetsPatch.Busy) CreatureVisualsPatch.PrewarmSkeletonResource();
         if (!Enabled) return;
         var scope = Requested;
         bool peers = manager?.NetService?.Type is NetGameType.Host or NetGameType.Client;
@@ -104,7 +130,7 @@ internal static class FlaskWarmupPatch
         private readonly HashSet<(ulong,ulong,ulong)> seen = new();
         private readonly Queue<(Material? paint, Texture2D? texture, Material kernel)> todo = new();
         private SubViewport? view;
-        private int ticks, submitted, iconPass, trailPass, edgePass;
+        private int deferred, ticks, submitted, iconPass, trailPass, edgePass;
         private bool stackPending, sawCover, collectedPoison, collectedExhaust;
         private const string PoisonImpact = "res://scenes/vfx/vfx_poison_impact.tscn";
         private const string Exhaust = "res://scenes/vfx/ui/card/vfx_card_exhaust.tscn";
@@ -519,6 +545,17 @@ internal static class FlaskWarmupPatch
         {
             try
             {
+                // A fast start can queue the character load behind Common.
+                // Spend no warm-up budget until the shared loader has yielded.
+                if (StartupAssetsPatch.Busy)
+                {
+                    if (++deferred == 1 && Trace) GD.Print("[GeminiSilent] Deferring preparation during Common.");
+                    if (run.IsCompleted || !Enabled || deferred > 1800 || !GodotObject.IsInstanceValid(game)
+                        || !game.IsInsideTree() || !GodotObject.IsInstanceValid(tree)) Stop();
+                    return;
+                }
+                if (deferred > 0 && ticks == 0 && Trace)
+                    GD.Print($"[GeminiSilent] Common finished after {deferred} deferred ticks.");
                 // FadeOut can resolve one render tick before the opaque overlay settles.
                 ++ticks;
                 if (coveredOnly && ticks <= 3 && !run.IsCompleted && !Covered(game)) return;

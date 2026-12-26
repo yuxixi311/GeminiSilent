@@ -5,11 +5,13 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.UI;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.CardPools;
 using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Nodes.Cards;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 
 namespace GeminiSilent.Patches;
@@ -31,6 +33,8 @@ public static class EnergyOrbPatch
     public const string CardEnergyIconPath = OrbRoot + "energy_silent.png";
     public const string InlineEnergyIconPath = OrbRoot + "silent_energy_icon.png";
 
+    internal const string OriginalCardIcon = "res://images/atlases/ui_atlas.sprites/card/energy_silent.tres";
+
     private static readonly (string NodePath, string ResPath)[] OrbLayerBindings =
     {
         ("Layers/Layer1",                 OrbRoot + "silent_orb_layer_1.png"),
@@ -42,7 +46,8 @@ public static class EnergyOrbPatch
 
     // Spec colors (module_c1_ui_coop_orb_relics_spec v1.1)
     internal static readonly Color HakimiOutlineColor = new(0x1A / 255f, 0x10 / 255f, 0x44 / 255f, 1.0f);
-    private static readonly Color VanillaLabelOutlineColor = new(0.0f, 0.3098f, 0.0157f, 1.0f);
+    private static readonly Color VanillaCardOutlineColor = new("1A6625");
+    internal static readonly Color VanillaLabelOutlineColor = new("004F04");
     private static readonly Color HakimiBackVfxTint = new(0x72 / 255f, 0xD8 / 255f, 0xFF / 255f, 1.0f);
     private static readonly Color HakimiFrontVfxTint = new(0xC4 / 255f, 0x9E / 255f, 0xFF / 255f, 1.0f);
     private static readonly Color HakimiSpeckVfxTint = new(0xDA / 255f, 0x86 / 255f, 0xEC / 255f, 1.0f);
@@ -85,6 +90,39 @@ public static class EnergyOrbPatch
             _inlineEnergyIconExists = true;
         }
         return _inlineEnergyIconExists;
+    }
+
+    // NCard sets its icon only on Reload. Rebind the image in place when
+    // toggling the master or icon setting, without re-running CanPlay.
+    internal static void RefreshCardIcon(NCard card, CardModel model)
+    {
+        if (!GodotObject.IsInstanceValid(card) || !card.IsInsideTree() || card.IsQueuedForDeletion() ||
+            card.Visibility != ModelVisibility.Visible || !ReferenceEquals(card.Model, model) ||
+            model.VisualCardPool is not SilentCardPool) return;
+        var slot = card.GetNodeOrNull<TextureRect>("%EnergyIcon");
+        if (slot == null || slot.IsQueuedForDeletion() || !card.IsAncestorOf(slot) ||
+            slot.Texture is not { } current || !GodotObject.IsInstanceValid(current)) return;
+
+        bool enabled = IsEnabled();
+        var from = enabled ? OriginalCardIcon : CardEnergyIconPath;
+        var to = enabled ? CardEnergyIconPath : OriginalCardIcon;
+        // Leave neutral tokens and independently supplied textures alone.
+        if (current.ResourcePath != from || ResourceLoader.Load<Texture2D>(from) != current) return;
+        var next = model.EnergyIcon;
+        if (next == null || !GodotObject.IsInstanceValid(next) || next.ResourcePath != to ||
+            IsEnabled() != enabled || !GodotObject.IsInstanceValid(card) || !card.IsInsideTree() ||
+            card.IsQueuedForDeletion() || !ReferenceEquals(card.Model, model) ||
+            !GodotObject.IsInstanceValid(slot) || slot.IsQueuedForDeletion() || slot.Texture != current) return;
+        slot.Texture = next;
+
+        // Only change the default Silent outline. Discount, upgrade, penalty,
+        // insufficient-energy and third-party colors have separate meanings.
+        var label = card.GetNodeOrNull<Control>("%EnergyLabel");
+        if (label == null || label.IsQueuedForDeletion() || !slot.IsAncestorOf(label) ||
+            !label.HasThemeColorOverride(FontOutlineColorName) || model.Pool is not SilentCardPool pool) return;
+        var prior = enabled ? VanillaCardOutlineColor : HakimiOutlineColor;
+        if (label.GetThemeColor(FontOutlineColorName).IsEqualApprox(prior))
+            label.AddThemeColorOverride(FontOutlineColorName, pool.EnergyOutlineColor);
     }
 
     internal static void ApplyToCounter(NEnergyCounter counter)

@@ -66,6 +66,7 @@ var ran = new List<Type>();
 ModEntry.InstallPatches(types, t => { ran.Add(t); if (t == types[1]) throw new MissingMethodException("renamed\r\nprivate target"); });
 Check(ran.SequenceEqual(types), "bad middle target cannot stop later hook");
 Check(GD.Warnings.Count == 1 && GD.Warnings[0].Contains("CreatureVisualsPatch") && GD.Warnings[0].Contains("MissingMethodException") && !GD.Warnings[0].Any(c => c is '\r' or '\n'), "actionable one-line warning");
+CompanionCases.Run(Check);
 ModEntry.Initialize();
 Engine.Tree.Root.Exit(); Engine.Tree.Root.Exit();
 Check(CardFramePatch.Releases == 1 && CardPortraitPatch.Count == 0, "real entry signal path releases exactly once");

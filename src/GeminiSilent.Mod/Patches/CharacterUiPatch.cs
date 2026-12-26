@@ -7,6 +7,8 @@ using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardLibrary;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
@@ -35,8 +37,8 @@ public static class CharacterUiPatch
     private const string HandRockPath = HandsRoot + "multiplayer_hand_silent_rock.png";
     private const string HandScissorsPath = HandsRoot + "multiplayer_hand_silent_scissors.png";
 
-    private const string TopBarIconPath = UiIconsRoot + "character_icon_silent.png";
-    private const string TopBarOutlinePath = UiIconsRoot + "character_icon_silent_outline.png";
+    internal const string TopBarIconPath = UiIconsRoot + "character_icon_silent.png";
+    internal const string TopBarOutlinePath = UiIconsRoot + "character_icon_silent_outline.png";
     private const string MapMarkerPrimaryPath = UiIconsRoot + "map_marker_silent_49x64.png";
     private const string MapMarkerFallbackPath = UiIconsRoot + "map_marker_silent_46x60.png";
     private const string CharSelectIconPath = UiIconsRoot + "char_select_silent.png";
@@ -240,6 +242,8 @@ public static class CharacterUiPatch
                                       && (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
                 ApplyIconToControlTree(portrait, shouldUseCustom);
             }
+
+            MultiplayerPortraitPatch.RefreshRows();
 
             // Keep optional map/rest UI independent of the established portrait/filter refresh.
             try { SceneCharacterPatch.RefreshRestSiteVisuals(); } catch (Exception) { }
@@ -504,6 +508,90 @@ public static class CharacterUiPatch
         {
             GD.PushWarning($"[{ModEntry.ModId}] CharacterSelectLockedIconPostfix skipped: {ex.Message}");
         }
+    }
+}
+
+// Co-op rows own their own textures. A top bar refresh does not change
+// them, and one Silent can be local while another uses the stock visuals.
+[HarmonyPatch(typeof(NMultiplayerPlayerState))]
+internal static class MultiplayerPortraitPatch
+{
+    private const string StockIcon = "res://images/ui/top_panel/character_icon_silent.png";
+    private const string StockOutline = "res://images/ui/top_panel/character_icon_silent_outline.png";
+    private const string Energy = "TopInfoContainer/EnergyCountContainer/";
+    private static readonly StringName FontOutline = new("font_outline_color");
+
+    internal static void RefreshRows()
+    {
+        var list = NRun.Instance?.GlobalUi?.MultiplayerPlayerContainer;
+        if (list == null || !GodotObject.IsInstanceValid(list) || !list.IsInsideTree()) return;
+        foreach (var child in list.GetChildren())
+            if (child is NMultiplayerPlayerState row) Sync(row);
+    }
+
+    [HarmonyPostfix, HarmonyPatch(nameof(NMultiplayerPlayerState._Ready))]
+    private static void OnReady(NMultiplayerPlayerState __instance, bool __runOriginal)
+    {
+        if (__runOriginal) Sync(__instance);
+    }
+
+    [HarmonyPostfix, HarmonyPatch("RefreshCombatValues")]
+    private static void OnValues(NMultiplayerPlayerState __instance, bool __runOriginal)
+    {
+        // The native energy label uses the global character color on every
+        // energy change. Only a remote, opted-out row needs correction here.
+        if (__runOriginal && GeminiSilentConfig.LocalPlayerOnly && EnergyOrbPatch.IsEnabled())
+            Sync(__instance, labelOnly: true);
+    }
+
+    private static void Sync(NMultiplayerPlayerState row, bool labelOnly = false)
+    {
+        try
+        {
+            if (!GodotObject.IsInstanceValid(row) || !row.IsInsideTree() || row.IsQueuedForDeletion() ||
+                row.Player is not { Character: Silent } player) return;
+            bool custom = EnergyOrbPatch.IsEnabled() &&
+                          (!GeminiSilentConfig.LocalPlayerOnly || LocalContext.IsMe(player));
+            if (labelOnly && custom) return;
+            if (!labelOnly)
+            {
+                var icon = row.GetNodeOrNull<TextureRect>("CharacterIcon");
+                var outline = icon?.GetNodeOrNull<TextureRect>("CharacterOutline");
+                // Public has no separate outline. Protect both slots if another
+                // skin supplies either half of the Beta portrait.
+                if (Known(icon, StockIcon, CharacterUiPatch.TopBarIconPath) &&
+                    (outline == null || Known(outline, StockOutline, CharacterUiPatch.TopBarOutlinePath)))
+                {
+                    Set(icon!, custom ? CharacterUiPatch.TopBarIconPath : StockIcon);
+                    if (outline != null) Set(outline, custom ? CharacterUiPatch.TopBarOutlinePath : StockOutline);
+                }
+            }
+
+            var orb = row.GetNodeOrNull<TextureRect>(Energy + "Image");
+            if (!Known(orb, EnergyOrbPatch.OriginalCardIcon, EnergyOrbPatch.CardEnergyIconPath)) return;
+            if (!labelOnly)
+                Set(orb!, custom ? EnergyOrbPatch.CardEnergyIconPath : EnergyOrbPatch.OriginalCardIcon);
+            var label = row.GetNodeOrNull<Control>(Energy + "EnergyCount");
+            if (label == null || !label.HasThemeColorOverride(FontOutline)) return;
+            var prior = custom ? EnergyOrbPatch.VanillaLabelOutlineColor : EnergyOrbPatch.HakimiOutlineColor;
+            if (label.GetThemeColor(FontOutline).IsEqualApprox(prior))
+                label.AddThemeColorOverride(FontOutline,
+                    custom ? EnergyOrbPatch.HakimiOutlineColor : EnergyOrbPatch.VanillaLabelOutlineColor);
+        }
+        catch (Exception ex) { GD.PushWarning($"[{ModEntry.ModId}] Co-op portrait refresh skipped: {ex.Message}"); }
+    }
+
+    private static bool Known(TextureRect? slot, string stock, string own) =>
+        slot != null && !slot.IsQueuedForDeletion() && slot.Texture is { } t &&
+        GodotObject.IsInstanceValid(t) && (t.ResourcePath == stock || t.ResourcePath == own);
+
+    private static void Set(TextureRect slot, string path)
+    {
+        if (slot.Texture is not { } shown || shown.ResourcePath == path ||
+            ResourceLoader.Load<Texture2D>(shown.ResourcePath) != shown || !ResourceLoader.Exists(path)) return;
+        var target = ResourceLoader.Load<Texture2D>(path);
+        if (target != null && GodotObject.IsInstanceValid(slot) && slot.IsInsideTree() && slot.Texture == shown)
+            slot.Texture = target;
     }
 }
 

@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Models.Relics;
+using MegaCrit.Sts2.Core.Nodes;
 
 namespace GeminiSilent.Patches;
 
@@ -135,11 +136,58 @@ public static class RelicIconPatch
             }
             foreach (var type in ExclusiveRelicStems.Keys) RefreshIfLoaded(type);
             RefreshIfLoaded(typeof(YummyCookie));
+            RefreshInventory(changed);
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[{ModEntry.ModId}] RefreshRelicIconCache skipped: {ex.Message}");
         }
+    }
+
+    // The big-icon cache belongs to the model. The live HUD holds two
+    // separate textures which survive cache invalidation and card redraws.
+    private static void RefreshInventory(MethodInfo changed)
+    {
+        var inventory = NRun.Instance?.GlobalUi?.RelicInventory;
+        if (inventory == null || !GodotObject.IsInstanceValid(inventory) || !inventory.IsInsideTree()) return;
+        foreach (var holder in inventory.RelicNodes.ToArray())
+        {
+            if (holder == null || !GodotObject.IsInstanceValid(holder) || !holder.IsInsideTree()) continue;
+            var node = holder.Relic;
+            if (node == null || !GodotObject.IsInstanceValid(node) || !node.IsNodeReady() ||
+                node.IsQueuedForDeletion() || node.Model is not { } model || model.IsCanonical) continue;
+            if (!ExclusiveRelicStems.TryGetValue(model.GetType(), out var stem))
+            {
+                if (model is not YummyCookie || model.Owner?.Character is not Silent) continue;
+                stem = "yummy_cookie_silent";
+            }
+            changed.Invoke(model, null);
+
+            var icon = node.Icon;
+            var outline = node.Outline;
+            if (icon?.Texture is not { } a || outline?.Texture is not { } b) continue;
+            bool enabled = TryResolveStem(model, out _);
+            if (!Matches(a, b, stem, !enabled)) continue;
+            var next = model.Icon;
+            var border = model.IconOutline;
+            if (!Matches(next, border, stem, enabled) || !GodotObject.IsInstanceValid(node) ||
+                !node.IsInsideTree() || node.IsQueuedForDeletion() || !ReferenceEquals(node.Model, model) ||
+                !GodotObject.IsInstanceValid(icon) || !GodotObject.IsInstanceValid(outline) ||
+                icon.Texture != a || outline.Texture != b) continue;
+            // Never reload the relic or touch the used, wax or pulse state.
+            icon.Texture = next;
+            outline.Texture = border;
+        }
+    }
+
+    private static bool Matches(Texture2D? icon, Texture2D? outline, string stem, bool custom)
+    {
+        if (icon == null || outline == null ||
+            !GodotObject.IsInstanceValid(icon) || !GodotObject.IsInstanceValid(outline)) return false;
+        string a = custom ? $"{IconRoot}{stem}.png" : $"res://images/atlases/relic_atlas.sprites/{stem}.tres";
+        string b = custom ? $"{OutlineRoot}{stem}_outline.png" : $"res://images/atlases/relic_outline_atlas.sprites/{stem}.tres";
+        return icon.ResourcePath == a && outline.ResourcePath == b &&
+               ResourceLoader.Load<Texture2D>(a) == icon && ResourceLoader.Load<Texture2D>(b) == outline;
     }
 
     // ---- 1. Primary Virtual Path Getters (100% immune to BaseLib/RyuJIT inlining!) ----

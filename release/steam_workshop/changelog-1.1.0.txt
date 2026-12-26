@@ -8,9 +8,9 @@ GeminiSilent v1.1.0  |  从手中的小刀到营火边
 
 两种睡姿都留在营火边。升级卡牌、生火、烹饪等 11 项原有营火互动各有实时动作与音效，实际选项随本局而定。
 
-BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。单人新开局时提前加载部分战斗资源，后续战斗复用角色骨骼数据，减少重复读取。识别到其他皮肤接管静默猎手时，哈基米会让出战斗模型。
+BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。识别到其他皮肤接管静默猎手时，哈基米会让出战斗模型。
 
-v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 的附加资源包加载、Skin Changer 和 Sts2SkinManager 的实机联动仍待验证。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。
+正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、同机 ENet 2–4 人及 1280×800 分辨率。未实测远程 Steam 联机、实体 Steam Deck、Skin Changer 或 Sts2SkinManager。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。
 角色原案 ZipZipPipe（胖次狐）。美术使用 AI 辅助制作。免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。
 
 下一版预告与反馈
@@ -28,9 +28,9 @@ We revisited 35 persistent effects. Double damage sends fire along the spines of
 
 Both sleeping poses remain. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. The choices available still depend on your run.
 
-BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. Starting a new solo run preloads some combat assets. Later fights reuse character rig data. If we detect another skin in control of the Silent, we leave its combat model in place.
+BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. If we detect another skin in control of the Silent, we leave its combat model in place.
 
-v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Loading extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified. Cosmetic only. Choose either Workshop or manual installation.
+One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. We tested solo play, local 2–4 player ENet games on one PC and 1280×800 resolution. Remote Steam play, physical Steam Deck hardware, Skin Changer and Sts2SkinManager remain untested. Cosmetic only. Choose either Workshop or manual installation.
 Original character by ZipZipPipe（胖次狐）. AI-assisted art. Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
 
 Up next and feedback

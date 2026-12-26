@@ -175,6 +175,7 @@ public static class ModEntry
         if (Interlocked.Exchange(ref _initialized, 1) != 0) return;
         try
         {
+            Isolate("companion packs", CompanionPacks.LoadMissing);
             Isolate("optional settings", StartOptionalSettings);
             Isolate("exit hook", HookExit);
             _harmony = new Harmony("com.yuxixi311.geminisilent");

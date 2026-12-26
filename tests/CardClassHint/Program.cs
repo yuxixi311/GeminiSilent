@@ -41,4 +41,33 @@ Scale(new(551,420), new(275,210), TextureRect.StretchModeEnum.KeepAspectCentered
 Scale(new(144,256), new(48,64), TextureRect.StretchModeEnum.Scale, new(3,4));
 Scale(new(144,256), new(48,64), TextureRect.StretchModeEnum.KeepAspectCovered, new(3,3));
 Scale(new(144,256), Vector2.Zero, TextureRect.StretchModeEnum.Scale, Vector2.One);
+// Hot refresh must never claim another card's art. Include a borrowed native
+// texture, unrelated in-memory art and the dedicated enlarged Beta path.
+var match = typeof(CardPortraitPatch).GetMethod("MatchesPortrait", BindingFlags.Static | BindingFlags.NonPublic)
+    ?? throw new MissingMethodException("portrait ownership");
+int portraits = 0;
+void CheckPortrait(string shown, bool ours, string key, bool enlarged, bool expected, string? fallback = null)
+{
+    bool actual = (bool)match.Invoke(null, new object?[] { shown, ours, key, fallback, enlarged })!;
+    if (actual != expected) throw new Exception($"Unexpected refresh eligibility for {shown} on {key}");
+    portraits++;
+}
+const string stock = "res://images/atlases/card_atlas.sprites/";
+const string full = "res://images/packed/card_portraits/";
+const string skin = "res://gemini_silent/cards/";
+const string strike = "silent/strike_silent.png";
+CheckPortrait(stock + "silent/strike_silent.tres", false, strike, false, true);
+CheckPortrait(stock + "silent/defend_silent.tres", false, strike, false, false);
+CheckPortrait(full + strike, false, strike, false, false);
+CheckPortrait(full + strike, false, strike, true, true);
+CheckPortrait(full + "silent/defend_silent.png", false, strike, true, false);
+CheckPortrait(stock + "token/shiv.tres", false, "token/shiv.png", true, true);
+CheckPortrait(skin + "hd/silent/suppress.png", true, "silent/suppress.png", true, true);
+CheckPortrait(skin + "atlas/silent/wraith_form.png", true, "silent/wraith_form.png", false, true);
+CheckPortrait(skin + "hd/silent/strikesilent.png", true, strike, true, true, "silent/strikesilent.png");
+CheckPortrait(skin + "atlas/silent/defend_silent.png", true, strike, false, false);
+CheckPortrait(skin + "atlas/" + strike, false, strike, false, false);
+CheckPortrait("res://other/" + strike, false, strike, true, false);
+CheckPortrait("", false, strike, false, false);
+Console.WriteLine($"Portrait ownership {portraits}/{portraits} PASS");
 Console.WriteLine($"CardClassHint: {passed}/{passed} PASS");

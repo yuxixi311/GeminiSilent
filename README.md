@@ -12,7 +12,7 @@
 
 ### 从手牌到营火 / From hand to campfire
 
-v1.1.0 RC10 实机局部，单人高画质。Four close-ups from the same build on High.
+v1.1.0 美术预览，录自 Beta v0.115.0 上的 RC10。单人高画质。Art preview captured on RC10, Beta v0.115.0, solo on High.
 
 | 从冰蓝色里找到格挡 / Spot the block card | 营火边点亮一张牌 / A touch by the fire |
 | --- | --- |
@@ -30,7 +30,9 @@ v1.1.0 RC10 实机局部，单人高画质。Four close-ups from the same build 
 2. **升级前先退出游戏。** 将手装旧版移出 `mods` 备份，另存游戏用户目录的 `mod_configs/GeminiSilent.cfg`（如有）。回退时先停用新订阅或移出新手装版，再放回旧版与对应配置，按旧版要求启用依赖并重启。
 3. **v1.1.0 可选装 BaseLib。** 不装时按默认值运行，装后可沿用配置、调整画质和队友外观。缺图先检查重复安装、漏解压和混用版本。识别到其他皮肤接管时会让出战斗模型。
 
-单人新开局预载部分战斗资源，后续战斗复用骨骼数据。v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 附加包加载及 Skin Changer、Sts2SkinManager 实机联动待验证。详见[兼容记录](docs/workflow/WO-005-compat-notes.md)。
+正式版 v0.111.1 和 Beta v0.115.0 共用一包，实测 Spire Mentor 0.11.10 减效补丁两种加载顺序。使用 Mentor 时请保留 BaseLib。详见[兼容记录](docs/workflow/WO-006-dual-branch.md)。
+
+只有卡图变化时，查看「启用猫娘 Spine 战斗骨骼与动作」、手装旧版和其他静默皮肤。反馈时附游戏分支、版本、模组顺序和隐去路径的 `[GeminiSilent]` 日志。
 
 **v1.0.7 战斗实录存档 / Earlier gameplay clips**
 
@@ -68,7 +70,9 @@ Check the rim and type plaque on Silent cards and Shiv. Rose marks attacks and g
 2. Before upgrading, close the game. Move any manual install outside `mods` and back up `mod_configs/GeminiSilent.cfg` in the game’s user data folder if present. To roll back, disable the new subscription or move out the new manual copy. Restore the old files, settings and required dependencies, then restart.
 3. BaseLib is optional in v1.1.0. Play with defaults or install it to reuse settings and adjust quality and teammate skins. For missing art, check for duplicate installs, missing files or mixed versions. Detected third-party combat skins take priority.
 
-Solo runs preload assets and reuse rig data. v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified.
+One package for public v0.111.1 and Beta v0.115.0. Tested Spire Mentor 0.11.10’s VFX patch in both orders. Keep BaseLib for Mentor. [Coverage and limitations](docs/workflow/WO-006-dual-branch.md).
+
+Only the cards changed? Check Enable Spine Combat Rig & Animations, duplicate installs and other Silent skins. Report the branch, build, mod order and redacted `[GeminiSilent]` log lines.
 
 ### Credits and terms
 

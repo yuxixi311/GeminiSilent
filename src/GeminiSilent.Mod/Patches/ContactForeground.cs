@@ -92,7 +92,7 @@ internal static class ContactForeground
         try
         {
             if (__instance.CardPlay is not { Card: DaggerThrow, Target: { } target } play ||
-                !ReferenceEquals(__instance.ModelSource, play.Card) || !ReferenceEquals(__instance.SingleTarget, target) ||
+                !ReferenceEquals(__instance.ModelSource, play.Card) || !ReferenceEquals(CombatApi.SingleTarget(__instance), target) ||
                 !ReferenceEquals(__instance.Attacker, play.Player.Creature) ||
                 GetStage(play.Player.Creature) is not { } stage) return;
             Knife.Value = new(play, stage, stage.Get("_sky_serial").AsInt64());
@@ -129,7 +129,7 @@ internal static class ContactForeground
         if (dealer?.Player == null || target?.IsEnemy != true || results == null) return;
         try
         {
-            if (!ReferenceEquals(target, results.Receiver) || !ReferenceEquals(target, results.OriginalTarget) ||
+            if (!ReferenceEquals(target, results.Receiver) || !ReferenceEquals(target, CombatApi.OriginalTarget(results)) ||
                 !ReferenceEquals(target.CombatState, combatState) || !ReferenceEquals(dealer.CombatState, combatState) ||
                 !props.IsPoweredAttack() || NCombatRoom.Instance is not { } room) return;
             foreach (var power in target.Powers)

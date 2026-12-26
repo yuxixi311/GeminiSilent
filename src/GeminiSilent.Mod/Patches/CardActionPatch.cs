@@ -7,6 +7,7 @@ using System.Threading;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Combat.History.Entries;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
@@ -44,7 +45,6 @@ public static class CardActionPatch
     private sealed record FinaleCue(CombatId? Combat, Node Director, string Key,
         Godot.Collections.Array Targets, Godot.Collections.Array Enemies)
     {
-        public readonly HashSet<DamageResult> Hits = new(ReferenceEqualityComparer.Instance);
         public readonly List<NDamageNumVfx> Numbers = new();
     }
 
@@ -100,7 +100,7 @@ public static class CardActionPatch
                 || !ReferenceEquals(__instance.ModelSource, play.Card)
                 || !ReferenceEquals(__instance.Attacker, play.Player.Creature)
                 || (cue.SkyKey is not ("dagger_spray" or "flick_flack" or "echoing_slash")
-                    && cue.ThrowKey != "ricochet" && !ReferenceEquals(__instance.SingleTarget, play.Target))) return;
+                    && cue.ThrowKey != "ricochet" && !ReferenceEquals(CombatApi.SingleTarget(__instance), play.Target))) return;
             Swing.Value = cue;
         }
         catch (Exception ex)
@@ -732,7 +732,7 @@ public static class CardActionPatch
     private static void EchoContact(CardPlay play, ICombatState state, Creature? target, DamageResult? result)
     {
         if (target?.IsEnemy != true || result == null || !ReferenceEquals(target, result.Receiver) ||
-            !ReferenceEquals(target, result.OriginalTarget) || !ReferenceEquals(target.CombatState, state) ||
+            !ReferenceEquals(target, CombatApi.OriginalTarget(result)) || !ReferenceEquals(target.CombatState, state) ||
             LiveSky(play, "echoing_slash", state) is not { } cue) return;
         if (!(cue.SeenDamage ??= new(ReferenceEqualityComparer.Instance)).Add(result)) return;
         var hits = cue.Contacts ??= new(ReferenceEqualityComparer.Instance);
@@ -760,7 +760,7 @@ public static class CardActionPatch
                 ReferenceEquals(owner.Card, cardSource) && ReferenceEquals(dealer, owner.Player.Creature) &&
                 target?.IsEnemy == true && ReferenceEquals(target.CombatState, combatState) &&
                 results != null && ReferenceEquals(target, results.Receiver) &&
-                ReferenceEquals(target, results.OriginalTarget) &&
+                ReferenceEquals(target, CombatApi.OriginalTarget(results)) &&
                 LiveSky(owner, "memento_mori", combatState) is { LastContact: 0 } contact &&
                 NCombatRoom.Instance is { } battle && TryGetCreatureVfxPosition(battle, target, out var at))
             {
@@ -779,7 +779,7 @@ public static class CardActionPatch
                 !GeminiSilentConfig.EnableCardDirector || !GeminiSilentConfig.EnableExtendedCombatVfx ||
                 !CreatureVisualsPatch.IsLocalSilentOwner(play.Player) ||
                 target?.IsEnemy != true || !ReferenceEquals(target.CombatState, combatState) ||
-                results == null || !ReferenceEquals(target, results.Receiver) || !ReferenceEquals(target, results.OriginalTarget) ||
+                results == null || !ReferenceEquals(target, results.Receiver) || !ReferenceEquals(target, CombatApi.OriginalTarget(results)) ||
                 (key == "flechettes" && !ReferenceEquals(target, play.Target)) ||
                 (!target.IsAlive && !results.WasTargetKilled)) return;
             var room = NCombatRoom.Instance;
@@ -799,27 +799,8 @@ public static class CardActionPatch
         catch (Exception ex) { PoisonImpactPatch.Fail(ex); }
     }
 
-    // Tag only the result objects the game already computed for this play. No second
-    // damage preview or damage modification. The floating number precedes AfterDamageGiven.
-    [HarmonyPatch(typeof(CreatureCmd), "GetDamageResults")]
-    [HarmonyPostfix]
-    public static void IdentifyFinaleHitsPostfix(CardModel? cardSource, DamagePreviewTiming timing,
-        DamageResults __result)
-    {
-        if (cardSource is not GrandFinale || timing != DamagePreviewTiming.None ||
-            !ReferenceEquals(cardSource, KillShowPatch.ResolvingFinale?.Card)) return;
-        try
-        {
-            var cue = ActiveFinale();
-            if (cue != null)
-                foreach (var hit in __result.AllResults()) cue.Hits.Add(hit);
-        }
-        catch (Exception ex)
-        {
-            GD.PushWarning($"[{ModEntry.ModId}] Could not identify card hit: {ex.Message}");
-        }
-    }
-
+    // Both host branches record the exact hit just before creating its number.
+    // Match the same card and result, never a preview or an unrelated hit.
     [HarmonyPatch(typeof(NDamageNumVfx), nameof(NDamageNumVfx.Create),
         new[] { typeof(Creature), typeof(DamageResult) })]
     [HarmonyPostfix]
@@ -830,7 +811,10 @@ public static class CardActionPatch
         try
         {
             var cue = ActiveFinale();
-            if (cue == null || !cue.Hits.Remove(result) || !GodotObject.IsInstanceValid(__result)
+            if (cue == null || CombatManager.Instance.History.Entries.LastOrDefault() is not DamageReceivedEntry hit
+                || !ReferenceEquals(hit.Result, result) || hit.CardSource is not GrandFinale
+                || !ReferenceEquals(hit.CardSource, KillShowPatch.ResolvingFinale?.Card)
+                || !GodotObject.IsInstanceValid(__result)
                 || !__result.Visible) return;
             cue.Numbers.Add(__result);
             __result.Visible = false;

@@ -26,7 +26,7 @@ GeminiSilent 是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]，从手�
 [h2]开始游戏[/h2]
 订阅并启用 GeminiSilent，重启游戏，选择静默猎手。手动安装与工坊订阅只留一种。[b]v1.1.0 可选装 BaseLib[/b]。未安装时使用默认设置。安装后可沿用旧配置，在设置里单独关闭「启用五类手牌色彩提示」，保留星夜卡框。联机时可选择是否在自己屏幕上替换静默猎手队友的外观。
 
-单人新开局时提前加载部分战斗资源，后续战斗复用角色骨骼数据。识别到其他皮肤接管静默猎手时，会让出战斗模型。v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 的附加包加载和 Skin Changer、Sts2SkinManager 的实机联动仍待验证。
+快速开局时，模组会等游戏读完公共资源再预载战斗素材。后续战斗复用骨骼数据。识别到其他皮肤接管静默猎手时，会让出战斗模型。正式版 v0.111.1 与 Beta v0.115.0 共用一包。修复正式版打击中断、漏图和文本缺失，兼容 Spire Mentor 0.11.10 的减效补丁。使用 Mentor 请保留 BaseLib。关闭皮肤会还原手牌插画、费用图标和队友头像。只关插画仍保留角色和卡框。实测单人、同机 ENet 2–4 人及 1280×800 分辨率。未实测远程 Steam 联机、实体 Steam Deck、Skin Changer 或 Sts2SkinManager。
 
 [h2]原作与致谢[/h2]
 角色原案 [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url]《大AI和小AI们》[url=https://www.pixiv.net/artworks/148186519]原作 P5[/url]。感谢原作者允许署名非商业再创作，原作者未参与模组制作。
@@ -60,7 +60,7 @@ Looking for block in a handful of skills? Silent cards and Shiv carry color hint
 [h2]Getting started[/h2]
 Subscribe, enable GeminiSilent, restart the game and pick the Silent. Keep just one installation, Workshop or manual. [b]BaseLib is optional in v1.1.0.[/b] Without it, the skin uses defaults. With it, you can use saved settings, turn off Show Five Card Class Accents while keeping the starlit frame, or choose how other Silent players appear on your screen.
 
-New solo runs preload some combat assets. Later fights reuse character rig data. If we detect another skin in control of the Silent, we leave its combat model in place. v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified.
+On a quick start, combat preloading waits for shared game assets. Later fights reuse the rig. If we detect another skin in control of the Silent, we leave its combat model in place. One package for public v0.111.1 and Beta v0.115.0. Fixed missing art and text, interrupted Strikes on public and a conflict with Spire Mentor 0.11.10’s VFX patch. Keep BaseLib for Mentor. Turning off the skin restores card art, cost icons and teammate portraits. Turning off art alone keeps the character and frames. We tested solo play, local 2–4 player ENet games on one PC and 1280×800 resolution. Remote Steam play, physical Steam Deck hardware, Skin Changer and Sts2SkinManager remain untested.
 
 [h2]Credits[/h2]
 Original character by [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url] from [url=https://www.pixiv.net/artworks/148186519]大AI和小AI们, page 5[/url]. The creator allows credited, non-commercial fan work and did not work on this mod.

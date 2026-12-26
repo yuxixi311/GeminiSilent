@@ -24,6 +24,12 @@ namespace HarmonyLib
     }
 }
 
+namespace GeminiSilent
+{
+    // Pack loading is covered by CompatResilience, independent of the settings bridge.
+    internal static class CompanionPacks { public static void LoadMissing() { } }
+}
+
 namespace GeminiSilent.Patches
 {
     internal static class CardFramePatch { public static int Calls; public static void RefreshShaderParameters() => Calls++; public static void DisposeCachedResources() {} }

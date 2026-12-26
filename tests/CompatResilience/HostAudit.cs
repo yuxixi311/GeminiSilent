@@ -41,8 +41,12 @@ internal static class HostAudit
         var host = context.LoadFromAssemblyPath(hostFile);
         var mod = context.LoadFromAssemblyPath(Path.GetFullPath(moduleFile));
         var byName = host.GetTypes().Where(x=> !x.IsNested).ToLookup(x => x.Name);
+        Dynamic["CardPortraitPatch"] = byName["CardModel"].Single().GetProperty("BigPortrait")?.GetMethod == null
+            ? ["CardModel.get_Portrait()"]
+            : ["CardModel.get_Portrait()", "CardModel.get_BigPortrait()"];
         var allTargets = new HashSet<string>();
         var unexpected = new HashSet<string>();
+        CheckHostReferences(moduleFile, host, unexpected);
         var owners = new Dictionary<string,SortedSet<string>>();
         var providers = new HashSet<string>();
         static string Typename(Type t) => !t.IsGenericType ? t.Name : t.Name.Split('`')[0] + "<" + string.Join(",", t.GenericTypeArguments.Select(Typename)) + ">";
@@ -89,7 +93,27 @@ internal static class HostAudit
                 if (target==null || name==null) continue; // Resolved by target provider above.
                 var methods=target.GetMethods(Declared).Where(m=>m.Name==mode+name);
                 if (arguments!=null) methods=methods.Where(m=>m.GetParameters().Select(p=>p.ParameterType).SequenceEqual(arguments));
-                Record(cls,target.Name+"."+mode+name,methods);
+                var matches = methods.ToArray();
+                Record(cls,target.Name+"."+mode+name,matches);
+                if (matches.Length == 1 && !ma.Any(a=>a.AttributeType.Name=="HarmonyTranspiler"))
+                {
+                    var args = matches[0].GetParameters();
+                    foreach (var arg in method.GetParameters())
+                    {
+                        // Harmony injects __instance, __result etc. Explicit
+                        // positional parameters survive host parameter renames.
+                        if (arg.Name is not string key) continue;
+                        if (key.StartsWith("__", StringComparison.Ordinal))
+                        {
+                            if (int.TryParse(key.AsSpan(2), out int index) && (uint)index >= (uint)args.Length)
+                                unexpected.Add($"{cls.Name}.{method.Name}: no {key} in {Key(matches[0])}");
+                            continue;
+                        }
+                        if (arg.GetCustomAttributesData().Any(a=>a.AttributeType.Name=="HarmonyArgument")) continue;
+                        if (!args.Any(a=>a.Name==key))
+                            unexpected.Add($"{cls.Name}.{method.Name}: no argument '{key}' in {Key(matches[0])}");
+                    }
+                }
             }
         }
         foreach(var (owner,set) in owners.OrderBy(x=>x.Key,StringComparer.Ordinal)) Console.WriteLine($"{owner} | {string.Join("; ",set)}");
@@ -100,6 +124,41 @@ internal static class HostAudit
             Console.WriteLine("MANIFEST "+m.Name+" "+string.Join("|",m.GetCustomAttributesData().Select(a=>a.AttributeType.Name+"("+string.Join(",",a.ConstructorArguments.Select(v=>v.Value))+ ")")));
         LoaderEdges(hostFile,manifest,manager);
         return unexpected.Count==0?0:1;
+    }
+
+    // Patch targets alone miss failures inside callbacks. Check the names
+    // emitted by this exact DLL against the selected game, including direct
+    // property getters. This cannot prove overload compatibility or JIT success.
+    private static void CheckHostReferences(string dll, Assembly host, HashSet<string> errors)
+    {
+        using var file = File.OpenRead(dll);
+        using var pe = new PEReader(file);
+        var md = pe.GetMetadataReader();
+        var types = new Dictionary<TypeReferenceHandle, Type>();
+        foreach (var id in md.TypeReferences)
+        {
+            var r = md.GetTypeReference(id);
+            if (r.ResolutionScope.Kind != HandleKind.AssemblyReference) continue;
+            var dependency = md.GetAssemblyReference((AssemblyReferenceHandle)r.ResolutionScope);
+            if (md.GetString(dependency.Name) != host.GetName().Name) continue;
+            var name = md.GetString(r.Namespace) + "." + md.GetString(r.Name);
+            if (host.GetType(name) is { } type) types[id] = type;
+            else errors.Add("Missing game type " + name);
+        }
+        int members = 0;
+        foreach (var id in md.MemberReferences)
+        {
+            var r = md.GetMemberReference(id);
+            if (r.Parent.Kind != HandleKind.TypeReference ||
+                !types.TryGetValue((TypeReferenceHandle)r.Parent, out var type)) continue;
+            string name = md.GetString(r.Name);
+            var kind = r.GetKind() == MemberReferenceKind.Field ? MemberTypes.Field :
+                name is ".ctor" or ".cctor" ? MemberTypes.Constructor : MemberTypes.Method;
+            if (type.GetMember(name, kind, All | BindingFlags.FlattenHierarchy).Length == 0)
+                errors.Add($"Missing game member {type.FullName}.{name}");
+            members++;
+        }
+        Console.WriteLine($"HOST REFERENCES types={types.Count}, members={members}");
     }
 
     // PEReader + decoded IL operands, never invoking a game or mod method.

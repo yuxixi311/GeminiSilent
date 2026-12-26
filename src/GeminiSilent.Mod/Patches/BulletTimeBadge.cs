@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using OpCodes = System.Reflection.Emit.OpCodes;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Godot;
@@ -11,6 +12,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Nodes.Vfx;
 
@@ -75,19 +77,40 @@ internal static class BulletTimeBadge
     // by the factory can claim its stamp later. No global "next effect" latch.
     private static readonly ConditionalWeakTable<NPowerAppliedVfx, BulletTimeSource.Stamp> Tags = new();
 
-    [HarmonyPostfix, HarmonyPatch(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx.Create))]
-    private static void Tag(PowerModel power, int amount, bool isBuff, NPowerAppliedVfx? __result, bool __runOriginal)
+    // Observe only the badge created by this creature's presentation call.
+    // Repatching Create itself can invalidate a third-party closed generic prefix.
+    [HarmonyTranspiler]
+    [HarmonyPatch(typeof(NCreature), "OnPowerIncreased", typeof(PowerModel), typeof(int), typeof(bool))]
+    private static IEnumerable<CodeInstruction> ObserveBadge(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = new List<CodeInstruction>(instructions);
+        var create = AccessTools.DeclaredMethod(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx.Create),
+            new[] { typeof(PowerModel), typeof(int), typeof(bool) });
+        if (create == null || create.ReturnType != typeof(NPowerAppliedVfx) || !create.IsStatic) return code;
+        int index = code.FindIndex(i => i.Calls(create));
+        if (index < 0 || code.FindIndex(index + 1, i => i.Calls(create)) >= 0 ||
+            code[index].blocks.Count != 0) return code;
+        // Leave the original return value, including null from a suppression mod,
+        // untouched on the stack. Never synthesize, delay, or re-enable an effect.
+        code.Insert(index + 1, new CodeInstruction(OpCodes.Dup));
+        code.Insert(index + 2, new CodeInstruction(OpCodes.Call,
+            AccessTools.DeclaredMethod(typeof(BulletTimeBadge), nameof(Tag))));
+        return code;
+    }
+
+    private static void Tag(NPowerAppliedVfx? badge)
     {
         try
         {
-            if (!__runOriginal || isBuff || amount <= 0 || power is not NoDrawPower ||
-                __result == null || BulletTimeSource.Current is not { } stamp ||
-                !ReferenceEquals(power, stamp.Power) || !ReferenceEquals(power.Owner, stamp.Owner)) return;
-            Tags.TryAdd(__result, stamp);
+            if (badge == null || BulletTimeSource.Current is not { } stamp ||
+                !GodotObject.IsInstanceValid(badge) || badge.IsInsideTree() || badge.IsQueuedForDeletion() ||
+                !PowerBadgePatch.TryRead(badge, out var power, out int amount, out bool isBuff) ||
+                isBuff || amount <= 0 || !ReferenceEquals(power, stamp.Power) ||
+                !ReferenceEquals(power.Owner, stamp.Owner)) return;
+            Tags.TryAdd(badge, stamp);
         }
         catch (Exception) { /* Preserve native placement. */ }
     }
-
     [HarmonyPostfix, HarmonyPriority(Priority.Last)]
     [HarmonyPatch(typeof(NPowerAppliedVfx), nameof(NPowerAppliedVfx._Ready))]
     private static void Move(NPowerAppliedVfx __instance, bool __runOriginal)

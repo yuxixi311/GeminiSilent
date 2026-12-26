@@ -134,7 +134,7 @@ internal static class ShivStrikePatch
                 !ReferenceEquals(hit.Card.Player.Creature.CombatState, combatState) || !Eligible(hit.Card)) return;
             // On a killing blow the live receiver may already have zero HP. Accept
             // that exact lethal DamageResult only while its own view remains live.
-            if (!target.IsAlive && (!results.WasTargetKilled || !ReferenceEquals(results.OriginalTarget, target))) return;
+            if (!target.IsAlive && (!results.WasTargetKilled || !ReferenceEquals(CombatApi.OriginalTarget(results), target))) return;
             hit.Consumed = true;
             Mark(target!, true);
         }

@@ -40,7 +40,7 @@ internal static class RicochetNumber
                 hit.CardSource is not { } card || card is not (Ricochet or Flechettes or Shiv) ||
                 !ReferenceEquals(hit.Result, result) ||
                 !ReferenceEquals(hit.Dealer, card.Owner.Creature) || !ReferenceEquals(hit.Receiver, result.Receiver) ||
-                !ReferenceEquals(result.OriginalTarget, hit.Receiver) || result.UnblockedDamage <= 0 ||
+                !ReferenceEquals(CombatApi.OriginalTarget(result), hit.Receiver) || result.UnblockedDamage <= 0 ||
                 !GodotObject.IsInstanceValid(number) || number.IsInsideTree() || number.IsQueuedForDeletion()) return;
 
             // _Ready supplies the text, spawn position, rotation and random

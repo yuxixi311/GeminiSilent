@@ -341,7 +341,7 @@ public static class KillShowPatch
         var activePoisonScope = isPoisonProps ? FindActivePoisonScopeFor(target) : null;
         if (activePoisonScope != null)
         {
-            var poisonTickDamage = Math.Max(fullHitDamage, Math.Max(0, result.IntendedHpLoss));
+            var poisonTickDamage = Math.Max(fullHitDamage, Math.Max(0, CombatApi.IntendedHpLoss(result)));
             activePoisonScope.CumulativeDamage += poisonTickDamage;
             activePoisonScope.OverkillDamage += overkillDamage;
         }

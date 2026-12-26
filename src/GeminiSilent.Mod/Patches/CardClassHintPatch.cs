@@ -37,6 +37,7 @@ public static class CardClassHintPatch
     private static bool missingFrame, missingBorder, warned;
     private static ulong clockTree, lastTick;
     private static float phase;
+    private static bool? lastArtEnabled, lastIconsEnabled;
 
     // CardType is authoritative even when a card's ID or vars also match a skill.
     internal static Hint Classify(CardType type, string? key, bool hasBlock)
@@ -86,7 +87,7 @@ public static class CardClassHintPatch
     private static bool IsShiv(CardModel model) =>
         string.Equals(model.Id?.Entry, "SHIV", StringComparison.OrdinalIgnoreCase);
 
-    private static void Sync(NCard card, bool refreshFrame)
+    private static void Sync(NCard card, bool refreshFrame, bool refreshArt = false, bool refreshIcons = false)
     {
         try
         {
@@ -100,6 +101,8 @@ public static class CardClassHintPatch
             }
             // Track eligible active cards even when disabled so a hot toggle works both ways.
             Join(card, Tracked);
+            lastArtEnabled ??= CardPortraitPatch.Enabled;
+            lastIconsEnabled ??= EnergyOrbPatch.IsEnabled();
             var frame = card.GetNodeOrNull<TextureRect>("%Frame");
             bool hintEnabled = GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableCardFrame
                 && GeminiSilentConfig.EnableCardClassHint && card.Visibility == ModelVisibility.Visible
@@ -107,6 +110,8 @@ public static class CardClassHintPatch
             if (!hintEnabled) Present(card, default, false, model.Rarity == CardRarity.Ancient);
             if (frame != null && refreshFrame && model.VisualCardPool is SilentCardPool)
                 frame.Material = model.FrameMaterial; // resolved again through the host/optional frame getter
+            if (refreshArt) CardPortraitPatch.Refresh(card, model);
+            if (refreshIcons) EnergyOrbPatch.RefreshCardIcon(card, model);
             if (!hintEnabled) return;
 
             // Shiv can use a token pool instead of SilentCardPool. While hinted,
@@ -293,8 +298,12 @@ public static class CardClassHintPatch
         if (Engine.GetMainLoop() is not SceneTree tree) return;
         foreach (var mat in Materials.Values)
             if (Live(mat)) mat.SetShaderParameter("quality_tier", (int)GeminiSilentConfig.EffectQuality);
+        bool art = CardPortraitPatch.Enabled, icons = EnergyOrbPatch.IsEnabled();
+        bool refreshArt = lastArtEnabled != art, refreshIcons = lastIconsEnabled != icons;
+        lastArtEnabled = art;
+        lastIconsEnabled = icons;
         foreach (var node in tree.GetNodesInGroup(Tracked))
-            if (node is NCard card) Sync(card, true);
+            if (node is NCard card) Sync(card, true, refreshArt, refreshIcons);
     }
 
     private static void BindClock()
@@ -326,6 +335,7 @@ public static class CardClassHintPatch
             foreach (var node in tree.GetNodesInGroup(VisibleHints))
                 if (node is Control card && Live(card)) Remove(card);
         }
+        lastArtEnabled = lastIconsEnabled = null;
         clockTree = lastTick = 0;
         phase = 0;
         foreach (var mat in Materials.Values)
