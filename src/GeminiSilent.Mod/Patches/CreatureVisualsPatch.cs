@@ -25,6 +25,107 @@ public static class CreatureVisualsPatch
     public const string SkelDataResPath = "res://gemini_silent/skeleton/hakimi_skel_data.tres";
     public const string DirectorScriptPath = "res://gemini_silent/scripts/hakimi_director.gd";
 
+    // A .tres is a small manifest; its 43.5 MB Spine JSON and atlas pages are the heavy dependency.
+    // Godot calls below are initiated on the Godot thread. Do not start an independent .NET worker.
+    private static Resource? _cachedSkeleton;
+    private static GDScript? _cachedDirector;
+    private static bool _skeletonRequested, _directorRequested, _closing;
+    // These scripts pull in the signed stage/wardrobe art. Load them serially in spare
+    // ticks rather than synchronously parsing the stage and all its imports during Ready.
+    private static readonly string[] StagePaths =
+    [
+        "res://gemini_silent/scripts/hakimi_cinema_stage_vfx.gd",
+        "res://gemini_silent/scripts/hakimi_cinema_auras.gd",
+        "res://gemini_silent/scripts/hakimi_cinema_fullscreen_ult.gd",
+    ];
+    private static readonly GDScript?[] StageTemplates = new GDScript?[StagePaths.Length];
+    private static readonly bool[] StageTickets = new bool[StagePaths.Length];
+    private static int _nextStage;
+    private const string WatchedMeta = "_gs_skin_resource_watch";
+    private const string OriginalRigMeta = "_gs_vanilla_combat_rig";
+    private const string OwnedDirectorMeta = "_gs_owned_director";
+
+    private static void Request<T>(string path, ref bool pending, ref T? slot) where T : Resource
+    {
+        if (GodotObject.IsInstanceValid(slot)) return;
+        if (!pending)
+        {
+            if (!ResourceLoader.Exists(path)) return;
+            // Both resources may already be resident. Obtain a strong reference even in that case.
+            if (ResourceLoader.HasCached(path) && ResourceLoader.GetCachedRef(path) is T resident)
+            { slot = resident; return; }
+            pending = ResourceLoader.LoadThreadedRequest(path, "", false) == Error.Ok;
+            return;
+        }
+        var status = ResourceLoader.LoadThreadedGetStatus(path);
+        if (status == ResourceLoader.ThreadLoadStatus.Loaded || status == ResourceLoader.ThreadLoadStatus.Failed)
+        {
+            slot = ResourceLoader.LoadThreadedGet(path) as T;
+            pending = false;
+        }
+    }
+
+    public static void PrewarmSkeletonResource()
+    {
+        if (_closing || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
+        Request(SkelDataResPath, ref _skeletonRequested, ref _cachedSkeleton);
+        Request(DirectorScriptPath, ref _directorRequested, ref _cachedDirector);
+        if (_nextStage < StagePaths.Length && GodotObject.IsInstanceValid(_cachedDirector))
+        {
+            int i = _nextStage;
+            if (!StageTickets[i] && !ResourceLoader.Exists(StagePaths[i])) { ++_nextStage; return; }
+            Request(StagePaths[i], ref StageTickets[i], ref StageTemplates[i]);
+            if (GodotObject.IsInstanceValid(StageTemplates[i])) ++_nextStage;
+        }
+    }
+
+    internal static bool TryPrimeFirstDraw(SubViewport view, int pass)
+    {
+        // Do not synchronously compile/load a script just for the warm-up.
+        if (!GodotObject.IsInstanceValid(_cachedDirector) || !_cachedDirector!.HasMethod("prime_first_draw")) return false;
+        _cachedDirector.Call("prime_first_draw", view, pass).Dispose();
+        return true;
+    }
+
+    private static T? OnDemand<T>(string path, ref bool pending, ref T? slot) where T : Resource
+    {
+        if (_closing) return null;
+        if (GodotObject.IsInstanceValid(slot)) return slot;
+        if (!ResourceLoader.Exists(path)) return null;
+        // Only the first real consumer can wait for an unfinished load. Never wait in the load window.
+        if (pending)
+        {
+            try { slot = ResourceLoader.LoadThreadedGet(path) as T; }
+            finally { pending = false; }
+        }
+        return slot ??= ResourceLoader.Load<T>(path);
+    }
+
+    public static void DisposeCachedResources()
+    {
+        if (_closing) return;
+        _closing = true;
+        try { FlaskWarmupPatch.DisposeCachedResources(); }
+        finally
+        {
+            // Consume outstanding ResourceLoader tickets (including early quit before first combat).
+            if (_skeletonRequested) _cachedSkeleton = ResourceLoader.LoadThreadedGet(SkelDataResPath);
+            if (_directorRequested) _cachedDirector = ResourceLoader.LoadThreadedGet(DirectorScriptPath) as GDScript;
+            _skeletonRequested = _directorRequested = false;
+            if (GodotObject.IsInstanceValid(_cachedDirector) && _cachedDirector!.HasMethod("dispose_shared_resources"))
+                _cachedDirector.Call("dispose_shared_resources").Dispose();
+            for (int i = 0; i < StagePaths.Length; ++i)
+            {
+                if (StageTickets[i]) ResourceLoader.LoadThreadedGet(StagePaths[i]);
+                StageTickets[i] = false;
+                StageTemplates[i] = null;
+            }
+            ActiveDirectors.Clear();
+            _cachedDirector = null;
+            _cachedSkeleton = null;
+        }
+    }
+
     // Vanilla silent.skel height=980.38 * 0.29 = 284.3px; Hakimi height=840.0 * (0.29 * 1.16) = 282.6px (~0.6% match).
     public const float CombatVisualScaleMultiplier = 1.16f;
     private static readonly StringName OriginalVisualScaleMeta = new("_gemini_silent_orig_scale");
@@ -258,6 +359,60 @@ public static class CreatureVisualsPatch
         }
     }
 
+    // The Spine extension invalidates its wrappers when its skeleton resource is exchanged.
+    // Defer the reconciliation until the new animation state exists, and retain no actor in a static list.
+    private static void WatchSkin(NCreature creature, Node spine)
+    {
+        const string signal = "_internal_spine_objects_invalidated";
+        if (spine.HasMeta(WatchedMeta) || !spine.HasSignal(signal)) return;
+        ulong id = creature.GetInstanceId();
+        var cb = Callable.From(() =>
+        {
+            try
+            {
+                if (_closing || GodotObject.InstanceFromId(id) is not NCreature n || !n.IsInsideTree() || n.IsQueuedForDeletion()) return;
+                var rig = n.Visuals?.GetNodeOrNull<Node>("Visuals");
+                if (rig == null || !rig.IsInsideTree()) return;
+                if (SkinCompatGuard.ShouldYield(rig)) { YieldSkin(n.Visuals!, rig); return; }
+                if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
+                using var res = rig.Get("skeleton_data_res");
+                if (ReferenceEquals(res.AsGodotObject(), _cachedSkeleton) && n.Visuals!.HasMeta(HakimiVisualAppliedMeta)
+                    && TryFindDirector(n) != null) return;
+                ReadyPostfix(n, false);
+            }
+            catch (Exception e) { GD.PushWarning($"[GeminiSilent] Combat skin change skipped: {e.Message}"); }
+        });
+        if (spine.Connect(signal, cb, (uint)GodotObject.ConnectFlags.Deferred) == Error.Ok)
+            spine.SetMeta(WatchedMeta, true);
+    }
+
+    private static void YieldSkin(NCreatureVisuals visuals, Node spine)
+    {
+        var dir = visuals.GetNodeOrNull<Node>("HakimiDirector");
+        if (dir != null && dir.HasMeta(OwnedDirectorMeta))
+        {
+            dir.QueueFree();
+            visuals.RemoveChild(dir); // immediate material and layer teardown before the next draw
+        }
+        if (!visuals.HasMeta(HakimiVisualAppliedMeta)) return;
+        visuals.RemoveMeta(HakimiVisualAppliedMeta);
+        if (spine is Node2D n && n.HasMeta(OriginalVisualScaleMeta))
+        {
+            using var scale = n.GetMeta(OriginalVisualScaleMeta);
+            var original = scale.AsVector2();
+            if (n.Scale.IsEqualApprox(original * CombatVisualScaleMultiplier)) n.Scale = original;
+            n.RemoveMeta(OriginalVisualScaleMeta);
+        }
+        if (spine.HasMeta(OriginalRigMeta))
+        {
+            using var current = spine.Get("skeleton_data_res");
+            using var original = spine.GetMeta(OriginalRigMeta);
+            spine.RemoveMeta(OriginalRigMeta);
+            if (GodotObject.IsInstanceValid(_cachedSkeleton) && ReferenceEquals(current.AsGodotObject(), _cachedSkeleton))
+                spine.Set("skeleton_data_res", original);
+        }
+    }
+
     private static bool TryApplyHakimiSkeleton(NCreature creature, bool isRemote, string stage, out bool alreadyApplied)
     {
         alreadyApplied = false;
@@ -281,10 +436,13 @@ public static class CreatureVisualsPatch
             var spineNode = visuals.GetNodeOrNull<Node>("Visuals");
             if (spineNode == null || !GodotObject.IsInstanceValid(spineNode)) return false;
 
-            var skelData = ResourceLoader.Load<Resource>(SkelDataResPath);
+            WatchSkin(creature, spineNode);
+            if (SkinCompatGuard.ShouldYield(spineNode)) { YieldSkin(visuals, spineNode); return false; }
+            var skelData = OnDemand(SkelDataResPath, ref _skeletonRequested, ref _cachedSkeleton);
             if (skelData == null || !GodotObject.IsInstanceValid(skelData)) return false;
 
-            var current = spineNode.Get("skeleton_data_res").AsGodotObject();
+            using var prior = spineNode.Get("skeleton_data_res");
+            var current = prior.AsGodotObject();
             if (current != null && GodotObject.IsInstanceValid(current) && ReferenceEquals(current, skelData))
             {
                 ApplyCombatScaleCalibration(spineNode);
@@ -293,6 +451,7 @@ public static class CreatureVisualsPatch
                 return true;
             }
 
+            if (current != null && !spineNode.HasMeta(OriginalRigMeta)) spineNode.SetMeta(OriginalRigMeta, prior);
             spineNode.Set("skeleton_data_res", skelData);
             ApplyCombatScaleCalibration(spineNode);
             visuals.SetMeta(HakimiVisualAppliedMeta, true);
@@ -354,6 +513,11 @@ public static class CreatureVisualsPatch
         var visuals = __instance.Visuals;
         if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return;
 
+        var body = visuals.GetNodeOrNull<Node>("Visuals");
+        if (body == null || !GodotObject.IsInstanceValid(body)) return;
+        WatchSkin(__instance, body);
+        if (SkinCompatGuard.ShouldYield(body)) { YieldSkin(visuals, body); return; }
+
         // Postfix fallback if Visuals was not yet ready during Prefix
         if (GeminiSilentConfig.EnableSkeleton && !__state)
         {
@@ -366,17 +530,18 @@ public static class CreatureVisualsPatch
 
         // Attach GDScript director for every eligible Hakimi rig (local + co-op teammates when ReplaceTeammateSilent is on).
         // Remote teammates get rim-light, card animations, and status auras, with Space-3 fullscreen ultimate locked off.
-        if (GeminiSilentConfig.EnableSkeleton && ResourceLoader.Exists(DirectorScriptPath))
+        if (GeminiSilentConfig.EnableSkeleton && visuals.HasMeta(HakimiVisualAppliedMeta) && ResourceLoader.Exists(DirectorScriptPath))
         {
             try
             {
                 Node? director = visuals.GetNodeOrNull<Node>("HakimiDirector");
                 if (director == null || !GodotObject.IsInstanceValid(director))
                 {
-                    var script = ResourceLoader.Load<GDScript>(DirectorScriptPath);
+                    var script = OnDemand(DirectorScriptPath, ref _directorRequested, ref _cachedDirector);
                     if (script != null && GodotObject.IsInstanceValid(script))
                     {
                         director = new Node { Name = "HakimiDirector" };
+                        director.SetMeta(OwnedDirectorMeta, true);
                         director.SetScript(script);
                         visuals.AddChild(director);
                         director.Call("setup_director", visuals, (int)GeminiSilentConfig.EffectQuality);

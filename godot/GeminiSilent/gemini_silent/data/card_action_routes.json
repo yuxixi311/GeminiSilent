@@ -745,5 +745,319 @@
       "enemy_hit_allowed": false,
       "target_mode": "none"
     }
+  },
+  "colorless_routes": {
+    "alchemize": {
+      "anim": "card_brew_accelerant",
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_utility",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "anointed": {
+      "anim": "card_prepared",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "automation": {
+      "anim": "card_master_planner",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "beacon_of_hope": {
+      "anim": "card_deflect",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_party",
+      "enemy_hit_allowed": false,
+      "target_mode": "party_all"
+    },
+    "believe_in_you": {
+      "anim": "card_footwork",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_ally",
+      "enemy_hit_allowed": false,
+      "target_mode": "party_one"
+    },
+    "bolas": {
+      "anim": "card_combo_return",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
+    },
+    "calamity": {
+      "anim": "card_suppress",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "coordinate": {
+      "anim": "card_light_strike",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_ally",
+      "enemy_hit_allowed": false,
+      "target_mode": "party_one"
+    },
+    "dark_shackles": {
+      "anim": "card_suppress",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_debuff",
+      "enemy_hit_allowed": false,
+      "target_mode": "debuff_one"
+    },
+    "discovery": {
+      "anim": "card_prepared",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "dramatic_entrance": {
+      "anim": "card_combo_drive",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_aoe",
+      "enemy_hit_allowed": true,
+      "target_mode": "all_enemies"
+    },
+    "entropy": {
+      "anim": "card_wear_burst",
+      "rim": "emerald",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "equilibrium": {
+      "anim": "card_defend",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "eternal_armor": {
+      "anim": "card_defend",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "fasten": {
+      "anim": "card_deflect",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "finesse": {
+      "anim": "card_deflect",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "flash_of_steel": {
+      "anim": "card_light_strike",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
+    },
+    "hand_of_greed": {
+      "anim": "card_heavy_predator",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
+    },
+    "impatience": {
+      "anim": "card_prepared",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "jack_of_all_trades": {
+      "anim": "card_prepared",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "master_of_strategy": {
+      "anim": "card_master_planner",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "mayhem": {
+      "anim": "card_prepared",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "mind_blast": {
+      "anim": "card_combo_skewer",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
+    },
+    "nostalgia": {
+      "anim": "card_prepared",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "panache": {
+      "anim": "card_footwork",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "panic_button": {
+      "anim": "card_defend",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "prep_time": {
+      "anim": "card_wear_accuracy",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "prowess": {
+      "anim": "card_footwork",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "purity": {
+      "anim": "card_prepared",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "rally": {
+      "anim": "card_defend",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_party",
+      "enemy_hit_allowed": false,
+      "target_mode": "party_all"
+    },
+    "rolling_boulder": {
+      "anim": "card_deflect",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "scrawl": {
+      "anim": "card_prepared",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "secret_technique": {
+      "anim": "card_prepared",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "secret_weapon": {
+      "anim": "card_knife_trap",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "stratagem": {
+      "anim": "card_master_planner",
+      "rim": "prismatic",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_power_buff",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "the_bomb": {
+      "anim": "card_brew_accelerant",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_utility",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "thinking_ahead": {
+      "anim": "card_prepared",
+      "rim": "gold",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_draw_cycle",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "ultimate_defend": {
+      "anim": "card_defend",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "skill_defense_cloak",
+      "enemy_hit_allowed": false,
+      "target_mode": "self"
+    },
+    "ultimate_strike": {
+      "anim": "card_heavy_predator",
+      "rim": "cyan",
+      "luxury_tier": "tier_b",
+      "mechanic_boundary_class": "attack_single",
+      "enemy_hit_allowed": true,
+      "target_mode": "single_enemy"
+    }
   }
 }

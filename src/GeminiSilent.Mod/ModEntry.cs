@@ -83,15 +83,91 @@ public static class ModEntry
             GD.PushWarning("[GeminiSilent] BaseLib not loaded; running with default visual config (settings UI disabled).");
     }
 
+    private static void Isolate(string label, Action run)
+    {
+        try { run(); }
+        catch (Exception error)
+        {
+            var cause = error.GetBaseException();
+            string message = cause.Message.Replace('\r', ' ').Replace('\n', ' ');
+            GD.PushWarning($"[{ModId}] {label} skipped ({cause.GetType().Name}): {message}");
+        }
+    }
+
+    internal static Type[] LoadableTypes(Func<Type[]> enumerate, Action<string> warn)
+    {
+        try { return enumerate(); }
+        catch (ReflectionTypeLoadException error)
+        {
+            var available = error.Types.OfType<Type>().ToArray();
+            warn($"[{ModId}] Partial type load: continuing with {available.Length}/{error.Types.Length} types.");
+            return available;
+        }
+    }
+
+    // Preserve the prior installation order of overlapping optional hooks without resolving
+    // a single optional patch type in the initializer's JIT compilation.
+    private static readonly string[] LatePatchOrder =
+    [
+        "CardTrailPatch", "DreamForeground", "PulseForeground", "StrangleCue", "ShivStrikePatch",
+        "ShivFlightPatch", "FlaskWarmupPatch", "CharacterLoadWarmupPatch", "PoisonFlashPatch",
+        "PassiveDoseScope", "PassiveDosePatch"
+    ];
+
+    internal static void InstallPatches(IEnumerable<Type> available, Action<Type> install)
+    {
+        // Harmony's class processor ignores helpers without a patch annotation. Checking
+        // attributes before the boundary could itself fail when an attribute type moved.
+        foreach (var type in available.Where(t => t.Namespace == "GeminiSilent.Patches")
+                     .OrderBy(t => Array.IndexOf(LatePatchOrder, t.Name)))
+            Isolate("patch " + type.FullName, () => install(type));
+    }
+
     private static void RefreshLiveModules()
     {
-        Patches.CardFramePatch.RefreshShaderParameters();
-        Patches.CreatureVisualsPatch.RefreshQualityTier();
-        Patches.CreatureVisualsPatch.RefreshCinemaOptions();
-        Patches.CharacterUiPatch.RefreshActivePortraits();
-        Patches.RelicIconPatch.RefreshRelicIconCache();
-        Patches.EnergyOrbPatch.RefreshActiveCounters();
-        Patches.LocalizationPatch.RefreshActiveTable();
+        Isolate("card frame refresh", () => Patches.CardFramePatch.RefreshShaderParameters());
+        Isolate("card hint refresh", () => Patches.CardClassHintPatch.RefreshActiveCards());
+        Isolate("quality refresh", () => Patches.CreatureVisualsPatch.RefreshQualityTier());
+        Isolate("cinema refresh", () => Patches.CreatureVisualsPatch.RefreshCinemaOptions());
+        Isolate("portrait refresh", () => Patches.CharacterUiPatch.RefreshActivePortraits());
+        Isolate("relic refresh", () => Patches.RelicIconPatch.RefreshRelicIconCache());
+        Isolate("orb refresh", () => Patches.EnergyOrbPatch.RefreshActiveCounters());
+        Isolate("localization refresh", () => Patches.LocalizationPatch.RefreshActiveTable());
+    }
+
+    private static int _released;
+    private static void HookExit()
+    {
+        if (Engine.GetMainLoop() is SceneTree tree)
+            tree.Root.TreeExiting += ReleasePresentationCaches;
+    }
+
+    // Release only explicit GeminiSilent-owned cache roots, never dispose host-borrowed
+    // textures/materials or scan third-party fields. TreeExiting is on Godot's main thread.
+    private static void ForgetLegacyCache(Type owner, string field)
+    {
+        var member = owner.GetField(field, BindingFlags.Static | BindingFlags.NonPublic);
+        if (member == null) return; // Optional patch absent in a host/build.
+        if (member.GetValue(null) is System.Collections.IDictionary cache) cache.Clear();
+        else if (!member.IsInitOnly) member.SetValue(null, null);
+    }
+
+    internal static void ReleasePresentationCaches()
+    {
+        if (Interlocked.Exchange(ref _released, 1) != 0) return;
+        Isolate("card hint release", () => Patches.CardClassHintPatch.DisposeCachedResources());
+        Isolate("card frame release", () => Patches.CardFramePatch.DisposeCachedResources());
+        Isolate("combat resource release", () => Patches.CreatureVisualsPatch.DisposeCachedResources());
+        Isolate("skin observer release", () => Patches.SkinCompatGuard.StopObserving());
+        Isolate("trail shader release", () => ForgetLegacyCache(typeof(Patches.CardTrailPatch), "_trailShader"));
+        Isolate("card portrait release", () => ForgetLegacyCache(typeof(Patches.CardPortraitPatch), "TextureCache"));
+        Isolate("UI textures release", () => ForgetLegacyCache(typeof(Patches.CharacterUiPatch), "TextureCache"));
+        Isolate("compressed UI textures release", () => ForgetLegacyCache(typeof(Patches.CharacterUiPatch), "CompressedCache"));
+        Isolate("settings observers release", () =>
+        {
+            AppDomain.CurrentDomain.AssemblyLoad -= AssemblySeen;
+            ModManager.OnModDetected -= ObserveLoadedMod;
+        });
     }
 
     public static void Initialize()
@@ -99,55 +175,13 @@ public static class ModEntry
         if (Interlocked.Exchange(ref _initialized, 1) != 0) return;
         try
         {
-            StartOptionalSettings();
-
+            Isolate("optional settings", StartOptionalSettings);
+            Isolate("exit hook", HookExit);
             _harmony = new Harmony("com.yuxixi311.geminisilent");
-            // These patches decorate cards in flight. A conflicting cosmetic
-            // hook must not stop character, UI and scene patches from loading.
-            foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
-            {
-                if (type.Namespace != typeof(Patches.LocalizationPatch).Namespace) continue;
-                if (type == typeof(Patches.DreamForeground) ||
-                    type == typeof(Patches.PulseForeground) ||
-                    type == typeof(Patches.StrangleCue) ||
-                    type == typeof(Patches.CardTrailPatch) ||
-                    type == typeof(Patches.FlaskWarmupPatch) ||
-                    type == typeof(Patches.CharacterLoadWarmupPatch) ||
-                    type == typeof(Patches.ShivStrikePatch) ||
-                    type == typeof(Patches.ShivFlightPatch) ||
-                    type == typeof(Patches.PoisonFlashPatch) ||
-                    type == typeof(Patches.PassiveDoseScope) ||
-                    type == typeof(Patches.PassiveDosePatch)) continue;
-                _harmony.CreateClassProcessor(type).Patch();
-            }
-            try
-            {
-                _harmony.CreateClassProcessor(typeof(Patches.CardTrailPatch)).Patch();
-            }
-            catch (Exception ex)
-            {
-                GD.PushWarning($"[{ModId}] Card trail compatibility fallback: {ex}");
-            }
-
-            // A third-party hook or a renamed method may disable one extra effect.
-            foreach (var extra in new[] {
-                typeof(Patches.DreamForeground), typeof(Patches.PulseForeground),
-                typeof(Patches.StrangleCue),
-                typeof(Patches.ShivStrikePatch), typeof(Patches.ShivFlightPatch),
-                typeof(Patches.FlaskWarmupPatch),
-                typeof(Patches.CharacterLoadWarmupPatch),
-                typeof(Patches.PoisonFlashPatch), typeof(Patches.PassiveDoseScope),
-                typeof(Patches.PassiveDosePatch)
-            })
-            {
-                try { _harmony.CreateClassProcessor(extra).Patch(); }
-                catch (Exception ex) { GD.PushWarning($"[{ModId}] {extra.Name} compatibility fallback: {ex}"); }
-            }
-
-            // Immediately apply localization to active table in case LocManager initialized prior to ModEntry
-            Patches.LocalizationPatch.RefreshActiveTable();
-
-            GD.Print($"[{ModId}] Initialized cleanly (v1.0.9, affects_gameplay=false).");
+            var available = LoadableTypes(Assembly.GetExecutingAssembly().GetTypes, message => GD.PushWarning(message));
+            InstallPatches(available, t => _harmony.CreateClassProcessor(t).Patch());
+            Isolate("startup localization", () => Patches.LocalizationPatch.RefreshActiveTable());
+            GD.Print($"[{ModId}] Initialization finished (v1.0.9, affects_gameplay=false).");
         }
         catch (Exception ex)
         {

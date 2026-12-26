@@ -37,6 +37,7 @@ Write-Output "Offline test outputs $work"
 foreach ($source in @(
     'src/GeminiSilent.Mod/GeminiSilentConfig.cs',
     'src/GeminiSilent.Mod/Patches/CreatureVisualsPatch.cs',
+    'src/GeminiSilent.Mod/Patches/SkinCompatGuard.cs',
     'src/GeminiSilent.Mod/Patches/CutInPatch.cs',
     'tests/DamageImpact/Cases.cs',
     'tests/DamageImpact/Doubles.cs',

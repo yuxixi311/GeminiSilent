@@ -67,7 +67,7 @@ static class StartupCases
             && GeminiSilentConfig.PoisonLethalDamageThreshold == 40 && GeminiSilentConfig.CardFrameShimmerSpeed == 1.0, "runtime defaults independent of optional UI");
         var props = typeof(GeminiSilentConfig).GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Where(p => p.Name != "LocalPlayerOnly" && p.Name != "Instance").ToArray();
-        Check(props.Length == 17 && props.Where(p => p.PropertyType == typeof(bool)).All(p => p.GetValue(null) is true), "17 available settings and all visual switches on by default");
+        Check(props.Length == 18 && props.Where(p => p.PropertyType == typeof(bool)).All(p => p.GetValue(null) is true), "18 available settings and all visual switches on by default");
         Console.WriteLine($"  physical-no-BaseLib passed={count}/{count}; complete patch enumeration + localization");
         return 0;
     }

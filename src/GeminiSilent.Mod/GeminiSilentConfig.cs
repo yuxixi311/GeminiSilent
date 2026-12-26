@@ -30,6 +30,8 @@ public sealed class GeminiSilentConfig
 
     public static bool EnableCardFrame { get; set; } = true;
 
+    public static bool EnableCardClassHint { get; set; } = true;
+
     public static bool EnableCardArt { get; set; } = true;
 
     public static bool EnableIcons { get; set; } = true;

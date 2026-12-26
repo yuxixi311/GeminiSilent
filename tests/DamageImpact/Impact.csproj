@@ -12,6 +12,7 @@
     <!-- Run the production handlers against deterministic in-memory doubles. -->
     <Compile Include="$(ModDir)/GeminiSilentConfig.cs" />
     <Compile Include="$(ModDir)/Patches/CreatureVisualsPatch.cs" />
+    <Compile Include="$(ModDir)/Patches/SkinCompatGuard.cs" />
     <Compile Include="$(ModDir)/Patches/CutInPatch.cs" />
   </ItemGroup>
 </Project>

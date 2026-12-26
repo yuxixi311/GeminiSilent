@@ -16,7 +16,7 @@ public static class CardFramePatch
     private static ShaderMaterial? _cachedMaterial;
     private static bool _loadAttempted;
 
-    private static ShaderMaterial? GetOrLoadMaterial()
+    internal static ShaderMaterial? GetOrLoadMaterial()
     {
         if (_cachedMaterial != null && GodotObject.IsInstanceValid(_cachedMaterial))
         {
@@ -40,6 +40,18 @@ public static class CardFramePatch
             GD.PushWarning($"[{ModEntry.ModId}] Could not load custom card frame material: {ex.Message}");
         }
         return _cachedMaterial;
+    }
+
+    internal static bool Owns(Material? material) => _cachedMaterial != null &&
+        GodotObject.IsInstanceValid(_cachedMaterial) && material == _cachedMaterial;
+
+    public static void DisposeCachedResources()
+    {
+        // Other active views or the game's resource cache may still own this resource.
+        if (_cachedMaterial != null && GodotObject.IsInstanceValid(_cachedMaterial)
+            && _cachedMaterial.GetReferenceCount() == 1) _cachedMaterial.Dispose();
+        _cachedMaterial = null;
+        _loadAttempted = false;
     }
 
     public static void RefreshShaderParameters()

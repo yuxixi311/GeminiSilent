@@ -13,6 +13,9 @@ namespace GeminiSilent
 }
 namespace GeminiSilent.Patches
 {
+    // This damage/cut-in fixture does not install the transition/warmup Harmony hooks.
+    // The actual skin guard is linked, while warmup teardown has no state in this process.
+    public static class FlaskWarmupPatch { public static void DisposeCachedResources() { } }
     public static class LocalizationPatch { public static string GetActiveLocaleCode() => "eng"; }
     public static class KillShowPatch
     {
@@ -48,29 +51,73 @@ namespace HarmonyLib
 }
 namespace Godot
 {
-    public record StringName(string Value);
+    public record StringName(string Value)
+    {
+        public static implicit operator StringName(string value) => new(value);
+    }
     public record struct Vector2(float X, float Y)
     {
         public static Vector2 Zero => default;
         public static Vector2 operator *(Vector2 v, float k) => new(v.X * k, v.Y * k);
+        public bool IsEqualApprox(Vector2 other) => MathF.Abs(X - other.X) <= 1e-5f && MathF.Abs(Y - other.Y) <= 1e-5f;
     }
-    public record struct Variant(object? Value)
+    public enum Error { Ok, Failed }
+    public record struct Callable(Action Action) { public static Callable From(Action action) => new(action); }
+    public record struct Variant(object? Value) : IDisposable
     {
         public Vector2 AsVector2() => (Vector2)Value!;
         public GodotObject? AsGodotObject() => Value as GodotObject;
+        public void Dispose() { } // No native handle in the managed-only double.
     }
     public class GodotObject
     {
+        public enum ConnectFlags { Deferred = 1 }
+        private static ulong _nextId;
+        private static readonly Dictionary<ulong, WeakReference<GodotObject>> Instances = [];
+        private readonly ulong _id = ++_nextId;
         public bool Valid = true;
+        protected GodotObject() => Instances.Add(_id, new(this));
         public static bool IsInstanceValid(GodotObject? obj) => obj?.Valid == true;
+        public ulong GetInstanceId() => _id;
+        public static GodotObject? InstanceFromId(ulong id) =>
+            Instances.TryGetValue(id, out var reference) && reference.TryGetTarget(out var obj) && IsInstanceValid(obj) ? obj : null;
     }
-    public class Resource : GodotObject;
+    public class Resource : GodotObject { public string ResourcePath { get; set; } = ""; }
     public class Script : Resource;
-    public class GDScript : Script;
+    public class GDScript : Script
+    {
+        public bool HasMethod(string name) => name is "prime_first_draw" or "dispose_shared_resources";
+        public Variant Call(string name, params object[] args) => new(null);
+    }
     public static class ResourceLoader
     {
+        // Deterministic memory-only completion. Real async loading/fences are exercised by the
+        // separate GPU performance fixture, not by this damage event contract.
+        public enum ThreadLoadStatus { InvalidResource, InProgress, Failed, Loaded }
+        private static readonly Dictionary<string, Resource> Cache = [];
+        private static readonly HashSet<string> Pending = [];
         public static bool Exists(string path) => true;
-        public static T Load<T>(string path) where T : new() => new();
+        public static bool HasCached(string path) => Cache.ContainsKey(path);
+        public static Resource? GetCachedRef(string path) => Cache.GetValueOrDefault(path);
+        public static T Load<T>(string path) where T : Resource
+        {
+            if (!Cache.TryGetValue(path, out var res))
+            {
+                res = path.EndsWith(".gd", StringComparison.Ordinal) ? new GDScript() : new Resource();
+                res.ResourcePath = path;
+                Cache.Add(path, res);
+            }
+            return (T)res;
+        }
+        public static Error LoadThreadedRequest(string path, string typeHint, bool useSubThreads)
+        {
+            if (!Pending.Add(path)) return Error.Failed;
+            _ = Load<Resource>(path);
+            return Error.Ok;
+        }
+        public static ThreadLoadStatus LoadThreadedGetStatus(string path) =>
+            Pending.Contains(path) ? ThreadLoadStatus.Loaded : ThreadLoadStatus.InvalidResource;
+        public static Resource? LoadThreadedGet(string path) => Pending.Remove(path) ? GetCachedRef(path) : null;
     }
     public class Node : GodotObject
     {
@@ -80,7 +127,22 @@ namespace Godot
         public Dictionary<string, Node> Children = [];
         public Dictionary<string, object> Properties = [];
         public List<(string Method, object[] Args)> Calls = [];
-        public void AddChild(Node node) => Children[node.Name] = node;
+        public Node? Parent { get; private set; }
+        private readonly Dictionary<string, List<Callable>> _signals = [];
+        public void AddChild(Node node) { Children[node.Name] = node; node.Parent = this; }
+        public void RemoveChild(Node node)
+        {
+            if (Children.GetValueOrDefault(node.Name) == node) { Children.Remove(node.Name); node.Parent = null; }
+        }
+        public bool HasSignal(string name) => _signals.ContainsKey(name);
+        public Error Connect(string name, Callable callback, uint flags)
+        {
+            if (!_signals.TryGetValue(name, out var slots)) return Error.Failed;
+            slots.Add(callback);
+            return Error.Ok;
+        }
+        public bool IsInsideTree() => Parent != null && IsInstanceValid(this);
+        public void QueueFree() => Queued = true;
         public T? GetNodeOrNull<T>(string name) where T : Node => Children.GetValueOrDefault(name) as T;
         public void SetScript(Script script) { }
         public bool HasMethod(string name) => !MissingMethods.Contains(name);
@@ -90,12 +152,18 @@ namespace Godot
             Calls.Add((name, args));
         }
         public Variant Get(string name) => new(Properties.GetValueOrDefault(name));
-        public void Set(string name, object value) => Properties[name] = value;
+        public void Set(string name, object value)
+        {
+            if (value is Variant variant) value = variant.Value!;
+            Properties[name] = value;
+        }
         public bool HasMeta(StringName name) => Properties.ContainsKey(name.Value);
         public void SetMeta(StringName name, object value) => Set(name.Value, value);
         public Variant GetMeta(StringName name) => Get(name.Value);
+        public void RemoveMeta(StringName name) => Properties.Remove(name.Value);
     }
     public class Node2D : Node { public Vector2 Scale = new(1, 1); }
+    public class SubViewport : Node;
     public class CanvasLayer : Node { public int Layer; }
     public class SceneTree { public Node Root = new(); }
     public static class Engine

@@ -70,7 +70,10 @@ static class Cases
             "EnableKillShow", "ShivKillChainThreshold", "PoisonLethalDamageThreshold",
             "EffectQuality", "CardFrameShimmerSpeed", "ReplaceTeammateSilent"
         };
-        Check(legacyKeys.SetEquals(settings.Select(p => p.Name)), "D: all 17 original persistence keys");
+        Check(legacyKeys.SetEquals(settings.Select(p => p.Name).Where(n => n != "EnableCardClassHint")), "D: all 17 original persistence keys");
+        var ordered = settings.OrderBy(p => p.MetadataToken).Select(p => p.Name).ToArray();
+        Check(Array.IndexOf(ordered, "EnableCardClassHint") == Array.IndexOf(ordered, "EnableCardFrame") + 1,
+            "B3 switch directly follows the frame in CoreModules");
         var speed = uiType.GetProperty(nameof(GeminiSilentConfig.CardFrameShimmerSpeed))!;
         var slider = speed.GetCustomAttribute<ConfigSliderAttribute>();
         Check(slider != null && slider.Range == (0.0,2.0,0.1) && slider.Format == "{0:0.0}x", "slider metadata preserved");
@@ -92,7 +95,7 @@ static class Cases
         }
         foreach (var level in Enum.GetNames<QualityPreset>()) keys.Add(Key("EffectQuality") + "." + level);
         Console.WriteLine($"  config={settings.Length}, expected keys={keys.Count}, zh={Ui(true).Count}, en={Ui(false).Count}");
-        Check(settings.Length == 17 && keys.Count == 41, "config contract");
+        Check(settings.Length == 18 && keys.Count == 43, "config contract");
         foreach (bool zh in new[] {true, false})
         {
             var table = Ui(zh);

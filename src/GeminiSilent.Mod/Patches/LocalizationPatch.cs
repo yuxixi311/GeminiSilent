@@ -67,6 +67,9 @@ public static class LocalizationPatch
         ["GEMINISILENT-ENABLE_CARD_FRAME.title"] = "启用蓝紫星夜幻彩卡框",
         ["GEMINISILENT-ENABLE_CARD_FRAME.hover.desc"] = "为静默猎手卡牌应用蓝紫星夜微光着色器卡框。",
 
+        ["GEMINISILENT-ENABLE_CARD_CLASS_HINT.title"] = "启用五类手牌色彩提示",
+        ["GEMINISILENT-ENABLE_CARD_CLASS_HINT.hover.desc"] = "用宝石色牌匾、卡框微光和画框下沿区分攻击、能力、施毒、格挡与通用技能，不更改原版牌型文字。",
+
         ["GEMINISILENT-ENABLE_CARD_ART.title"] = "启用 92 张原创猫娘卡面",
         ["GEMINISILENT-ENABLE_CARD_ART.hover.desc"] = "替换全部 89 张静默猎手卡牌及 3 张衍生/先古牌的满血高清卡面插画。",
 
@@ -128,6 +131,9 @@ public static class LocalizationPatch
 
         ["GEMINISILENT-ENABLE_CARD_FRAME.title"] = "Enable Starlit Prismatic Card Frame",
         ["GEMINISILENT-ENABLE_CARD_FRAME.hover.desc"] = "Applies the shimmering blue-violet starlit shader frame to Silent cards.",
+
+        ["GEMINISILENT-ENABLE_CARD_CLASS_HINT.title"] = "Show Five Card Class Accents",
+        ["GEMINISILENT-ENABLE_CARD_CLASS_HINT.hover.desc"] = "Subtle rim, plaque and portrait accents distinguish attacks, powers, poison, block and utility skills. The original type labels stay unchanged.",
 
         ["GEMINISILENT-ENABLE_CARD_ART.title"] = "Enable All 92 Custom Card Portraits",
         ["GEMINISILENT-ENABLE_CARD_ART.hover.desc"] = "Replaces all 89 Silent cards plus 3 generated/ancient cards with full-bleed lossless portraits.",

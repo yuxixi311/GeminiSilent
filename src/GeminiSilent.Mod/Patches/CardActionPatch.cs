@@ -169,23 +169,27 @@ public static class CardActionPatch
             // Fallback to CLR card class name below
         }
 
-        // The regular colourless pool shares a single visual cue. Preserve the real
-        // card in all game callbacks and never claim a modded look-alike.
+        // Only the verified regular pool opts into secondary visual routes. Preserve
+        // the actual card, target and resolution; never claim a modded look-alike.
         if (card is Shockwave) return "shockwave";
         if (card.GetType().Assembly == typeof(Shockwave).Assembly && entry is (
-                "ALCHEMIZE" or "ANOINTED" or "AUTOMATION" or "BEACON_OF_HOPE" or "BEAT_DOWN"
-                or "BELIEVE_IN_YOU" or "BOLAS" or "CALAMITY" or "CATASTROPHE" or "COORDINATE"
-                or "DARK_SHACKLES" or "DISCOVERY" or "DRAMATIC_ENTRANCE" or "ENTROPY" or "EQUILIBRIUM"
-                or "ETERNAL_ARMOR" or "FASTEN" or "FINESSE" or "FISTICUFFS" or "FLASH_OF_STEEL"
-                or "GANG_UP" or "GOLD_AXE" or "HAND_OF_GREED" or "HIDDEN_GEM" or "HUDDLE_UP"
-                or "IMPATIENCE" or "INTERCEPT" or "JACK_OF_ALL_TRADES" or "JACKPOT" or "KNOCKDOWN"
-                or "LIFT" or "MASTER_OF_STRATEGY" or "MAYHEM" or "MIMIC" or "MIND_BLAST"
-                or "MY_SHINIES" or "NOSTALGIA" or "OMNISLICE" or "PANACHE" or "PANIC_BUTTON"
-                or "PREP_TIME" or "PRODUCTION" or "PROLONG" or "PROWESS" or "PURITY"
-                or "RALLY" or "REND" or "RESTLESSNESS" or "ROLLING_BOULDER" or "SALVO"
-                or "SCRAWL" or "SECRET_TECHNIQUE" or "SECRET_WEAPON" or "SEEKER_STRIKE" or "SPLASH"
-                or "STRATAGEM" or "TAG_TEAM" or "THE_BALL" or "THE_BOMB" or "THE_GAMBIT"
-                or "THINKING_AHEAD" or "THRUMMING_HATCHET" or "ULTIMATE_DEFEND" or "ULTIMATE_STRIKE" or "VOLLEY"))
+                "ALCHEMIZE" or "ANOINTED" or "AUTOMATION" or "BEACON_OF_HOPE" or "BELIEVE_IN_YOU"
+                or "BOLAS" or "CALAMITY" or "COORDINATE" or "DARK_SHACKLES" or "DISCOVERY"
+                or "DRAMATIC_ENTRANCE" or "ENTROPY" or "EQUILIBRIUM" or "ETERNAL_ARMOR" or "FASTEN"
+                or "FINESSE" or "FLASH_OF_STEEL" or "HAND_OF_GREED" or "IMPATIENCE" or "JACK_OF_ALL_TRADES"
+                or "MASTER_OF_STRATEGY" or "MAYHEM" or "MIND_BLAST" or "NOSTALGIA" or "PANACHE"
+                or "PANIC_BUTTON" or "PREP_TIME" or "PROWESS" or "PURITY" or "RALLY"
+                or "ROLLING_BOULDER" or "SCRAWL" or "SECRET_TECHNIQUE" or "SECRET_WEAPON" or "STRATAGEM"
+                or "THE_BOMB" or "THINKING_AHEAD" or "ULTIMATE_DEFEND" or "ULTIMATE_STRIKE"))
+            return entry.ToLowerInvariant();
+        // The remaining 26 share the voyage. Keep this list disjoint so an opt-in
+        // cannot silently lose its own scene when the two lookups are reordered.
+        if (card.GetType().Assembly == typeof(Shockwave).Assembly && entry is (
+                "BEAT_DOWN" or "CATASTROPHE" or "FISTICUFFS" or "GANG_UP" or "GOLD_AXE"
+                or "HIDDEN_GEM" or "HUDDLE_UP" or "INTERCEPT" or "JACKPOT" or "KNOCKDOWN"
+                or "LIFT" or "MIMIC" or "MY_SHINIES" or "OMNISLICE" or "PRODUCTION"
+                or "PROLONG" or "REND" or "RESTLESSNESS" or "SALVO" or "SEEKER_STRIKE"
+                or "SPLASH" or "TAG_TEAM" or "THE_BALL" or "THE_GAMBIT" or "THRUMMING_HATCHET" or "VOLLEY"))
             return "neutral_voyage";
         if (!IsSilentOrShivCard(card, entry)) return null;
 
@@ -260,7 +264,31 @@ public static class CardActionPatch
             var target = cardPlay.Target;
             var targetPos = Vector2.Zero;
             bool hasTarget = target != null && TryGetCreatureVfxPosition(combatRoom, target, out targetPos);
-            if (hasTarget) targetPositions.Add(targetPos);
+            if (cardKey is "beacon_of_hope" or "believe_in_you" or "coordinate" or "rally")
+            {
+                // These cues point only to live player seats. Never substitute the caster,
+                // an enemy, or a fixed screen lane when an ally has left the battle.
+                if (creature.CombatState is ICombatState party)
+                {
+                    bool wholeParty = cardKey is "beacon_of_hope" or "rally";
+                    foreach (var ally in party.PlayerCreatures)
+                    {
+                        if (ReferenceEquals(ally, creature) || !ally.IsAlive || !ally.IsPlayer
+                            || (!wholeParty && !ReferenceEquals(ally, target))) continue;
+                        var seat = combatRoom.GetCreatureNode(ally);
+                        if (seat == null || !GodotObject.IsInstanceValid(seat) || !seat.IsInsideTree()
+                            || seat.IsQueuedForDeletion() || !ReferenceEquals(seat.Entity, ally)) continue;
+                        // NCreature's floor anchor, not VfxSpawnPosition (which can be at the face).
+                        if (seat.GlobalPosition.IsFinite()) targetPositions.Add(seat.GlobalPosition);
+                    }
+                }
+            }
+            else if (cardKey is "dark_shackles" or "bolas" or "flash_of_steel" or "hand_of_greed" or "mind_blast" or "ultimate_strike")
+            {
+                if (hasTarget && target is { IsEnemy: true, IsAlive: true } && targetPos.IsFinite())
+                    targetPositions.Add(targetPos);
+            }
+            else if (hasTarget) targetPositions.Add(targetPos);
 
             var allEnemyPositions = new Godot.Collections.Array();
             try

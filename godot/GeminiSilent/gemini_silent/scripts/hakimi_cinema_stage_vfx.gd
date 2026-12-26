@@ -548,6 +548,7 @@ const VIOLET := preload("res://gemini_silent/scripts/hakimi_violet_scenes.gd")
 const MOON := preload("res://gemini_silent/scripts/hakimi_moonlit_scenes.gd")
 const DEAL := preload("res://gemini_silent/scripts/hakimi_deal_scenes.gd")
 const DEAL_KEYS := ["acrobatics", "expertise", "prepared", "survivor", "nightmare", "calculated_gamble"]
+const COLORLESS := preload("res://gemini_silent/scripts/hakimi_colorless_scenes.gd")
 const KEEL := preload("res://gemini_silent/scripts/hakimi_keel_scenes.gd")
 const KEEL_KEYS := ["hidden_daggers", "storm_of_steel", "shadow_step", "knife_trap", "reflex", "tactician", "neutral_voyage"]
 const MOON_KEYS := ["deflect","dodge_and_roll","blur","shadowmeld","mirage"]
@@ -747,7 +748,7 @@ func clear_active() -> void:
 	_cast_points.clear()
 	_cut_count = -1
 	_cast_tension = 1
-	if _active_card_key == "blade_dance" and is_instance_valid(_back_canvas):
+	if (_active_card_key == "blade_dance" or COLORLESS.KEYS.has(_active_card_key)) and is_instance_valid(_back_canvas):
 		_back_canvas.material = _add_mat
 	_guarded_at = -1.0
 	_throw_beat = -1
@@ -774,6 +775,8 @@ func _uses_cast_points() -> bool:
 
 
 func _select_visual_mode() -> String:
+	if COLORLESS.KEYS.has(_active_card_key):
+		return "colorless_scene"
 	if _active_card_key in LOCAL_POWER_KEYS:
 		return "skill_scene"
 	if _uses_cast_points():
@@ -863,6 +866,27 @@ func trigger_for_route(route_info: Dictionary, target_world_positions: Array = [
 			_front_canvas.z_index = -_front_root.z_index
 	elif _active_anim == "card_brew_bouncing_flask":
 		_launch28 = Vector2(326., -567.)
+	if _active_mode == "colorless_scene":
+		# All ink is behind the caster. Keep ally/debuff cast anchors separate
+		# from the enemy impact list; neither asks the game for an outcome.
+		_duration_sec = 1.15
+		_active_enemy_hit_allowed = _active_enemy_hit_allowed and _active_target_mode in ["single_enemy", "all_enemies"]
+		if is_instance_valid(_back_canvas):
+			_back_canvas.material = null
+			var anchors := all_enemy_world_positions if _active_target_mode == "all_enemies" else target_world_positions
+			if _active_target_mode in ["single_enemy", "all_enemies", "debuff_one", "party_one", "party_all"]:
+				for wp in anchors:
+					if wp is Vector2 and wp.is_finite():
+						var local := _back_canvas.to_local(wp)
+						if local.is_finite() and not _cast_points.has(local):
+							_cast_points.append(local)
+							if _active_target_mode in ["single_enemy", "debuff_one", "party_one"]:
+								break
+		_targets_local.clear()
+		if _active_enemy_hit_allowed:
+			_targets_local.assign(_cast_points)
+		_update_nodes_for_time()
+		return
 	if _active_mode == "skill_scene" and is_instance_valid(_front_root):
 		if _active_card_key in APOTHECARY_KEYS:
 			_active_enemy_hit_allowed = false
@@ -973,6 +997,9 @@ func _rim_tint_color() -> Color:
 
 
 func _update_nodes_for_time() -> void:
+	if _active_mode == "colorless_scene":
+		if is_instance_valid(_back_canvas): _back_canvas.queue_redraw()
+		return
 	# clear_active already hid pooled sprites at the transition. Skill scenes
 	# draw only these canvases and never need to walk the sprite pool per tick.
 	if _active_mode == "skill_scene":
@@ -1879,6 +1906,9 @@ func _draw_stage_canvas(c: CinemaStageCanvas, layer_id: String) -> void:
 		return
 	var t := _elapsed_sec
 	var dur := maxf(0.80, _duration_sec)
+	if _active_mode == "colorless_scene":
+		if layer_id == "back": COLORLESS.paint(c, _active_card_key, t, _quality_tier, _cast_points, _front_seat, _rear_seat)
+		return
 	if _active_mode == "skill_scene":
 		# Both layers sample the same play clock. Never leave a far arc
 		# on the foreground canvas after the corresponding blade has crossed.
@@ -2049,6 +2079,7 @@ func get_debug_state() -> Dictionary:
 		"shiv_conjure_count": _shiv_conjure_peak_count,
 		"enemy_hit_count": _effect_enemy_hit_count,
 		"resolved_target_count": _targets_local.size(),
+		"colorless_anchor_count": _cast_points.size() if _active_mode == "colorless_scene" else 0,
 		"hose_stream_nodes": 0,
 		"noxious_fog_peak_alpha": snappedf(_noxious_fog_peak_alpha, 0.001),
 		"shield_visible_ever": _shield_visible_ever,

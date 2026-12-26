@@ -37,6 +37,13 @@ internal static class FlaskWarmupPatch
     private static Scope Requested => GeminiSilentConfig.EffectQuality != QualityPreset.Low
         && GeminiSilentConfig.EnableExtendedCombatVfx ? Scope.Stage : Scope.Native;
     private static bool busy;
+    private static Session? activeSession;
+    internal static void DisposeCachedResources()
+    {
+        activeSession?.Stop();
+        Session.ClearPaintCaches();
+        prepared = peerPrepared = null;
+    }
     private static Scope? prepared, peerPrepared;
     private static bool Prepared => prepared == Requested;
     private static bool Enabled => GeminiSilentConfig.EnableMod && GeminiSilentConfig.EnableSkeleton
@@ -51,11 +58,13 @@ internal static class FlaskWarmupPatch
     {
         try
         {
-            if (busy || Prepared || !Enabled || player?.Character is not Silent ||
+            if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || player?.Character is not Silent ||
                 __result == null || __result.IsCompleted || !__instance.IsInsideTree() ||
                 !__instance.Transition.IsVisibleInTree() ||
                 __instance.Transition.GetNodeOrNull<Control>("SimpleTransition") is not { } cover ||
                 cover.Modulate.A <= 0f) return;
+            CreatureVisualsPatch.PrewarmSkeletonResource();
+            if (Prepared || !Enabled) return;
             var tree = __instance.GetTree();
             var session = new Session(tree, __instance, __result, Requested);
             session.Start();
@@ -67,7 +76,7 @@ internal static class FlaskWarmupPatch
     // Only use the existing character load window. Never extend it or attach to combat.
     internal static void DuringCharacterLoad(Task load)
     {
-        if (busy || !Enabled || load == null || load.IsCompleted) return;
+        if (busy || !GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton || load == null || load.IsCompleted) return;
         var game = NGame.Instance;
         // The runtime sets LocalContext.NetId only on Launch, after this load.
         // Inspect the existing service; never assign or override a network ID.
@@ -81,6 +90,8 @@ internal static class FlaskWarmupPatch
             if (Trace) GD.Print("[GeminiSilent] No eligible local character load window.");
             return;
         }
+        CreatureVisualsPatch.PrewarmSkeletonResource();
+        if (!Enabled) return;
         var scope = Requested;
         bool peers = manager?.NetService?.Type is NetGameType.Host or NetGameType.Client;
         if (peers ? peerPrepared == scope : Prepared) return;
@@ -99,13 +110,15 @@ internal static class FlaskWarmupPatch
         private const string Exhaust = "res://scenes/vfx/ui/card/vfx_card_exhaust.tscn";
         public void Start()
         {
+            activeSession = this;
             tree.ProcessFrame += Step;
             busy = true;
             if (Trace) GD.Print(coveredOnly ? "[GeminiSilent] Flask preparation started under transition."
                 : "[GeminiSilent] Flask preparation started during character load.");
         }
-        private void Stop()
+        public void Stop()
         {
+            if (ReferenceEquals(activeSession, this)) activeSession = null;
             busy = false;
             if (GodotObject.IsInstanceValid(tree)) tree.ProcessFrame -= Step;
             // Drop only our queue references. The game owns the resident materials.
@@ -288,6 +301,14 @@ internal static class FlaskWarmupPatch
 
         private static GDScript? poisonImpact;
         private static readonly Shader?[] PaintShaders = new Shader?[8];
+        public static void ClearPaintCaches()
+        {
+            edge = null;
+            poisonImpact = null;
+            Array.Clear(PaintShaders);
+            nextMethod = firstDrawPass = 0;
+        }
+
         private void PrimeCanvas(int index)
         {
             if (view == null) return;
@@ -478,6 +499,18 @@ internal static class FlaskWarmupPatch
         }
 
 
+        private static int firstDrawPass;
+        private void EnsureViewport()
+        {
+            if (view != null) return;
+            view = new SubViewport {
+                Size = new Vector2I(64,64), World2D = new World2D(), Disable3D = true,
+                GuiDisableInput = true, Msaa2D = tree.Root.Msaa2D, UseHdr2D = tree.Root.UseHdr2D,
+                RenderTargetUpdateMode = SubViewport.UpdateMode.Always
+            };
+            tree.Root.AddChild(view);
+        }
+
         private void Step()
         {
             try
@@ -508,6 +541,16 @@ internal static class FlaskWarmupPatch
                         return;
                     }
                     sawCover = true;
+                }
+                // Never await or extend the native load task. Poll only while its existing window is open.
+                CreatureVisualsPatch.PrewarmSkeletonResource();
+                // Keep this separate from the native GPU particle budget. A work coupon
+                // is tiny, draw-only and disappears after one draw; no combat actor is constructed.
+                if (scope == Scope.Stage && firstDrawPass < 3 && (ticks & 1) != 0 && Covered(game))
+                {
+                    EnsureViewport();
+                    if (CreatureVisualsPatch.TryPrimeFirstDraw(view!, firstDrawPass))
+                    { ++firstDrawPass; return; }
                 }
                 if (ticks % 2 != 0)
                 {
@@ -679,22 +722,14 @@ internal static class FlaskWarmupPatch
                     }
                     return;
                 }
-                if (view == null)
-                {
-                    view = new SubViewport {
-                        Size = new Vector2I(64,64), World2D = new World2D(), Disable3D = true,
-                        GuiDisableInput = true, Msaa2D = tree.Root.Msaa2D, UseHdr2D = tree.Root.UseHdr2D,
-                        RenderTargetUpdateMode = SubViewport.UpdateMode.Always
-                    };
-                    tree.Root.AddChild(view);
-                }
+                EnsureViewport();
                 var particles = new GpuParticles2D {
                     Emitting = false, Amount = 2, Material = item.paint, Texture = item.texture,
                     ProcessMaterial = item.kernel, Position = new Vector2(32,32), OneShot = true,
                     UseFixedSeed = true, Seed = 30, Explosiveness = 1f, Lifetime = 0.15,
                     VisibilityRect = new Rect2(-64,-64,128,128)
                 };
-                view.AddChild(particles);
+                view!.AddChild(particles);
                 particles.Emitting = true;
                 submitted++;
                 if (Trace) GD.Print($"[GeminiSilent] Flask preparation frame={Engine.GetProcessFrames()} pass={submitted}");

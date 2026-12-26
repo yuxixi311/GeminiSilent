@@ -1,3 +1,4 @@
+@static_unload
 extends Node
 ## HakimiDirector (Module B-3 Full Rollout — Flagship Production Cinema Engine!)
 ## Drives:
@@ -66,6 +67,7 @@ const GHOST_POOL_SIZE := 4
 
 var _visuals: Node = null
 var _spine_sprite: Node = null
+var _previous_rim: Material
 var _rim_mat: ShaderMaterial = null
 var _quality_tier: int = 2
 var _ward_wait:=0.
@@ -91,10 +93,15 @@ var _card_action_lock_timer: float = 0.0
 var _last_anim_name: String = "idle_loop"
 
 # Data-driven 92-card route cache + active-card rim override latch
-var _card_routes_loaded: bool = false
-var _card_routes: Dictionary = {}
-var _card_routes_compact: Dictionary = {}
-var _canonical_route_count: int = 0
+# Scene-independent cache. No actor, viewport, track entry or per-rig mutable material belongs here.
+static var _shared_resources: Dictionary = {}
+static var _shared_textures: Dictionary = {}
+static var _shared_gradients: Dictionary = {}
+static var _shared_add: CanvasItemMaterial
+static var _card_routes_loaded: bool = false
+static var _card_routes: Dictionary = {}
+static var _card_routes_compact: Dictionary = {}
+static var _canonical_route_count: int = 0
 var _active_card_rim_override: String = ""
 var _active_card_rim_anim: String = ""
 var _active_card_rim_started: bool = false
@@ -187,15 +194,74 @@ func setup_director(visuals_node: Node, quality_tier: int = 2) -> void:
 	_apply_rim_uniforms()
 
 
+# A draw-only coupon for native idle loading ticks: same painted geometry and canvas
+# variants as first combat use, but no actor, combat scene, card or effect callback.
+class FirstPaint extends Node2D:
+	const RainPaint := preload("res://gemini_silent/scripts/hakimi_sky_scenes.gd")
+	const Storm := preload("res://gemini_silent/scripts/hakimi_storm_scenes.gd")
+	var pass_id: int
+	func _draw() -> void:
+		var points: Array[Vector2] = [Vector2(410,-180), Vector2(630,-230)]
+		var no_times: Array[float] = []
+		match pass_id:
+			1: RainPaint.paint(self,"dagger_spray",.18,.56,2,points,0)
+			2: Storm.paint(self,"leading_strike",.13,2,points,0,no_times)
+
+
+static func prime_first_draw(view: SubViewport, pass_id: int) -> void:
+	if not is_instance_valid(view) or not view.is_inside_tree() or pass_id < 0 or pass_id > 2:
+		return
+	if pass_id == 0:
+		# Actual poison-impact brush at one sample, with no enemy or combat model.
+		var mote := preload("res://gemini_silent/scripts/hakimi_poison_impact.gd").new()
+		mote.position = Vector2(32,32)
+		mote.scale = Vector2(.16,.16)
+		view.add_child(mote)
+		mote.setup_poison_impact("deadly_poison",Vector2(150,180),2)
+		mote.set_process(false)
+		mote._age = .19
+		RenderingServer.frame_post_draw.connect(mote.queue_free, CONNECT_ONE_SHOT)
+		return
+	var coupon := FirstPaint.new()
+	coupon.pass_id = pass_id
+	coupon.scale = Vector2(.065,.065)
+	coupon.position = Vector2(8,44)
+	view.add_child(coupon)
+	RenderingServer.frame_post_draw.connect(coupon.queue_free, CONNECT_ONE_SHOT)
+
+
+static func dispose_shared_resources() -> void:
+	_card_routes_loaded = false
+	_canonical_route_count = 0
+	_card_routes.clear()
+	_card_routes_compact.clear()
+	_shared_resources.clear()
+	_shared_textures.clear()
+	_shared_gradients.clear()
+	_shared_add = null
+
+
+static func _template(path: String) -> Resource:
+	if not _shared_resources.has(path):
+		if not ResourceLoader.exists(path):
+			return null
+		var res := ResourceLoader.load(path)
+		if res != null:
+			_shared_resources[path] = res
+	return _shared_resources.get(path)
+
+
 func _attach_rim_material() -> void:
 	if not is_instance_valid(_spine_sprite):
 		return
 	if _rim_mat == null and ResourceLoader.exists(RIM_MATERIAL_PATH):
-		var loaded = ResourceLoader.load(RIM_MATERIAL_PATH)
+		var loaded = _template(RIM_MATERIAL_PATH)
 		if loaded is ShaderMaterial:
 			_rim_mat = loaded.duplicate() as ShaderMaterial
 	if is_instance_valid(_rim_mat):
 		_rim_mat.set_shader_parameter("quality_tier", _quality_tier)
+		if _spine_sprite.has_method("get_normal_material"):
+			_previous_rim = _spine_sprite.call("get_normal_material")
 		if _spine_sprite.has_method("set_normal_material"):
 			_spine_sprite.call("set_normal_material", _rim_mat)
 		else:
@@ -269,48 +335,15 @@ func _setup_vfx_layer() -> void:
 	_fullscreen_ult_layer.follow_viewport_enabled = false
 	host.add_child(_fullscreen_ult_layer)
 
-	var skel_data = _spine_sprite.get("skeleton_data_res")
-	var base_ghost_mat: ShaderMaterial = null
-	if ResourceLoader.exists(GHOST_MATERIAL_PATH):
-		var gm = ResourceLoader.load(GHOST_MATERIAL_PATH)
-		if gm is ShaderMaterial:
-			base_ghost_mat = gm
-
-	_ghost_pool.clear()
-	if skel_data != null and is_instance_valid(skel_data):
-		for i in range(GHOST_POOL_SIZE):
-			var gs = ClassDB.instantiate("SpineSprite")
-			if gs == null:
-				break
-			gs.name = "GhostClone_%d" % (i + 1)
-			gs.set("skeleton_data_res", skel_data)
-			if gs.has_method("set_update_mode"):
-				gs.call("set_update_mode", 2)
-			if gs.has_method("set_time_scale"):
-				gs.call("set_time_scale", 0.0)
-			if gs is Node2D:
-				(gs as Node2D).z_index = 0
-				(gs as Node2D).visible = false
-			var gmat: ShaderMaterial = null
-			if base_ghost_mat != null:
-				gmat = base_ghost_mat.duplicate() as ShaderMaterial
-				if gs.has_method("set_normal_material"):
-					gs.call("set_normal_material", gmat)
-				if gs.has_method("set_additive_material"):
-					gs.call("set_additive_material", gmat)
-			_ghost_layer.add_child(gs)
-			_ghost_pool.append({
-				"sprite": gs, "mat": gmat, "active": false, "age": 0.0,
-				"fade_sec": 0.45, "start_alpha": 0.76, "start_x": 0.0, "drift_x": -24.0,
-			})
-
 	_particles_root = Node2D.new()
 	_particles_root.name = "ParticlesRoot"
 	_particles_root.z_index = 6
 	_vfx_layer.add_child(_particles_root)
 
-	_add_canvas_mat = CanvasItemMaterial.new()
-	_add_canvas_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	if _shared_add == null:
+		_shared_add = CanvasItemMaterial.new()
+		_shared_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_add_canvas_mat = _shared_add
 
 	_impact_canvas = DirectorImpactCanvas.new()
 	_impact_canvas.name = "DirectorImpactFxCanvas"
@@ -321,11 +354,17 @@ func _setup_vfx_layer() -> void:
 	_stage_vfx_front.add_child(_impact_canvas)
 	_setup_impact_art()
 
-	var tex_star := _make_star4_texture(32)
-	var tex_needle := _make_needle_texture(24, 8)
-	var tex_bubble := _make_bubble_texture(28)
-	var tex_mote := _make_star4_texture(24)
-	var tex_shard := _make_shard_texture(28, 16)
+	if _shared_textures.is_empty():
+		_shared_textures["tex_star"] = _make_star4_texture(32)
+		_shared_textures["tex_needle"] = _make_needle_texture(24, 8)
+		_shared_textures["tex_bubble"] = _make_bubble_texture(28)
+		_shared_textures["tex_mote"] = _make_star4_texture(24)
+		_shared_textures["tex_shard"] = _make_shard_texture(28, 16)
+	var tex_star: Texture2D = _shared_textures["tex_star"]
+	var tex_needle: Texture2D = _shared_textures["tex_needle"]
+	var tex_bubble: Texture2D = _shared_textures["tex_bubble"]
+	var tex_mote: Texture2D = _shared_textures["tex_mote"]
+	var tex_shard: Texture2D = _shared_textures["tex_shard"]
 
 	_register_burst_emitter("burst_starlight_prismatic", tex_star, 26, 0.56, 0.35, CPUParticles2D.EMISSION_SHAPE_SPHERE, 115.0, Vector2.ZERO, Vector2(0.0, -1.0), 180.0, 130.0, 380.0, Vector2(0.0, 110.0), 0.30, 0.78, 0.0, 0.0, 0.0, [Color(0.973, 0.988, 1.0, 0.85), Color(0.220, 1.0, 1.0, 0.76), Color(1.0, 0.486, 0.973, 0.68), Color(1.0, 0.878, 0.459, 0.45), Color(1.0, 0.486, 0.973, 0.0)])
 	_register_burst_emitter("burst_shield_sparks", tex_needle, 32, 0.38, 0.32, CPUParticles2D.EMISSION_SHAPE_SPHERE, 22.0, Vector2.ZERO, Vector2(0.65, -0.75), 78.0, 220.0, 560.0, Vector2(0.0, 480.0), 0.55, 1.25, 0.0, 0.0, 0.0, [Color(1.0, 0.968, 0.839, 1.0), Color(1.0, 0.878, 0.459, 0.95), Color(1.0, 0.482, 0.161, 0.82), Color(0.902, 0.180, 0.302, 0.45), Color(0.902, 0.180, 0.302, 0.0)])
@@ -351,15 +390,17 @@ func _setup_vfx_layer() -> void:
 	_ambient_emitter.gravity = Vector2(0.0, -10.0)
 	_ambient_emitter.scale_amount_min = 0.22
 	_ambient_emitter.scale_amount_max = 0.46
-	var amb_grad := Gradient.new()
-	amb_grad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
-	amb_grad.colors = PackedColorArray([Color(0.55, 0.75, 1.0, 0.0), Color(0.55, 0.88, 1.0, 0.38), Color(1.0, 0.65, 0.96, 0.30), Color(1.0, 0.88, 0.50, 0.0)])
-	_ambient_emitter.color_ramp = amb_grad
+	if not _shared_gradients.has("ambient"):
+		var amb_grad := Gradient.new()
+		amb_grad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+		amb_grad.colors = PackedColorArray([Color(0.55, 0.75, 1.0, 0.0), Color(0.55, 0.88, 1.0, 0.38), Color(1.0, 0.65, 0.96, 0.30), Color(1.0, 0.88, 0.50, 0.0)])
+		_shared_gradients["ambient"] = amb_grad
+	_ambient_emitter.color_ramp = _shared_gradients["ambient"]
 	_ambient_emitter.emitting = (_quality_tier >= 2)
 	_worn_layer.add_child(_ambient_emitter)
 
 	if ResourceLoader.exists(PERSISTENT_AURAS_SCRIPT_PATH):
-		var pa_script = ResourceLoader.load(PERSISTENT_AURAS_SCRIPT_PATH)
+		var pa_script = _template(PERSISTENT_AURAS_SCRIPT_PATH)
 		if pa_script != null:
 			_persistent_auras = Node.new()
 			_persistent_auras.name = "HakimiCinemaAuras"
@@ -369,7 +410,7 @@ func _setup_vfx_layer() -> void:
 			_persistent_auras.call("set_auras_enabled", _persistent_auras_enabled)
 
 	if ResourceLoader.exists(STAGE_VFX_SCRIPT_PATH):
-		var sv_script = ResourceLoader.load(STAGE_VFX_SCRIPT_PATH)
+		var sv_script = _template(STAGE_VFX_SCRIPT_PATH)
 		if sv_script != null:
 			_stage_vfx = Node.new()
 			_stage_vfx.name = "HakimiCinemaStageVfx"
@@ -379,7 +420,7 @@ func _setup_vfx_layer() -> void:
 			_stage_vfx.call("set_extended_vfx_enabled", _extended_combat_vfx_enabled)
 
 	if ResourceLoader.exists(FULLSCREEN_ULT_SCRIPT_PATH):
-		var fu_script = ResourceLoader.load(FULLSCREEN_ULT_SCRIPT_PATH)
+		var fu_script = _template(FULLSCREEN_ULT_SCRIPT_PATH)
 		if fu_script != null:
 			_fullscreen_ult = Node.new()
 			_fullscreen_ult.name = "HakimiCinemaFullscreenUlt"
@@ -421,16 +462,18 @@ func _register_burst_emitter(id: String, tex: Texture2D, base_amount: int, lifet
 		p.angular_velocity_max = ang_vel
 	elif id == "burst_shield_sparks":
 		p.particle_flag_align_y = false
-	var grad := Gradient.new()
-	var n := colors.size()
-	var offs := PackedFloat32Array()
-	var cols := PackedColorArray()
-	for i in range(n):
-		offs.append(float(i) / float(max(1, n - 1)))
-		cols.append(colors[i])
-	grad.offsets = offs
-	grad.colors = cols
-	p.color_ramp = grad
+	if not _shared_gradients.has(id):
+		var grad := Gradient.new()
+		var n := colors.size()
+		var offs := PackedFloat32Array()
+		var cols := PackedColorArray()
+		for i in range(n):
+			offs.append(float(i) / float(max(1, n - 1)))
+			cols.append(colors[i])
+		grad.offsets = offs
+		grad.colors = cols
+		_shared_gradients[id] = grad
+	p.color_ramp = _shared_gradients[id]
 	_particles_root.add_child(p)
 	_particle_emitters[id] = {"node": p, "base_amount": base_amount}
 
@@ -709,14 +752,46 @@ func trigger_prismatic_overdrive(duration_sec: float = 0.56) -> void:
 	_apply_rim_uniforms()
 
 
+func _allocate_ghost_slot() -> bool:
+	if _ghost_pool.size() >= GHOST_POOL_SIZE or not is_instance_valid(_ghost_layer):
+		return false
+	var skel_data = _spine_sprite.get("skeleton_data_res")
+	if not is_instance_valid(skel_data):
+		return false
+	var base_ghost_mat := _template(GHOST_MATERIAL_PATH) as ShaderMaterial
+	var gs = ClassDB.instantiate("SpineSprite")
+	if gs == null:
+		return false
+	gs.name = "GhostClone_%d" % (_ghost_pool.size() + 1)
+	gs.set("skeleton_data_res", skel_data)
+	if gs.has_method("set_update_mode"):
+		gs.call("set_update_mode", 2)
+	if gs.has_method("set_time_scale"):
+		gs.call("set_time_scale", 0.0)
+	if gs is Node2D:
+		(gs as Node2D).z_index = 0
+		(gs as Node2D).visible = false
+	var gmat: ShaderMaterial = null
+	if base_ghost_mat != null:
+		gmat = base_ghost_mat.duplicate() as ShaderMaterial
+		if gs.has_method("set_normal_material"):
+			gs.call("set_normal_material", gmat)
+		if gs.has_method("set_additive_material"):
+			gs.call("set_additive_material", gmat)
+	_ghost_layer.add_child(gs)
+	_ghost_pool.append({
+		"sprite": gs, "mat": gmat, "active": false, "age": 0.0,
+		"fade_sec": 0.45, "start_alpha": 0.76, "start_x": 0.0, "drift_x": -24.0,
+	})
+	return true
+
+
 func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
-	if _quality_tier <= 0 or _ghost_pool.is_empty():
+	if _quality_tier <= 0:
 		return false
 	if not is_instance_valid(_spine_sprite) or not (_spine_sprite is Node2D):
 		return false
-	var max_ghosts := mini(2 if _quality_tier == 1 else GHOST_POOL_SIZE, _ghost_pool.size())
-	if max_ghosts <= 0:
-		return false
+	var max_ghosts := 2 if _quality_tier == 1 else GHOST_POOL_SIZE
 
 	var sep := "|" if payload.contains("|") else ":"
 	var parts := payload.strip_edges().split(sep, false)
@@ -751,8 +826,21 @@ func spawn_ghost_snapshot(payload: String = "cyan|0.78|0.52") -> bool:
 	if anim_name == "":
 		return false
 
+	# Prefer an already-idle snapshot. Allocate another full Spine rig only for overlap.
 	var slot_idx := _ghost_cursor % max_ghosts
-	_ghost_cursor += 1
+	for i in range(mini(max_ghosts, _ghost_pool.size())):
+		var candidate := (_ghost_cursor + i) % mini(max_ghosts, _ghost_pool.size())
+		if not bool(_ghost_pool[candidate]["active"]):
+			slot_idx = candidate
+			break
+	if slot_idx >= _ghost_pool.size():
+		if not _allocate_ghost_slot():
+			return false
+	elif bool(_ghost_pool[slot_idx]["active"]) and _ghost_pool.size() < max_ghosts:
+		slot_idx = _ghost_pool.size()
+		if not _allocate_ghost_slot():
+			return false
+	_ghost_cursor = slot_idx + 1
 	var g: Dictionary = _ghost_pool[slot_idx]
 	var gs = g["sprite"]
 	if not is_instance_valid(gs):
@@ -1077,19 +1165,19 @@ func _setup_impact_art() -> void:
 	var glint_path := LIB + "vfx_hd_08a_starburst_impact.png"
 	var shard_path := LIB + "vfx_hd_08c_crystal_shard.png"
 	if ResourceLoader.exists(glint_path):
-		_impact_glint = load(glint_path)
+		_impact_glint = _template(glint_path)
 	if ResourceLoader.exists(shard_path):
-		_impact_shard = load(shard_path)
+		_impact_shard = _template(shard_path)
 	if not ResourceLoader.exists(shield_path):
 		return
 	_ward = Sprite2D.new()
 	_ward.name = "ParryPrism"
-	_ward.texture = load(shield_path)
+	_ward.texture = _template(shield_path)
 	_ward.show_behind_parent = true
 	_ward.visible = false
 	if ResourceLoader.exists(SHINE):
 		var mat := ShaderMaterial.new()
-		mat.shader = load(SHINE)
+		mat.shader = _template(SHINE)
 		mat.set_shader_parameter("u_full_guard", true)
 		mat.set_shader_parameter("u_pulse_intensity", 0.025)
 		mat.set_shader_parameter("u_shine_speed", 1.0)
@@ -1097,7 +1185,7 @@ func _setup_impact_art() -> void:
 		_ward.material = mat
 	const PAGE := "res://gemini_silent/skeleton/hakimi_vfx.png"
 	if ResourceLoader.exists(PAGE):
-		var page := load(PAGE) as Texture2D
+		var page := _template(PAGE) as Texture2D
 		if page and page.get_size() == Vector2(2048, 2048):
 			_ward_halo = _ward_backing(page, Rect2(930, 10, 440, 440), "DefendHalo", Vector2(1.02, 0.76))
 			_ward_prism = _ward_backing(page, Rect2(10, 10, 460, 460), "DefendPrism", Vector2(1.10, 0.66))
@@ -1194,30 +1282,7 @@ func _ensure_card_routes_loaded() -> void:
 			f.close()
 			var parsed = JSON.parse_string(raw)
 			if parsed is Dictionary and parsed.has("routes") and parsed["routes"] is Dictionary:
-				var routes_dict: Dictionary = parsed["routes"]
-				for raw_key in routes_dict.keys():
-					var key := str(raw_key).strip_edges().to_lower()
-					var entry = routes_dict[raw_key]
-					if key == "" or not (entry is Dictionary):
-						continue
-					var anim_val := str(entry.get("anim", "")).strip_edges()
-					var rim_val := str(entry.get("rim", "")).strip_edges().to_lower()
-					if anim_val == "":
-						continue
-					if not (rim_val in VALID_CARD_RIMS):
-						rim_val = _default_rim_for_anim_name(anim_val)
-					var route := {
-						"card_key": key,
-						"anim": anim_val,
-						"rim": rim_val,
-						"luxury_tier": str(entry.get("luxury_tier", "tier_b")).strip_edges().to_lower(),
-						"mechanic_boundary_class": str(entry.get("mechanic_boundary_class", "skill_power_buff")).strip_edges().to_lower(),
-						"enemy_hit_allowed": bool(entry.get("enemy_hit_allowed", false)),
-						"target_mode": str(entry.get("target_mode", "none")).strip_edges().to_lower(),
-					}
-					_card_routes[key] = route
-					_card_routes_compact[key.replace("_", "")] = route
-					_canonical_route_count += 1
+				_index_routes(parsed["routes"], true)
 				if parsed.has("aliases") and parsed["aliases"] is Dictionary:
 					var aliases_dict: Dictionary = parsed["aliases"]
 					for raw_alias in aliases_dict.keys():
@@ -1229,6 +1294,8 @@ func _ensure_card_routes_loaded() -> void:
 							var compact_alias := alias_key.replace("_", "")
 							if not _card_routes_compact.has(compact_alias):
 								_card_routes_compact[compact_alias] = target_route
+				if parsed.get("colorless_routes") is Dictionary:
+					_index_routes(parsed["colorless_routes"], false)
 				loaded_ok = (_canonical_route_count > 0)
 
 	if not loaded_ok:
@@ -1246,6 +1313,33 @@ func _ensure_card_routes_loaded() -> void:
 				var ca: String = a.replace("_", "")
 				if not _card_routes_compact.has(ca):
 					_card_routes_compact[ca] = _card_routes[tk]
+
+
+func _index_routes(routes_dict: Dictionary, canonical: bool) -> void:
+	for raw_key in routes_dict.keys():
+		var key := str(raw_key).strip_edges().to_lower()
+		var entry = routes_dict[raw_key]
+		if key == "" or _card_routes.has(key) or _card_routes_compact.has(key.replace("_", "")) or not (entry is Dictionary):
+			continue
+		var anim_val := str(entry.get("anim", "")).strip_edges()
+		var rim_val := str(entry.get("rim", "")).strip_edges().to_lower()
+		if anim_val == "":
+			continue
+		if not (rim_val in VALID_CARD_RIMS):
+			rim_val = _default_rim_for_anim_name(anim_val)
+		var route := {
+			"card_key": key,
+			"anim": anim_val,
+			"rim": rim_val,
+			"luxury_tier": str(entry.get("luxury_tier", "tier_b")).strip_edges().to_lower(),
+			"mechanic_boundary_class": str(entry.get("mechanic_boundary_class", "skill_power_buff")).strip_edges().to_lower(),
+			"enemy_hit_allowed": bool(entry.get("enemy_hit_allowed", false)),
+			"target_mode": str(entry.get("target_mode", "none")).strip_edges().to_lower(),
+		}
+		_card_routes[key] = route
+		_card_routes_compact[key.replace("_", "")] = route
+		if canonical:
+			_canonical_route_count += 1
 
 
 func get_card_route_count() -> int:
@@ -1960,9 +2054,8 @@ func _spend_ward_echo(delta:float) -> void:
 	for echo in _ghost_pool:
 		if bool(echo["active"]):return
 	_ward_wait=0.
-	var n:=_ghost_cursor%maxi(1,mini(2 if _quality_tier==1 else GHOST_POOL_SIZE,_ghost_pool.size()))
 	if spawn_ghost_snapshot("cyan|0.40|0.39|-139"):
-		_ghost_pool[n]["from_ward"]=true
+		_ghost_pool[_ghost_cursor - 1]["from_ward"]=true
 
 func _update_ghost_pool(delta: float) -> void:
 	if _ghost_pool.is_empty():
@@ -2143,6 +2236,12 @@ func get_fps_audit_snapshot() -> Dictionary:
 
 func _exit_tree() -> void:
 	_sync_sonic_shiv(false)
+	# Only undo our own material. Never overwrite a replacement skin's new material.
+	if is_instance_valid(_spine_sprite) and is_instance_valid(_rim_mat) and _spine_sprite.has_method("get_normal_material"):
+		if _spine_sprite.call("get_normal_material") == _rim_mat:
+			_spine_sprite.call("set_normal_material", _previous_rim)
+	_previous_rim = null
+	_clear_all_ghosts()
 	_end_damage_impact()
 	if _applied_impact_offset != Vector2.ZERO:
 		_sync_vfx_layer_transform()

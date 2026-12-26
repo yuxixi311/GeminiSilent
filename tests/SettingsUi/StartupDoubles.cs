@@ -1,3 +1,10 @@
+namespace Godot
+{
+    internal static class Engine { public static object? GetMainLoop() => null; }
+    internal class SceneTree { public Window Root { get; } = new(); }
+    internal class Window { public event Action TreeExiting { add {} remove {} } }
+}
+
 namespace MegaCrit.Sts2.Core.Modding
 {
     internal class ModInitializerAttribute(string name) : Attribute { public string Name => name; }
@@ -19,8 +26,11 @@ namespace HarmonyLib
 
 namespace GeminiSilent.Patches
 {
-    internal static class CardFramePatch { public static int Calls; public static void RefreshShaderParameters() => Calls++; }
-    internal static class CreatureVisualsPatch { public static void RefreshQualityTier() {} public static void RefreshCinemaOptions() {} }
+    internal static class CardFramePatch { public static int Calls; public static void RefreshShaderParameters() => Calls++; public static void DisposeCachedResources() {} }
+    internal static class CardClassHintPatch { public static void RefreshActiveCards() {} public static void DisposeCachedResources() {} }
+    internal static class CardPortraitPatch {}
+    internal static class SkinCompatGuard { public static void StopObserving() {} }
+    internal static class CreatureVisualsPatch { public static void RefreshQualityTier() {} public static void RefreshCinemaOptions() {} public static void DisposeCachedResources() {} }
     internal static class CharacterUiPatch { public static void RefreshActivePortraits() {} }
     internal static class RelicIconPatch { public static void RefreshRelicIconCache() {} }
     internal static class EnergyOrbPatch { public static void RefreshActiveCounters() {} }
