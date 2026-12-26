@@ -27,7 +27,7 @@ internal sealed class LegacyFixture : IDisposable
             var m = doc.RootElement;
             Check(m.GetProperty("dependencies").GetArrayLength() == 0, name + " must not gate startup");
             Check(!m.GetProperty("affects_gameplay").GetBoolean(), name + " must stay cosmetic");
-            Check(m.GetProperty("version").GetString() == "1.0.9" && m.GetProperty("id").GetString() == "GeminiSilent", name + " ID & version");
+            Check(m.GetProperty("version").GetString() == "1.1.0" && m.GetProperty("id").GetString() == "GeminiSilent", name + " ID & version");
             Check(m.GetProperty("has_pck").GetBoolean() && m.GetProperty("has_dll").GetBoolean(), name + " package & module");
             Check(!m.TryGetProperty("min_game_version", out _) && !m.TryGetProperty("min_version", out _), name + " no version lock");
             var hasExtra = m.TryGetProperty("extra_pcks", out var extras);

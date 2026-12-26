@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../tools/SteamWorkshopPublisher/ShowcaseImage.cs" />
+    <Compile Include="../../tools/SteamWorkshopPublisher/WorkshopVdf.cs" />
   </ItemGroup>
 </Project>

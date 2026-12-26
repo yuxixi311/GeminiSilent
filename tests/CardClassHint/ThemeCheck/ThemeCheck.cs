@@ -60,6 +60,19 @@ public partial class ThemeCheck : Node
             }
 
             AssertLabel(Ink,false,"initial inherited");
+            // A recycled NCard can be ready and still outside the tree while
+            // a draw sets its model. The first presentation must survive that
+            // interval without a get_tree error or an unbound shared clock.
+            RemoveChild(card);
+            Check(card.IsNodeReady() && !card.IsInsideTree(), "pooled card awaiting reinsertion");
+            Present("Block");
+            Check(plaque.Material is ShaderMaterial, "reloaded before entering the hand");
+            AddChild(card);
+            var clock = patch.GetField("clockTree", BindingFlags.Static | BindingFlags.NonPublic)!;
+            Check((ulong)clock.GetValue(null)! == GetTree().GetInstanceId(), "clock bound for first detached presentation");
+            Check(plaque.Material is ShaderMaterial, "presentation survived reinsertion");
+            Present("Block",false);
+            AssertLabel(Ink,false,"detached presentation restored");
             foreach (var id in Classes)
             {
                 Present(id);

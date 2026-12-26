@@ -1,6 +1,12 @@
 // No Steam dependency. Pass the first GIF, optionally followed by --showcase-count 2|3|4
 // to decode every real image in the proposed release. The isolated fixtures below
 // exercise the multi-image planner even on older, single-GIF release branches.
+// --vdf-only works offline without a GIF, Steam client or Steamworks assembly.
+if (args is ["--vdf-only", var vdfPath, var descriptionPath, var notesPath]) {
+    WorkshopVdfTests.Run(vdfPath, descriptionPath, notesPath);
+    return;
+}
+
 int passed = 0;
 void Good(string test, bool ok)
 {
@@ -40,6 +46,8 @@ List<(uint? Index, string Name)> Plan(ShowcaseBatch batch, (string Name, bool Is
 
 Good("content-only", ShowcaseBatch.Open([]) == null);
 Good("legacy flag alone", ShowcaseBatch.Open(["--replace-gallery"]) == null);
+Reject("fixed slots without images", "--fixed-showcase-slots");
+Reject("repeated fixed slot option", [..opt(path), "--fixed-showcase-slots", "--fixed-showcase-slots"]);
 Reject("missing value", "--update-showcase");
 Reject("conflicting flags", [..opt(path), "--replace-gallery"]);
 Reject("duplicate flag", [..opt(path), ..opt(path)]);
@@ -58,6 +66,19 @@ Reject("wrong first image", multi(Path.Combine(Path.GetDirectoryName(path)!, upd
 using var lease = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 using var reviewed = ShowcaseBatch.Open([..opt(path), ..args.Skip(1)])!;
 int expected = args.Length == 1 ? 1 : int.Parse(args[2]);
+using (var strict = ShowcaseBatch.Open([..opt(path), ..args.Skip(1), "--fixed-showcase-slots"])!) {
+    var gallery = history.Concat(updates.Take(expected).Select(name => (Name: name, IsImage: true))).ToArray();
+    Good("fixed gallery covers exact size", strict.CanCover((uint)gallery.Length) &&
+        !strict.CanCover((uint)gallery.Length - 1) && !strict.CanCover((uint)gallery.Length + 1));
+    var steps = Plan(strict, gallery);
+    Good("fixed gallery only updates approved indices", steps.Count == expected &&
+        steps.Select((p, i) => p.Index == 6 + i && p.Name == updates[i]).All(b => b));
+    Bad("fixed gallery never appends", () => Plan(strict, gallery[..^1]));
+    Bad("failed lookup forgets old plan", () => strict.Stage((_, _) => true));
+    Bad("fixed gallery rejects interleaving", () => Plan(strict, [gallery[^1], ..gallery[..^1]]));
+    if (expected > 1) Bad("fixed gallery rejects swapped updates", () => Plan(strict,
+        [..history, ..gallery[history.Length..].Reverse()]));
+}
 var real = Plan(reviewed, history);
 Good($"decode {expected} reviewed images", real.Count == expected &&
     real.All(op => op.Index == null) && real.Select(op => op.Name).SequenceEqual(updates.Take(expected)));

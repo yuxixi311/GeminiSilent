@@ -1,0 +1,39 @@
+GeminiSilent v1.1.0  |  从手中的小刀到营火边
+
+91 张静默猎手卡牌和小刀共 92 张插画，以细墨线和水彩重新绘制。《压制》从地面仰望，《幽魂形态》贴近她升起的身影，两张先古牌都用竖幅满画。
+
+静默猎手本职牌和小刀的星夜卡框新增五色提示。攻击用玫红，能力用金色，技能再分为格挡冰蓝、施毒翠绿和通用紫色。牌型文字照旧，先古牌保留满画。安装 BaseLib 后可单独关闭「启用五类手牌色彩提示」。
+
+重新打磨 35 种常驻状态的画面。双倍伤害的火焰沿刀背游走，《融入暗影》在脚下泛起墨色涟漪。39 张无色牌各有出牌特效，含全部 13 张无色能力牌。部分卡牌共用角色动作。开启扩展战斗特效，选择中或高画质即可看到完整演出。低画质关闭舞台演出。
+
+两种睡姿都留在营火边。升级卡牌、生火、烹饪等 11 项原有营火互动各有实时动作与音效，实际选项随本局而定。
+
+BaseLib 改为可选。未安装时使用默认设置，安装后可打开设置页并沿用原配置。单人新开局时提前加载部分战斗资源，后续战斗复用角色骨骼数据，减少重复读取。识别到其他皮肤接管静默猎手时，哈基米会让出战斗模型。
+
+v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 的附加资源包加载、Skin Changer 和 Sts2SkinManager 的实机联动仍待验证。只改外观与演出，游戏规则照旧。工坊订阅与手动安装请二选一。
+角色原案 ZipZipPipe（胖次狐）。美术使用 AI 辅助制作。免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。
+
+下一版预告与反馈
+下一版计划继续打磨《鬼祟》的常驻效果。几种状态同时出现时，哪一种最难看清？欢迎附上截图、游戏版本与画质，在 Steam 创意工坊评论区或 GitHub Issues 留言。
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues
+
+GeminiSilent v1.1.0  |  From a Shiv in hand to a seat by the fire
+
+All 92 illustrations are redrawn in ink and watercolor, covering 91 Silent cards and Shiv. Two Ancient cards get vertical, full-bleed art. Look up at Suppress from ground level and follow the Silent as she rises in Wraith Form.
+
+On Silent cards and Shiv, the starlit frame uses rose for attacks and gold for powers. Skills use ice blue for block, emerald for poison and violet for utility. Type labels stay the same. Ancient cards keep their full art. With BaseLib, turn off Show Five Card Class Accents to keep the frame without the hints.
+
+We revisited 35 persistent effects. Double damage sends fire along the spines of her blades, while Shadowmeld ripples underfoot. 39 colorless cards have distinct on-play effects, including all 13 colorless powers. Some share character animations. Choose Medium or High and enable extended combat effects. Low disables stage effects.
+
+Both sleeping poses remain. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. The choices available still depend on your run.
+
+BaseLib is optional. Play with defaults without it, or use it for the settings page and your saved preferences. Starting a new solo run preloads some combat assets. Later fights reuse character rig data. If we detect another skin in control of the Silent, we leave its combat model in place.
+
+v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Loading extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified. Cosmetic only. Choose either Workshop or manual installation.
+Original character by ZipZipPipe（胖次狐）. AI-assisted art. Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
+
+Up next and feedback
+We plan to refine the persistent effect for Sneaky next. Which effect gets lost when several are active? Share a screenshot, game version and quality setting in the Steam Workshop comments or on GitHub Issues.
+https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758
+https://github.com/yuxixi311/GeminiSilent/issues

@@ -50,6 +50,12 @@ public static class CardActionPatch
 
     private static readonly ConditionalWeakTable<CardPlay, FinaleCue> Finales = new();
 
+    // The picker darkens the battlefield. Start the flourish once the host
+    // has resolved the selection, including an optional skip. Weak keys let
+    // cancelled plays disappear without holding a scene, card or GUI open.
+    private sealed record PickCue(CombatId? Combat, ulong DirectorId, string Key);
+    private static readonly ConditionalWeakTable<CardPlay, PickCue> Picks = new();
+
     // The kill tracker releases the exact play on turn change, interruption or combat reset.
     private static FinaleCue? ActiveFinale()
     {
@@ -257,8 +263,15 @@ public static class CardActionPatch
             var creature = cardPlay.Player.Creature;
             if (creature == null) return;
 
-            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(creature);
+            var director = CreatureVisualsPatch.PrepareCardDirector(combatRoom.GetCreatureNode(creature));
             if (director == null) return;
+
+            if (cardKey is "secret_weapon" or "secret_technique" or "discovery" or "purity" or "thinking_ahead")
+            {
+                Picks.AddOrUpdate(cardPlay, new PickCue(CombatManager.Instance.CurrentCombatId,
+                    director.GetInstanceId(), cardKey));
+                return;
+            }
 
             var targetPositions = new Godot.Collections.Array();
             var target = cardPlay.Target;
@@ -442,13 +455,40 @@ public static class CardActionPatch
             director.Call("trigger_card_action", card);
     }
 
+    private static void FinishPick(CardPlay play)
+    {
+        if (!Picks.TryGetValue(play, out var pick)) return;
+        Picks.Remove(play);
+        try
+        {
+            if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+                !GeminiSilentConfig.EnableCardDirector || !CombatManager.Instance.IsCurrentLiveCombat(pick.Combat))
+                return;
+            var director = CreatureVisualsPatch.TryFindLocalSilentDirector(play.Player.Creature);
+            if (director == null || !director.IsInsideTree() || director.GetInstanceId() != pick.DirectorId) return;
+
+            // Selection skills never target an opponent. Supply no hit positions.
+            using var targets = new Godot.Collections.Array();
+            using var enemies = new Godot.Collections.Array();
+            PlayAction(director, pick.Key, targets, enemies);
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[{ModEntry.ModId}] Search card visual skipped: {ex.Message}");
+        }
+    }
+
     // OnPlay has finished here. Decide before post-play effects can deal unrelated damage.
     // A kill alone is insufficient: the game may keep the fight alive (phases, other enemies).
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardPlayed))]
     [HarmonyPrefix]
     public static void ResolveFinalePrefix(CardPlay cardPlay)
     {
-        if (cardPlay != null) AttackCues.Remove(cardPlay);
+        if (cardPlay != null)
+        {
+            AttackCues.Remove(cardPlay);
+            FinishPick(cardPlay);
+        }
         if (cardPlay == null || !ReferenceEquals(cardPlay, KillShowPatch.ResolvingFinale)) return;
         try
         {

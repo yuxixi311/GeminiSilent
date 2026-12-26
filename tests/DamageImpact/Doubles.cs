@@ -129,12 +129,23 @@ namespace Godot
         public List<(string Method, object[] Args)> Calls = [];
         public Node? Parent { get; private set; }
         private readonly Dictionary<string, List<Callable>> _signals = [];
+        public bool IsInGroup(string name) => Engine.Tree.Groups.TryGetValue(name, out var set) && set.Contains(this);
+        public void AddToGroup(string name)
+        {
+            if (!Engine.Tree.Groups.TryGetValue(name, out var set)) Engine.Tree.Groups[name] = set = [];
+            set.Add(this);
+        }
         public void AddChild(Node node) { Children[node.Name] = node; node.Parent = this; }
         public void RemoveChild(Node node)
         {
             if (Children.GetValueOrDefault(node.Name) == node) { Children.Remove(node.Name); node.Parent = null; }
         }
         public bool HasSignal(string name) => _signals.ContainsKey(name);
+        public void DeclareSignal(string name) => _signals.TryAdd(name, []);
+        public void Emit(string name)
+        {
+            foreach (var cb in _signals[name].ToArray()) cb.Action();
+        }
         public Error Connect(string name, Callable callback, uint flags)
         {
             if (!_signals.TryGetValue(name, out var slots)) return Error.Failed;
@@ -142,6 +153,8 @@ namespace Godot
             return Error.Ok;
         }
         public bool IsInsideTree() => Parent != null && IsInstanceValid(this);
+        public bool ReadyNotified { get; set; } = true;
+        public bool IsNodeReady() => IsInsideTree() && ReadyNotified;
         public void QueueFree() => Queued = true;
         public T? GetNodeOrNull<T>(string name) where T : Node => Children.GetValueOrDefault(name) as T;
         public void SetScript(Script script) { }
@@ -165,7 +178,17 @@ namespace Godot
     public class Node2D : Node { public Vector2 Scale = new(1, 1); }
     public class SubViewport : Node;
     public class CanvasLayer : Node { public int Layer; }
-    public class SceneTree { public Node Root = new(); }
+    public class SceneTree
+    {
+        public Node Root = new();
+        public Dictionary<string, HashSet<Node>> Groups = [];
+        public Node[] GetNodesInGroup(string name) => Groups.TryGetValue(name, out var set)
+            ? set.Where(n => n.IsInsideTree()).ToArray() : [];
+        public bool HasGroup(string name) => GetNodesInGroup(name).Length != 0;
+        public event Action? ProcessFrame;
+        public int Observers => ProcessFrame?.GetInvocationList().Length ?? 0;
+        public void Step() { Time.Now += 260; ProcessFrame?.Invoke(); }
+    }
     public static class Engine
     {
         public static SceneTree Tree = new();
@@ -208,6 +231,7 @@ namespace MegaCrit.Sts2.Core.Entities.Creatures
         public Player? Player, PetOwner;
         public bool IsPlayer => Player != null;
         public int CurrentHp = 40, MaxHp = 60;
+        public bool IsAlive => CurrentHp > 0;
         public bool IsEnemy;
         public List<PowerModel> Powers = [];
     }
@@ -275,11 +299,15 @@ namespace MegaCrit.Sts2.Core.Nodes.Combat
     {
         public FakeSpine? SpineBody;
     }
-    public class FakeSpine
+    public class FakeSpine : IDisposable
     {
         public bool HasAnimation(string name) => true;
         public FakeSpine TryGetAnimationState() => this;
-        public void SetAnimation(string name, bool loop, int track) { }
+        public string? Current;
+        public int Restarts;
+        public FakeSpine? GetCurrent(int track) => Current == null ? null : this;
+        public void SetAnimation(string name, bool loop, int track) { Current = name; Restarts++; }
+        public void Dispose() { }
     }
 }
 namespace MegaCrit.Sts2.Core.Nodes.Rooms

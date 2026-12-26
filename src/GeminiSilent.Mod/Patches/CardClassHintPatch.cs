@@ -146,7 +146,7 @@ public static class CardClassHintPatch
             SetLabelContrast(card.GetNodeOrNull<Control>("%TypeLabel"), false);
         }
         Join(card, VisibleHints);
-        BindClock(card.GetTree());
+        BindClock();
     }
 
     private static void ApplyInlay(TextureRect? slot, Part part, Hint hint)
@@ -297,9 +297,11 @@ public static class CardClassHintPatch
             if (node is NCard card) Sync(card, true);
     }
 
-    private static void BindClock(SceneTree? tree)
+    private static void BindClock()
     {
-        if (tree == null || clockTree != 0) return;
+        // Reload can run on a pooled card before the hand adds it back to
+        // the tree. The clock belongs to the scene, independent of that card.
+        if (clockTree != 0 || Engine.GetMainLoop() is not SceneTree tree) return;
         clockTree = tree.GetInstanceId();
         tree.ProcessFrame += Tick;
     }

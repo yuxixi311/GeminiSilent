@@ -1,54 +1,79 @@
 # GeminiSilent · 哈基米陪你爬塔
 
-《杀戮尖塔 2》静默猎手全套外观 · A full skin for the Silent in *Slay the Spire 2*. Free, cosmetic only. Requires BaseLib.
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [下载与校验 / Releases](https://github.com/yuxixi311/GeminiSilent/releases) · [v1.1.0 更新日志 / Changelog](release/steam_workshop/changelog-1.1.0.txt) · [English](#english)
 
-**[Steam 创意工坊订阅 / Subscribe](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)**　·　[手动安装包 / ZIP](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.9/GeminiSilent-v1.0.9.zip)　·　[SHA-256](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.9/SHA256SUMS.txt)　·　[更新记录 / Release notes](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9)
+《杀戮尖塔 2》静默猎手的免费中英双语皮肤。从手牌、战斗动作到地图、商店与营火，只改外观和声音，游戏规则照旧。
 
-## v1.0.9 · 全动作零抽帧、联机队友同步与全路径死亡动画修复 | Zero-twitch transitions, co-op Silent sync & full defeat animation fix
+**v1.1.0 候选预览**　可下载版本以工坊和 Releases 为准。旧版仍可能需要 BaseLib。
 
-统一全 87 段动画连续微骨骼表情并对齐 83 段返待机轮廓消除头/脸/衣摆抽帧，补齐自然随动、全 74 动作右肘封口与双腿肤色校准；默认开启联机队友静默同步显示（战斗、营火、真假商人与头像，弹窗与全屏镜头仍仅限本地）；修复正常战斗阵亡与建筑师结局因结算跨层移动导致的跪地残留，全路径正常播放星辉消散与双刃双星退场演出。
+- 91 张本职牌和小刀共 92 张插画改用细墨线与水彩。《压制》从地面仰望，《幽魂形态》闭眼升起，两张先古牌均为竖幅满画。
+- 打磨 35 种常驻效果，包括刀背火焰与脚下涟漪。39 张无色牌各有出牌特效，含全部 13 张无色能力牌。部分卡牌共用角色动作。开启扩展战斗特效，选择中或高画质即可看到完整演出。低画质关闭舞台演出。
+- 两种睡姿之外，升级卡牌、烹饪等 11 项原有营火互动配上实时动作与声音。可用选项随本局而定。
 
-Unifies all 87 clips onto continuous micro-rig expressions with aligned idle silhouettes (zero face/head/cloth snaps), adds organic hair/neck/wrist follow-through, seals right elbows across 74 clips and matches leg skin tones; enables co-op teammate Silent skin sync by default (keeping cut-ins and fullscreen effects local); and fixes Game Over reparenting so normal combat losses and Architect defeats seamlessly play the starlight dissolve farewell instead of remaining stuck kneeling.
+### 从手牌到营火 / From hand to campfire
 
-### v1.0.8 · 挥刀光效、全局腿型与灵动待机表情热修复 | Close-cut VFX, smooth knees & live idle face
+v1.1.0 RC10 实机局部，单人高画质。Four close-ups from the same build on High.
 
-补齐《打击》《串刺》五层近身斩击光效，重构全 21 套战斗与待机动作的大腿/膝盖连续网格，像素级清理右脸颊划痕与发际断层，并回归原版粉金异色竖瞳分层微骨骼待机表情与实时光标眼动追踪。
-
-Restores five-layer close-cut slash VFX on Strike and Skewer, rebuilds the shared continuous leg mesh across all 21 combat/idle poses to eliminate thigh swelling and knee kinks, cleans a base cheek scratch and hairline gap, and restores Hakimi's live micro-rig idle expression with real-time cursor eye tracking.
-
-### v1.0.7 · 刀尖落下，双星接拍 | A duet for two Shivs
-
-打出《刀刃交响曲》，抬头看一眼。两颗星各领一个声部，旋律落下来时，你和队友手里都多了两张小刀。
-
-Play Blade Symphony and look up. Two stars trade notes. When the music settles, you and your teammate each have two new Shivs.
-
-| [刀刃交响曲 · Blade Symphony](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/04-Blade-Symphony.mp4) | [幻影之刃接防御 · Phantom Blades to Defend](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/01-Phantom-Guard.mp4) |
+| 从冰蓝色里找到格挡 / Spot the block card | 营火边点亮一张牌 / A touch by the fire |
 | --- | --- |
-| [![刀刃交响曲](release/steam_workshop/showcase/1.0.7/10_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/04-Blade-Symphony.mp4) | [![幻影之刃接防御](release/steam_workshop/showcase/1.0.7/07_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/01-Phantom-Guard.mp4) |
+| ![悬停后空翻](release/steam_workshop/showcase/1.1.0/07_update.gif) | ![营火锻造打击](release/steam_workshop/showcase/1.1.0/08_update.gif) |
+| **融入暗影 / Shadowmeld** | **秘密武器 / Secret Weapon** |
+| ![脚下泛起墨色涟漪](release/steam_workshop/showcase/1.1.0/09_update.gif) | ![选定打击后刀刃出匣](release/steam_workshop/showcase/1.1.0/10_update.gif) |
 
-| [飞镖接蛇咬 · Flechettes to Snakebite](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/02-Flechettes-Snakebite.mp4) | [调制与消影 · Concoct and Fade](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/03-Concoct-Fade.mp4) |
-| --- | --- |
-| [![飞镖接蛇咬](release/steam_workshop/showcase/1.0.7/08_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/02-Flechettes-Snakebite.mp4) | [![调制与消影](release/steam_workshop/showcase/1.0.7/09_update.gif)](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/03-Concoct-Fade.mp4) |
+### 看颜色找牌
 
-点击动图打开 MP4。高画质实机局部放大，刀刃交响曲放慢至约三分之二速，方便看双星起拍。其他三段为原速。
-Click a GIF for the MP4. Cropped gameplay on High. Blade Symphony plays at two-thirds speed. The other clips run at normal speed.
+看本职牌和小刀的牌匾、卡框边缘与插画下沿。攻击玫红、能力金色，技能分格挡冰蓝、施毒翠绿、通用紫色。先古牌不叠色，牌型文字保留。在 BaseLib 设置中关闭「启用五类手牌色彩提示」即可只留星夜框。
 
-## 安装 · Installation
+### 安装、排错与恢复
 
-- 订阅并启用 BaseLib 与 GeminiSilent，重启游戏，选择静默猎手。手装请解压本版 ZIP 到游戏的 `mods` 文件夹，保留四个子目录。手装和工坊只保留一种，换来源时先移出旧副本。
-- Enable BaseLib and subscribe on Steam, or extract the release ZIP into the game’s `mods` folder with all four subfolders intact. Keep one installation. Restart the game and choose the Silent.
-- 92 张卡图，本职与小刀覆盖 92 张，实测使用 66 段主动作。相近牌义共用部分动作。63 种常驻提示与即时演出配合。低画质会简化演出。支持简体中文和英文。
-- [实测范围与排查](docs/maintenance-1.0.9.md) · [反馈与建议 / Issues](https://github.com/yuxixi311/GeminiSilent/issues)
+1. **只保留一份。** 订阅并启用工坊版，或从 Releases 下载同版 ZIP 和 `SHA256SUMS.txt`，核对后按原结构解压到游戏的 `mods`。重启并选择静默猎手。
+2. **升级前先退出游戏。** 将手装旧版移出 `mods` 备份，另存游戏用户目录的 `mod_configs/GeminiSilent.cfg`（如有）。回退时先停用新订阅或移出新手装版，再放回旧版与对应配置，按旧版要求启用依赖并重启。
+3. **v1.1.0 可选装 BaseLib。** 不装时按默认值运行，装后可沿用配置、调整画质和队友外观。缺图先检查重复安装、漏解压和混用版本。识别到其他皮肤接管时会让出战斗模型。
 
-## 仓库核心文档
-- [开发路线图（ROADMAP.md）](ROADMAP.md) | [三轮 Teamwork 复盘与未解难题（RETROSPECTIVE.md）](RETROSPECTIVE.md) | [协作者接手快照（HANDOFF.md）](HANDOFF.md)
-- [Steam 创意工坊完整双语简介](docs/steam-workshop-description.md)
-- [决策记录（DECISIONS.md）](DECISIONS.md) | [项目状态（PROJECT_STATE.md）](PROJECT_STATE.md)
-- [角色美术设定圣经（docs/character-bible.md）](docs/character-bible.md) | [动画与特效宪法（docs/animation-and-vfx-constitution.md）](docs/animation-and-vfx-constitution.md)
-- [工程与协作规范（AGENTS.md）](AGENTS.md)
+单人新开局预载部分战斗资源，后续战斗复用骨骼数据。v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 附加包加载及 Skin Changer、Sts2SkinManager 实机联动待验证。详见[兼容记录](docs/workflow/WO-005-compat-notes.md)。
 
-## 署名与免费非商业同人声明
-- **角色原案致敬**：本角色形象致敬 B 站创作者 **ZipZipPipe（胖次狐）** 公开的《大AI和小AI们》Gemini 娘设定（[B站主页](https://space.bilibili.com/4168597) / [Pixiv 原作 P5](https://www.pixiv.net/artworks/148186519)），遵循原作者“开放分享、允许非商业再创作、禁止商业化”的公开说明。
-- **非官方免费声明**：**非 Google 官方、非 Mega Crit 官方**，100% 免费非商业同人 Mod；所有卡面、立绘、骨骼、特效、音效与代码均为本项目独立制作，绝不搬运其他第三方 Mod 资产或用于任何商业用途。
+**v1.0.7 战斗实录存档 / Earlier gameplay clips**
 
-—— 署名：**Gemini（Antigravity · Google DeepMind） × yuxixi311**
+[刀刃交响曲](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/04-Blade-Symphony.mp4) · [幻影之刃接防御](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/01-Phantom-Guard.mp4) · [飞镖接蛇咬](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/02-Flechettes-Snakebite.mp4) · [调制与消影](https://github.com/yuxixi311/GeminiSilent/releases/download/v1.0.7/03-Concoct-Fade.mp4)
+
+[工坊简介](docs/steam-workshop-description.md) · [路线图](ROADMAP.md) · [协作](AGENTS.md)
+
+### 署名与许可
+
+角色原案 [ZipZipPipe（胖次狐）](https://space.bilibili.com/4168597)《大AI和小AI们》[原作 P5](https://www.pixiv.net/artworks/148186519)。感谢原作者允许署名非商业再创作，原作者未参与模组制作。设定参考 shuaizenge/ai-girls、lmy414/ai-chan-sheets。游戏与静默猎手归 Mega Crit 所有。
+
+Gemini（Antigravity · Google DeepMind） × yuxixi311。美术使用 AI 辅助制作，由 yuxixi311 把关。免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。禁止商业使用。
+
+### 下一版预告与反馈
+
+下一版计划打磨《鬼祟》的常驻效果。队友攻击时，你能看清自己获得格挡吗？请带截图、游戏与模组版本、画质到 [Steam 创意工坊评论区](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) 或 [GitHub Issues](https://github.com/yuxixi311/GeminiSilent/issues) 留言。
+
+## English
+
+A free bilingual skin for the Silent in Slay the Spire 2. Cosmetic only.
+
+**v1.1.0 candidate preview.** Check Workshop or Releases for builds. Older versions may need BaseLib.
+
+- 92 ink and watercolor illustrations cover 91 Silent cards and Shiv. Suppress and Wraith Form get full-height Ancient art.
+- 35 persistent effects revisited. 39 colorless cards have distinct on-play effects, including all 13 colorless powers. Some share character animations. Choose Medium or High and enable extended combat effects. Low disables stage effects.
+- Both sleeping poses return. 11 existing rest site actions get real-time animation and sound. Choices depend on your run.
+
+### Finding block in your hand
+
+Check the rim and type plaque on Silent cards and Shiv. Rose marks attacks and gold marks powers. Skills use ice blue for block, emerald for poison and violet for utility. Ancient cards skip accents. Type labels stay intact. Turn off **Show Five Card Class Accents** in BaseLib to keep just the starlit frame.
+
+### Install, troubleshoot and restore
+
+1. Keep one copy. Subscribe and enable the Workshop version, or verify the release ZIP against its matching `SHA256SUMS.txt` and extract it into the game’s `mods` folder with subfolders intact. Restart and pick the Silent.
+2. Before upgrading, close the game. Move any manual install outside `mods` and back up `mod_configs/GeminiSilent.cfg` in the game’s user data folder if present. To roll back, disable the new subscription or move out the new manual copy. Restore the old files, settings and required dependencies, then restart.
+3. BaseLib is optional in v1.1.0. Play with defaults or install it to reuse settings and adjust quality and teammate skins. For missing art, check for duplicate installs, missing files or mixed versions. Detected third-party combat skins take priority.
+
+Solo runs preload assets and reuse rig data. v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified.
+
+### Credits and terms
+
+Character by [ZipZipPipe（胖次狐）](https://space.bilibili.com/4168597) from [大AI和小AI们, page 5](https://www.pixiv.net/artworks/148186519). The creator allows credited, non-commercial fan work and did not work on this mod. Game and Silent by Mega Crit. AI-assisted art directed by yuxixi311. Free, non-commercial fan work. Unaffiliated with Google or Mega Crit. No commercial use.
+
+### Up next and feedback
+
+We plan to refine the persistent effect for Sneaky next. Can you see your Silent gain Block when a teammate attacks? Share a screenshot, game and mod versions and quality setting in the [Steam Workshop comments](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) or on [GitHub Issues](https://github.com/yuxixi311/GeminiSilent/issues).

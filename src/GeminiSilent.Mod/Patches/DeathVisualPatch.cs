@@ -29,6 +29,19 @@ public static class DeathVisualPatch
 {
     public const string DeathVisualScriptPath = "res://gemini_silent_icons/scripts/hakimi_death_visual.gd";
     public const string DeathVisualNodeName = "HakimiDeathVisual";
+    private const string OwnedDeathMeta = "_gs_owned_death_visual";
+
+    // A reparented combat actor and a fresh game-over visual follow different
+    // paths. Neither may appropriate another skin's node, even with our name.
+    private static bool CanPresentDeath(Node host, Node? spine)
+    {
+        var director = host.GetNodeOrNull<Node>("HakimiDirector");
+        if (director != null && !CreatureVisualsPatch.OwnsDirector(director)) return false;
+        var death = host.GetNodeOrNull<Node>(DeathVisualNodeName);
+        if (death != null && !death.HasMeta(OwnedDeathMeta)) return false;
+        return spine != null ? !SkinCompatGuard.ShouldYield(spine, inShop: host is NMerchantCharacter)
+            : !SkinCompatGuard.HasExplicitForeignSelection();
+    }
 
     private static readonly FieldInfo? GameOverRunStateField =
         AccessTools.Field(typeof(NGameOverScreen), "_runState");
@@ -89,6 +102,7 @@ public static class DeathVisualPatch
     {
         if (!IsEnabled()) return;
         if (host == null || !GodotObject.IsInstanceValid(host)) return;
+        if (!CanPresentDeath(host, spineNode)) return;
         if (!ResourceLoader.Exists(DeathVisualScriptPath)) return;
 
         // Avoid restarting ONLY if already mounted AND healthy (survives Node.Reparent cleanly);
@@ -113,7 +127,7 @@ public static class DeathVisualPatch
 
         // Cleanly clear persistent status auras / fullscreen ult if HakimiDirector is present
         var director = host.GetNodeOrNull<Node>("HakimiDirector");
-        if (director != null && GodotObject.IsInstanceValid(director))
+        if (director != null && CreatureVisualsPatch.OwnsDirector(director))
         {
             try
             {
@@ -141,6 +155,7 @@ public static class DeathVisualPatch
             ProcessMode = Node.ProcessModeEnum.Always,
         };
         visual.SetScript(script);
+        visual.SetMeta(OwnedDeathMeta, true);
         host.AddChild(visual);
         visual.Call("start_death", spineNode ?? (Variant)default, playDissolve);
     }
@@ -152,7 +167,7 @@ public static class DeathVisualPatch
         if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return;
 
         var existing = visuals.GetNodeOrNull<Node>(DeathVisualNodeName);
-        if (existing != null && GodotObject.IsInstanceValid(existing))
+        if (existing != null && GodotObject.IsInstanceValid(existing) && existing.HasMeta(OwnedDeathMeta))
         {
             try
             {
@@ -230,7 +245,7 @@ public static class DeathVisualPatch
                 {
                     var isMatched = (preCombatSilentVisuals != null && preCombatSilentVisuals.Contains(cv))
                         || cv.HasMeta(CreatureVisualsPatch.HakimiVisualAppliedMeta)
-                        || cv.GetNodeOrNull<Node>("HakimiDirector") != null
+                        || CreatureVisualsPatch.OwnsDirector(cv.GetNodeOrNull<Node>("HakimiDirector"))
                         || (preCombatSilentVisuals == null && cv.Name.ToString().StartsWith("Silent", StringComparison.OrdinalIgnoreCase));
                     if (isMatched)
                     {
@@ -257,9 +272,10 @@ public static class DeathVisualPatch
                     if (!CreatureVisualsPatch.IsEligibleSilentPlayer(p)) continue;
                     if (mv == null || !GodotObject.IsInstanceValid(mv)) continue;
 
+                    var sp = TryFindSpineChild(mv);
+                    if (!CanPresentDeath(mv, sp)) continue;
                     var merchVis = mv.GetNodeOrNull<CanvasItem>("HakimiMerchantVisual");
                     if (merchVis != null && GodotObject.IsInstanceValid(merchVis)) merchVis.Visible = false;
-                    var sp = TryFindSpineChild(mv);
                     if (sp is CanvasItem sci && GodotObject.IsInstanceValid(sci)) sci.Visible = false;
                     TriggerDeathVisualOnHost(mv, sp, playDissolve: false);
                 }
@@ -300,6 +316,7 @@ public static class DeathVisualPatch
             if (!isTargetSilent) continue;
 
             var spineNode = TryFindSpineChild(cv);
+            if (!CanPresentDeath(cv, spineNode)) continue;
             if (spineNode != null && GodotObject.IsInstanceValid(spineNode) && skelData != null && GodotObject.IsInstanceValid(skelData))
             {
                 spineNode.Set("skeleton_data_res", skelData);

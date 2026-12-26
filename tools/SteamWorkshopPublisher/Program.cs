@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using Steamworks;
 
@@ -16,7 +15,7 @@ using Steamworks;
 //   4. --update-showcase <absolute path> adds or refreshes 07_update, or 2-4 consecutive GIFs with --showcase-count.
 
 if (!args.Contains("--confirm-upload")) {
-    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path> [--showcase-count 2|3|4]]");
+    Console.WriteLine("Usage: SteamWorkshopPublisher --confirm-upload --vdf <path> [--gallery <dir>] [--changenote <text> | --reviewed-text <changelog file>] [--update-metadata] [--update-preview] [--replace-gallery | --update-showcase <absolute path> [--showcase-count 2|3|4] [--fixed-showcase-slots]]");
     Console.WriteLine("Default when updating existing item: content/ + changenote ONLY (fast SteamPipe delta, zero duplicate screenshots).");
     return 1;
 }
@@ -35,42 +34,47 @@ string wsRoot = Path.GetDirectoryName(Path.GetFullPath(vdfPath))!;
 string galleryDir = GetOpt("--gallery", Path.Combine(wsRoot, "gallery"));
 string? cliChangeNote = Array.IndexOf(args, "--changenote") >= 0 ? GetOpt("--changenote", "") : null;
 bool updateMetadata = args.Contains("--update-metadata");
+bool reviewedText = args.Contains("--reviewed-text");
 bool updatePreview = args.Contains("--update-preview");
 bool replaceGallery = args.Contains("--replace-gallery");
 
-string vdfText = File.ReadAllText(vdfPath, Encoding.UTF8);
-var kv = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-var matches = Regex.Matches(vdfText, "\"([^\"]*)\"");
-if (matches.Count < 17 || (matches.Count - 1) % 2 != 0) {
-    Console.Error.WriteLine($"ERROR: Unexpected VDF token count {matches.Count}");
+WorkshopVdf manifest;
+try {
+    manifest = WorkshopVdf.Parse(File.ReadAllBytes(vdfPath));
+} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) {
+    Console.Error.WriteLine($"ERROR: {ex.Message}");
     return 2;
 }
-for (int i = 1; i + 1 < matches.Count; i += 2) {
-    kv[matches[i].Groups[1].Value] = matches[i + 1].Groups[1].Value;
-}
-
-uint appIdNum = uint.Parse(kv["appid"]);
-ulong pubIdNum = ulong.Parse(kv["publishedfileid"]);
-if (kv["contentfolder"] != "content" || kv["previewfile"] != "preview_cover.jpg") {
-    Console.Error.WriteLine("ERROR: Expected content and preview_cover.jpg beside the VDF.");
+if (!manifest.IsExpectedTarget) {
+    Console.Error.WriteLine("ERROR: Unexpected app, Workshop item, content folder or preview path.");
     return 3;
 }
-string contentFolder = Path.Combine(wsRoot, kv["contentfolder"]);
-string previewFile = Path.Combine(wsRoot, kv["previewfile"]);
-int visNum = int.Parse(kv["visibility"]);
-string title = kv["title"];
-string description = kv["description"];
-string changenote = string.IsNullOrWhiteSpace(cliChangeNote) ? kv["changenote"] : cliChangeNote!;
-
-if (appIdNum != 2868840 || pubIdNum != 3856169758UL) {
-    Console.Error.WriteLine("ERROR: Refusing to target a different app or Workshop item.");
-    return 3;
+uint appIdNum = uint.Parse(manifest.AppId);
+ulong pubIdNum = ulong.Parse(manifest.PublishedFileId);
+string contentFolder = Path.Combine(wsRoot, manifest.ContentFolder);
+string previewFile = Path.Combine(wsRoot, manifest.PreviewFile);
+int visNum = manifest.Visibility;
+string title = manifest.Title;
+string description = manifest.Description;
+string changenote = string.IsNullOrWhiteSpace(cliChangeNote) ? manifest.ChangeNote : cliChangeNote!;
+if (reviewedText) {
+    try {
+        string notes = GetOpt("--reviewed-text", "");
+        if (args.Count(a => a == "--reviewed-text") != 1 || !Path.IsPathFullyQualified(notes) ||
+            updateMetadata || updatePreview || replaceGallery || cliChangeNote != null)
+            throw new InvalidDataException("Reviewed text requires one absolute changelog path without other metadata or note overrides.");
+        changenote = manifest.ReviewedNote(File.ReadAllBytes(notes));
+    } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) {
+        Console.Error.WriteLine($"ERROR: {ex.Message}");
+        return 2;
+    }
 }
+
 if (!Directory.Exists(contentFolder)) {
     Console.Error.WriteLine("ERROR: Workshop content folder missing.");
     return 4;
 }
-if (Encoding.UTF8.GetByteCount(title) >= 128 || Encoding.UTF8.GetByteCount(description) >= 8000) {
+if (!manifest.FitsTextLimits) {
     Console.Error.WriteLine($"ERROR: Title ({Encoding.UTF8.GetByteCount(title)}B/128B) or Description ({Encoding.UTF8.GetByteCount(description)}B/8000B) exceeds Valve UTF-8 limit!");
     return 5;
 }
@@ -93,14 +97,14 @@ try {
     var appId = new AppId_t(appIdNum);
     var itemId = new PublishedFileId_t(pubIdNum);
     Console.WriteLine($"Updating AppID={appIdNum} Item={pubIdNum}");
-    Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} Preview={updatePreview} ReplaceGallery={replaceGallery} Showcase={showcase != null}");
+    Console.WriteLine($"Mode: Content=True Metadata={updateMetadata} ReviewedText={reviewedText} Preview={updatePreview} ReplaceGallery={replaceGallery} Showcase={showcase != null}");
     Console.WriteLine($"Change note size: {Encoding.UTF8.GetByteCount(changenote)} bytes");
 
     // Default content updates do not issue a gallery query. Resolve any target
     // before creating the update handle so failures leave the item untouched.
     uint existingExtraPreviews = 0;
-    if (replaceGallery || showcase != null) {
-        if (showcase != null && SteamUtils.GetAppID() != appId)
+    if (replaceGallery || showcase != null || reviewedText) {
+        if ((showcase != null || reviewedText) && SteamUtils.GetAppID() != appId)
             throw new InvalidOperationException("Wrong Steam application for showcase update.");
         var q = SteamUGC.CreateQueryUGCDetailsRequest(new[] { itemId }, 1);
         if (q == UGCQueryHandle_t.Invalid)
@@ -122,11 +126,13 @@ try {
                 entry.m_eResult != EResult.k_EResultOK || entry.m_nPublishedFileId != itemId)
                 throw new Exception("Gallery query failed, update cancelled");
             existingExtraPreviews = SteamUGC.GetQueryUGCNumAdditionalPreviews(q, 0);
+            if ((showcase != null || reviewedText) &&
+                (qRes.m_handle != q || qRes.m_bCachedData || entry.m_nConsumerAppID != appId ||
+                 entry.m_ulSteamIDOwner == 0 || entry.m_ulSteamIDOwner != SteamUser.GetSteamID().m_SteamID))
+                throw new InvalidOperationException("Unverified owner or application. Cancelled.");
             if (showcase != null) {
-                if (qRes.m_handle != q || qRes.m_bCachedData || entry.m_nConsumerAppID != appId ||
-                    entry.m_ulSteamIDOwner == 0 || entry.m_ulSteamIDOwner != SteamUser.GetSteamID().m_SteamID ||
-                    !showcase.CanCover(existingExtraPreviews))
-                    throw new InvalidOperationException("Unverified gallery, owner or application. Cancelled.");
+                if (!showcase.CanCover(existingExtraPreviews))
+                    throw new InvalidOperationException("Unexpected gallery size. Cancelled.");
                 var previews = new List<(string Name, bool IsImage)>();
                 for (uint i = 0; i < existingExtraPreviews; i++) {
                     if (!SteamUGC.GetQueryUGCAdditionalPreview(q, 0, i, out var url, 2048, out var name, 512, out var type) ||
@@ -152,6 +158,10 @@ try {
     // Always push content/ (SteamPipe automatically diffs 1 MB chunks so unchanged .pck files cost ~0 bytes!)
     if (!SteamUGC.SetItemContent(handle, contentFolder)) throw new Exception("SetItemContent failed");
 
+    // The single bilingual body is already in the reviewed manifest. Leave
+    // title, visibility, tags, language selection and cover untouched.
+    if (reviewedText && !SteamUGC.SetItemDescription(handle, description))
+        throw new Exception("Reviewed description rejected. Update cancelled.");
     if (updateMetadata) {
         var visEnum = visNum switch {
             0 => ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPublic,
@@ -214,7 +224,7 @@ try {
     }
 
     if (!subDone || subRes.m_eResult != EResult.k_EResultOK ||
-        (showcase != null && (submitIoFailure || subRes.m_nPublishedFileId != itemId))) {
+        ((showcase != null || reviewedText) && (submitIoFailure || subRes.m_nPublishedFileId != itemId))) {
         Console.Error.WriteLine($"ERROR: SubmitItemUpdate failed! done={subDone} result={subRes.m_eResult}");
         return 8;
     }

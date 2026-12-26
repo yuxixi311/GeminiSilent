@@ -181,7 +181,7 @@ public static class ModEntry
             var available = LoadableTypes(Assembly.GetExecutingAssembly().GetTypes, message => GD.PushWarning(message));
             InstallPatches(available, t => _harmony.CreateClassProcessor(t).Patch());
             Isolate("startup localization", () => Patches.LocalizationPatch.RefreshActiveTable());
-            GD.Print($"[{ModId}] Initialization finished (v1.0.9, affects_gameplay=false).");
+            GD.Print($"[{ModId}] Initialization finished (v1.1.0, affects_gameplay=false).");
         }
         catch (Exception ex)
         {

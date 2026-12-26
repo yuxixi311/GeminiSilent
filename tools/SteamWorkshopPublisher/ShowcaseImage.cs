@@ -10,14 +10,16 @@ internal sealed class ShowcaseBatch : IDisposable
 {
     private const string Option = "--update-showcase";
     private const string CountOption = "--showcase-count";
+    private const string FixedSlotsOption = "--fixed-showcase-slots";
     private static readonly string[] History = {
         "01_hakimi.jpg", "02_cards.jpg", "03_combat.jpg",
         "04_expressions.jpg", "05_relics.jpg", "06_campfire.jpg"
     };
     private readonly List<FileStream> files = new();
+    private readonly bool fixedSlots;
     private uint?[]? slots;
 
-    private ShowcaseBatch() { }
+    private ShowcaseBatch(bool fixedSlots) => this.fixedSlots = fixedSlots;
     public void Dispose()
     {
         foreach (var file in files) file.Dispose();
@@ -26,14 +28,15 @@ internal sealed class ShowcaseBatch : IDisposable
     // Keep every reviewed image read-locked through the async Steam submission.
     public static ShowcaseBatch? Open(string[] args)
     {
-        foreach (string option in new[] { Option, CountOption }) {
+        foreach (string option in new[] { Option, CountOption, FixedSlotsOption }) {
             if (args.Any(a => a.StartsWith(option, StringComparison.OrdinalIgnoreCase) && a != option) ||
                 Array.IndexOf(args, option) != Array.LastIndexOf(args, option))
                 throw new ArgumentException($"Malformed or duplicate {option}.");
         }
         int i = Array.IndexOf(args, Option);
         int j = Array.IndexOf(args, CountOption);
-        if (i < 0 && j < 0) return null;
+        bool exact = args.Contains(FixedSlotsOption);
+        if (i < 0 && j < 0 && !exact) return null;
         if (i < 0 || args.Contains("--replace-gallery") ||
             i + 1 >= args.Length || !Path.IsPathFullyQualified(args[i + 1]))
             throw new ArgumentException("Supply exactly one absolute showcase path without --replace-gallery.");
@@ -45,7 +48,7 @@ internal sealed class ShowcaseBatch : IDisposable
         if (name != "07_update.gif" && (count != 1 || name is not ("07_update.jpg" or "07_update.png")))
             throw new ArgumentException("Expected 07_update.gif. Single images may also use .jpg or .png.");
 
-        var batch = new ShowcaseBatch();
+        var batch = new ShowcaseBatch(exact);
         try {
             batch.OpenImage(first);
             for (int n = 8; n < 7 + count; n++)
@@ -68,7 +71,9 @@ internal sealed class ShowcaseBatch : IDisposable
         ImageCheck.Validate(stream, Path.GetExtension(path));
     }
 
-    public bool CanCover(uint count) => count >= History.Length && count <= History.Length + files.Count;
+    public bool CanCover(uint count) => fixedSlots
+        ? count == History.Length + files.Count
+        : count >= History.Length && count <= History.Length + files.Count;
 
     // A null index means append. Reject any remote slot not covered by this batch,
     // including an older version with more images or a different file extension.
@@ -91,6 +96,12 @@ internal sealed class ShowcaseBatch : IDisposable
         }
         if (seen != History.Length)
             throw new InvalidDataException("Incomplete Workshop preview list. Cancelled.");
+        if (fixedSlots) {
+            for (int i = 0; i < resolved.Length; i++) {
+                if (resolved[i] != (uint)(History.Length + i))
+                    throw new InvalidDataException("Reviewed gallery order changed. No images appended or moved.");
+            }
+        }
         slots = resolved;
     }
 

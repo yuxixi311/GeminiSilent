@@ -43,6 +43,16 @@ if ($Review.PSObject.Properties['workshop_showcase']) {
     }
 }
 
+# Scope is part of the hashed receipt. Unspecified options keep the legacy behavior.
+foreach ($flag in @('workshop_update_description', 'workshop_fixed_slots')) {
+    if ($Review.PSObject.Properties[$flag] -and $Review.$flag -isnot [bool]) {
+        throw "Invalid Workshop option: $flag"
+    }
+}
+$UpdateDescription = $true -eq $Review.workshop_update_description
+$FixedSlots = $true -eq $Review.workshop_fixed_slots
+if ($FixedSlots -and !$Showcases.Count) { throw 'Fixed slots require a reviewed showcase.' }
+
 function Assert-ReviewedPayload {
     foreach ($folder in @($Run, $Bundle, $Content)) {
         $item = Get-Item -LiteralPath $folder -Force
@@ -109,6 +119,8 @@ if ([version]$Version -ge [version]'1.0.4') {
 }
 Write-Host "Reviewed Workshop payload verified (7 files, version $Version)."
 if ($Showcases.Count) { Write-Host "Reviewed gallery previews verified ($($Showcases.Count))." }
+if ($UpdateDescription) { Write-Host 'Update the reviewed bilingual description and changelog. Preserve title, tags, cover and visibility.' }
+if ($FixedSlots) { Write-Host 'Replace existing gallery slots in order. No appends or reordering.' }
 if (!$ConfirmUpload) {
     Write-Host 'Offline preflight only. No upload.'
     return
@@ -139,14 +151,23 @@ Copy-Item (Join-Path $Sts2Dir "Steamworks.NET.dll") $binDir -Force
 # Keep the reviewed media read-locked from the final hash through submission.
 $leases = @()
 try {
+    foreach ($name in @('workshop_item.vdf', $Notes)) {
+        $leases += [IO.File]::Open((Join-Path $Bundle $name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    }
     foreach ($image in $Showcases) {
         $leases += [IO.File]::Open((Join-Path $Bundle $image.name), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     }
     Assert-ReviewedPayload
-    $pubArgs = @("--confirm-upload", "--vdf", (Join-Path $Bundle "workshop_item.vdf"), "--changenote", $ChangeNote)
+    $pubArgs = @("--confirm-upload", "--vdf", (Join-Path $Bundle "workshop_item.vdf"))
+    if ($UpdateDescription) {
+        $pubArgs += @("--reviewed-text", (Join-Path $Bundle $Notes))
+    } else {
+        $pubArgs += @("--changenote", $ChangeNote)
+    }
     if ($Showcases.Count) {
         $pubArgs += @("--update-showcase", (Join-Path $Bundle $Showcases[0].name))
         if ($Showcases.Count -gt 1) { $pubArgs += @("--showcase-count", [string]$Showcases.Count) }
+        if ($FixedSlots) { $pubArgs += "--fixed-showcase-slots" }
     }
     Push-Location -LiteralPath $binDir
     try {

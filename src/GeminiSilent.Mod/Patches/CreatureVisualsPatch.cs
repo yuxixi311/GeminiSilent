@@ -44,6 +44,10 @@ public static class CreatureVisualsPatch
     private const string WatchedMeta = "_gs_skin_resource_watch";
     private const string OriginalRigMeta = "_gs_vanilla_combat_rig";
     private const string OwnedDirectorMeta = "_gs_owned_director";
+    private const string SkinActors = "_gs_silent_combat_actors";
+    private static SceneTree? _skinTree;
+    private static ulong _nextSelectionCheck;
+    private static bool _otherSkinSelected;
 
     private static void Request<T>(string path, ref bool pending, ref T? slot) where T : Resource
     {
@@ -105,6 +109,7 @@ public static class CreatureVisualsPatch
     {
         if (_closing) return;
         _closing = true;
+        StopSkinWatch();
         try { FlaskWarmupPatch.DisposeCachedResources(); }
         finally
         {
@@ -181,6 +186,9 @@ public static class CreatureVisualsPatch
         }
     }
 
+    internal static bool OwnsDirector(Node? node) => node != null && GodotObject.IsInstanceValid(node)
+        && !node.IsQueuedForDeletion() && node.HasMeta(OwnedDirectorMeta);
+
     public static Node? TryFindDirector(NCreature? creatureNode)
     {
         try
@@ -189,7 +197,7 @@ public static class CreatureVisualsPatch
             var visuals = creatureNode.Visuals;
             if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return null;
             var dir = visuals.GetNodeOrNull<Node>("HakimiDirector");
-            return (dir != null && GodotObject.IsInstanceValid(dir)) ? dir : null;
+            return OwnsDirector(dir) ? dir : null;
         }
         catch
         {
@@ -211,6 +219,17 @@ public static class CreatureVisualsPatch
         {
             return null;
         }
+    }
+
+    // Card dispatch may run in the same stack as AddChild or a rig hand-back.
+    // The deferred skin observer has not yet restored the director at that point.
+    // Repair only a tracked, live actor on this path. Other lookups stay read-only.
+    internal static Node? PrepareCardDirector(NCreature? actor)
+    {
+        if (_closing || actor == null || !GodotObject.IsInstanceValid(actor) ||
+            !actor.IsInsideTree() || actor.IsQueuedForDeletion() || !actor.IsInGroup(SkinActors) ||
+            actor.Entity?.IsAlive != true || !IsEligibleLocalSilent(actor.Entity)) return null;
+        return ReconcileSkin(actor, validateBinding: true);
     }
 
     public static void ApplyCinemaOptions(Node director, bool isRemote = false)
@@ -256,6 +275,9 @@ public static class CreatureVisualsPatch
 
     public static void RefreshCinemaOptions()
     {
+        // A setting can make a previously unskinned teammate eligible. Resolve
+        // ownership before walking the list that attaching a director mutates.
+        RefreshCombatSkins();
         PruneDirectors();
         foreach (var (wr, isRemote) in ActiveDirectors)
         {
@@ -273,7 +295,8 @@ public static class CreatureVisualsPatch
     {
         for (int i = ActiveDirectors.Count - 1; i >= 0; i--)
         {
-            if (!ActiveDirectors[i].DirectorRef.TryGetTarget(out var dir) || !GodotObject.IsInstanceValid(dir))
+            if (!ActiveDirectors[i].DirectorRef.TryGetTarget(out var dir) || !GodotObject.IsInstanceValid(dir)
+                || dir.IsQueuedForDeletion())
             {
                 ActiveDirectors.RemoveAt(i);
             }
@@ -359,6 +382,114 @@ public static class CreatureVisualsPatch
         }
     }
 
+    private static void TrackActor(NCreature actor)
+    {
+        if (!actor.IsInsideTree() || actor.IsQueuedForDeletion()) return;
+        if (!actor.IsInGroup(SkinActors))
+        {
+            actor.AddToGroup(SkinActors);
+            // Group membership survives detaching a node. _Ready does not run
+            // a second time, but the director has already torn down its layers.
+            ulong id = actor.GetInstanceId();
+            actor.Connect("tree_entered", Callable.From(() =>
+            {
+                if (!_closing && GodotObject.InstanceFromId(id) is NCreature n)
+                    ReconcileSkin(n, validateBinding: true);
+            }), (uint)GodotObject.ConnectFlags.Deferred);
+        }
+        if (_skinTree != null || Engine.GetMainLoop() is not SceneTree tree) return;
+        // The tree owns membership, including Silent actors initially excluded
+        // by settings. No strong actor reference survives a room change.
+        _skinTree = tree;
+        _otherSkinSelected = SkinCompatGuard.HasExplicitForeignSelection();
+        _nextSelectionCheck = Time.GetTicksMsec() + 250;
+        tree.ProcessFrame += CheckSkinSelection;
+    }
+
+    private static void StopSkinWatch()
+    {
+        if (_skinTree is { } tree) tree.ProcessFrame -= CheckSkinSelection;
+        _skinTree = null;
+    }
+
+    private static void CheckSkinSelection()
+    {
+        // Some managers publish a selection without exchanging the rig.
+        // Sample once per scene, not per actor, and never from a loader thread.
+        if (_closing || _skinTree is not { } tree) return;
+        ulong now = Time.GetTicksMsec();
+        if (now < _nextSelectionCheck) return;
+        _nextSelectionCheck = now + 250;
+        if (!tree.HasGroup(SkinActors)) { StopSkinWatch(); return; }
+        bool selected = SkinCompatGuard.HasExplicitForeignSelection();
+        if (selected == _otherSkinSelected) return;
+        _otherSkinSelected = selected;
+        RefreshCombatSkins();
+    }
+
+    private static void RefreshCombatSkins()
+    {
+        if (_closing || _skinTree is not { } tree) return;
+        foreach (var node in tree.GetNodesInGroup(SkinActors))
+            if (node is NCreature creature) ReconcileSkin(creature);
+    }
+
+    private static bool CanUseSkin(NCreatureVisuals visuals, Node spine, bool remote)
+    {
+        if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton ||
+            (remote && GeminiSilentConfig.LocalPlayerOnly) || SkinCompatGuard.ShouldYield(spine)) return false;
+        var existing = visuals.GetNodeOrNull<Node>("HakimiDirector");
+        return existing == null || existing.HasMeta(OwnedDirectorMeta);
+    }
+
+    private static Node? ReconcileSkin(NCreature creature, bool spineInvalidated = false, bool validateBinding = false)
+    {
+        try
+        {
+            if (_closing || !GodotObject.IsInstanceValid(creature) || !creature.IsInsideTree() ||
+                creature.IsQueuedForDeletion() || !IsSilentCreature(creature)) return null;
+            if (validateBinding && _skinTree == null) TrackActor(creature);
+            var visuals = creature.Visuals;
+            if (visuals == null || !GodotObject.IsInstanceValid(visuals) || visuals.IsQueuedForDeletion()) return null;
+            var body = visuals.GetNodeOrNull<Node>("Visuals");
+            if (body == null || !body.IsInsideTree() || body.IsQueuedForDeletion()) return null;
+            if (!CanUseSkin(visuals, body, IsRemoteTeammate(creature))) { YieldSkin(visuals, body); return null; }
+            var director = TryFindDirector(creature);
+            if (validateBinding && director != null)
+            {
+                // AddChild emits child_entered_tree before Ready and setup_director.
+                // A synchronous listener must not tear down the node we're installing.
+                if (!director.IsNodeReady()) return null;
+                // A settings callback may have already replaced the director.
+                // Only discard an owned script that really ran _exit_tree.
+                using var owner = director.Get("_visuals");
+                if (!GodotObject.IsInstanceValid(owner.AsGodotObject()))
+                {
+                    director.QueueFree();
+                    visuals.RemoveChild(director);
+                    director = null;
+                }
+                else if (!ReferenceEquals(owner.AsGodotObject(), visuals) || !director.IsInsideTree()) return null;
+            }
+            using var res = body.Get("skeleton_data_res");
+            if (!GodotObject.IsInstanceValid(res.AsGodotObject())) return null;
+            if (_cachedSkeleton != null && ReferenceEquals(res.AsGodotObject(), _cachedSkeleton)
+                && visuals.HasMeta(HakimiVisualAppliedMeta) && director != null)
+            {
+                // A repeated assignment of the same resource recreates Spine's
+                // native state. Never restart a live track or poll it per frame.
+                if (spineInvalidated && creature.Entity?.IsAlive == true) TryRefreshIdleAnimation(visuals);
+                return director;
+            }
+            ReadyPostfix(creature, false);
+            using var restored = body.Get("skeleton_data_res");
+            return _cachedSkeleton != null && ReferenceEquals(restored.AsGodotObject(), _cachedSkeleton)
+                && visuals.HasMeta(HakimiVisualAppliedMeta) ? TryFindDirector(creature) : null;
+        }
+        catch (Exception e) { GD.PushWarning($"[GeminiSilent] Combat skin change skipped: {e.Message}"); }
+        return null;
+    }
+
     // The Spine extension invalidates its wrappers when its skeleton resource is exchanged.
     // Defer the reconciliation until the new animation state exists, and retain no actor in a static list.
     private static void WatchSkin(NCreature creature, Node spine)
@@ -368,19 +499,7 @@ public static class CreatureVisualsPatch
         ulong id = creature.GetInstanceId();
         var cb = Callable.From(() =>
         {
-            try
-            {
-                if (_closing || GodotObject.InstanceFromId(id) is not NCreature n || !n.IsInsideTree() || n.IsQueuedForDeletion()) return;
-                var rig = n.Visuals?.GetNodeOrNull<Node>("Visuals");
-                if (rig == null || !rig.IsInsideTree()) return;
-                if (SkinCompatGuard.ShouldYield(rig)) { YieldSkin(n.Visuals!, rig); return; }
-                if (!GeminiSilentConfig.EnableMod || !GeminiSilentConfig.EnableSkeleton) return;
-                using var res = rig.Get("skeleton_data_res");
-                if (ReferenceEquals(res.AsGodotObject(), _cachedSkeleton) && n.Visuals!.HasMeta(HakimiVisualAppliedMeta)
-                    && TryFindDirector(n) != null) return;
-                ReadyPostfix(n, false);
-            }
-            catch (Exception e) { GD.PushWarning($"[GeminiSilent] Combat skin change skipped: {e.Message}"); }
+            if (!_closing && GodotObject.InstanceFromId(id) is NCreature n) ReconcileSkin(n, spineInvalidated: true);
         });
         if (spine.Connect(signal, cb, (uint)GodotObject.ConnectFlags.Deferred) == Error.Ok)
             spine.SetMeta(WatchedMeta, true);
@@ -409,7 +528,10 @@ public static class CreatureVisualsPatch
             using var original = spine.GetMeta(OriginalRigMeta);
             spine.RemoveMeta(OriginalRigMeta);
             if (GodotObject.IsInstanceValid(_cachedSkeleton) && ReferenceEquals(current.AsGodotObject(), _cachedSkeleton))
+            {
                 spine.Set("skeleton_data_res", original);
+                TryRefreshIdleAnimation(visuals);
+            }
         }
     }
 
@@ -437,13 +559,16 @@ public static class CreatureVisualsPatch
             if (spineNode == null || !GodotObject.IsInstanceValid(spineNode)) return false;
 
             WatchSkin(creature, spineNode);
-            if (SkinCompatGuard.ShouldYield(spineNode)) { YieldSkin(visuals, spineNode); return false; }
+            if (!CanUseSkin(visuals, spineNode, isRemote)) { YieldSkin(visuals, spineNode); return false; }
+            // Wait for the host's real rig. WatchSkin will retry on assignment.
+            // Taking over an empty slot would leave nothing to restore on disable.
+            using var prior = spineNode.Get("skeleton_data_res");
+            var current = prior.AsGodotObject();
+            if (!GodotObject.IsInstanceValid(current)) return false;
             var skelData = OnDemand(SkelDataResPath, ref _skeletonRequested, ref _cachedSkeleton);
             if (skelData == null || !GodotObject.IsInstanceValid(skelData)) return false;
 
-            using var prior = spineNode.Get("skeleton_data_res");
-            var current = prior.AsGodotObject();
-            if (current != null && GodotObject.IsInstanceValid(current) && ReferenceEquals(current, skelData))
+            if (ReferenceEquals(current, skelData))
             {
                 ApplyCombatScaleCalibration(spineNode);
                 visuals.SetMeta(HakimiVisualAppliedMeta, true);
@@ -451,7 +576,7 @@ public static class CreatureVisualsPatch
                 return true;
             }
 
-            if (current != null && !spineNode.HasMeta(OriginalRigMeta)) spineNode.SetMeta(OriginalRigMeta, prior);
+            if (!spineNode.HasMeta(OriginalRigMeta)) spineNode.SetMeta(OriginalRigMeta, prior);
             spineNode.Set("skeleton_data_res", skelData);
             ApplyCombatScaleCalibration(spineNode);
             visuals.SetMeta(HakimiVisualAppliedMeta, true);
@@ -474,11 +599,12 @@ public static class CreatureVisualsPatch
             if (spineBody == null) return;
             if (!spineBody.HasAnimation("idle_loop")) return;
 
+            // Spine owns the animation state. Only the temporary track wrapper
+            // is ours to dispose.
             var animState = spineBody.TryGetAnimationState();
-            if (animState != null)
-            {
-                animState.SetAnimation("idle_loop", true, 0);
-            }
+            if (animState == null) return;
+            using var current = animState.GetCurrent(0);
+            if (current == null) animState.SetAnimation("idle_loop", true, 0);
         }
         catch (Exception ex)
         {
@@ -503,20 +629,20 @@ public static class CreatureVisualsPatch
     [HarmonyPostfix]
     public static void ReadyPostfix(NCreature __instance, bool __state)
     {
-        if (!GeminiSilentConfig.EnableMod) return;
+        if (_closing) return;
         if (!GodotObject.IsInstanceValid(__instance)) return;
         if (!IsSilentCreature(__instance)) return;
 
         bool isRemote = IsRemoteTeammate(__instance);
-        if (GeminiSilentConfig.LocalPlayerOnly && isRemote) return;
 
         var visuals = __instance.Visuals;
         if (visuals == null || !GodotObject.IsInstanceValid(visuals)) return;
 
         var body = visuals.GetNodeOrNull<Node>("Visuals");
         if (body == null || !GodotObject.IsInstanceValid(body)) return;
+        TrackActor(__instance);
         WatchSkin(__instance, body);
-        if (SkinCompatGuard.ShouldYield(body)) { YieldSkin(visuals, body); return; }
+        if (!CanUseSkin(visuals, body, isRemote)) { YieldSkin(visuals, body); return; }
 
         // Postfix fallback if Visuals was not yet ready during Prefix
         if (GeminiSilentConfig.EnableSkeleton && !__state)

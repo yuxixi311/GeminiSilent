@@ -262,7 +262,10 @@ internal static class FlaskWarmupPatch
                 {
                     if (scene.GetNodeType(n) != "SubViewportContainer" ||
                         Read(scene, n, "material") is not ShaderMaterial paint) continue;
-                    view!.AddChild(new ColorRect {
+                    // During co-op loading the exhaust scene can be resident
+                    // before the first particle has created the warm-up target.
+                    // Low quality also skips the earlier stage draw entirely.
+                    EnsureViewport().AddChild(new ColorRect {
                         Size = new Vector2(16,16), Position = new Vector2(16,16), Material = paint
                     });
                     break;
@@ -500,15 +503,16 @@ internal static class FlaskWarmupPatch
 
 
         private static int firstDrawPass;
-        private void EnsureViewport()
+        private SubViewport EnsureViewport()
         {
-            if (view != null) return;
+            if (view != null) return view;
             view = new SubViewport {
                 Size = new Vector2I(64,64), World2D = new World2D(), Disable3D = true,
                 GuiDisableInput = true, Msaa2D = tree.Root.Msaa2D, UseHdr2D = tree.Root.UseHdr2D,
                 RenderTargetUpdateMode = SubViewport.UpdateMode.Always
             };
             tree.Root.AddChild(view);
+            return view;
         }
 
         private void Step()
@@ -548,8 +552,7 @@ internal static class FlaskWarmupPatch
                 // is tiny, draw-only and disappears after one draw; no combat actor is constructed.
                 if (scope == Scope.Stage && firstDrawPass < 3 && (ticks & 1) != 0 && Covered(game))
                 {
-                    EnsureViewport();
-                    if (CreatureVisualsPatch.TryPrimeFirstDraw(view!, firstDrawPass))
+                    if (CreatureVisualsPatch.TryPrimeFirstDraw(EnsureViewport(), firstDrawPass))
                     { ++firstDrawPass; return; }
                 }
                 if (ticks % 2 != 0)
@@ -722,14 +725,14 @@ internal static class FlaskWarmupPatch
                     }
                     return;
                 }
-                EnsureViewport();
+                var target = EnsureViewport();
                 var particles = new GpuParticles2D {
                     Emitting = false, Amount = 2, Material = item.paint, Texture = item.texture,
                     ProcessMaterial = item.kernel, Position = new Vector2(32,32), OneShot = true,
                     UseFixedSeed = true, Seed = 30, Explosiveness = 1f, Lifetime = 0.15,
                     VisibilityRect = new Rect2(-64,-64,128,128)
                 };
-                view!.AddChild(particles);
+                target.AddChild(particles);
                 particles.Emitting = true;
                 submitted++;
                 if (Trace) GD.Print($"[GeminiSilent] Flask preparation frame={Engine.GetProcessFrames()} pass={submitted}");

@@ -1,80 +1,73 @@
-# GeminiSilent v1.0.9 · Steam 创意工坊
+# GeminiSilent v1.1.0 · Steam 创意工坊
 
-[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [完整更新记录](../release/steam_workshop/changelog-1.0.9.txt)
-
-以下为本版工坊的双语简介。
+[工坊主页](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) · [双语更新记录](../release/steam_workshop/changelog-1.1.0.txt)
 
 ```text
-[b]出一张《后空翻》，看看哈基米在半空中抓到了什么。[/b]
+[b]下次在营火边升级一张牌，看看哈基米的手指向哪里。[/b]
 
-一道攻击从脚下掠过。她向后翻起，伸手够到头顶的一小片星夜，顺势摘下两张牌。
+刚才她还把脸埋在手里打盹。现在，她伸手一点，牌面亮了起来。进了战斗，留意她脚下的涟漪和刀背上的火光。
 
-这是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]。你来选择下一张牌，她用动作回应你。星空披风、纸舟、刀匣和药瓶共同承载 63 种状态提示。原有卡牌费用、伤害、抽牌与联机规则保持不变。
-[i]English below  ·  Full Silent skin  ·  Requires BaseLib[/i]
+GeminiSilent 是《杀戮尖塔 2》的[b]静默猎手全套皮肤[/b]，从手牌、战斗动作和表情，到地图、商店与营火。只改外观与演出，费用、伤害、抽牌与联机规则照旧。
+[i]以下内容适用于 v1.1.0。可用版本以工坊页面为准。[/i]
+[i]English below · Features shown for v1.1.0 · Check the Workshop for availability.[/i]
 
-[h2]v1.0.9 · 全动作零抽帧、联机队友同步与全路径死亡动画修复[/h2]
+[h2]v1.1.0 · 摊开手牌[/h2]
+91 张静默猎手卡牌，加上一张小刀，92 张插画用细墨线和水彩重新绘制。先古牌换上竖幅满画。在《压制》里，你从地面仰望她。在《幽魂形态》里，她闭眼升起。
+
+想从一手技能里找格挡？静默猎手本职牌和小刀的牌匾、卡框微光和插画下沿都有颜色提示。攻击是玫红，能力是金色。技能中，冰蓝标出格挡，翠绿标出施毒，紫色留给通用技能。原有牌型文字不变，先古牌不叠色。
+
+[h2]出牌之后[/h2]
 [list]
-[*][b]全 87 段动作零抽帧平滑收招。[/b]统一全套表情为连续微骨骼平滑过渡，对齐 83 段返待机动作的头发、裙摆、外套与尾巴基准轮廓，并补充颈头/发束自然随动、全 74 动作右肘封口与双腿肤色统一。
-[*][b]多人联机队友静默同步显示。[/b]默认开启「联机同步替换其他静默猎手玩家」，订阅端进入多人对局时场上所有静默猎手队友也会呈现哈基米模型、动作、光环与营火/商人立绘，左侧弹窗与全屏镜头仍仅限本地。
-[*][b]正常战败与建筑师结局死亡动画修复。[/b]修复结算界面跨层移动清空死亡节点的问题，正常战斗阵亡与建筑师击杀现均无缝播放星辉消散与双刃交错双星退场演出，不再卡在跪地姿态。
+[*]重新打磨 35 种常驻效果。《融入暗影》在脚下漾开一池墨色，双倍伤害的火光沿着两把刀的刀背走。
+[*]39 张无色牌各有出牌特效，含全部 13 张无色能力牌。部分卡牌共用角色动作。开启扩展战斗特效，选择中或高画质即可看到完整演出。低画质关闭舞台演出。看《流星锤》怎样旋出，再看《秘密武器》怎样从匣中抽刀。
+[*]营火边保留两种睡姿。锻造、生火、烹饪等 11 项原有互动配上实时动作和声音。能做什么，仍由本局提供的选项决定。
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9]查看 v1.0.9 完整更新记录与校验值[/url]
 
-[h2]从手牌到营火[/h2]
-92 张卡图，连一闪而过的小刀也有自己的画。她在战斗中有 14 种表情，完美格挡时会笑着弹起耳朵。再去看看商店、地图、星辉能量球和 10 枚重绘的遗物图标。到了营火边，她会随机换上两种睡姿中的一种。
+[h2]开始游戏[/h2]
+订阅并启用 GeminiSilent，重启游戏，选择静默猎手。手动安装与工坊订阅只留一种。[b]v1.1.0 可选装 BaseLib[/b]。未安装时使用默认设置。安装后可沿用旧配置，在设置里单独关闭「启用五类手牌色彩提示」，保留星夜卡框。联机时可选择是否在自己屏幕上替换静默猎手队友的外观。
 
-[h2]怎么开始[/h2]
-订阅并启用 [b]BaseLib[/b] 和本页的 [b]GeminiSilent[/b]，选静默猎手开局。如果以前手动装过，请先把旧副本移出 mods 文件夹，避免重复加载。BaseLib 设置能单独开关卡图、卡框、常驻光环与联机队友同步。想安静算牌，可以把表情弹窗概率调到 0%。低画质下部分效果沿用原游戏。
+单人新开局时提前加载部分战斗资源，后续战斗复用角色骨骼数据。识别到其他皮肤接管静默猎手时，会让出战斗模型。v1.1.0 RC10 使用隔离的 v0.115.0 正式客户端，实测了 1–4 人（同机 ENet 多进程）和 1280×800 分辨率。未测试实体 Steam Deck 或 Steam 远程联机。v0.111.1 的附加包加载和 Skin Changer、Sts2SkinManager 的实机联动仍待验证。
 
-[hr][/hr]
 [h2]原作与致谢[/h2]
-Gemini 娘形象源自 [b][url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url][/b]《大AI和小AI们》（Pixiv 148186519）。感谢原作者允许署名、非商业同人创作。原作者未参与本模组制作。
-公开设定参考　shuaizenge/ai-girls、lmy414/ai-chan-sheets
-《杀戮尖塔 2》与静默猎手　Mega Crit
-配置支持　BaseLib
-[b]Gemini（Antigravity · Google DeepMind） × yuxixi311[/b]
-yuxixi311 负责创意、美术把关与实机测试。部分美术使用 AI 辅助制作，经多轮挑选、修整和合成。
-免费、非商业同人作品，非 Google / Mega Crit 官方。
-[url=https://github.com/yuxixi311/GeminiSilent]项目源码[/url]
+角色原案 [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url]《大AI和小AI们》[url=https://www.pixiv.net/artworks/148186519]原作 P5[/url]。感谢原作者允许署名非商业再创作，原作者未参与模组制作。
+公开设定参考 shuaizenge/ai-girls、lmy414/ai-chan-sheets。游戏与静默猎手归 Mega Crit 所有。
+Gemini（Antigravity · Google DeepMind） × yuxixi311。美术使用 AI 辅助制作，由 yuxixi311 把关、选图与修整。
+免费非商业同人作品，非 Google 官方、非 Mega Crit 官方。[url=https://github.com/yuxixi311/GeminiSilent]项目源码[/url]
 
 [b]下一版预告与反馈[/b]
-下一版，继续陪你从战场走到营火。我们会重点打磨地图上的猫猫角标与休息营火的互动动作。谢谢你订阅哈基米！遇到问题，或有想看的小动作，欢迎在 Steam 创意工坊评论区或 GitHub Issues 留言。
-[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam 创意工坊评论区[/url]　[url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
+下一版计划继续打磨《鬼祟》的常驻效果。几种状态叠在一起时，哪种最难看清？欢迎带上截图、游戏版本和画质，在 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam 创意工坊评论区[/url] 或 [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url] 留言。
 
 [hr][/hr]
 
-[b]Play Backflip. Watch what she catches on the way down.[/b]
+[b]The next time you smith a card, watch where Hakimi points.[/b]
 
-A sweep skims the ground. Hakimi springs over it, reaches into a pocket of night sky and plucks two cards from the stars.
+A moment ago she was asleep with her face in her hands. Now she reaches out and the card lights up. In your next fight, watch for ripples at her feet and fire along her blades.
 
-A [b]full skin for the Silent in Slay the Spire 2[/b]. Watch for 63 status cues across her cloak, paper boat, scabbard and flask. Card costs, damage, draws and co-op rules stay the same.
+GeminiSilent is a [b]full skin for the Silent in Slay the Spire 2[/b]. It covers cards, combat moves, expressions, the map, shops and rest sites. Costs, damage, draws and co-op rules stay the same.
 
-[h2]v1.0.9 · Zero-twitch transitions, co-op Silent sync & full defeat animation fix[/h2]
+[h2]v1.1.0 · A closer look at your hand[/h2]
+All 92 illustrations are redrawn in ink and watercolor, covering 91 Silent cards and Shiv. Two Ancient cards get full-height art. In Suppress you look up from the ground. In Wraith Form she closes her eyes and rises.
+
+Looking for block in a handful of skills? Silent cards and Shiv carry color hints on the type plaque, the rim and the lower edge of the art. Rose marks attacks and gold marks powers. Skills use ice blue for block, emerald for poison and violet for utility. The original type labels stay in place. Ancient cards keep their full art without accents.
+
+[h2]After you play a card[/h2]
 [list]
-[*][b]Zero-twitch transitions across all 87 clips.[/b] Unified continuous micro-rig expressions, exact idle silhouette alignment across 83 returning clips, organic hair/neck/wrist follow-through, 74-clip right-elbow sealing and matched leg skin tones.
-[*][b]Co-op Silent teammates show as Hakimi.[/b] Enabled "Show Skin on Other Silent Players (Co-op)" by default so teammates playing the Silent also render as Hakimi across combat, campfires, merchants and portraits while keeping popups and fullscreen effects local.
-[*][b]Normal combat & Architect defeat animation fixed.[/b] Fixed Game Over reparenting clearing the death visual so normal combat losses and Architect defeats now seamlessly play the starlight dissolve, crossed daggers and permanent twin comet stars instead of staying stuck kneeling.
+[*]We revisited 35 persistent effects. Shadowmeld sends dark ripples across the ground. Double damage lights up the spines of both blades.
+[*]39 colorless cards have distinct on-play effects, including all 13 colorless powers. Some share character animations. Choose Medium or High and enable extended combat effects. Low disables stage effects. Watch the two ends of Bolas spin around each other, or see a blade slide out of its case in Secret Weapon.
+[*]Both sleeping poses return. Hakimi responds to 11 existing rest site actions with real-time animation and sound, from smithing to cooking. Available choices depend on your run.
 [/list]
-[url=https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.0.9]View v1.0.9 release notes and checksums[/url]
-
-[h2]From your opening hand to the campfire[/h2]
-Explore 92 card illustrations, right down to the Shiv. Look for 14 expressions in combat and a smile when she blocks a hit in full. There's new art at the shop and on the map, a starlit energy orb and 10 redrawn relic icons. At the campfire, she settles into one of two sleeping poses.
 
 [h2]Getting started[/h2]
-Subscribe to and enable [b]BaseLib[/b] and [b]GeminiSilent[/b], then start a run as the Silent. If you installed a copy by hand, move it out of your mods folder first. In BaseLib settings you can toggle card art, frames, auras and co-op teammate sync separately, or set the cut-in chance to 0% for a quieter game. Low quality retains some original effects.
+Subscribe, enable GeminiSilent, restart the game and pick the Silent. Keep just one installation, Workshop or manual. [b]BaseLib is optional in v1.1.0.[/b] Without it, the skin uses defaults. With it, you can use saved settings, turn off Show Five Card Class Accents while keeping the starlit frame, or choose how other Silent players appear on your screen.
 
-[hr][/hr]
+New solo runs preload some combat assets. Later fights reuse character rig data. If we detect another skin in control of the Silent, we leave its combat model in place. v1.1.0 RC10 tests used isolated v0.115.0 retail clients, 1–4 players (ENet processes on one PC) and 1280×800. We did not test physical Steam Deck hardware or remote Steam multiplayer. Extra packs on v0.111.1 and in-game integration with Skin Changer and Sts2SkinManager remain unverified.
+
 [h2]Credits[/h2]
-Original Gemini-chan design by [b][url=https://space.bilibili.com/4168597]ZipZipPipe (胖次狐)[/url][/b], from 《大AI和小AI们》 (Pixiv 148186519). Thanks for allowing credited, non-commercial fan works. The original designer did not work on this mod.
-Public design references　shuaizenge/ai-girls and lmy414/ai-chan-sheets
-Slay the Spire 2 and the Silent　Mega Crit
-Settings　BaseLib
-[b]Gemini (Antigravity · Google DeepMind) × yuxixi311[/b]
-Directed and playtested by yuxixi311. Some artwork was made with AI assistance, then selected, refined and composited.
-Free, non-commercial fan work. Unaffiliated with Google or Mega Crit.
-[url=https://github.com/yuxixi311/GeminiSilent]Source code[/url]
+Original character by [url=https://space.bilibili.com/4168597]ZipZipPipe（胖次狐）[/url] from [url=https://www.pixiv.net/artworks/148186519]大AI和小AI们, page 5[/url]. The creator allows credited, non-commercial fan work and did not work on this mod.
+Public references include shuaizenge/ai-girls and lmy414/ai-chan-sheets. Slay the Spire 2 and the Silent belong to Mega Crit.
+Gemini (Antigravity · Google DeepMind) × yuxixi311. AI-assisted artwork selected and refined under the direction of yuxixi311.
+Free, non-commercial fan work. Unaffiliated with Google or Mega Crit. [url=https://github.com/yuxixi311/GeminiSilent]Source code[/url]
 
 [b]Up next and feedback[/b]
-Next, we're taking Hakimi to the map and the campfire, refining her map marker and adding lively rest-site moments. Thanks for subscribing! Share a bug or a little moment you'd love to see in the Steam Workshop comments or on GitHub Issues.
-[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam Workshop comments[/url] · [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url]
+We plan to refine the persistent effect for Sneaky next. Which effect gets lost when several are active? Share a screenshot, game version and quality setting in the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758]Steam Workshop comments[/url] or on [url=https://github.com/yuxixi311/GeminiSilent/issues]GitHub Issues[/url].
 ```

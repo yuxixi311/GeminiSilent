@@ -1,5 +1,7 @@
 # Handoff: GeminiSilent Teamwork 3 → Teamwork 4（`v1.1.0` 返工主线）
 
+> **2026-12-26 最新进度**　活动分支 `wip/b06-next` 已完成 [WO-005 复验](docs/workflow/WO-005-receipt.md) 与 [WO-006 候选验收](docs/workflow/WO-006-receipt.md)。v1.1.0 RC10 等待作者签收，正式渠道保持 v1.0.9。工坊仍列 BaseLib 为必需物品，发布时要单独处理。下文为前序快照，打包与兼容结论以本批回执为准。
+
 **Project root:** `C:\Users\13531\.codex\worktrees\gs-b06-next\GeminiSilent`（`git rev-parse --show-toplevel` 已核验；主仓 `E:\WorkSpace\GeminiSilent` 处于 `main` 并保留 65 份早期水彩 WIP）
 **Checkpointed:** `2026-12-26 15:05 +08:00`
 **Git state:** 活动开发分支 `wip/b06-next`（基于 `origin/main` `v1.0.9` `9cb1b4b`），已完成并由用户签收 `WO-001R`、`WO-002R1–R10`、`WO-003A` 与 **轨 1 `WO-003B`（S1 `bfd8d5a` / S2 `15c5391` / R2 `c45b919` / R3 `4898ab8`）**；提交推送后与 `origin/wip/b06-next` 齐平、工作树 `0` 脏文件、`git ls-files work staging release/steam_workshop/content` == `0`。

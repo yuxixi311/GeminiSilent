@@ -121,17 +121,20 @@ public static class RelicIconPatch
     /// </summary>
     public static void RefreshRelicIconCache()
     {
-        if (RelicIconChangedMethod == null) return;
+        if (RelicIconChangedMethod is not { } changed) return;
         try
         {
-            foreach (var relic in ModelDb.AllRelics)
+            // BaseLib can apply saved settings before ModelDb.Init. AllRelics
+            // enumerates the starting relics of *every* character, including
+            // characters which may not exist yet. Only touch loaded owners.
+            void RefreshIfLoaded(Type type)
             {
-                if (relic == null) continue;
-                if (ExclusiveRelicStems.ContainsKey(relic.GetType()) || relic is YummyCookie)
-                {
-                    RelicIconChangedMethod.Invoke(relic, null);
-                }
+                var relic = ModelDb.GetByIdOrNull<RelicModel>(ModelDb.GetId(type));
+                if (relic != null && relic.GetType() == type)
+                    changed.Invoke(relic, null);
             }
+            foreach (var type in ExclusiveRelicStems.Keys) RefreshIfLoaded(type);
+            RefreshIfLoaded(typeof(YummyCookie));
         }
         catch (Exception ex)
         {

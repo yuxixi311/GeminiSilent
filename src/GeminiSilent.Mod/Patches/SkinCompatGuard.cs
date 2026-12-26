@@ -27,13 +27,18 @@ internal static class SkinCompatGuard
             "base" or "geminisilent" or "gemini_silent" or "hakimi" or "0");
     }
 
-    public static bool ShouldYield(Node spineNode)
+    public static bool ShouldYield(Node spineNode, bool inShop = false)
     {
         try
         {
             if (!GodotObject.IsInstanceValid(spineNode)) return true;
             using var current = spineNode.Get("skeleton_data_res");
-            if (current.AsGodotObject() is Resource resource && IsForeignResource(resource.ResourcePath)) return true;
+            if (current.AsGodotObject() is Resource resource && IsForeignResource(resource.ResourcePath))
+            {
+                // The stock shop actor does not live in the combat rig folder.
+                if (!inShop || resource.ResourcePath != "res://animations/merchant/silent/silent_merchant_skel_data.tres")
+                    return true;
+            }
             return HasExplicitForeignSelection();
         }
         catch { return true; } // A malformed/unreadable rig is not ours to take over.

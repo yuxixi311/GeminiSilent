@@ -43,6 +43,22 @@ class ColorlessContracts(unittest.TestCase):
         for key in ROUTES:
             self.assertRegex(ART, r'(?m)^\s*"'+key+r'":\s*$')
 
+    def test_selection_flourishes_are_non_attacking_and_single_phase(self):
+        before = CS.split("void BeforeCardPlayedPostfix(", 1)[1].split("var targetPositions", 1)[0]
+        guard = before.rsplit("if (cardKey is", 1)[1].split(")", 1)[0]
+        deferred = set(re.findall(r'"([a-z_]+)"', guard))
+        self.assertEqual(deferred, {"secret_weapon", "secret_technique", "discovery", "purity", "thinking_ahead"})
+        for key in deferred:
+            self.assertFalse(ROUTES[key]["enemy_hit_allowed"])
+            self.assertEqual(POOL[key], "技能")
+        self.assertRegex(before, r"Picks\.AddOrUpdate\b[^;]+;\s*return;")
+        finish = CS.split("void FinishPick(", 1)[1].split("nameof(Hook.AfterCardPlayed)", 1)[0]
+        self.assertLess(finish.index("Picks.Remove(play)"), finish.index("PlayAction("))
+        self.assertIn("IsCurrentLiveCombat(pick.Combat)", finish)
+        self.assertIn("director.GetInstanceId() != pick.DirectorId", finish)
+        self.assertNotIn(".Add(", finish)
+        self.assertEqual(CS.count("FinishPick(cardPlay)"), 1)
+
     def test_native_pose_reuse_and_enemy_gate(self):
         existing = {e["anim"] for e in CAT["routes"].values()}
         for key, descriptor in ROUTES.items():
