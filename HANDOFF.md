@@ -1,6 +1,6 @@
-# GeminiSilent v1.1.0 RC17 · [WO-007 皮肤管理器复验](docs/workflow/WO-007-skin-managers.md)
+# GeminiSilent v1.1.0 · [WO-007 皮肤管理器复验](docs/workflow/WO-007-skin-managers.md)
 
-> **当前交接**　`wip/b06-next` 的 v1.1.0 RC17 已完成双宿主复验，待作者签收，Beta 原版 Gurio 有已知阻断。GitHub 手装 ZIP 和工坊统一采用 `GeminiSilent` 单目录 7 文件。旧四目录手装会使 Gurio 选人列表缺项，仅作内部回归对照。手装升级须先将旧目录移出 `mods` 备份，勿叠加解压或与订阅并用。正式渠道保持 v1.0.9，工坊仍列 BaseLib 为必需物品。签收并获发布授权后再解除该依赖并回读核实。
+> **v1.1.0 发布交接**　作者已签收 RC17（`e3402be`）。[GitHub 手装版](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.1.0)与[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758)共用七个文件。手装 ZIP 只改发布文件名，包内单个 `GeminiSilent` 目录。旧四目录会使 Gurio 选人列表缺项，升级前请移出 `mods` 备份，勿叠加解压或与订阅并用。BaseLib 改为可选，使用 Spire Mentor 时保留。工坊物品 `3856169758` 仅解除子项 `3737335127`，[发布器说明](tools/SteamWorkshopPublisher/DEPENDENCY.md)列出回读与异常处理步骤。
 
 > **前序记录**　[WO-006 双分支基线](docs/workflow/WO-006-dual-branch.md) 保留当时的四目录手装数据。当前安装方式见 [README](README.md)。另见 [WO-005 复验](docs/workflow/WO-005-receipt.md) 和 [WO-006 首轮验收](docs/workflow/WO-006-receipt.md)。
 

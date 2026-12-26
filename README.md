@@ -4,7 +4,7 @@
 
 《杀戮尖塔 2》静默猎手免费双语皮肤。只改外观与声音。
 
-**v1.1.0 候选预览**　下载见工坊与 Releases。旧版可能需要 BaseLib。
+**v1.1.0**　[工坊订阅](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) 或[手动下载](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.1.0)，选一种安装方式即可。BaseLib 现为可选，使用 Spire Mentor 时请保留它。
 
 - 本职 91 张加小刀共 92 张水彩插画。《压制》和《幽魂形态》为竖幅满画。
 - 打磨 35 种常驻效果。39 张无色牌各有出牌特效，含全部 13 张无色能力牌。部分共用角色动作。中高画质开启扩展战斗特效可看完整演出，低画质关闭舞台演出。
@@ -61,7 +61,7 @@ Gemini（Antigravity · Google DeepMind） × yuxixi311。美术使用 AI 辅助
 
 A free bilingual skin for the Silent in Slay the Spire 2. Cosmetic only.
 
-**v1.1.0 candidate preview.** See Workshop or Releases. Older builds may need BaseLib.
+**v1.1.0**　Choose a [Workshop subscription](https://steamcommunity.com/sharedfiles/filedetails/?id=3856169758) or a [manual install](https://github.com/yuxixi311/GeminiSilent/releases/tag/v1.1.0). BaseLib is now optional for GeminiSilent. Keep it if you use Spire Mentor.
 
 - 92 watercolors for 91 Silent cards and Shiv. Full-height Suppress and Wraith Form art.
 - 35 persistent effects revisited. 39 colorless cards have distinct on-play effects, including all 13 colorless powers. Some share character animations. Enable extended effects on Medium or High. Low disables stage effects.
